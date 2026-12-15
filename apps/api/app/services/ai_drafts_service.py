@@ -17,12 +17,13 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db.base import _utcnow
 from app.models.ai_draft import AiDraftItem
+from app.models.shopping import ShoppingEntry
 from app.schemas.ai_draft import DraftAccept
 from app.schemas.item import ItemCreate, ItemRead
 from app.services import ai_quota, ai_service, classification_service, items_service
@@ -354,6 +355,22 @@ async def process_draft(
 ACCEPTABLE_STATUSES: tuple[str, ...] = ("ready", "failed")
 
 
+async def _lock_receipt_line(session: AsyncSession, owner_id: UUID, draft_id: UUID) -> AiDraftItem:
+    criteria = AiDraftItem.id == draft_id, AiDraftItem.owner_id == owner_id
+    if session.get_bind().dialect.name == "sqlite":
+        await session.execute(update(AiDraftItem.__table__).where(*criteria).values(status=AiDraftItem.status))
+    draft = await session.scalar(
+        select(AiDraftItem).where(*criteria).with_for_update().execution_options(populate_existing=True)
+    )
+    if draft is None:
+        raise HTTPException(status_code=404, detail="draft not found")
+    if draft.source == "receipt" and await session.scalar(
+        select(ShoppingEntry.id).where(ShoppingEntry.pending_draft_id == draft.id)
+    ):
+        raise HTTPException(status_code=409, detail="receipt_line_reserved_for_shopping")
+    return draft
+
+
 async def accept_draft(
     session: AsyncSession, owner_id: UUID, draft_id: UUID, body: DraftAccept
 ) -> tuple[AiDraftItem, ItemRead]:
@@ -363,12 +380,16 @@ async def accept_draft(
     - 照片草稿的圖片一併綁定到新物品；**收據草稿不綁**（收據照片不是商品照片）
     - `item_id` 回寫草稿
     """
-    draft = await get_owned(session, owner_id, draft_id)
+    draft = await _lock_receipt_line(session, owner_id, draft_id)
     if draft.status not in ACCEPTABLE_STATUSES:
         raise HTTPException(
             status_code=409, detail=f"draft is {draft.status}, not reviewable"
         )
 
+    # create_item commits the item. Publish the terminal draft status in that
+    # same commit so a parallel shopping request cannot reserve this line.
+    draft.status = "accepted"
+    await session.flush()
     item = await items_service.create_item(
         session,
         owner_id,
@@ -383,7 +404,6 @@ async def accept_draft(
             tag_names=body.tag_names,
         ),
     )
-    draft.status = "accepted"
     draft.item_id = item.id
     draft.error_code = None
     await session.commit()
@@ -395,7 +415,7 @@ async def discard_draft(
     session: AsyncSession, owner_id: UUID, draft_id: UUID
 ) -> AiDraftItem:
     """丟棄單張草稿（`pending | processing | ready | failed`）；終態 409。"""
-    draft = await get_owned(session, owner_id, draft_id)
+    draft = await _lock_receipt_line(session, owner_id, draft_id)
     if draft.status in TERMINAL_STATUSES:
         raise HTTPException(status_code=409, detail=f"draft already {draft.status}")
     draft.status = "discarded"
@@ -410,16 +430,16 @@ async def discard_many(
     """批量丟棄：逐筆隔離，終態／不存在者入 `skipped`（不整批失敗）。"""
     skipped: list[tuple[UUID, str]] = []
     discarded = 0
+    locked: dict[UUID, AiDraftItem | str] = {}
+    for draft_id in sorted(set(draft_ids)):
+        try:
+            locked[draft_id] = await _lock_receipt_line(session, owner_id, draft_id)
+        except HTTPException as error:
+            locked[draft_id] = "not found" if error.status_code == 404 else str(error.detail)
     for draft_id in draft_ids:
-        row = (
-            await session.execute(
-                select(AiDraftItem).where(
-                    AiDraftItem.id == draft_id, AiDraftItem.owner_id == owner_id
-                )
-            )
-        ).scalar_one_or_none()
-        if row is None:
-            skipped.append((draft_id, "not found"))
+        row = locked[draft_id]
+        if isinstance(row, str):
+            skipped.append((draft_id, row))
             continue
         if row.status in TERMINAL_STATUSES:
             skipped.append((draft_id, f"already {row.status}"))

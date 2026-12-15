@@ -42,11 +42,12 @@ describe("AppHeader", () => {
     mocks.pathname = "/dashboard"
   })
 
-  it("keeps ten first-level links plus the statistics menu trigger", () => {
+  it("keeps daily tasks visible and puts less frequent tools under More", () => {
     renderHeader()
 
     const nav = screen.getByRole("navigation")
-    expect(within(nav).getAllByRole("link")).toHaveLength(10)
+    expect(within(nav).getAllByRole("link")).toHaveLength(5)
+    expect(within(nav).getByRole("button", {name: messages.home.more})).toBeInTheDocument()
     expect(
       within(nav).getByRole("button", { name: messages.nav.statistics }),
     ).toBeInTheDocument()

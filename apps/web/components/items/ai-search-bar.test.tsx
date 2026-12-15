@@ -203,7 +203,7 @@ describe("AiSearchBar", () => {
     expect(onResults).toHaveBeenLastCalledWith(null)
   })
 
-  it("opens the understood filters in the item list", async () => {
+  it("opens the item list with all the understood filters, including zero and false", async () => {
     const user = userEvent.setup()
     search.mutateAsync.mockResolvedValue(
       response({
@@ -214,11 +214,11 @@ describe("AiSearchBar", () => {
           location: { id: 7, name: "廚房", path: "1F / 廚房" },
           tags: [],
           expiry: "expiring_soon",
-          loan: null,
-          favorite: null,
-          min_quantity: null,
-          max_quantity: null,
-          sort: null,
+          loan: "overdue",
+          favorite: false,
+          min_quantity: 0,
+          max_quantity: 5,
+          sort: "created_desc",
         },
       }),
     )
@@ -228,9 +228,15 @@ describe("AiSearchBar", () => {
     await user.click(screen.getByRole("button", { name: "Search" }))
     await screen.findByText("Understood as")
 
+    expect(screen.getByText("Non-favorites only")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Open in item list" }))
 
-    expect(push).toHaveBeenCalledWith("/items?q=%E8%97%A5&location=7&expiry=expiring_soon")
+    const href = new URL(push.mock.lastCall?.[0] ?? "", "http://localhost")
+    expect(href.pathname).toBe("/items")
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      q: "藥", location: "7", expiry: "expiring_soon", loan: "overdue",
+      favorite: "false", min_quantity: "0", max_quantity: "5", sort: "created_desc",
+    })
   })
 
   it("shows the no-results hint", async () => {

@@ -11,16 +11,21 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, get_args
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
-from sqlalchemy import delete, func, insert, or_, select
+from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.asset import AssetFile
+from app.schemas.living import AssetData
 from app.models.category import Category
+from app.models.consolidate import ItemAlias, ItemMerge
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
 from app.models.group import Group, GroupMember
+from app.models.home import HomeRecord
+from app.models.inventory import InventoryMovement
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.item_history import ItemVersion, QuantityLog
@@ -28,11 +33,13 @@ from app.models.list import List as UserList, ListEntry
 from app.models.loan import ItemLoan
 from app.models.location import Location
 from app.models.notification_preference import NotificationPreference
+from app.models.shopping import ShoppingBudget, ShoppingEntry, ShoppingEvent
 from app.models.stocktake import Stocktake, StocktakeItem
 from app.models.tag import Tag, item_tags
 from app.models.user import User
 from app.models.warehouse import Warehouse
 from app.models.webhook import Webhook, WebhookDelivery
+from app.repositories.item_aliases_repository import name_key
 from app.schemas.backup import (
     BackupImportEntitySummary,
     BackupImportError,
@@ -41,6 +48,7 @@ from app.schemas.backup import (
 )
 from app.schemas.location import PlanRegion
 from app.schemas.preferences import currency_from_raw
+from app.schemas.shopping import ShoppingAction, ShoppingStatus
 from app.services import audit_service
 from app.services.backup_service import FORMAT_VERSION
 
@@ -62,6 +70,9 @@ ENTITY_KEYS: tuple[str, ...] = (
     "item_templates",
     "item_custom_values",
     "item_batches",
+    "home_records",
+    "shopping_entries",
+    "shopping_budgets",
     "loans",
     "quantity_logs",
     "item_versions",
@@ -308,6 +319,8 @@ class _Ctx:
             out.append(f"{c['prefs_skipped']} 筆通知偏好與現有設定重疊，未覆蓋")
         if c.get("reconcile"):
             out.append(f"{c['reconcile']} 件物品的數量與未耗盡批次總和不一致")
+        if c.get("shopping_receipts"):
+            out.append("採買備份包含金額與退貨紀錄。AI 收據影像和原草稿連結不在備份中。")
         out.extend(self._warn_texts)
         return out
 
@@ -368,6 +381,15 @@ async def existing_counts(session: AsyncSession, owner_id: UUID) -> dict[str, in
                 ItemBatch.item_id.in_(not_deleted_item_ids)
             )
         ),
+        "home_records": await count(
+            select(func.count()).select_from(HomeRecord).where(HomeRecord.item_id.in_(not_deleted_item_ids))
+        ),
+        "shopping_budgets": await count(
+            select(func.count()).select_from(ShoppingBudget).where(ShoppingBudget.owner_id == owner_id)
+        ),
+        "shopping_entries": await count(
+            select(func.count()).select_from(ShoppingEntry).where(ShoppingEntry.owner_id == owner_id)
+        ),
         "loans": await count(
             select(func.count()).select_from(ItemLoan).where(
                 ItemLoan.item_id.in_(not_deleted_item_ids)
@@ -419,8 +441,18 @@ def _wipe_statements(owner_id: UUID) -> list[tuple[str, Any, Any]]:
     own_webhooks = select(Webhook.id).where(Webhook.owner_id == owner_id)
     own_tags = select(Tag.id).where(Tag.owner_id == owner_id)
     own_groups = select(Group.id).where(Group.owner_id == owner_id)
+    shopping_scope = or_(ShoppingEntry.owner_id == owner_id, ShoppingEntry.household_id.in_(own_groups))
+    own_shopping = select(ShoppingEntry.id).where(shopping_scope)
 
     return [
+        ("item_aliases", ItemAlias, ItemAlias.item_id.in_(item_ids)),
+        ("item_merges", ItemMerge, or_(ItemMerge.source_id.in_(item_ids), ItemMerge.target_id.in_(item_ids))),
+        ("shopping_events", ShoppingEvent, ShoppingEvent.entry_id.in_(own_shopping)),
+        ("shopping_entries", ShoppingEntry, shopping_scope),
+        ("shopping_budgets", ShoppingBudget,
+         or_(ShoppingBudget.owner_id == owner_id, ShoppingBudget.household_id.in_(own_groups))),
+        ("home_records", HomeRecord, HomeRecord.item_id.in_(item_ids)),
+        ("shopping_inventory_movements", InventoryMovement, InventoryMovement.item_id.in_(item_ids)),
         ("item_batches", ItemBatch, ItemBatch.item_id.in_(item_ids)),
         ("item_loans", ItemLoan, ItemLoan.item_id.in_(item_ids)),
         ("quantity_logs", QuantityLog, QuantityLog.item_id.in_(item_ids)),
@@ -470,6 +502,10 @@ async def wipe_counts(session: AsyncSession, owner_id: UUID) -> int:
 
 async def wipe_owner_data(session: AsyncSession, owner_id: UUID) -> int:
     """執行 replace 清空（呼叫端負責交易）；回傳刪除列數合計。"""
+    # Keep history in groups owned by others when one of their inventory links is removed.
+    await session.execute(update(ShoppingEntry).where(
+        ShoppingEntry.item_id.in_(_owned_item_ids(owner_id)),
+    ).values(item_id=None))
     total = 0
     for _label, target, where in _wipe_statements(owner_id):
         result = await session.execute(delete(target).where(where))
@@ -706,6 +742,223 @@ def _prepare_payload(payload: Any) -> tuple[int, dict[str, list[Any]], dict[str,
     return version, entity_lists, (preferences or {})
 
 
+def _parse_home_records(ctx: _Ctx, rows: list[Any], items: set[str], now: datetime) -> None:
+    away_items: set[str] = set()
+    batches = {(r["item_src"], r["old_id"]): r for r in ctx.records["item_batches"] if r["old_id"]}
+    available = {(r["src_id"], None): r["quantity"] for r in ctx.records["items"]}
+    available.update({key: rec["quantity"] for key, rec in batches.items()})
+    for index, raw in enumerate(rows):
+        try:
+            row = _obj(raw)
+            item_src = _str_(row, "item_id", required=True)
+            if item_src not in items:
+                raise _RowError("參照的物品不存在於備份檔內")
+            kind = row.get("kind")
+            if kind not in ("opened", "maintenance", "warranty", "away", "missing", "storage", "storage_history"):
+                raise _RowError("kind 不是支援的家庭物品紀錄類型")
+            due_on = _date_(row, "due_on")
+            if due_on is None:
+                raise _RowError("due_on 為必填")
+            opened_on = _date_(row, "opened_on")
+            if (opened_on is None) != (kind != "opened") or (opened_on and opened_on > due_on):
+                raise _RowError("opened_on 與紀錄類型或到期日不符")
+            interval_days = _int_(row, "interval_days", min_value=1, max_value=3650)
+            if interval_days and kind != "maintenance":
+                raise _RowError("只有保養紀錄可設定週期")
+            completed_at = _dt_(row, "completed_at")
+            zone = _str_(row, "storage_zone")
+            storage = kind in ("storage", "storage_history")
+            if (zone is not None) != storage or zone not in (None, "chilled", "ambient", "frozen"):
+                raise _RowError("保存區域格式錯誤")
+            if storage and completed_at is None:
+                raise _RowError("存放方式紀錄須有完成時間")
+            batch_src = _str_(row, "batch_id") if kind != "storage_history" else None
+            pair = (item_src, batch_src)
+            if batch_src and pair not in batches:
+                raise _RowError("指定批次不屬於此物品")
+            opened = _int_(row, "opening_quantity", min_value=1, max_value=2147483647)
+            remaining = _int_(row, "remaining_quantity", min_value=0, max_value=opened)
+            if (opened is None) != (remaining is None) or (opened and kind != "opened"):
+                raise _RowError("開封數量不符")
+            if remaining and completed_at is None:
+                if available[pair] < remaining:
+                    raise _RowError("剩餘開封數量超過庫存")
+                available[pair] -= remaining
+            record = {
+                "batch_id": batches[pair]["new_id"] if batch_src else None,
+                "opening_quantity": opened, "remaining_quantity": remaining, "storage_zone": zone,
+                "completion_note": _str_(row, "completion_note", max_len=240),
+                "item_src": item_src, "kind": kind, "due_on": due_on, "opened_on": opened_on,
+                "note": _str_(row, "note", max_len=240) or "", "interval_days": interval_days,
+                "notified_on": _date_(row, "notified_on"), "created_at": _dt_(row, "created_at", default=now),
+                "completed_at": completed_at,
+            }
+            if kind in ("away", "missing") and completed_at is None:
+                if item_src in away_items:
+                    raise _RowError("同一物品有多筆未完成的外出或遺失紀錄")
+                away_items.add(item_src)
+        except _RowError as exc:
+            ctx.error("home_records", index, None, str(exc))
+            continue
+        ctx.summaries["home_records"].created += 1
+        ctx.records["home_records"].append(record)
+
+
+def _shopping_currency(row: dict[str, Any], key: str = "currency") -> str | None:
+    currency = _str_(row, key, max_len=3)
+    if currency is not None and (len(currency) != 3 or not currency.isascii() or not currency.isalpha() or not currency.isupper()):
+        raise _RowError("幣別必須為三個大寫英文字母")
+    return currency
+
+
+async def _parse_shopping_budgets(ctx: _Ctx, session: AsyncSession, owner_id: UUID, rows: list[Any]) -> None:
+    wanted = set()
+    existing = set()
+    if ctx.reuse_enabled and rows:
+        existing = set((await session.execute(
+            select(ShoppingBudget.month, ShoppingBudget.currency).where(ShoppingBudget.owner_id == owner_id)
+        )).all())
+    for index, raw in enumerate(rows):
+        try:
+            row = _obj(raw)
+            month = _date_(row, "month")
+            currency = _shopping_currency(row)
+            amount = _decimal_(row, "amount")
+            if month is None or month.day != 1 or month.year == 9999 or currency is None or amount is None:
+                raise _RowError("預算須填入月份首日、幣別和金額")
+            key = month, currency
+            if key in wanted:
+                raise _RowError("同一個月份的幣別預算重複")
+            wanted.add(key)
+        except _RowError as exc:
+            ctx.error("shopping_budgets", index, None, str(exc))
+            continue
+        if key in existing:
+            ctx.summaries["shopping_budgets"].skipped += 1
+        else:
+            ctx.summaries["shopping_budgets"].created += 1
+            ctx.records["shopping_budgets"].append({"month": month, "currency": currency, "amount": amount})
+
+
+def _parse_shopping(ctx: _Ctx, rows: list[Any], items: set[str], now: datetime) -> None:
+    active_items: set[str] = set()
+    batch_map = {(rec["item_src"], rec["old_id"]): rec["new_id"]
+                 for rec in ctx.records["item_batches"] if rec["old_id"]}
+    allowed_actions = (*get_args(ShoppingAction), "add")
+    for index, raw in enumerate(rows):
+        try:
+            row = _obj(raw)
+            item_src = _str_(row, "item_id")
+            if item_src is not None and item_src not in items:
+                raise _RowError("參照的物品不存在於備份檔內")
+            status = row.get("status")
+            if status not in get_args(ShoppingStatus):
+                raise _RowError("status 不是支援的採買狀態")
+            terminal = status in ("received", "cancelled")
+            if item_src is not None and not terminal and item_src in active_items:
+                raise _RowError("同一物品有多筆待處理採買紀錄")
+            requested = _int_(row, "requested_quantity", required=True, min_value=1, max_value=2_147_483_647)
+            received = _int_(row, "received_quantity", required=True, min_value=0, max_value=requested)
+            if (status == "received" and received != requested) or (not terminal and received == requested):
+                raise _RowError("採買狀態與入庫數量不符")
+            if status == "partial" and received == 0:
+                raise _RowError("部分入庫狀態需要入庫數量")
+            pending = _int_(row, "pending_quantity", min_value=1, max_value=requested - received)
+            expiry = _date_(row, "pending_expiry_date")
+            if (status == "purchased") != (pending is not None) or (expiry is not None and pending is None):
+                raise _RowError("待入庫數量或效期與採買狀態不符")
+            event_rows = row.get("events", [])
+            if not isinstance(event_rows, list):
+                raise _RowError("events 必須是陣列")
+            unlisted = _bool_(row, "unlisted")
+            if unlisted and (item_src is not None or received > 0):
+                raise _RowError("未建檔商品無法參照庫存或有已入庫數量")
+            pending_price = _decimal_(row, "pending_price")
+            pending_currency = _shopping_currency(row, "pending_currency")
+            if (pending_price is None) != (pending_currency is None) or (pending_price is not None and status != "purchased"):
+                raise _RowError("待入庫金額或幣別與採買狀態不符")
+            events = []
+            original_events = {}
+            for position, raw_event in enumerate(event_rows):
+                event = _obj(raw_event)
+                action = event.get("action")
+                if action not in allowed_actions:
+                    raise _RowError("不支援的採買活動")
+                src_event = _str_(event, "id") or f"#{position}"
+                if src_event in original_events:
+                    raise _RowError("採買活動 id 重複")
+                event_id = uuid4()
+                quantity = _int_(event, "quantity", min_value=1, max_value=2_147_483_647)
+                amount = _decimal_(event, "amount")
+                currency = _shopping_currency(event)
+                if amount is not None and currency is None:
+                    raise _RowError("採買活動金額須有幣別")
+                related_src = _str_(event, "related_event_id")
+                related_id = None
+                stock = None
+                if event.get("stock_receipt") is not None:
+                    original_stock = _obj(event["stock_receipt"])
+                    if action != "receive" or quantity is None:
+                        raise _RowError("庫存收貨參照需有入庫活動與數量")
+                    tracked = _bool_(original_stock, "tracked")
+                    batches = _obj(original_stock.get("batches", {}))
+                    total = _int_(original_stock, "quantity", required=True, min_value=quantity, max_value=2_147_483_647)
+                    if tracked:
+                        if len(batches) != 1 or next(iter(batches.values())) != quantity:
+                            raise _RowError("收貨批次與採買入庫數量不符")
+                        original_batch = next(iter(batches))
+                        new_batch = batch_map.get((item_src, original_batch))
+                        if new_batch:
+                            stock = {"quantity": total, "tracked": True, "batches": {str(new_batch): quantity}}
+                    elif item_src and not batches:
+                        stock = {"quantity": total, "tracked": False, "batches": {}}
+                if action == "return":
+                    original = original_events.get(related_src)
+                    if original is None or original["action"] != "receive" or (quantity is None and not amount):
+                        raise _RowError("退貨須對應已入庫的活動")
+                    related_id = original["id"]
+                    original["returned"] += quantity or 0
+                    original["refunded"] += amount or Decimal(0)
+                    if original["returned"] > (original["quantity"] or 0) or original["refunded"] > (original["amount"] or Decimal(0)):
+                        raise _RowError("退貨的數量或退款超過原採買紀錄")
+                    if amount is not None and original["currency"] != currency:
+                        raise _RowError("退款幣別與原採買紀錄不同")
+                elif related_src is not None:
+                    raise _RowError("只有退貨活動可指定原收貨")
+                entry_event = {
+                    "id": event_id, "action": action, "related_event_id": related_id, "stock": stock,
+                    "actor_name": _str_(event, "actor_name", required=True, max_len=64),
+                    "quantity": quantity, "expiry_date": _date_(event, "expiry_date"),
+                    "amount": amount, "currency": currency, "store": _str_(event, "store", max_len=100),
+                    "note": _str_(event, "note", max_len=200), "unit": _str_(event, "unit", max_len=32),
+                    "created_at": _dt_(event, "created_at", default=now),
+                }
+                events.append(entry_event)
+                original_events[src_event] = {**entry_event, "returned": 0, "refunded": Decimal(0)}
+            record = {
+                "id": uuid4(), "item_src": item_src, "assigned": _bool_(row, "assigned"), "events": events,
+                "fields": {
+                    "item_name": _str_(row, "item_name", required=True, max_len=200),
+                    "unit": _str_(row, "unit", max_len=32) or "",
+                    "requested_quantity": requested, "received_quantity": received, "pending_quantity": pending,
+                    "pending_expiry_date": expiry, "status": status, "updated_at": _dt_(row, "updated_at", default=now),
+                    "store": _str_(row, "store", max_len=100), "unlisted": unlisted,
+                    "out_of_stock": _bool_(row, "out_of_stock"),
+                    "pack_size": _int_(row, "pack_size", min_value=1, max_value=2_147_483_647),
+                    "pending_price": pending_price, "pending_currency": pending_currency,
+                },
+            }
+        except _RowError as exc:
+            ctx.error("shopping_entries", index, None, str(exc))
+            continue
+        if item_src is not None and not terminal:
+            active_items.add(item_src)
+        ctx.summaries["shopping_entries"].created += 1
+        ctx.records["shopping_entries"].append(record)
+        if events or status == "purchased":
+            ctx.count("shopping_receipts")
+
+
 async def build_plan(
     session: AsyncSession, owner_id: UUID, payload: Any, *, mode: Literal["create_only", "replace"]
 ) -> Plan:
@@ -901,6 +1154,10 @@ async def build_plan(
     for index, raw in enumerate(lists["items"]):
         try:
             row = _obj(raw, label="物品列")
+            try:
+                asset = AssetData.model_validate(row["asset"]) if row.get("asset") is not None else None
+            except ValueError as exc:
+                raise _RowError("資產資料格式錯誤") from exc
             src = _str_(row, "id", required=True)
             name = _str_(row, "name", required=True, max_len=200)
             description = _str_(row, "description")
@@ -908,6 +1165,17 @@ async def build_plan(
             barcode = _str_(row, "barcode", max_len=32)
             quantity = _int_(row, "quantity", default=1, min_value=0)
             min_quantity = _int_(row, "min_quantity", min_value=0)
+            unit = _str_(row, "unit", max_len=32) or ""
+            pack_size = _int_(row, "pack_size", default=1, min_value=1, max_value=2_147_483_647) or 1
+            target_quantity = _int_(row, "target_quantity", min_value=0, max_value=2_147_483_647)
+            measure_label = _str_(row, "measure_label", max_len=32) or None
+            measure_factor = _int_(row, "measure_factor", min_value=2, max_value=1_000_000)
+            if (measure_label is None) != (measure_factor is None):
+                raise _RowError("份量單位和換算量需一起設定")
+            aliases = _str_list(row, "aliases", max_items=25, max_len=120)
+            alias_keys = [name_key(alias) for alias in aliases]
+            if len(set(alias_keys)) != len(alias_keys) or any(not key or len(key) > 240 for key in alias_keys):
+                raise _RowError("物品別名無效或重複")
             cost = _decimal_(row, "cost")
             track_batches = _bool_(row, "track_batches", default=False)
             is_favorite = _bool_(row, "is_favorite", default=False)
@@ -957,7 +1225,14 @@ async def build_plan(
                 "description": description,
                 "barcode": barcode,
                 "quantity": quantity if quantity is not None else 1,
+                "asset": asset,
                 "min_quantity": min_quantity,
+                "unit": unit,
+                "pack_size": pack_size,
+                "target_quantity": target_quantity,
+                "measure_label": measure_label,
+                "measure_factor": measure_factor,
+                "aliases": list(zip(aliases, alias_keys, strict=True)),
                 "cost": cost,
                 "track_batches": track_batches,
                 "notes": notes,
@@ -1003,6 +1278,7 @@ async def build_plan(
 
     # ---- item_batches ----
     tracked_item_srcs: set[str] = set()
+    batch_ids: set[str] = set()
     for index, raw in enumerate(lists["item_batches"]):
         try:
             row = _obj(raw)
@@ -1015,6 +1291,11 @@ async def build_plan(
             unit_cost = _decimal_(row, "unit_cost")
             note = _str_(row, "note")
             is_depleted = _bool_(row, "is_depleted", default=False)
+            batch_id = _str_(row, "id")
+            if batch_id:
+                if batch_id in batch_ids:
+                    raise _RowError("批次 id 重複")
+                batch_ids.add(batch_id)
             created_at = _dt_(row, "created_at", default=now)
         except _RowError as exc:
             ctx.error("item_batches", index, None, str(exc))
@@ -1024,7 +1305,7 @@ async def build_plan(
         ctx.records["item_batches"].append(
             {
                 "action": "create",
-                "item_src": item_src,
+                "item_src": item_src, "old_id": batch_id, "new_id": uuid4(),
                 "quantity": quantity,
                 "expiry_date": expiry_date,
                 "received_at": received_at,
@@ -1039,10 +1320,14 @@ async def build_plan(
         if item_rec["src_id"] in tracked_item_srcs:
             item_rec["track_batches"] = True
 
+    _parse_home_records(ctx, lists["home_records"], valid_item_srcs, now)
+    _parse_shopping(ctx, lists["shopping_entries"], valid_item_srcs, now)
+    await _parse_shopping_budgets(ctx, session, owner_id, lists["shopping_budgets"])
+
     # ---- loans / quantity_logs / item_versions（user 參照統一存在性檢查）----
     user_id_strs: set[str] = set()
     pending_loans: list[dict[str, Any]] = []
-    active_loan_items: set[str] = set()
+    available = {item["src_id"]: item["quantity"] for item in ctx.records["items"]}
     for index, raw in enumerate(lists["loans"]):
         try:
             row = _obj(raw)
@@ -1061,10 +1346,13 @@ async def build_plan(
             expected_return = _date_(row, "expected_return")
             returned_at = _dt_(row, "returned_at")
             notes = _str_(row, "notes")
-            if returned_at is None:
-                if item_src in active_loan_items:
-                    raise _RowError("同一物品有多筆未歸還的借還記錄")
-                active_loan_items.add(item_src)
+            lent = _int_(row, "quantity", required=True, default=1, min_value=1, max_value=2147483647)
+            returned = _int_(row, "returned_quantity", required=True, default=lent if returned_at else 0, min_value=0, max_value=lent)
+            if (returned == lent) != (returned_at is not None):
+                raise _RowError("歸還狀態與數量不符")
+            if lent - returned > available[item_src]:
+                raise _RowError("未歸還數量超過物品庫存")
+            available[item_src] -= lent - returned
         except _RowError as exc:
             ctx.error("loans", index, None, str(exc))
             continue
@@ -1072,6 +1360,7 @@ async def build_plan(
             {
                 "item_src": item_src,
                 "borrower_user_id": borrower_user_id,
+                "quantity": lent, "returned_quantity": returned,
                 "borrower_label": borrower_label,
                 "lent_at": lent_at,
                 "expected_return": expected_return,
@@ -1235,6 +1524,9 @@ async def build_plan(
                 raise _RowError("status 必須是 open／completed／cancelled")
             started_at = _dt_(row, "started_at", default=now)
             completed_at = _dt_(row, "completed_at")
+            started_at = started_at.replace(tzinfo=started_at.tzinfo or timezone.utc).astimezone(timezone.utc)
+            if completed_at is not None:
+                completed_at = completed_at.replace(tzinfo=completed_at.tzinfo or timezone.utc).astimezone(timezone.utc)
             items_raw = row.get("items") or []
             if not isinstance(items_raw, list):
                 raise _RowError("items 必須是陣列")
@@ -1244,6 +1536,18 @@ async def build_plan(
                 item_src = _str_(item, "item_id", required=True)
                 if item_src not in valid_item_srcs:
                     raise _RowError(f"第 {position} 個盤點項目參照的物品不存在於備份檔內")
+                scanned_at = _dt_(item, "scanned_at", default=now)
+                counted_at = _dt_(item, "counted_at")
+                count_source = _str_(item, "count_source", max_len=12)
+                if count_source not in (None, "online", "offline", "recorded"):
+                    raise _RowError("盤點時間來源格式錯誤")
+                if (counted_at is not None) != (count_source in ("online", "offline")):
+                    raise _RowError("盤點時間與來源不符")
+                scanned_at = scanned_at.replace(tzinfo=scanned_at.tzinfo or timezone.utc).astimezone(timezone.utc)
+                if counted_at is not None:
+                    counted_at = counted_at.replace(tzinfo=counted_at.tzinfo or timezone.utc).astimezone(timezone.utc)
+                    if not started_at <= counted_at <= scanned_at:
+                        raise _RowError("實盤時間須介於盤點開始與正式紀錄時間之間")
                 items.append(
                     {
                         "item_src": item_src,
@@ -1254,7 +1558,9 @@ async def build_plan(
                             item, "actual_quantity", required=True, min_value=0
                         ),
                         "note": _str_(item, "note"),
-                        "scanned_at": _dt_(item, "scanned_at", default=now),
+                        "scanned_at": scanned_at,
+                        "counted_at": counted_at,
+                        "count_source": count_source,
                     }
                 )
         except _RowError as exc:
@@ -1547,6 +1853,11 @@ async def _insert_items(
             warehouse_id=warehouse_id_by_name.get(warehouse_name) if warehouse_name else None,
             quantity=rec["quantity"],
             min_quantity=rec["min_quantity"],
+            unit=rec["unit"],
+            pack_size=rec["pack_size"],
+            target_quantity=rec["target_quantity"],
+            measure_label=rec["measure_label"],
+            measure_factor=rec["measure_factor"],
             cost=rec["cost"],
             track_batches=rec["track_batches"],
             notes=rec["notes"],
@@ -1559,6 +1870,13 @@ async def _insert_items(
         item_id_by_src[rec["src_id"]] = rec["new_id"]
     await session.flush()
     for rec in plan.records["items"]:
+        session.add_all(ItemAlias(item_id=rec["new_id"], name=name, name_key=key) for name, key in rec["aliases"])
+        if asset := rec.get("asset"):
+            payload = asset.model_dump(mode="json")
+            payload.update(files=[], pin=None, location_id=None, linked=[
+                str(item_id_by_src[src]) for src in payload["linked"] if src in item_id_by_src and src != rec["src_id"]
+            ])
+            session.add(AssetFile(item_id=rec["new_id"], owner_id=owner_id, data=payload))
         for tag_name in rec["tag_names"]:
             tag_id = tag_id_by_name.get(tag_name)
             if tag_id is None:
@@ -1587,7 +1905,7 @@ async def _insert_item_children(
     for rec in records["item_batches"]:
         session.add(
             ItemBatch(
-                item_id=item_id_by_src[rec["item_src"]],
+                id=rec["new_id"], item_id=item_id_by_src[rec["item_src"]],
                 quantity=rec["quantity"],
                 expiry_date=rec["expiry_date"],
                 received_at=rec["received_at"],
@@ -1597,6 +1915,13 @@ async def _insert_item_children(
                 created_at=rec["created_at"],
             )
         )
+    await session.flush()
+    for rec in records["home_records"]:
+        item_src = rec["item_src"]
+        session.add(HomeRecord(
+            item_id=item_id_by_src[item_src],
+            **{key: value for key, value in rec.items() if key != "item_src"},
+        ))
     for rec in records["loans"]:
         borrower_user_id = rec["borrower_user_id"]
         session.add(
@@ -1604,6 +1929,7 @@ async def _insert_item_children(
                 item_id=item_id_by_src[rec["item_src"]],
                 borrower_user_id=UUID(borrower_user_id) if borrower_user_id else None,
                 borrower_label=rec["borrower_label"],
+                quantity=rec["quantity"], returned_quantity=rec["returned_quantity"],
                 lent_at=rec["lent_at"],
                 expected_return=rec["expected_return"],
                 returned_at=rec["returned_at"],
@@ -1633,6 +1959,40 @@ async def _insert_item_children(
             )
         )
     await session.flush()
+
+
+async def _insert_shopping(
+    session: AsyncSession, owner_id: UUID, plan: Plan, item_id_by_src: dict[str, UUID],
+) -> None:
+    event_rows: list[ShoppingEvent] = []
+    session.add_all([
+        ShoppingBudget(owner_id=owner_id, scope_key=owner_id, **record)
+        for record in plan.records["shopping_budgets"]
+    ])
+    for rec in plan.records["shopping_entries"]:
+        entry_id = rec["id"]
+        session.add(ShoppingEntry(
+            id=entry_id,
+            item_id=item_id_by_src.get(rec["item_src"]),
+            owner_id=owner_id,
+            assignee_id=owner_id if rec["assigned"] else None,
+            **rec["fields"],
+        ))
+        for event in rec["events"]:
+            stock = event["stock"]
+            stock_id = None
+            if stock:
+                stock_id = uuid4()
+                session.add(InventoryMovement(
+                    id=stock_id, item_id=item_id_by_src[rec["item_src"]], actor_id=owner_id,
+                    reason="shopping_receipt", delta=event["quantity"], created_at=event["created_at"], **stock,
+                ))
+            event_rows.append(ShoppingEvent(
+                entry_id=entry_id, request_id=uuid4(), actor_id=owner_id, signature="", movement_id=stock_id,
+                **{key: value for key, value in event.items() if key != "stock"},
+            ))
+    await session.flush()
+    session.add_all(event_rows)
 
 
 async def _insert_lists(session: AsyncSession, owner_id: UUID, plan: Plan) -> None:
@@ -1689,6 +2049,8 @@ async def _insert_stocktakes(
                     actual_quantity=scan["actual_quantity"],
                     note=scan["note"],
                     scanned_at=scan["scanned_at"],
+                    counted_at=scan["counted_at"],
+                    count_source=scan["count_source"],
                 )
             )
     await session.flush()
@@ -1757,6 +2119,7 @@ async def apply_plan(session: AsyncSession, owner_id: UUID, plan: Plan) -> int:
             tag_id_by_name,
         )
         await _insert_item_children(session, plan, item_id_by_src, cf_id_by_src)
+        await _insert_shopping(session, owner_id, plan, item_id_by_src)
         await _insert_lists(session, owner_id, plan)
         await _insert_stocktakes(session, owner_id, plan, item_id_by_src)
         await _insert_webhooks(session, owner_id, plan)

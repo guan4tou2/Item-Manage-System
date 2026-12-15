@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import Link from "next/link"
 import { useRef, useState, type PointerEvent } from "react"
 import { useTranslations } from "next-intl"
@@ -127,11 +128,11 @@ export function FloorPlan({ locationId }: { locationId: number }) {
   )
 
   return (
-    <section className="min-w-0 space-y-6 p-4 sm:p-6">
+    <PageFrame>
       {back}
-      <h1 className="break-words text-2xl font-semibold">
+      <PageTitle className="break-words">
         {node ? `${node.name} · ${t("title")}` : t("title")}
-      </h1>
+      </PageTitle>
       {tree.isLoading || tree.isPending ? (
         <div role="status" aria-label={t("loading")} className="space-y-4">
           {skeleton}
@@ -435,6 +436,6 @@ export function FloorPlan({ locationId }: { locationId: number }) {
           )}
         </>
       )}
-    </section>
+    </PageFrame>
   )
 }

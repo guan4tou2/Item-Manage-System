@@ -55,7 +55,7 @@ test("logged-in user visiting /login bounces to /dashboard", async ({ page, requ
   await page.waitForURL("**/dashboard")
 })
 
-test("mobile viewport: drawer opens and nav works", async ({ page, request }) => {
+test("short mobile viewport: scrolls to Settings and restores focus when dismissed", async ({ page, request, isMobile }) => {
   const suffix = unique()
   const username = `mob_${suffix}`
   const email = `mob_${suffix}@example.com`
@@ -65,22 +65,78 @@ test("mobile viewport: drawer opens and nav works", async ({ page, request }) =>
     data: { email, username, password },
   })
 
-  await page.setViewportSize({ width: 375, height: 800 })
+  await page.setViewportSize({ width: 375, height: 500 })
   await page.goto("/login")
   await page.getByLabel("使用者名稱").fill(username)
   await page.getByLabel("密碼").fill(password)
   await page.getByRole("button", { name: /登入/ }).click()
   await page.waitForURL("**/dashboard")
 
-  await page.getByRole("button", { name: /開啟選單/ }).click()
-  await page
-    .getByRole("dialog")
-    .getByTestId("nav-group-items-inventory")
-    .getByRole("button", { name: "物品", exact: true })
-    .click()
-  await page.waitForURL("**/items")
-  // drawer 應已關閉（sheet content 不可見）
-  await expect(page.getByRole("dialog")).toHaveCount(0)
+  const trigger = page.getByRole("button", { name: "開啟選單" })
+  const drawer = page.getByRole("dialog")
+  const settings = drawer.getByRole("button", { name: "設定", exact: true })
+  await trigger.click()
+  await expect(drawer.getByRole("button", { expanded: true })).toHaveCount(4)
+  await expect(settings).toBeVisible()
+  await expect(settings).not.toBeInViewport()
+  const navigation = drawer.getByRole("navigation")
+  if (isMobile) {
+    await settings.scrollIntoViewIfNeeded()
+    expect(await navigation.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  } else {
+    await navigation.hover()
+    await page.mouse.wheel(0, 1200)
+  }
+  await expect(settings).toBeInViewport()
+  await drawer.getByRole("button", { name: "關閉選單" }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await expect(page).toHaveURL(/\/dashboard$/)
+
+  await trigger.click()
+  await settings.click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(drawer).toHaveCount(0)
+})
+
+test("English mobile header fits when PWA install is available", async ({ page, request }) => {
+  const suffix = unique()
+  const username = `pwa_nav_${suffix}`
+  const password = "secret1234"
+  const registration = await request.post("/api/auth/register", {
+    data: { email: `${username}@example.com`, username, password },
+  })
+  await expect(registration).toBeOK()
+
+  await page.goto("/login")
+  await page.getByLabel("使用者名稱").fill(username)
+  await page.getByLabel("密碼").fill(password)
+  await page.getByRole("button", { name: "登入", exact: true }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+
+  await page.getByRole("button", { name: "使用者選單" }).click()
+  await page.getByRole("menuitem", { name: "語言" }).hover()
+  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible()
+
+  await page.getByRole("button", { name: "User menu" }).click()
+  await page.getByRole("menuitem", { name: "Theme" }).hover()
+  await page.getByRole("menuitemradio", { name: "Dark" }).click()
+  await expect(page.locator("html")).toHaveClass(/dark/)
+
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto("/items")
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true })
+    Object.assign(event, { prompt: async () => {}, userChoice: Promise.resolve({ outcome: "dismissed" }) })
+    window.dispatchEvent(event)
+  })
+  const install = page.getByRole("button", { name: "Install to home screen" })
+  await expect(install).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  const box = await install.boundingBox()
+  expect(box?.width).toBeGreaterThanOrEqual(44)
+  expect(box?.height).toBeGreaterThanOrEqual(44)
 })
 
 test("settings 索引頁與子路由可達性抽查", async ({ page, request }) => {

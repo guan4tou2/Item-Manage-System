@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 
+import { QuickRecord } from "@/components/home/quick-record"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -59,6 +60,9 @@ export function QrScannerView() {
   const [lastResult, setLastResult] = useState<DecodedResult | null>(null)
   const [manualValue, setManualValue] = useState("")
   const [lookupCode, setLookupCode] = useState<string | null>(null)
+  const [quick, setQuick] = useState(false)
+  const quickRef = useRef(false)
+  const [selected, setSelected] = useState<string | null>(null)
   const lookup = useBarcodeLookup(lookupCode)
 
   const stopEngine = useCallback(() => {
@@ -84,7 +88,8 @@ export function QrScannerView() {
         // Stop scanning immediately so we don't double-navigate
         stopEngine()
         setStatus("idle")
-        router.push(`/items/${id}` as never)
+        if (quickRef.current) setSelected(id)
+        else router.push(`/items/${id}` as never)
         return
       }
       // Phase 36：位置標籤（/items?location={id}）→ 該位置的物品清單
@@ -105,10 +110,10 @@ export function QrScannerView() {
   // 內查單筆命中 → 直接跳物品頁（§5.4）
   useEffect(() => {
     const matches = lookup.data?.local_matches
-    if (matches?.length === 1 && matches[0]) {
+    if (!quick && matches?.length === 1 && matches[0]) {
       router.push(`/items/${matches[0].id}` as never)
     }
-  }, [lookup.data, router])
+  }, [lookup.data, router, quick])
 
   const start = useCallback(async () => {
     const video = videoRef.current
@@ -149,6 +154,12 @@ export function QrScannerView() {
     if (!value) return
     const id = extractItemIdFromPayload(value)
     if (id) {
+      if (quick) {
+        stopEngine()
+        setStatus("idle")
+        setSelected(id)
+        return
+      }
       router.push(`/items/${id}` as never)
       return
     }
@@ -167,9 +178,24 @@ export function QrScannerView() {
   }
 
   const matches = lookup.data?.local_matches ?? []
+  const quickId = selected ?? (quick && matches.length === 1 ? matches[0]?.id : null)
+  // Keep the video mounted while paused so the engine can restart on the next scan.
+  function reset() {
+    setSelected(null)
+    setLookupCode(null)
+    setLastResult(null)
+    setManualValue("")
+    void start()
+  }
 
   return (
     <div className="space-y-4">
+      {quickId && <QuickRecord key={quickId} id={quickId} close={reset}/>}
+      <div hidden={!!quickId} className="space-y-4">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" className="size-5" checked={quick} onChange={e=>{quickRef.current=e.target.checked;setQuick(e.target.checked)}}/>
+        {t("living.scanQuick")}
+      </label>
       <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-sm border bg-black">
         <video
           ref={videoRef}
@@ -207,7 +233,7 @@ export function QrScannerView() {
         </div>
       ) : null}
 
-      {matches.length > 1 ? <BarcodeCandidates matches={matches} /> : null}
+      {matches.length > 1 ? <BarcodeCandidates matches={matches} onSelect={quick ? setSelected : undefined} /> : null}
 
       {lookupCode && lookup.data && matches.length === 0 ? (
         <BarcodeExternalCard
@@ -240,7 +266,7 @@ export function QrScannerView() {
         <Label className="block">
           {t("scan.manual.label")}
         </Label>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Input
             type="text"
             value={manualValue}
@@ -261,6 +287,7 @@ export function QrScannerView() {
               : t("scan.camera.restart")}
         </Button>
       ) : null}
+      </div>
     </div>
   )
 }

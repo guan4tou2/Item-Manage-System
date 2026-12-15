@@ -49,7 +49,7 @@ export function ApiTokensPanel() {
         </div>
       ) : null}
 
-      <div className="flex gap-2">
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -60,12 +60,12 @@ export function ApiTokensPanel() {
         </Button>
       </div>
 
-      <ul className="divide-y rounded-sm border">
+      <ul className="divide-y rounded-lg border bg-card">
         {(list.data ?? []).length === 0 ? (
           <li className="p-3 text-sm text-muted-foreground">{t("settings.tokens.empty")}</li>
         ) : (
           list.data?.map((tk) => (
-            <li key={tk.id} className="flex items-center justify-between p-3 text-sm">
+            <li key={tk.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
               <div>
                 <p className="font-medium">{tk.name}</p>
                 <p className="text-xs text-muted-foreground">

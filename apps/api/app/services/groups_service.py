@@ -1,16 +1,23 @@
 from __future__ import annotations
+from datetime import timedelta
+from hashlib import sha256
+from secrets import token_urlsafe
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.base import _utcnow
+from app.models.group import Group, GroupMember
 from app.models.user import User
 from app.repositories import groups_repository
 from app.schemas.group import (
     GroupAddMember,
     GroupCreate,
     GroupDetail,
+    GroupInviteRead,
     GroupMemberRead,
     GroupSummary,
     GroupUpdate,
@@ -118,7 +125,7 @@ async def get_group_detail(
         GroupMemberRead(
             user_id=gm.user_id,
             username=users_map[gm.user_id].username,
-            joined_at=gm.joined_at,
+            joined_at=gm.joined_at, expires_at=gm.expires_at,
             role="owner" if gm.user_id == g.owner_id else gm.role,
         ) for gm in gms
     ]
@@ -156,7 +163,15 @@ async def add_member_by_username(
     existing = await groups_repository.get_member(session, group_id, user.id)
     if existing is not None:
         raise HTTPException(status_code=409, detail="already a member")
-    gm = await groups_repository.add_member(session, group_id, user.id, role=body.role)
+    gm = await groups_repository.get_member(session, group_id, user.id, include_expired=True)
+    if gm is None:
+        gm = await groups_repository.add_member(session, group_id, user.id, role=body.role)
+    else:
+        gm.role = body.role
+        gm.expires_at = None
+        gm.joined_at = _utcnow()
+        await session.commit()
+        await session.refresh(gm)
     await audit_service.log(
         session,
         user_id=user_id,
@@ -184,6 +199,8 @@ async def change_member_role(
     member = await groups_repository.get_member(session, group_id, target_user_id)
     if target_user is None or member is None:
         raise HTTPException(status_code=404, detail="member not found")
+    if member.expires_at is not None and role != "viewer":
+        raise HTTPException(409, "temporary viewer role cannot change")
     old_role = member.role
     updated = await groups_repository.set_member_role(
         session, group_id, target_user_id, role
@@ -200,7 +217,7 @@ async def change_member_role(
     return GroupMemberRead(
         user_id=target_user_id,
         username=target_user.username,
-        joined_at=updated.joined_at,
+        joined_at=updated.joined_at, expires_at=updated.expires_at,
         role=updated.role,
     )
 
@@ -233,3 +250,86 @@ async def remove_member(
             "self": user_id == target_user_id,
         },
     )
+
+
+async def create_invitation(
+    session: AsyncSession, user_id: UUID, group_id: UUID, role: str, viewer_hours: int | None = None,
+) -> GroupInviteRead:
+    group = await _ensure_managed(session, user_id, group_id)
+    token = token_urlsafe(32)
+    expires = _utcnow() + timedelta(days=1)
+    group.invitation_digest = sha256(token.encode()).hexdigest()
+    group.invitation_expires_at = expires
+    group.invitation_role = role
+    group.invitation_viewer_hours = viewer_hours
+    await session.commit()
+    return GroupInviteRead(token=token, expires_at=expires)
+
+
+async def accept_invitation(
+    session: AsyncSession, user_id: UUID, token: str,
+) -> GroupSummary:
+    criteria = (
+        Group.invitation_digest == sha256(token.encode()).hexdigest(),
+        Group.invitation_expires_at > _utcnow(),
+    )
+    invitation = (await session.execute(
+        select(Group.id, Group.invitation_role, Group.invitation_viewer_hours).where(*criteria)
+    )).one_or_none()
+    if invitation is None:
+        raise HTTPException(404, "invitation unavailable")
+    group_id, role, viewer_hours = invitation
+    if await groups_repository.get_member(session, group_id, user_id) is not None:
+        raise HTTPException(409, "already a member")
+    consumed = await session.scalar(update(Group).where(*criteria).values(
+        invitation_digest=None, invitation_expires_at=None, invitation_role=None, invitation_viewer_hours=None,
+    ).returning(Group.id))
+    if consumed is None:
+        raise HTTPException(404, "invitation unavailable")
+    member = await groups_repository.get_member(session, group_id, user_id, include_expired=True)
+    expires_at = _utcnow() + timedelta(hours=viewer_hours) if viewer_hours is not None else None
+    if member is None:
+        session.add(GroupMember(group_id=group_id, user_id=user_id, role=role, expires_at=expires_at))
+    else:
+        member.role = role
+        member.expires_at = expires_at
+        member.joined_at = _utcnow()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(409, "already a member") from exc
+    group = await session.get(Group, group_id)
+    return await _summary(session, group, user_id)
+
+
+async def transfer_ownership(
+    session: AsyncSession, user_id: UUID, group_id: UUID, target_id: UUID,
+) -> GroupSummary:
+    group = await _ensure_owned(session, user_id, group_id)
+    if target_id == user_id:
+        raise HTTPException(409, "already the owner")
+    member = await groups_repository.get_member(session, group_id, target_id)
+    if member is None:
+        raise HTTPException(404, "member not found")
+    if member.expires_at is not None:
+        raise HTTPException(409, "cannot transfer to temporary viewer")
+    try:
+        transferred = await session.scalar(update(Group).where(
+            Group.id == group_id, Group.owner_id == user_id,
+        ).values(
+            owner_id=target_id, invitation_digest=None,
+            invitation_expires_at=None, invitation_role=None, invitation_viewer_hours=None,
+        ).returning(Group.id))
+        if transferred is None:
+            raise HTTPException(409, "ownership changed")
+        member.role = "editor"
+        previous_owner = await groups_repository.get_member(session, group_id, user_id)
+        if previous_owner is not None:
+            previous_owner.role = "admin"
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(409, "new owner already has a household with this name") from exc
+    await session.refresh(group)
+    return await _summary(session, group, user_id)

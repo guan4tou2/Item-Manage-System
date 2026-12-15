@@ -3,8 +3,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { usePathname } from "next/navigation"
 import { ThemeProvider } from "next-themes"
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
+import { useAuthStore } from "@/lib/auth/auth-store"
 import { useTokenCookieSync } from "@/lib/auth/cookie-sync"
 import { ApiError } from "@/lib/api/client"
 import { Toaster } from "@/components/ui/sonner"
@@ -36,6 +37,10 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   )
+
+  useEffect(() => useAuthStore.subscribe((state, previous) => {
+    if (state.user?.id !== previous.user?.id) client.clear()
+  }), [client])
 
   return (
     <QueryClientProvider client={client}>

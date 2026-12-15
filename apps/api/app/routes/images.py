@@ -39,7 +39,10 @@ async def fetch_image(
     path = Path(image.storage_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="file missing on disk")
-    return FileResponse(str(path), media_type=image.mime_type, filename=image.filename)
+    return FileResponse(
+        str(path), media_type=image.mime_type, filename=image.filename,
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @router.delete(

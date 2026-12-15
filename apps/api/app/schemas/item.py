@@ -20,9 +20,15 @@ class ItemCreate(BaseModel):
     barcode: Optional[str] = Field(default=None, max_length=32)
     category_id: Optional[int] = None
     location_id: Optional[int] = None
+    household_id: UUID | None = None
+    hide_cost: bool = Field(default_factory=lambda: False)
+    hide_notes: bool = Field(default_factory=lambda: False)
     warehouse_id: Optional[int] = None
     quantity: int = Field(default=1, ge=0)
     min_quantity: Optional[int] = Field(default=None, ge=0)
+    unit: str = Field(default_factory=str, max_length=32)
+    pack_size: int = Field(default_factory=lambda: 1, ge=1, le=2_147_483_647)
+    target_quantity: int | None = Field(default=None, ge=0, le=2_147_483_647)
     cost: Optional[Decimal] = COST_FIELD
     notes: Optional[str] = None
     image_id: Optional[UUID] = None
@@ -35,9 +41,15 @@ class ItemUpdate(BaseModel):
     barcode: Optional[str] = Field(default=None, max_length=32)
     category_id: Optional[int] = None
     location_id: Optional[int] = None
+    household_id: UUID | None = None
+    hide_cost: bool = Field(default_factory=lambda: False)
+    hide_notes: bool = Field(default_factory=lambda: False)
     warehouse_id: Optional[int] = None
     quantity: Optional[int] = Field(default=None, ge=0)
     min_quantity: Optional[int] = Field(default=None, ge=0)
+    unit: str = Field(default_factory=str, max_length=32)
+    pack_size: int = Field(default_factory=lambda: 1, ge=1, le=2_147_483_647)
+    target_quantity: int | None = Field(default=None, ge=0, le=2_147_483_647)
     cost: Optional[Decimal] = COST_FIELD
     notes: Optional[str] = None
     image_id: Optional[UUID] = None
@@ -48,17 +60,23 @@ class ItemUpdate(BaseModel):
 
 class ItemBulkUpdate(BaseModel):
     item_ids: list[UUID] = Field(min_length=1, max_length=100)
+    versions: dict[UUID, datetime] | None = None
+    household_id: UUID | None = None
+    hide_cost: bool = Field(default_factory=lambda: False)
+    hide_notes: bool = Field(default_factory=lambda: False)
     category_id: Optional[int] = None
     location_id: Optional[int] = None
     tag_names: Optional[list[str]] = None
-    tag_mode: Literal["replace", "append"] = "replace"
+    tag_mode: Literal["replace", "append"] = Field(default_factory=lambda: "replace")
 
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
     def require_update_field(self) -> "ItemBulkUpdate":
-        if not ({"category_id", "location_id", "tag_names"} & self.model_fields_set):
+        if not ({"category_id", "location_id", "tag_names", "household_id", "hide_cost", "hide_notes"} & self.model_fields_set):
             raise ValueError("at least one bulk update field is required")
+        if self.versions is not None and self.versions.keys() != set(self.item_ids):
+            raise ValueError("versions must cover every selected item")
         return self
 
 
@@ -80,12 +98,18 @@ class ItemRead(BaseModel):
     barcode: Optional[str] = None
     quantity: int
     min_quantity: Optional[int]
+    unit: str = Field(default_factory=str)
+    pack_size: int = Field(default_factory=lambda: 1)
+    target_quantity: int | None = None
     cost: Optional[Decimal] = None
     track_batches: bool = False
     soonest_expiry: Optional[date] = None
     notes: Optional[str]
     is_favorite: bool
     image_id: Optional[UUID]
+    household_id: UUID | None = None
+    hide_cost: bool = Field(default_factory=lambda: False)
+    hide_notes: bool = Field(default_factory=lambda: False)
     warehouse_id: Optional[int]
     owner_id: UUID
     owner_username: str

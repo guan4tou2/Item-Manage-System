@@ -20,7 +20,11 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       setAuth: (accessToken, user) => set({ accessToken, user }),
       setAccessToken: (accessToken) => set({ accessToken }),
-      clear: () => set({ accessToken: null, user: null }),
+      clear: () => set((state) => {
+        try { if (state.user) localStorage.removeItem("ims-lookup:" + state.user.id) }
+        catch { /* Storage may be unavailable. Sign out regardless. */ }
+        return { accessToken: null, user: null }
+      }),
     }),
     {
       name: "ims-auth",

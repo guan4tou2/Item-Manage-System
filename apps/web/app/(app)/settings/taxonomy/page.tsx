@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useTranslations } from "next-intl"
 
 import { CategoriesPanel } from "@/components/taxonomy/categories-panel"
@@ -13,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 export default function TaxonomyPage() {
   const t = useTranslations()
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame>
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem><BreadcrumbLink href="/settings">{t("nav.settings")}</BreadcrumbLink></BreadcrumbItem>
@@ -21,7 +22,7 @@ export default function TaxonomyPage() {
           <BreadcrumbItem><BreadcrumbPage>{t("nav.taxonomy")}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <h1 className="text-2xl font-semibold">{t("taxonomy.title")}</h1>
+      <PageTitle>{t("taxonomy.title")}</PageTitle>
 
       <Tabs defaultValue="categories">
         <TabsList>
@@ -33,6 +34,6 @@ export default function TaxonomyPage() {
         <TabsContent value="locations"><LocationsPanel /></TabsContent>
         <TabsContent value="tags"><TagsPanel /></TabsContent>
       </Tabs>
-    </section>
+    </PageFrame>
   )
 }

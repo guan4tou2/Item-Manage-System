@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.cookies import clear_refresh_cookie, set_refresh_cookie
@@ -9,6 +9,8 @@ from app.models.user import User
 from app.schemas.auth import (
     AccessTokenResponse,
     LoginRequest,
+    PasswordRecoveryRequest,
+    PasswordResetRequest,
     RegisterRequest,
     TokenResponse,
 )
@@ -17,6 +19,7 @@ from app.services import (
     audit_service,
     login_throttle_service,
     notifications_service,
+    password_recovery_service,
     visibility_service,
 )
 from app.services.auth_service import (
@@ -117,6 +120,51 @@ async def login(
     return TokenResponse(
         access_token=access, user=await visibility_service.user_public(session, user)
     )
+
+
+@router.post(
+    "/forgot-password",
+    status_code=202,
+    response_class=Response,
+    responses={503: {"description": "Password recovery unavailable"}},
+)
+async def forgot_password(
+    payload: PasswordRecoveryRequest,
+    background: BackgroundTasks,
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    url = password_recovery_service.recovery_url()
+    if url is None:
+        raise HTTPException(status_code=503, detail="password recovery unavailable")
+    token = await password_recovery_service.issue_token(session, payload.email)
+    background.add_task(password_recovery_service.send_reset_link, payload.email, url, token)
+    return Response(status_code=202)
+
+
+@router.post(
+    "/reset-password",
+    status_code=204,
+    response_class=Response,
+    responses={400: {"description": "Invalid or expired password recovery token"}},
+)
+async def reset_password(
+    payload: PasswordResetRequest,
+    background: BackgroundTasks,
+    response: Response,
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    result = await password_recovery_service.reset_password(session, payload.token, payload.password)
+    if result is None:
+        raise HTTPException(status_code=400, detail="invalid or expired password recovery token")
+    user_id, email, username = result
+    await login_throttle_service.reset_account(session, username=username)
+    await audit_service.log(
+        session, user_id=user_id, action="auth.password_reset", resource_type="user", resource_id=str(user_id)
+    )
+    background.add_task(password_recovery_service.send_reset_confirmation, email)
+    clear_refresh_cookie(response)
+    response.status_code = 204
+    return response
 
 
 @router.post("/refresh", response_model=AccessTokenResponse)

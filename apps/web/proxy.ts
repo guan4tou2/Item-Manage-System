@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server"
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
+  "/home",
+  "/shopping",
   "/items",
   "/stocktakes",
   "/lists",
@@ -13,7 +15,7 @@ const PROTECTED_PREFIXES = [
   "/notifications",
   "/collaboration",
 ]
-const AUTH_ONLY_PATHS = ["/login"]
+const AUTH_ONLY_PATHS = ["/login", "/signup"]
 const COOKIE_NAME = "ims_token"
 
 function hasToken(req: NextRequest): boolean {
@@ -54,7 +56,10 @@ export const config = {
   matcher: [
     "/",
     "/login",
+    "/signup",
     "/dashboard/:path*",
+    "/home/:path*",
+    "/shopping/:path*",
     "/items/:path*",
     "/stocktakes/:path*",
     "/lists/:path*",

@@ -22,10 +22,12 @@ export type {
 export interface ItemFilters {
   q?: string
   categoryId?: number
+  warehouseId?: number
   locationId?: number
   /** 位置篩選範圍：預設 `subtree`（含子孫）；`exact`＝僅此層（「僅此層」toggle）。 */
   locationScope?: "subtree" | "exact"
   tagIds?: number[]
+  favorite?: boolean
   expiry?: "expired" | "expiring_soon"
   /** Phase 34：借出狀態（`borrowed` 未歸還／`overdue` 逾期未還）。 */
   loan?: "borrowed" | "overdue"
@@ -33,6 +35,8 @@ export interface ItemFilters {
   minQuantity?: number
   maxQuantity?: number
   sort?: "expiry_asc" | "name_asc" | "created_desc"
+  ownerScope?: NonNullable<paths["/api/items"]["get"]["parameters"]["query"]>["owner_scope"]
+  householdId?: string
   page?: number
   perPage?: number
 }
@@ -41,6 +45,7 @@ function buildQuery(filters: ItemFilters): string {
   const params = new URLSearchParams()
   if (filters.q) params.set("q", filters.q)
   if (filters.categoryId != null) params.set("category_id", String(filters.categoryId))
+  if (filters.warehouseId != null) params.set("warehouse_id", String(filters.warehouseId))
   if (filters.locationId != null) params.set("location_id", String(filters.locationId))
   if (filters.locationId != null && filters.locationScope === "exact") {
     params.set("location_scope", "exact")
@@ -48,11 +53,14 @@ function buildQuery(filters: ItemFilters): string {
   if (filters.tagIds && filters.tagIds.length > 0) {
     for (const id of filters.tagIds) params.append("tag_ids", String(id))
   }
+  if (filters.favorite != null) params.set("favorite", String(filters.favorite))
   if (filters.expiry) params.set("expiry", filters.expiry)
   if (filters.loan) params.set("loan", filters.loan)
   if (filters.minQuantity != null) params.set("min_quantity", String(filters.minQuantity))
   if (filters.maxQuantity != null) params.set("max_quantity", String(filters.maxQuantity))
   if (filters.sort) params.set("sort", filters.sort)
+  if (filters.householdId) params.set("household_id", filters.householdId)
+  if (filters.ownerScope) params.set("owner_scope", filters.ownerScope)
   if (filters.page != null) params.set("page", String(filters.page))
   if (filters.perPage != null) params.set("per_page", String(filters.perPage))
   const s = params.toString()
@@ -62,6 +70,15 @@ function buildQuery(filters: ItemFilters): string {
 export async function listItems(filters: ItemFilters, accessToken: string | null): Promise<ItemListResponse> {
   const res = await apiFetch(`/items${buildQuery(filters)}`, { accessToken })
   return (await res.json()) as ItemListResponse
+}
+
+export async function listDeletedItems(page: number, accessToken: string | null): Promise<ItemListResponse> {
+  const res = await apiFetch(`/items/trash?page=${page}`, { accessToken })
+  return res.json()
+}
+
+export async function restoreItem(id: string, accessToken: string | null): Promise<void> {
+  await apiFetch(`/items/${id}/restore`, { method: "POST", accessToken })
 }
 
 export async function getItem(id: string, accessToken: string | null): Promise<ItemRead> {

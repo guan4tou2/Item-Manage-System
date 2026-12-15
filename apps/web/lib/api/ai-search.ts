@@ -1,5 +1,6 @@
 import type { paths } from "@ims/api-types"
 
+import type { ItemFilters } from "./items"
 import { apiFetch } from "./client"
 
 export type SearchResponse =
@@ -25,11 +26,12 @@ export type Citation = AskResponse["citations"][number]
 export async function aiSearch(
   query: string,
   accessToken: string | null,
+  scope?: Pick<ItemFilters, "ownerScope" | "householdId">,
 ): Promise<SearchResponse> {
   const res = await apiFetch("/ai/search", {
     method: "POST",
     accessToken,
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, owner_scope: scope?.ownerScope, household_id: scope?.householdId }),
   })
   return (await res.json()) as SearchResponse
 }

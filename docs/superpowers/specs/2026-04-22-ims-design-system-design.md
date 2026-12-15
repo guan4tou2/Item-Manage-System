@@ -1,5 +1,7 @@
 # IMS v2 #1 Design System — 設計說明書
 
+> 歷史文件，保留 2026-04-22 的設計決策與執行背景。現行色彩、元件與互動規範請見 [DESIGN.md](../../../DESIGN.md)。
+
 > **Status:** Design approved 2026-04-22. Next step: 寫 implementation plan。
 >
 > **Subproject:** #1 設計系統（接續 [#0 基礎骨架](2026-04-21-ims-rewrite-foundation-design.md)）

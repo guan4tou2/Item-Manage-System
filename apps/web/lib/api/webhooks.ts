@@ -1,6 +1,6 @@
 import { apiFetch } from './client'
 
-export const WEBHOOK_EVENTS = ['item.created', 'item.updated', 'item.deleted'] as const
+export const WEBHOOK_EVENTS = ['item.created', 'item.updated', 'item.deleted', 'inventory.low'] as const
 
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number]
 

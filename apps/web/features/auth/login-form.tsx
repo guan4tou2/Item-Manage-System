@@ -1,5 +1,6 @@
 "use client"
 
+import { postAuthDestination } from "@/lib/auth/household-invite"
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -27,7 +28,7 @@ export function LoginForm() {
     const password = String(formData.get("password") ?? "")
     try {
       await login.mutateAsync({ username, password })
-      router.push("/dashboard")
+      router.push(postAuthDestination())
     } catch (err) {
       setError(
         isApiError(err) && err.status === 429
@@ -62,6 +63,14 @@ export function LoginForm() {
       <Button type="submit" disabled={login.isPending}>
         {login.isPending ? t("login.submitting") : t("login.submit")}
       </Button>
+      <div className="flex flex-wrap justify-center gap-x-4">
+        <Button asChild variant="link">
+          <Link href="/signup">{t("signup.title")}</Link>
+        </Button>
+        <Button asChild variant="link">
+          <Link href="/forgot-password">{t("passwordRecovery.requestTitle")}</Link>
+        </Button>
+      </div>
       <p className="text-center text-sm text-muted-foreground">
         <Link href="/" className="hover:text-foreground underline underline-offset-4">
           {t("login.backToHome")}

@@ -1,5 +1,6 @@
 "use client"
 
+import { SiteBrand } from "@/components/common/site-brand"
 import { useEffect, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 
@@ -42,7 +43,8 @@ export function PublicListClient() {
 
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "short" }).format(new Date(`${value}T00:00:00`))
 
-  return <main className="mx-auto min-h-screen w-full max-w-2xl space-y-6 px-4 py-8 text-sm sm:px-6 sm:py-12">
+  return <main className="mx-auto min-h-dvh w-full max-w-2xl space-y-6 px-4 py-8 text-sm sm:px-6 sm:py-12 [overflow-wrap:anywhere]">
+      <SiteBrand className="max-w-full print:hidden" />
     <p className="text-muted-foreground">{t("heading")}</p>
     <div aria-live="polite" aria-busy={state.kind === "loading"}>
       {state.kind === "loading" ? <div role="status" aria-label={t("loading")} className="space-y-4"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-32 w-full" /></div>

@@ -1,5 +1,7 @@
 # IMS v2 #1 Design System Implementation Plan
 
+> 歷史文件，保留 2026-04-22 的設計決策與執行背景。現行色彩、元件與互動規範請見 [DESIGN.md](../../../DESIGN.md)。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 建立完整 design tokens + auth-aware 主題同步 + 30 個新 shadcn 元件 + dev-only 展示頁，為 #2–#9 功能子專案鋪設計基礎。

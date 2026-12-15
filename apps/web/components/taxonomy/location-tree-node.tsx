@@ -1,6 +1,7 @@
 "use client"
 
 import { ChevronDown, ChevronRight, Map, MoreHorizontal, Plus, Printer, Trash2 } from "lucide-react"
+import { useRef } from "react"
 import type { Route } from "next"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
@@ -80,6 +81,8 @@ export function TreeNodeRow({
   onDragEnd,
 }: TreeNodeRowProps) {
   const t = useTranslations()
+  // Mount the editor after the menu releases its focus trap.
+  const afterMenuClose = useRef<(() => void) | null>(null)
 
   return (
     <div
@@ -149,6 +152,7 @@ export function TreeNodeRow({
           onChange={(event) => onDraftChange(event.target.value)}
           onBlur={onCommitEdit}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
             if (event.key === "Enter") onCommitEdit()
             if (event.key === "Escape") onCancelEdit()
           }}
@@ -200,15 +204,28 @@ export function TreeNodeRow({
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            const edit = afterMenuClose.current
+            if (!edit) return
+            event.preventDefault()
+            afterMenuClose.current = null
+            edit()
+          }}
+        >
           <DropdownMenuItem asChild>
             <Link href={`/locations/${node.id}/plan` as Route} onKeyDown={(event) => event.stopPropagation()}>{t("locations.plan.title")}</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onAddChild}>
+          <DropdownMenuItem onSelect={() => {
+            afterMenuClose.current = onAddChild
+          }}>
             <Plus className="mr-2 h-4 w-4" />
             {t("locations.tree.addChild")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onStartEdit}>
+          <DropdownMenuItem onSelect={() => {
+            afterMenuClose.current = onStartEdit
+          }}>
             {t("locations.tree.rename")}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onPrintLabel}>

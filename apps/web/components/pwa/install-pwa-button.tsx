@@ -1,6 +1,7 @@
 "use client"
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
+import { Download } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
@@ -25,14 +26,16 @@ export function InstallPwaButton() {
   if (!evt) return null
   return (
     <Button
-      size="sm"
+      size="icon"
       variant="outline"
+      className="shrink-0 sm:h-9 sm:w-auto sm:px-3"
       onClick={async () => {
         await evt.prompt()
         setEvt(null)
       }}
     >
-      {t("pwa.install")}
+      <Download className="sm:hidden" aria-hidden="true" />
+      <span className="sr-only sm:not-sr-only">{t("pwa.install")}</span>
     </Button>
   )
 }

@@ -48,6 +48,11 @@ describe("LoginForm error copy", () => {
     vi.clearAllMocks()
   })
 
+  it("links to account registration", () => {
+    renderForm()
+    expect(screen.getByRole("link", { name: enMessages.signup.title })).toHaveAttribute("href", "/signup")
+  })
+
   it("shows the rate-limit message on 429", async () => {
     mocks.mutateAsync.mockRejectedValue(
       new ApiError(429, { detail: "too many login attempts" }),

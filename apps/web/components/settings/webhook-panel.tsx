@@ -83,6 +83,7 @@ function eventLabel(t: ReturnType<typeof useTranslations>, event: string) {
   if (event === 'item.created' || event === 'item.updated' || event === 'item.deleted') {
     return t(`settings.webhooks.events.${event}`)
   }
+  if (event === "inventory.low") return t("living.lowEvent")
   return event
 }
 

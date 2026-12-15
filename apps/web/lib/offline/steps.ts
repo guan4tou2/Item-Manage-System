@@ -4,8 +4,21 @@ import { itemCostPayload } from "@/lib/items/cost"
 import type { PendingItem } from "./storage"
 import type { OfflineStep } from "./engine"
 
+function stockSettings(values: ItemFormValues) {
+  return {
+    ...(values.unit !== undefined && { unit: values.unit }),
+    ...(values.pack_size !== undefined && { pack_size: values.pack_size }),
+    ...(values.min_quantity !== undefined && { min_quantity: values.min_quantity }),
+    ...(values.target_quantity !== undefined && { target_quantity: values.target_quantity }),
+  }
+}
+
 export function createBody(values: ItemFormValues): ItemCreate {
   return {
+    ...stockSettings(values),
+    ...(values.household_id !== undefined && { household_id: values.household_id }),
+    ...(values.hide_cost !== undefined && { hide_cost: values.hide_cost }),
+    ...(values.hide_notes !== undefined && { hide_notes: values.hide_notes }),
     name: values.name, description: values.description || undefined,
     barcode: values.barcode || undefined, cost: itemCostPayload(values.cost),
     category_id: values.category_id ?? undefined, location_id: values.location_id ?? undefined,
@@ -15,6 +28,7 @@ export function createBody(values: ItemFormValues): ItemCreate {
 }
 export function updateBody(values: ItemFormValues, tracking: boolean): ItemUpdate {
   return {
+    ...stockSettings(values),
     name: values.name, description: values.description || null, barcode: values.barcode || null,
     cost: itemCostPayload(values.cost), category_id: values.category_id, location_id: values.location_id,
     ...(tracking ? {} : { quantity: values.quantity }), notes: values.notes || null,

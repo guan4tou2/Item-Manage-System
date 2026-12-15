@@ -17,9 +17,10 @@ import type {
 } from "@/lib/api/items"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
-function invalidateItemWorkflowSurfaces(qc: ReturnType<typeof useQueryClient>) {
+export function invalidateItemWorkflowSurfaces(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["items"] })
   qc.invalidateQueries({ queryKey: ["stats"] })
+  for (const key of ["home","shopping","inventory","batches","living","warehouses","food","handoff","loans"]) qc.invalidateQueries({queryKey:[key]})
   qc.invalidateQueries({ queryKey: ["tags"] })
   qc.invalidateQueries({ queryKey: ["tags-with-counts"] })
   qc.invalidateQueries({ queryKey: ["locations"] })
@@ -71,7 +72,10 @@ export function useUpdateItem(id: string) {
   const token = useAccessToken()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: ItemUpdate) => api.updateItem(id, body, token),
+    mutationFn: (request: ItemUpdate | { body: ItemUpdate; ifMatch: string }) =>
+      "body" in request
+        ? api.updateItem(id, request.body, token, request.ifMatch)
+        : api.updateItem(id, request, token),
     onSuccess: (data) => {
       qc.setQueryData(["items", id], data)
       qc.invalidateQueries({ queryKey: ["items"] })

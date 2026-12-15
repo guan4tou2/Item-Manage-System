@@ -27,7 +27,9 @@ async def ai_search(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> SearchResponse:
-    return await ai_search_service.search(session, user.id, body.query)
+    return await ai_search_service.search(
+        session, user.id, body.query, owner_scope=body.owner_scope, household_id=body.household_id,
+    )
 
 
 @router.post("/ask", response_model=AskResponse)

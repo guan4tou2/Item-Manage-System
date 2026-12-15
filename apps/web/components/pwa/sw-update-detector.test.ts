@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from 'vitest'
 
-import { applyUpdate, shouldReloadOnControllerChange, wireUpdateDetector } from "./sw-update-detector"
+import {
+  applyUpdate,
+  shouldReloadOnControllerChange,
+  wireUpdateDetector,
+} from './sw-update-detector'
 
 type Listener = (ev?: unknown) => void
 
-function makeFakeWorker(initialState = "installing") {
+function makeFakeWorker(initialState = 'installing') {
   const listeners = new Map<string, Set<Listener>>()
   const worker = {
     state: initialState,
@@ -64,9 +68,25 @@ function makeFakeContainer(hasController: boolean) {
   }
 }
 
-describe("wireUpdateDetector", () => {
-  it("fires onUpdateReady immediately when a waiting SW is already present", () => {
-    const waiting = makeFakeWorker("installed")
+describe('wireUpdateDetector', () => {
+  it('observes an installation already in progress and stops listening on unmount', () => {
+    for (const dispose of [false, true]) {
+      const installing = makeFakeWorker()
+      const reg = makeFakeRegistration({ installing })
+      const onUpdateReady = vi.fn()
+      const cleanup = wireUpdateDetector(
+        reg as unknown as ServiceWorkerRegistration,
+        makeFakeContainer(true) as unknown as ServiceWorkerContainer,
+        { onUpdateReady, onControllerChange: vi.fn() },
+      )
+      if (dispose) cleanup()
+      installing.setState('installed')
+      installing.dispatch('statechange')
+      expect(onUpdateReady).toHaveBeenCalledTimes(dispose ? 0 : 1)
+    }
+  })
+  it('fires onUpdateReady immediately when a waiting SW is already present', () => {
+    const waiting = makeFakeWorker('installed')
     const reg = makeFakeRegistration({ waiting })
     const container = makeFakeContainer(true)
     const onUpdateReady = vi.fn()
@@ -82,8 +102,8 @@ describe("wireUpdateDetector", () => {
     expect(onUpdateReady).toHaveBeenCalledWith(waiting)
   })
 
-  it("does not fire onUpdateReady on first install (no controller yet)", () => {
-    const waiting = makeFakeWorker("installed")
+  it('does not fire onUpdateReady on first install (no controller yet)', () => {
+    const waiting = makeFakeWorker('installed')
     const reg = makeFakeRegistration({ waiting })
     const container = makeFakeContainer(false)
     const onUpdateReady = vi.fn()
@@ -98,8 +118,8 @@ describe("wireUpdateDetector", () => {
     expect(onUpdateReady).not.toHaveBeenCalled()
   })
 
-  it("fires onUpdateReady after updatefound + statechange → installed", () => {
-    const installing = makeFakeWorker("installing")
+  it('fires onUpdateReady after updatefound + statechange → installed', () => {
+    const installing = makeFakeWorker('installing')
     const reg = makeFakeRegistration({ installing })
     const container = makeFakeContainer(true)
     const onUpdateReady = vi.fn()
@@ -111,16 +131,16 @@ describe("wireUpdateDetector", () => {
     )
 
     // Simulate updatefound → SW reaches "installed"
-    reg.dispatch("updatefound")
-    installing.setState("installed")
-    installing.dispatch("statechange")
+    reg.dispatch('updatefound')
+    installing.setState('installed')
+    installing.dispatch('statechange')
 
     expect(onUpdateReady).toHaveBeenCalledTimes(1)
     expect(onUpdateReady).toHaveBeenCalledWith(installing)
   })
 
-  it("does not re-fire onUpdateReady on every statechange", () => {
-    const installing = makeFakeWorker("installing")
+  it('does not re-fire onUpdateReady on every statechange', () => {
+    const installing = makeFakeWorker('installing')
     const reg = makeFakeRegistration({ installing })
     const container = makeFakeContainer(true)
     const onUpdateReady = vi.fn()
@@ -131,19 +151,19 @@ describe("wireUpdateDetector", () => {
       { onUpdateReady, onControllerChange: vi.fn() },
     )
 
-    reg.dispatch("updatefound")
-    installing.setState("installed")
-    installing.dispatch("statechange")
+    reg.dispatch('updatefound')
+    installing.setState('installed')
+    installing.dispatch('statechange')
     // Later events (e.g. "activated") should not re-fire
-    installing.setState("activated")
-    installing.dispatch("statechange")
-    installing.setState("redundant")
-    installing.dispatch("statechange")
+    installing.setState('activated')
+    installing.dispatch('statechange')
+    installing.setState('redundant')
+    installing.dispatch('statechange')
 
     expect(onUpdateReady).toHaveBeenCalledTimes(1)
   })
 
-  it("fires onControllerChange when container emits controllerchange", () => {
+  it('fires onControllerChange when container emits controllerchange', () => {
     const reg = makeFakeRegistration({})
     const container = makeFakeContainer(true)
     const onControllerChange = vi.fn()
@@ -153,12 +173,12 @@ describe("wireUpdateDetector", () => {
       container as unknown as ServiceWorkerContainer,
       { onUpdateReady: vi.fn(), onControllerChange },
     )
-    container.dispatch("controllerchange")
+    container.dispatch('controllerchange')
 
     expect(onControllerChange).toHaveBeenCalledTimes(1)
   })
 
-  it("cleanup function detaches both listeners", () => {
+  it('cleanup function detaches both listeners', () => {
     const reg = makeFakeRegistration({})
     const container = makeFakeContainer(true)
 
@@ -169,27 +189,24 @@ describe("wireUpdateDetector", () => {
     )
     cleanup()
 
-    expect(reg.removeEventListener).toHaveBeenCalledWith(
-      "updatefound",
-      expect.any(Function),
-    )
+    expect(reg.removeEventListener).toHaveBeenCalledWith('updatefound', expect.any(Function))
     expect(container.removeEventListener).toHaveBeenCalledWith(
-      "controllerchange",
+      'controllerchange',
       expect.any(Function),
     )
   })
 })
 
-describe("applyUpdate", () => {
-  it("posts a SKIP_WAITING message to the waiting SW", () => {
-    const waiting = makeFakeWorker("installed")
+describe('applyUpdate', () => {
+  it('posts a SKIP_WAITING message to the waiting SW', () => {
+    const waiting = makeFakeWorker('installed')
     applyUpdate(waiting as unknown as ServiceWorker)
-    expect(waiting.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" })
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
   })
 })
 
-describe("shouldReloadOnControllerChange", () => {
-  it("首裝接管（頁面原本不受控制）不重載", () => {
+describe('shouldReloadOnControllerChange', () => {
+  it('首裝接管（頁面原本不受控制）不重載', () => {
     expect(
       shouldReloadOnControllerChange({
         reloaded: false,
@@ -199,7 +216,7 @@ describe("shouldReloadOnControllerChange", () => {
     ).toBe(false)
   })
 
-  it("更新接管（頁面原本已受控制）重載", () => {
+  it('更新接管（頁面原本已受控制）重載', () => {
     expect(
       shouldReloadOnControllerChange({
         reloaded: false,
@@ -209,7 +226,7 @@ describe("shouldReloadOnControllerChange", () => {
     ).toBe(true)
   })
 
-  it("使用者已接受更新時重載（即使頁面原本不受控制）", () => {
+  it('使用者已接受更新時重載（即使頁面原本不受控制）', () => {
     expect(
       shouldReloadOnControllerChange({
         reloaded: false,
@@ -219,7 +236,7 @@ describe("shouldReloadOnControllerChange", () => {
     ).toBe(true)
   })
 
-  it("已重載過就不再重載（避免迴圈）", () => {
+  it('已重載過就不再重載（避免迴圈）', () => {
     expect(
       shouldReloadOnControllerChange({
         reloaded: true,

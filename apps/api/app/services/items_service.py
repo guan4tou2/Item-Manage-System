@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -10,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import _utcnow
 from app.models.idempotency_key import IdempotencyKey
-
+from app.models.image import Image
 from app.models.item import Item
+from app.models.warehouse import Warehouse
 from app.repositories import (
     categories_repository,
     items_repository,
@@ -30,11 +32,14 @@ from app.schemas.item import (
 from app.services import (
     audit_service,
     barcode_service,
+    household_service,
+    food_service,
+    loans_service,
+    preferences_service,
     item_history_service,
     notifications_service,
     webhooks_service,
 )
-from app.services.visibility_service import visible_item_owner_ids
 
 
 def _location_view(loc, *, path: str | None) -> dict:
@@ -49,7 +54,7 @@ def _location_view(loc, *, path: str | None) -> dict:
     }
 
 
-async def _paths_for_items(session: AsyncSession, items) -> dict[int, str]:
+async def paths_for_items(session: AsyncSession, items) -> dict[int, str]:
     """item 所屬 owner 的位置樹路徑（物品可能屬於他人：共享清單／群組可見）。"""
     by_owner: dict[UUID, set[int]] = {}
     for item in items:
@@ -68,9 +73,14 @@ async def _paths_for_items(session: AsyncSession, items) -> dict[int, str]:
 def _to_read(
     item: Item,
     *,
+    viewer_id: UUID | None = None,
     soonest_expiry: date | None = None,
     location_path: str | None = None,
 ) -> ItemRead:
+    household_view = viewer_id not in (None, item.owner_id)
+    cost, notes = household_service.visible_cost_and_notes(
+        item.cost, item.notes, hide_cost=household_view and item.hide_cost, hide_notes=household_view and item.hide_notes,
+    )
     return ItemRead.model_validate({
         "id": item.id,
         "name": item.name,
@@ -78,13 +88,19 @@ def _to_read(
         "barcode": item.barcode,
         "quantity": item.quantity,
         "min_quantity": item.min_quantity,
-        "cost": item.cost,
+        "unit": item.unit,
+        "pack_size": item.pack_size,
+        "target_quantity": item.target_quantity,
+        "cost": cost,
         "track_batches": item.track_batches,
         "soonest_expiry": soonest_expiry,
-        "notes": item.notes,
+        "notes": notes,
         "is_favorite": item.is_favorite,
         "image_id": item.image_id,
         "warehouse_id": item.warehouse_id,
+        "household_id": item.household_id,
+        "hide_cost": item.hide_cost,
+        "hide_notes": item.hide_notes,
         "owner_id": item.owner_id,
         "owner_username": item.owner.username,
         "created_at": item.created_at,
@@ -100,11 +116,11 @@ def _to_read(
 
 
 async def _read_with_location(
-    session: AsyncSession, item: Item, *, soonest_expiry: date | None = None
+    session: AsyncSession, item: Item, *, viewer_id: UUID | None = None, soonest_expiry: date | None = None
 ) -> ItemRead:
-    paths = await _paths_for_items(session, [item])
+    paths = await paths_for_items(session, [item])
     path = paths.get(item.location_id) if item.location_id is not None else None
-    return _to_read(item, soonest_expiry=soonest_expiry, location_path=path)
+    return _to_read(item, viewer_id=viewer_id, soonest_expiry=soonest_expiry, location_path=path)
 
 
 async def toggle_favorite(
@@ -150,8 +166,21 @@ async def list_items(
     sort: str | None = None,
     page: int,
     per_page: int,
+    owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
+    household_id: UUID | None = None,
 ) -> ItemListResponse:
-    visible = await visible_item_owner_ids(session, owner_id)
+    criteria = [household_service.visible_item(owner_id)]
+    if owner_scope in ("mine", "private"):
+        criteria.append(Item.owner_id == owner_id)
+    if owner_scope == "private":
+        criteria.append(Item.household_id.is_(None))
+    if owner_scope == "household":
+        criteria.append(Item.household_id.in_(household_service.group_id_query(owner_id)))
+    if household_id is not None:
+        criteria.extend((
+            Item.household_id == household_id,
+            Item.household_id.in_(household_service.group_id_query(owner_id)),
+        ))
     resolved_location_ids: list[int] | None = None
     if location_id is not None:
         if location_scope == "exact":
@@ -165,7 +194,8 @@ async def list_items(
             )
     rows, total = await items_repository.list_paginated(
         session,
-        visible,
+        owner_id,
+        visibility=criteria,
         q=q,
         category_id=category_id,
         location_ids=resolved_location_ids,
@@ -180,11 +210,12 @@ async def list_items(
         page=page,
         per_page=per_page,
     )
-    paths = await _paths_for_items(session, [row[0] for row in rows])
+    paths = await paths_for_items(session, [row[0] for row in rows])
     return ItemListResponse(
         items=[
             _to_read(
                 row[0],
+                viewer_id=owner_id,
                 soonest_expiry=row[1],
                 location_path=(
                     paths.get(row[0].location_id)
@@ -200,12 +231,33 @@ async def list_items(
     )
 
 
+async def list_deleted_items(
+    session: AsyncSession, owner_id: UUID, *, page: int, per_page: int
+) -> ItemListResponse:
+    items, total = await items_repository.list_deleted(session, owner_id, page=page, per_page=per_page)
+    paths = await paths_for_items(session, items)
+    return ItemListResponse(
+        items=[
+            _to_read(item, location_path=paths.get(item.location_id) if item.location_id is not None else None)
+            for item in items
+        ],
+        total=total,
+        page=page,
+        per_page=per_page,
+    )
+
+
+async def restore_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> None:
+    if not await items_repository.restore_deleted(session, owner_id, item_id):
+        raise HTTPException(status_code=404, detail="deleted item not found")
+    await audit_service.log(
+        session, user_id=owner_id, action="item.restored", resource_type="item", resource_id=str(item_id)
+    )
+
+
 async def get_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> ItemRead:
-    visible = await visible_item_owner_ids(session, owner_id)
-    item = await items_repository.get_visible(session, visible, item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
-    return await _read_with_location(session, item)
+    item = await household_service.get_item(session, owner_id, item_id)
+    return await _read_with_location(session, item, viewer_id=owner_id)
 
 
 async def _idempotent_result(
@@ -249,10 +301,40 @@ async def create_item_idempotent(
     return result, True
 
 
+async def _validate_household(session: AsyncSession, owner_id: UUID, household_id: UUID | None) -> None:
+    if household_id is not None and household_id not in await household_service.group_ids(
+        session, owner_id, write=True
+    ):
+        raise HTTPException(404, "household not found")
+
+
+async def _validate_warehouse(session: AsyncSession, owner_id: UUID, warehouse_id: int | None) -> None:
+    if warehouse_id is not None:
+        warehouse = await session.get(Warehouse, warehouse_id)
+        if warehouse is None or warehouse.owner_id != owner_id:
+            raise HTTPException(404, "warehouse not found")
+
+
+async def _validate_image(session: AsyncSession, owner_id: UUID, image_id: UUID | None) -> None:
+    if image_id is not None:
+        image = await session.get(Image, image_id)
+        if image is None or image.owner_id != owner_id:
+            raise HTTPException(404, "image not found")
+
+
 async def create_item(
     session: AsyncSession, owner_id: UUID, body: ItemCreate, *, idempotency_key: str | None = None
 ) -> ItemRead:
     await _validate_refs(session, owner_id, body.category_id, body.location_id)
+    household_id = body.household_id
+    if "household_id" in body.model_fields_set:
+        await _validate_household(session, owner_id, household_id)
+    else:
+        preferred = (await preferences_service.get_preferences(session, user_id=owner_id)).default_household_id
+        if preferred and preferred in await household_service.group_ids(session, owner_id, write=True):
+            household_id = preferred
+    await _validate_image(session, owner_id, body.image_id)
+    await _validate_warehouse(session, owner_id, body.warehouse_id)
     tags = await tags_repository.get_or_create_many(session, owner_id, body.tag_names)
     item = Item(
         owner_id=owner_id,
@@ -262,8 +344,14 @@ async def create_item(
         category_id=body.category_id,
         location_id=body.location_id,
         warehouse_id=body.warehouse_id,
+        household_id=household_id,
+        hide_cost=body.hide_cost,
+        hide_notes=body.hide_notes,
         quantity=body.quantity,
         min_quantity=body.min_quantity,
+        unit=body.unit,
+        pack_size=body.pack_size,
+        target_quantity=body.target_quantity,
         cost=body.cost,
         notes=body.notes,
         image_id=body.image_id,
@@ -300,6 +388,11 @@ def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+def _advance_version(item: Item) -> None:
+    # 同值或僅更新標籤也要讓離線草稿失效，即使時鐘回撥。
+    item.updated_at = max(_utcnow(), _as_utc(item.updated_at) + timedelta(microseconds=1))
+
+
 async def _check_if_match(session: AsyncSession, item: Item, if_match: str | None) -> None:
     if if_match is None:
         return
@@ -324,11 +417,17 @@ async def update_item(
     session: AsyncSession, owner_id: UUID, item_id: UUID, body: ItemUpdate,
     *, if_match: str | None = None,
 ) -> ItemRead:
-    item = await items_repository.get_owned(session, owner_id, item_id)
+    item = await items_repository.get_owned(session, owner_id, item_id, for_update=True)
     if item is None:
         raise HTTPException(status_code=404, detail="item not found")
     await _check_if_match(session, item, if_match)
     fields = body.model_dump(exclude_unset=True)
+    if "household_id" in fields:
+        await _validate_household(session, owner_id, fields["household_id"])
+    if "image_id" in fields:
+        await _validate_image(session, owner_id, fields["image_id"])
+    if "warehouse_id" in fields:
+        await _validate_warehouse(session, owner_id, fields["warehouse_id"])
     if "barcode" in fields:
         fields["barcode"] = barcode_service.canonicalize(fields["barcode"]) or None
     if item.track_batches and "quantity" in fields:
@@ -343,15 +442,15 @@ async def update_item(
         "description": item.description,
         "quantity": item.quantity,
         "min_quantity": item.min_quantity,
+        "unit": item.unit,
+        "pack_size": item.pack_size,
+        "target_quantity": item.target_quantity,
         "cost": str(item.cost) if item.cost is not None else None,
         "notes": item.notes,
         "category_id": item.category_id,
         "location_id": item.location_id,
         "image_id": str(item.image_id) if item.image_id else None,
     }
-    await item_history_service.snapshot_version(
-        session, item_id=item.id, user_id=owner_id, snapshot=pre_snapshot,
-    )
     quantity_changing = "quantity" in fields
     if "category_id" in fields or "location_id" in fields:
         await _validate_refs(
@@ -363,24 +462,32 @@ async def update_item(
     if "tag_names" in fields:
         new_names = fields.pop("tag_names")
         item.tags = await tags_repository.get_or_create_many(session, owner_id, new_names or [])
+    new_quantity = fields.get("quantity")
+    if new_quantity is not None and new_quantity < old_quantity:
+        await loans_service.ensure_available(session, item.id, new_quantity)
+        await food_service.consume_openings(
+            session, item.id, None, old_quantity - new_quantity, stock_before=old_quantity,
+        )
     for k, v in fields.items():
         setattr(item, k, v)
-    # 關聯表或同值更新不會觸發 onupdate，且時鐘相同／回撥時仍須推進版本。
-    item.updated_at = max(_utcnow(), _as_utc(item.updated_at) + timedelta(microseconds=1))
-    saved = await items_repository.save(session, item)
-    if quantity_changing and saved.quantity != old_quantity:
-        await item_history_service.log_quantity_change(
+    _advance_version(item)
+    item_history_service.record_version(
+        session, item_id=item.id, user_id=owner_id, snapshot=pre_snapshot,
+    )
+    if quantity_changing:
+        item_history_service.record_quantity_change(
             session,
-            item_id=saved.id,
+            item_id=item.id,
             user_id=owner_id,
             old_quantity=old_quantity,
-            new_quantity=saved.quantity,
+            new_quantity=item.quantity,
         )
+    saved = await items_repository.save(session, item)
     if (
         quantity_changing
         and saved.min_quantity is not None
         and saved.min_quantity > 0
-        and old_quantity > saved.min_quantity
+        and old_quantity >= saved.min_quantity
         and saved.quantity < saved.min_quantity
     ):
         await notifications_service.emit(
@@ -391,6 +498,9 @@ async def update_item(
             body=f"目前數量：{saved.quantity}，提醒閾值：{saved.min_quantity}",
             link=f"/items/{saved.id}",
         )
+        await webhooks_service.dispatch(session, owner_id, "inventory.low", {
+            "id": str(saved.id), "quantity": saved.quantity, "minimum": saved.min_quantity,
+        })
     result = await _read_with_location(session, saved)
     await webhooks_service.dispatch(
         session, owner_id, "item.updated",
@@ -399,29 +509,17 @@ async def update_item(
     return result
 
 
-def _unique_item_ids(item_ids: list[UUID]) -> list[UUID]:
-    seen: set[UUID] = set()
-    unique: list[UUID] = []
-    for item_id in item_ids:
-        if item_id in seen:
-            continue
-        seen.add(item_id)
-        unique.append(item_id)
-    return unique
-
-
 async def _get_owned_items_or_404(
     session: AsyncSession,
     owner_id: UUID,
     item_ids: list[UUID],
 ) -> list[Item]:
-    items: list[Item] = []
-    for item_id in _unique_item_ids(item_ids):
-        item = await items_repository.get_owned(session, owner_id, item_id)
-        if item is None:
-            raise HTTPException(status_code=404, detail="item not found")
-        items.append(item)
-    return items
+    unique_ids = list(dict.fromkeys(item_ids))
+    items = await items_repository.get_owned_many(session, owner_id, unique_ids, for_update=True)
+    if len(items) != len(unique_ids):
+        raise HTTPException(status_code=404, detail="item not found")
+    by_id = {item.id: item for item in items}
+    return [by_id[item_id] for item_id in unique_ids]
 
 
 async def bulk_update_items(
@@ -431,6 +529,10 @@ async def bulk_update_items(
 ) -> ItemBulkResult:
     items = await _get_owned_items_or_404(session, owner_id, body.item_ids)
     fields_set = body.model_fields_set
+    if body.versions is not None:
+        for item in items:
+            if _as_utc(item.updated_at) != _as_utc(body.versions[item.id]):
+                raise HTTPException(412, "share_preview_changed")
 
     if "category_id" in fields_set or "location_id" in fields_set:
         await _validate_refs(
@@ -440,11 +542,16 @@ async def bulk_update_items(
             body.location_id if "location_id" in fields_set else None,
         )
 
+    if "household_id" in fields_set:
+        await _validate_household(session, owner_id, body.household_id)
     tags = None
     if "tag_names" in fields_set:
         tags = await tags_repository.get_or_create_many(session, owner_id, body.tag_names or [])
 
     for item in items:
+        for field in ("household_id", "hide_cost", "hide_notes"):
+            if field in fields_set:
+                setattr(item, field, getattr(body, field))
         if "category_id" in fields_set:
             item.category_id = body.category_id
         if "location_id" in fields_set:
@@ -457,6 +564,7 @@ async def bulk_update_items(
                 item.tags = list(merged.values())
             else:
                 item.tags = tags
+        _advance_version(item)
 
     await session.commit()
     for item in items:
@@ -496,7 +604,7 @@ async def bulk_delete_items(
 async def delete_item(
     session: AsyncSession, owner_id: UUID, item_id: UUID, *, if_match: str | None = None
 ) -> None:
-    item = await items_repository.get_owned(session, owner_id, item_id)
+    item = await items_repository.get_owned(session, owner_id, item_id, for_update=True)
     if item is None:
         raise HTTPException(status_code=404, detail="item not found")
     await _check_if_match(session, item, if_match)

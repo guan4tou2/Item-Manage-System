@@ -8,7 +8,6 @@ import enMessages from "@/messages/en.json"
 import NotificationsPage from "./page"
 
 const mocks = vi.hoisted(() => ({
-  createRestockListFromLowStockItems: vi.fn(),
   deleteMutate: vi.fn(),
   markAllMutate: vi.fn(),
   markReadMutateAsync: vi.fn(),
@@ -22,14 +21,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push }),
-}))
-
-vi.mock("@/lib/auth/use-auth", () => ({
-  useAccessToken: () => "jwt",
-}))
-
-vi.mock("@/lib/api/lists", () => ({
-  createRestockListFromLowStockItems: mocks.createRestockListFromLowStockItems,
 }))
 
 vi.mock("@/lib/hooks/use-notifications", () => ({
@@ -60,7 +51,7 @@ const lowStockRow: NotificationRead = {
   type: "low_stock",
   title: "「牙膏」庫存不足",
   body: "目前數量：1，提醒閾值：2",
-  link: "/items/item-1",
+  link: "/items/2d34dfdc-0fe8-4af5-949a-55305f1d04e8",
   read_at: null,
   created_at: new Date().toISOString(),
 }
@@ -84,19 +75,6 @@ describe("NotificationsPage", () => {
     mocks.markReadMutateAsync.mockResolvedValue({
       ...lowStockRow,
       read_at: new Date().toISOString(),
-    })
-    mocks.createRestockListFromLowStockItems.mockResolvedValue({
-      id: "list-1",
-      kind: "shopping",
-      title: "Restock",
-      description: null,
-      start_date: null,
-      end_date: null,
-      budget: null,
-      entry_count: 1,
-      done_count: 0,
-      created_at: "2026-06-23T00:00:00Z",
-      updated_at: "2026-06-23T00:00:00Z",
     })
   })
 
@@ -123,7 +101,7 @@ describe("NotificationsPage", () => {
 
     await waitFor(() => {
       expect(mocks.markReadMutateAsync).toHaveBeenCalledWith("id-1")
-      expect(mocks.push).toHaveBeenCalledWith("/items/item-1")
+      expect(mocks.push).toHaveBeenCalledWith("/items/2d34dfdc-0fe8-4af5-949a-55305f1d04e8")
     })
   })
 
@@ -139,31 +117,12 @@ describe("NotificationsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /open notification/i }))
 
     expect(mocks.markReadMutateAsync).not.toHaveBeenCalled()
-    expect(mocks.push).toHaveBeenCalledWith("/items/item-1")
+    expect(mocks.push).toHaveBeenCalledWith("/items/2d34dfdc-0fe8-4af5-949a-55305f1d04e8")
   })
 
-  it("creates a restock list from a low-stock notification", async () => {
+  it("links a low-stock notification to the matching shopping suggestion", () => {
     renderPage()
-
-    fireEvent.click(screen.getByRole("button", { name: "Add to restock list" }))
-
-    await waitFor(() => {
-      expect(mocks.createRestockListFromLowStockItems).toHaveBeenCalledWith(
-        [
-          {
-            item_id: "item-1",
-            name: "牙膏",
-            quantity: 1,
-            min_quantity: 2,
-            deficit: 1,
-          },
-        ],
-        "jwt",
-        expect.objectContaining({
-          title: expect.stringMatching(/^Restock /),
-        }),
-      )
-      expect(mocks.push).toHaveBeenCalledWith("/lists/list-1")
-    })
+    expect(screen.getByRole("link", { name: "Review restock" }))
+      .toHaveAttribute("href", "/shopping?item=2d34dfdc-0fe8-4af5-949a-55305f1d04e8")
   })
 })

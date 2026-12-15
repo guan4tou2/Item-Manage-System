@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified, set_committed_value
+from starlette.concurrency import run_in_threadpool
 
 from app.auth.password import hash_password, verify_password
 from app.models.user import User
 from app.schemas.user import PasswordChange, UserProfileUpdate
 from app.services import audit_service
-from app.services.auth_service import bump_token_version
 
 
 async def update_profile(
@@ -21,6 +22,11 @@ async def update_profile(
         )).scalar_one_or_none()
         if existing is not None:
             raise HTTPException(status_code=409, detail="email already taken")
+        user.password_reset_digest = None
+        user.password_reset_expires_at = None
+        # Clear links even if a request concurrently populated previously-null fields.
+        flag_modified(user, "password_reset_digest")
+        flag_modified(user, "password_reset_expires_at")
     if "username" in fields and fields["username"] != user.username:
         existing = (await session.execute(
             select(User).where(User.username == fields["username"], User.id != user.id)
@@ -37,12 +43,29 @@ async def update_profile(
 async def change_password(
     session: AsyncSession, user: User, body: PasswordChange
 ) -> None:
-    if not verify_password(body.current_password, user.password_hash):
+    if not await run_in_threadpool(verify_password, body.current_password, user.password_hash):
         raise HTTPException(status_code=422, detail="current_password incorrect")
-    user.password_hash = hash_password(body.new_password)
-    # Phase 44：同一筆 commit 遞增 session 版本，其他裝置的 JWT 立即失效。
-    bump_token_version(user)
+    password_hash = await run_in_threadpool(hash_password, body.new_password)
+    version = await session.scalar(
+        update(User)
+        .where(
+            User.id == user.id,
+            User.password_hash == user.password_hash,
+            User.token_version == user.token_version,
+        )
+        .values(
+            password_hash=password_hash,
+            token_version=User.token_version + 1,
+            password_reset_digest=None,
+            password_reset_expires_at=None,
+        )
+        .returning(User.token_version)
+        .execution_options(synchronize_session=False)
+    )
+    if version is None:
+        raise HTTPException(status_code=409, detail="password or session changed")
     await session.commit()
+    set_committed_value(user, "token_version", version)
     # 只記「發生了變更」，不記任何密碼欄位（明文／雜湊皆不可）
     await audit_service.log(
         session,

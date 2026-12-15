@@ -1,0 +1,251 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import case, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.dependencies import get_current_user
+from app.auth.readonly import WriterGuardRoute
+from app.db.base import _utcnow
+from app.db.session import get_db
+from app.models.inventory import InventoryMovement as Movement
+from app.models.item import Item
+from app.models.user import User
+from app.services import household_service, inventory_service, low_stock_service
+
+router = APIRouter(prefix="/api/inventory", tags=["inventory"], route_class=WriterGuardRoute)
+
+
+class Adjustment(BaseModel):
+    request_id: UUID
+    reason: Literal["use", "restock", "expired", "damaged", "waste", "correction", "correction_remove", "fill"]
+    amount: int = Field(1, ge=1, le=inventory_service.MAX_QUANTITY)
+    measure: Literal["unit", "pack"] = "unit"
+    expiry_date: date | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def validate_expiry(self) -> Adjustment:
+        if self.expiry_date is not None and self.reason not in ("fill", "restock"):
+            raise ValueError("expiry date is only valid for restocking")
+        return self
+
+
+class AdjustmentResult(BaseModel):
+    id: UUID
+    quantity: int
+    delta: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ActivityResult(BaseModel):
+    id: UUID
+    item_id: UUID
+    item_name: str
+    actor_name: str | None
+    reason: str
+    delta: int
+    created_at: datetime
+    reversed_at: datetime | None
+
+
+class Insight(BaseModel):
+    item_id: UUID
+    item_name: str
+    unit: str
+    consumed: int
+    expired: int
+    damaged: int
+    estimated_days_left: float | None
+
+
+@router.post("/items/{item_id}/adjust", response_model=AdjustmentResult)
+async def adjust(
+    item_id: UUID, body: Adjustment,
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> AdjustmentResult:
+    item = await household_service.get_item(session, user.id, item_id, write=True, for_update=True)
+    request_payload = body.model_dump(mode="json", exclude={"request_id"})
+    previous = await session.scalar(select(Movement).where(
+        Movement.item_id == item.id, Movement.actor_id == user.id, Movement.request_id == body.request_id,
+    ))
+    if previous is not None:
+        if previous.request_payload != request_payload or previous.household_id != item.household_id:
+            raise HTTPException(409, "request_id_reused")
+        return AdjustmentResult.model_validate(previous)
+    if body.reason == "fill":
+        if item.target_quantity is None:
+            raise HTTPException(422, "target_quantity_required")
+        delta = max(0, item.target_quantity - item.quantity)
+    else:
+        amount = body.amount * (item.pack_size if body.measure == "pack" else 1)
+        delta = -amount if body.reason in ("use", "expired", "damaged", "waste", "correction_remove") else amount
+    old_quantity = item.quantity
+    movement = await inventory_service.adjust_locked(
+        session, item, user.id, delta, body.reason, expiry_date=body.expiry_date,
+    )
+    movement.request_id = body.request_id
+    movement.request_payload = request_payload
+    result = AdjustmentResult.model_validate(movement)
+    alert = low_stock_service.transition(item, old_quantity)
+    await session.commit()
+    await low_stock_service.deliver(session, alert)
+    return result
+
+
+@router.post("/items/{item_id}/undo/{movement_id}", response_model=AdjustmentResult)
+async def undo(
+    item_id: UUID, movement_id: UUID,
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> AdjustmentResult:
+    item = await household_service.get_item(session, user.id, item_id, write=True, for_update=True)
+    old_quantity = item.quantity
+    movement, created = await inventory_service.undo_locked(session, item, user.id, movement_id)
+    result = AdjustmentResult.model_validate(movement)
+    if created:
+        alert = low_stock_service.transition(item, old_quantity)
+        await session.commit()
+        await low_stock_service.deliver(session, alert)
+    return result
+
+
+@router.get("/activity", response_model=list[ActivityResult])
+async def activity(
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> list[ActivityResult]:
+    stmt = (
+        select(Movement, Item.name, User.username)
+        .join(Item, Item.id == Movement.item_id)
+        .outerjoin(User, User.id == Movement.actor_id)
+        .where(
+            Item.is_deleted.is_(False), Movement.household_id == Item.household_id,
+            Movement.household_id.in_(household_service.group_id_query(user.id)),
+        )
+        .order_by(Movement.created_at.desc(), Movement.id.desc()).limit(20)
+    )
+    return [
+        ActivityResult(
+            id=movement.id, item_id=movement.item_id, item_name=item_name,
+            actor_name=username, reason=movement.reason, delta=movement.delta,
+            created_at=movement.created_at.replace(tzinfo=movement.created_at.tzinfo or UTC),
+            reversed_at=movement.reversed_at,
+        )
+        for movement, item_name, username in (await session.execute(stmt)).all()
+    ]
+
+
+@router.get("/insights", response_model=list[Insight])
+async def insights(
+    item_id: UUID | None = None,
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> list[Insight]:
+    window_days = 30
+    if item_id is not None:
+        await household_service.get_item(session, user.id, item_id)
+    reasons = ("use", "expired", "damaged")
+    totals = [func.sum(case((Movement.reason == reason, -Movement.delta), else_=0)) for reason in reasons]
+    stmt = (
+        select(Item.id, Item.name, Item.unit, Item.quantity, *totals)
+        .join(Movement, Movement.item_id == Item.id)
+        .where(
+            household_service.visible_item(user.id), Item.is_deleted.is_(False),
+            Movement.reversed_at.is_(None), Movement.delta < 0, Movement.reason.in_(reasons),
+            Movement.household_id.is_not_distinct_from(Item.household_id),
+            Movement.created_at >= _utcnow() - timedelta(days=window_days),
+        )
+        .group_by(Item.id, Item.name, Item.unit, Item.quantity)
+        .order_by(sum(totals).desc(), Item.id).limit(10)
+    )
+    if item_id is not None:
+        stmt = stmt.where(Item.id == item_id)
+    return [
+        Insight(
+            item_id=id_, item_name=name, unit=unit, consumed=used, expired=expired, damaged=damaged,
+            estimated_days_left=round(quantity * window_days / used, 1) if used else None,
+        )
+        for id_, name, unit, quantity, used, expired, damaged in (await session.execute(stmt)).all()
+    ]
+
+
+class StockLocation(BaseModel):
+    location_id: int | None
+    location_name: str | None
+    quantity: int
+    item_ids: list[UUID]
+
+
+class StockLocations(BaseModel):
+    total: int
+    unit: str
+    current_location_id: int | None
+    can_relocate: bool
+    positions: list[StockLocation]
+
+
+class Relocation(BaseModel):
+    request_id: UUID
+    location_id: int = Field(gt=0)
+    amount: int = Field(ge=1, le=inventory_service.MAX_QUANTITY)
+    model_config = ConfigDict(extra="forbid")
+
+
+class RelocationResult(BaseModel):
+    source_quantity: int
+    destination_quantity: int
+    destination_id: UUID
+
+
+@router.get("/items/{item_id}/locations", response_model=StockLocations)
+async def stock_locations(
+    item_id: UUID,
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> StockLocations:
+    from app.models.location import Location
+    from app.services.items_service import paths_for_items
+
+    item = await household_service.get_item(session, user.id, item_id)
+    identity = (Item.barcode == item.barcode, Item.unit == item.unit) if item.barcode else (Item.id == item.id,)
+    stmt = (
+        select(Item, Location.name)
+        .outerjoin(Location, Location.id == Item.location_id)
+        .where(household_service.visible_item(user.id), Item.is_deleted.is_(False), *identity)
+        .order_by(Location.name, Item.location_id, Item.id)
+    )
+    rows = (await session.execute(stmt)).all()
+    paths = await paths_for_items(session, [entry for entry, _ in rows])
+    positions: dict[int | None, StockLocation] = {}
+    for entry, location_name in rows:
+        position = positions.setdefault(
+            entry.location_id,
+            StockLocation(
+                location_id=entry.location_id, location_name=paths.get(entry.location_id, location_name),
+                quantity=0, item_ids=[],
+            ),
+        )
+        position.quantity += entry.quantity
+        position.item_ids.append(entry.id)
+    return StockLocations(
+        total=sum(position.quantity for position in positions.values()), unit=item.unit,
+        current_location_id=item.location_id,
+        can_relocate=bool(item.barcode and item.owner_id == user.id and item.household_id is None and not item.track_batches),
+        positions=list(positions.values()),
+    )
+
+
+@router.post("/items/{item_id}/relocate", response_model=RelocationResult)
+async def relocate(
+    item_id: UUID, body: Relocation,
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> RelocationResult:
+    result, alert = await inventory_service.relocate_private(
+        session, user.id, item_id, location_id=body.location_id, amount=body.amount,
+        request_id=body.request_id,
+    )
+    await session.commit()
+    await low_stock_service.deliver(session, alert)
+    return RelocationResult.model_validate(result)

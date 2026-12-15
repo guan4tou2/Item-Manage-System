@@ -186,10 +186,15 @@ async def test_payload_totals_activity_and_visible_scope(db_session):
         db_session,
         bob,
         name="鮑伯物品",
+        household_id=group.id,
         quantity=4,
         category_id=bob_category.id,
         location_id=bob_location.id,
         created_at=datetime(2026, 8, 20, tzinfo=UTC),
+    )
+    await _item(
+        db_session, bob, name="私人庫存", quantity=999,
+        created_at=datetime(2026, 9, 1, tzinfo=UTC),
     )
     carol_item = await _item(
         db_session,

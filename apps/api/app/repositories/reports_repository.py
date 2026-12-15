@@ -1,6 +1,6 @@
 """月報查詢與儲存（Phase 31）。
 
-所有聚合都以「使用者可見 owner 集合」為界（`visibility_service`），
+所有聚合都以可見物品為界，
 時間區間為 UTC 半開區間 `[start, end)`。
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ from app.models.item_history import QuantityLog
 from app.models.loan import ItemLoan
 from app.models.report import Report
 from app.repositories.valuation import item_unpriced, item_value
+from app.services.household_service import visible_item
 
 
 async def create(
@@ -81,35 +82,45 @@ async def count_for_user(session: AsyncSession, user_id: UUID) -> int:
 # ---------- 聚合 ---------------------------------------------------------
 
 
+def _scope(owners: UUID | Sequence[UUID]):
+    return visible_item(owners) if isinstance(owners, UUID) else Item.owner_id.in_(owners)
+
+
+async def visible_location_owners(session: AsyncSession, user_id: UUID) -> set[UUID]:
+    return set(await session.scalars(select(Item.owner_id).where(
+        visible_item(user_id), Item.is_deleted.is_(False), Item.location_id.is_not(None),
+    ).distinct()))
+
+
 async def totals(
-    session: AsyncSession, owner_ids: Sequence[UUID]
+    session: AsyncSession, owners: UUID | Sequence[UUID]
 ) -> tuple[int, int]:
     stmt = select(
         func.count(Item.id),
         func.coalesce(func.sum(Item.quantity), 0),
-    ).where(Item.owner_id.in_(owner_ids), Item.is_deleted.is_(False))
+    ).where(_scope(owners), Item.is_deleted.is_(False))
     row = (await session.execute(stmt)).one()
     return int(row[0]), int(row[1])
 
 
 async def has_visible_items(
-    session: AsyncSession, owner_ids: Sequence[UUID]
+    session: AsyncSession, owners: UUID | Sequence[UUID]
 ) -> bool:
     stmt = select(func.count(Item.id)).where(
-        Item.owner_id.in_(owner_ids), Item.is_deleted.is_(False)
+        _scope(owners), Item.is_deleted.is_(False)
     )
     return int((await session.execute(stmt)).scalar_one()) > 0
 
 
 async def items_created(
     session: AsyncSession,
-    owner_ids: Sequence[UUID],
+    owners: UUID | Sequence[UUID],
     *,
     start: datetime,
     end: datetime,
 ) -> int:
     stmt = select(func.count(Item.id)).where(
-        Item.owner_id.in_(owner_ids),
+        _scope(owners),
         Item.created_at >= start,
         Item.created_at < end,
     )
@@ -118,14 +129,14 @@ async def items_created(
 
 async def items_deleted(
     session: AsyncSession,
-    owner_ids: Sequence[UUID],
+    owners: UUID | Sequence[UUID],
     *,
     start: datetime,
     end: datetime,
 ) -> int:
     """軟刪除以 `updated_at` 為刪除時間近似（刪除後不再更新）。"""
     stmt = select(func.count(Item.id)).where(
-        Item.owner_id.in_(owner_ids),
+        _scope(owners),
         Item.is_deleted.is_(True),
         Item.updated_at >= start,
         Item.updated_at < end,
@@ -135,7 +146,7 @@ async def items_deleted(
 
 async def quantity_deltas(
     session: AsyncSession,
-    owner_ids: Sequence[UUID],
+    owners: UUID | Sequence[UUID],
     *,
     start: datetime,
     end: datetime,
@@ -150,7 +161,7 @@ async def quantity_deltas(
         .select_from(QuantityLog)
         .join(Item, Item.id == QuantityLog.item_id)
         .where(
-            Item.owner_id.in_(owner_ids),
+            _scope(owners),
             QuantityLog.created_at >= start,
             QuantityLog.created_at < end,
         )
@@ -160,14 +171,14 @@ async def quantity_deltas(
 
 
 async def top_categories(
-    session: AsyncSession, owner_ids: Sequence[UUID], *, limit: int
+    session: AsyncSession, owners: UUID | Sequence[UUID], *, limit: int
 ) -> list[tuple[str | None, int]]:
     count = func.count(Item.id)
     stmt = (
         select(Item.category_id, Category.name, count)
         .select_from(Item)
         .outerjoin(Category, Category.id == Item.category_id)
-        .where(Item.owner_id.in_(owner_ids), Item.is_deleted.is_(False))
+        .where(_scope(owners), Item.is_deleted.is_(False))
         .group_by(Item.category_id, Category.name)
         .order_by(count.desc(), func.coalesce(Item.category_id, 0))
         .limit(limit)
@@ -177,12 +188,12 @@ async def top_categories(
 
 
 async def top_locations(
-    session: AsyncSession, owner_ids: Sequence[UUID], *, limit: int
+    session: AsyncSession, owners: UUID | Sequence[UUID], *, limit: int
 ) -> list[tuple[int | None, int]]:
     count = func.count(Item.id)
     stmt = (
         select(Item.location_id, count)
-        .where(Item.owner_id.in_(owner_ids), Item.is_deleted.is_(False))
+        .where(_scope(owners), Item.is_deleted.is_(False))
         .group_by(Item.location_id)
         .order_by(count.desc(), func.coalesce(Item.location_id, 0))
         .limit(limit)
@@ -193,7 +204,7 @@ async def top_locations(
 
 async def valuation_parts(
     session: AsyncSession,
-    owner_ids: Sequence[UUID],
+    owners: UUID | Sequence[UUID],
     *,
     start: datetime,
     end: datetime,
@@ -206,7 +217,9 @@ async def valuation_parts(
     - log_delta：期間前已存在物品的 quantity_log delta×目前加權平均單價（反推期初的近似值；數量為 0 退回預設單價）
     """
     value = item_value()
-    scope = (Item.owner_id.in_(owner_ids),)
+    scope = (_scope(owners),)
+    if isinstance(owners, UUID):
+        scope += ((Item.owner_id == owners) | Item.hide_cost.is_(False),)
     unit_price = case(
         (Item.quantity > 0, value / func.nullif(Item.quantity, 0)),
         else_=func.coalesce(Item.cost, 0),
@@ -251,7 +264,7 @@ async def valuation_parts(
         )
     )
     unpriced_stmt = select(func.count(Item.id)).where(
-        Item.owner_id.in_(owner_ids),
+        *scope,
         Item.is_deleted.is_(False),
         item_unpriced(),
     )
@@ -267,7 +280,7 @@ async def valuation_parts(
 
 async def expiry_counts(
     session: AsyncSession,
-    owner_ids: Sequence[UUID],
+    owners: UUID | Sequence[UUID],
     *,
     period_end: date,
     horizon_days: int,
@@ -285,7 +298,7 @@ async def expiry_counts(
         .join(Item, Item.id == ItemBatch.item_id)
         .where(
             *base,
-            Item.owner_id.in_(owner_ids),
+            _scope(owners),
             ItemBatch.expiry_date > period_end,
             ItemBatch.expiry_date <= horizon,
         )
@@ -296,7 +309,7 @@ async def expiry_counts(
         .join(Item, Item.id == ItemBatch.item_id)
         .where(
             *base,
-            Item.owner_id.in_(owner_ids),
+            _scope(owners),
             ItemBatch.expiry_date <= period_end,
         )
     )
@@ -308,7 +321,7 @@ async def expiry_counts(
 
 async def loan_counts(
     session: AsyncSession,
-    owner_ids: Sequence[UUID],
+    owners: UUID | Sequence[UUID],
     *,
     start: datetime,
     end: datetime,
@@ -320,7 +333,7 @@ async def loan_counts(
         .select_from(ItemLoan)
         .join(Item, Item.id == ItemLoan.item_id)
         .where(
-            Item.owner_id.in_(owner_ids),
+            _scope(owners),
             ItemLoan.lent_at >= start,
             ItemLoan.lent_at < end,
         )
@@ -330,7 +343,7 @@ async def loan_counts(
         .select_from(ItemLoan)
         .join(Item, Item.id == ItemLoan.item_id)
         .where(
-            Item.owner_id.in_(owner_ids),
+            _scope(owners),
             ItemLoan.returned_at >= start,
             ItemLoan.returned_at < end,
         )
@@ -340,7 +353,7 @@ async def loan_counts(
         .select_from(ItemLoan)
         .join(Item, Item.id == ItemLoan.item_id)
         .where(
-            Item.owner_id.in_(owner_ids),
+            _scope(owners),
             ItemLoan.expected_return.is_not(None),
             ItemLoan.expected_return < period_end,
             (ItemLoan.returned_at.is_(None)) | (ItemLoan.returned_at >= end),

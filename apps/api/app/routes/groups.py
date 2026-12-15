@@ -11,6 +11,10 @@ from app.schemas.group import (
     GroupAddMember,
     GroupCreate,
     GroupDetail,
+    GroupInviteAccept,
+    GroupInviteCreate,
+    GroupInviteRead,
+    GroupOwnershipTransfer,
     GroupMemberRead,
     GroupMemberRoleUpdate,
     GroupSummary,
@@ -36,6 +40,35 @@ async def create_group(
     session: AsyncSession = Depends(get_db),
 ):
     return await svc.create_group(session, user.id, body)
+
+
+@router.post("/join", response_model=GroupSummary)
+async def join_group(
+    body: GroupInviteAccept,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    return await svc.accept_invitation(session, user.id, body.token)
+
+
+@router.post("/{group_id}/invitation", response_model=GroupInviteRead)
+async def create_invitation(
+    group_id: UUID,
+    body: GroupInviteCreate,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    return await svc.create_invitation(session, user.id, group_id, body.role, body.viewer_hours)
+
+
+@router.post("/{group_id}/transfer-ownership", response_model=GroupSummary)
+async def transfer_ownership(
+    group_id: UUID,
+    body: GroupOwnershipTransfer,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    return await svc.transfer_ownership(session, user.id, group_id, body.user_id)
 
 
 @router.get("/{group_id}", response_model=GroupDetail)

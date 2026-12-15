@@ -42,6 +42,7 @@ function worker(fetch: ReturnType<typeof vi.fn>, lock?: boolean) {
     clients: { matchAll: vi.fn(async () => [{ postMessage }]) }, navigator: { locks },
   }
   const context = createContext({ self, indexedDB, fetch, atob, URL, console, importScripts: (path: string) => {
+    if(path==="/sw-version.js")return
     expect(path).toBe("/offline-engine.js")
     runInContext(engine, context)
   } })

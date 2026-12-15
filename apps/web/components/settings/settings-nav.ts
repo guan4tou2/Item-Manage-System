@@ -46,6 +46,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
   {
     id: "admin",
     pages: [
+      { id: "operations", href: "/settings/operations" as Route, adminOnly: true },
       { id: "members", href: "/settings/members" as Route, adminOnly: true },
       { id: "audit", href: "/settings/audit" as Route, adminOnly: true },
     ],

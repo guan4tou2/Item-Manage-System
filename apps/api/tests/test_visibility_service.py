@@ -1,45 +1,62 @@
 from __future__ import annotations
+
 import pytest
+from fastapi import HTTPException
+
 from app.auth.password import hash_password
+from app.models.item import Item
 from app.models.user import User
 from app.repositories import groups_repository
-from app.services.visibility_service import visible_item_owner_ids
+from app.services.household_service import get_item, group_ids
 
 
 @pytest.fixture
 async def three_users(db_session):
-    a = User(email="a@t.io", username="a_user", password_hash=hash_password("secret1234"))
-    b = User(email="b@t.io", username="b_user", password_hash=hash_password("secret1234"))
-    c = User(email="c@t.io", username="c_user", password_hash=hash_password("secret1234"))
-    db_session.add_all([a, b, c]); await db_session.flush()
-    return a, b, c
+    users = [
+        User(email=f"{name}@t.io", username=f"{name}_user", password_hash=hash_password("secret1234"))
+        for name in ("alice", "bob", "carol")
+    ]
+    db_session.add_all(users)
+    await db_session.flush()
+    return users
 
 
-async def test_alone_returns_self(db_session, three_users):
-    a, _, _ = three_users
-    assert await visible_item_owner_ids(db_session, a.id) == {a.id}
+async def test_household_read_and_write_roles(db_session, three_users):
+    owner, editor, viewer = three_users
+    group = await groups_repository.create(db_session, owner_id=owner.id, name="Family")
+    await groups_repository.add_member(db_session, group.id, editor.id, role="editor")
+    await groups_repository.add_member(db_session, group.id, viewer.id, role="viewer")
+    assert await group_ids(db_session, owner.id, write=True) == {group.id}
+    assert await group_ids(db_session, editor.id, write=True) == {group.id}
+    assert await group_ids(db_session, viewer.id, write=True) == set()
+
+    shared = Item(name="Shared", owner_id=owner.id, household_id=group.id)
+    private = Item(name="Private", owner_id=owner.id)
+    db_session.add_all([shared, private])
+    await db_session.flush()
+    assert (await get_item(db_session, editor.id, shared.id, write=True)).id == shared.id
+    assert (await get_item(db_session, viewer.id, shared.id)).id == shared.id
+    for user_id, item_id, write in [
+        (viewer.id, shared.id, True),
+        (viewer.id, private.id, False),
+        (editor.id, private.id, False),
+    ]:
+        with pytest.raises(HTTPException) as error:
+            await get_item(db_session, user_id, item_id, write=write)
+        assert error.value.status_code == 404
 
 
-async def test_group_member_sees_everyone_in_group(db_session, three_users):
-    a, b, c = three_users
-    g = await groups_repository.create(db_session, owner_id=a.id, name="g")
-    await groups_repository.add_member(db_session, g.id, b.id)
-    await groups_repository.add_member(db_session, g.id, c.id)
-    assert await visible_item_owner_ids(db_session, a.id) == {a.id, b.id, c.id}
-    assert await visible_item_owner_ids(db_session, b.id) == {a.id, b.id, c.id}
-
-
-async def test_non_member_not_visible(db_session, three_users):
-    a, b, c = three_users
-    g = await groups_repository.create(db_session, owner_id=a.id, name="g")
-    await groups_repository.add_member(db_session, g.id, b.id)
-    assert c.id not in await visible_item_owner_ids(db_session, a.id)
-
-
-async def test_union_across_groups(db_session, three_users):
-    a, b, c = three_users
-    g1 = await groups_repository.create(db_session, owner_id=a.id, name="g1")
-    await groups_repository.add_member(db_session, g1.id, b.id)
-    g2 = await groups_repository.create(db_session, owner_id=a.id, name="g2")
-    await groups_repository.add_member(db_session, g2.id, c.id)
-    assert await visible_item_owner_ids(db_session, a.id) == {a.id, b.id, c.id}
+async def test_membership_does_not_span_households(db_session, three_users):
+    alice, bob, carol = three_users
+    first = await groups_repository.create(db_session, owner_id=alice.id, name="First")
+    second = await groups_repository.create(db_session, owner_id=bob.id, name="Second")
+    await groups_repository.add_member(db_session, first.id, bob.id)
+    await groups_repository.add_member(db_session, second.id, carol.id)
+    assert await group_ids(db_session, bob.id) == {first.id, second.id}
+    assert await group_ids(db_session, carol.id) == {second.id}
+    item = Item(name="Shared only with first household", owner_id=alice.id, household_id=first.id)
+    db_session.add(item)
+    await db_session.flush()
+    with pytest.raises(HTTPException) as error:
+        await get_item(db_session, carol.id, item.id)
+    assert error.value.status_code == 404

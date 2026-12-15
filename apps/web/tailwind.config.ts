@@ -14,6 +14,7 @@ const config: Config = {
     },
     extend: {
       colors: {
+        canvas: "hsl(var(--canvas))",
         // 固定已使用的 v3 色票，避免 v4 的 OKLCH 色票改變既有畫面。
         neutral: {
           100: '#f5f5f5',
@@ -61,6 +62,14 @@ const config: Config = {
         success: {
           DEFAULT: 'hsl(var(--success))',
           foreground: 'hsl(var(--success-foreground))',
+        },
+        'badge-expired': {
+          DEFAULT: 'hsl(var(--badge-expired))',
+          foreground: 'hsl(var(--badge-expired-foreground))',
+        },
+        'badge-expiring': {
+          DEFAULT: 'hsl(var(--badge-expiring))',
+          foreground: 'hsl(var(--badge-expiring-foreground))',
         },
         muted: {
           DEFAULT: 'hsl(var(--muted))',

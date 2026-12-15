@@ -1,6 +1,8 @@
 import type { Route } from "next"
 
 export type NavKey =
+  | "home"
+  | "shopping"
   | "dashboard"
   | "items"
   | "stocktakes"
@@ -21,11 +23,13 @@ export interface NavItem {
   labelKey: string
 }
 
-/** 首層導覽（桌面橫列／行動 drawer 群組共同來源）；維持 11 項（D8）。 */
+/** 首層導覽（桌面橫列／行動 drawer 群組共同來源）。 */
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "dashboard", href: "/dashboard", labelKey: "nav.dashboard" },
   { key: "items", href: "/items", labelKey: "nav.items" },
   { key: "scan", href: "/scan" as Route, labelKey: "nav.scan" },
+  { key: "shopping", href: "/shopping", labelKey: "home.shopping" },
+  { key: "home", href: "/home", labelKey: "home.title" },
   { key: "stocktakes", href: "/stocktakes" as Route, labelKey: "nav.stocktakes" },
   { key: "categories", href: "/categories" as Route, labelKey: "nav.categories" },
   { key: "locations", href: "/locations" as Route, labelKey: "nav.locations" },
@@ -83,7 +87,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: "collab",
     labelKey: "nav.groups.collab",
-    items: pick("notifications", "lists", "collab"),
+    items: pick("home", "shopping", "notifications", "lists", "collab"),
   },
   {
     id: "system",

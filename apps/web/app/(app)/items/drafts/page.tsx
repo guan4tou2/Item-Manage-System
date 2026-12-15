@@ -1,3 +1,4 @@
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { Suspense } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
@@ -17,7 +18,7 @@ import { DraftsClient } from "./drafts-client"
 export default function DraftsPage() {
   const t = useTranslations()
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame width="reading">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -34,7 +35,7 @@ export default function DraftsPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{t("ai.drafts.title")}</h1>
+          <PageTitle>{t("ai.drafts.title")}</PageTitle>
           <p className="max-w-2xl text-sm text-muted-foreground">{t("ai.drafts.subtitle")}</p>
         </div>
         <Link
@@ -48,6 +49,6 @@ export default function DraftsPage() {
       <Suspense fallback={<Skeleton className="h-40 w-full" />}>
         <DraftsClient />
       </Suspense>
-    </section>
+    </PageFrame>
   )
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame } from "@/components/common/page-frame"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -18,22 +19,22 @@ export default function ItemLabelPage() {
 
   if (label.isLoading) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame>
         <Skeleton className="h-64 w-full max-w-md" />
-      </section>
+      </PageFrame>
     )
   }
   if (label.isError || !label.data) {
     return (
-      <section className="space-y-6 p-6">
-        <p className="text-muted-foreground">{t("items.detail.notFound")}</p>
-      </section>
+      <PageFrame>
+        <h1 className="text-muted-foreground">{t("items.detail.notFound")}</h1>
+      </PageFrame>
     )
   }
   const data = label.data
 
   return (
-    <section className="space-y-6 p-6 print:space-y-0 print:p-0">
+    <PageFrame className="print:space-y-0">
       <div className="flex items-center gap-2 print:hidden">
         <Button asChild variant="outline">
           <Link href={`/items/${id}` as never}>{t("items.detail.backToItem")}</Link>
@@ -59,9 +60,9 @@ export default function ItemLabelPage() {
         ) : (
           <Skeleton className="h-[3.2cm] w-[3.2cm]" />
         )}
-        <div className="w-full truncate text-[0.75rem] font-semibold leading-tight">
+        <h1 className="w-full truncate text-[0.75rem] font-semibold leading-tight">
           {data.name}
-        </div>
+        </h1>
         <div className="w-full truncate text-[0.6rem] text-muted-foreground">
           #{data.item_id.slice(0, 8)} · x{data.quantity}
         </div>
@@ -75,6 +76,6 @@ export default function ItemLabelPage() {
           </>
         ) : null}
       </div>
-    </section>
+    </PageFrame>
   )
 }

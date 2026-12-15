@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -54,7 +55,10 @@ export default function NewItemPage() {
   const [saving, setSaving] = useState(false)
   const owner = useAuthStore((s) => s.user?.id)
   const [editing] = useState(() => getEditingPending(owner))
-  const [clientId] = useState(() => editing?.client_id ?? crypto.randomUUID())
+  const [continuous,setContinuous]=useState(false)
+  const [defaults,setDefaults]=useState(empty)
+  const [last,setLast]=useState('')
+  const [clientId,setClientId] = useState(() => editing?.client_id ?? crypto.randomUUID())
   const [trackBatches, setTrackBatches] = useState(editing?.trackBatches ?? false)
   const online = useOnline()
   const create = useCreateItem(clientId)
@@ -109,6 +113,14 @@ export default function NewItemPage() {
         toast.error(t("items.toast.saveFailed"))
         return
       } else toast.success(t("items.toast.created"))
+      if(continuous&&!editing&&!outcome.partial){
+        setLast(values.name)
+        setDefaults({...empty,category_id:values.category_id,location_id:values.location_id})
+        setTrackBatches(false)
+        setClientId(crypto.randomUUID())
+        window.scrollTo(0,0)
+        return
+      }
       router.push(`/items/${outcome.item.id}`)
     } catch (error) {
       toast.error(t(error instanceof OfflineStorageError ? `offline.${error.code}` : "items.toast.saveFailed"))
@@ -119,7 +131,7 @@ export default function NewItemPage() {
 
   if (readOnly) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame width="form">
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
@@ -131,14 +143,14 @@ export default function NewItemPage() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <h1 className="text-2xl font-semibold">{t("items.list.new")}</h1>
+        <PageTitle>{t("items.list.new")}</PageTitle>
         <ViewerNotice backHref="/items" backLabel={t("viewer.notice.backToList")} />
-      </section>
+      </PageFrame>
     )
   }
 
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame width="form">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -150,11 +162,15 @@ export default function NewItemPage() {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <h1 className="text-2xl font-semibold">{t("items.list.new")}</h1>
+      <PageTitle>{t("items.list.new")}</PageTitle>
       <div inert={!online || undefined} aria-disabled={!online || undefined} className={!online ? "opacity-50" : undefined}><BatchEntryCard /></div>
       {!online && <p className="text-sm text-muted-foreground">{t("offline.requiresConnection")}</p>}
-      <ItemForm
-        defaultValues={editing?.values ?? empty}
+      {!editing&&online&&!barcodePrefill&&<label className="flex min-h-11 items-center gap-2 text-sm">
+        <input className="size-5" type="checkbox" checked={continuous} onChange={e=>setContinuous(e.target.checked)}/>{t('living.againCreate')}
+      </label>}
+      {last&&<p role="status" className="text-sm text-primary">{t('living.continueHint',{name:last})}</p>}
+      <ItemForm key={clientId}
+        defaultValues={editing?.values ?? defaults}
         onSubmit={handleSubmit}
         onCancel={() => router.push("/items")}
         submitting={saving || create.isPending}
@@ -166,7 +182,8 @@ export default function NewItemPage() {
         trackBatches={trackBatches}
         onTrackBatchesChange={setTrackBatches}
         barcodePrefill={barcodePrefill}
+        showSharing
       />
-    </section>
+    </PageFrame>
   )
 }

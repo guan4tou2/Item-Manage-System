@@ -1,5 +1,4 @@
 from __future__ import annotations
-import logging
 from typing import Any, Optional
 from uuid import UUID
 
@@ -8,10 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.item_history import ItemVersion, QuantityLog
 
-logger = logging.getLogger(__name__)
 
-
-async def log_quantity_change(
+def record_quantity_change(
     session: AsyncSession,
     *,
     item_id: UUID,
@@ -22,33 +19,23 @@ async def log_quantity_change(
 ) -> None:
     if old_quantity == new_quantity:
         return
-    try:
-        row = QuantityLog(
-            item_id=item_id,
-            user_id=user_id,
-            old_quantity=old_quantity,
-            new_quantity=new_quantity,
-            reason=reason,
-        )
-        session.add(row)
-        await session.commit()
-    except Exception:
-        logger.warning("quantity log insert failed", exc_info=True)
+    session.add(QuantityLog(
+        item_id=item_id,
+        user_id=user_id,
+        old_quantity=old_quantity,
+        new_quantity=new_quantity,
+        reason=reason,
+    ))
 
 
-async def snapshot_version(
+def record_version(
     session: AsyncSession,
     *,
     item_id: UUID,
     user_id: Optional[UUID],
     snapshot: dict[str, Any],
 ) -> None:
-    try:
-        row = ItemVersion(item_id=item_id, user_id=user_id, snapshot=snapshot)
-        session.add(row)
-        await session.commit()
-    except Exception:
-        logger.warning("item version insert failed", exc_info=True)
+    session.add(ItemVersion(item_id=item_id, user_id=user_id, snapshot=snapshot))
 
 
 async def list_quantity_logs(

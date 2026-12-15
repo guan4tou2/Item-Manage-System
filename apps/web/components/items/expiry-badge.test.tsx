@@ -18,17 +18,17 @@ function iso(offsetDays: number): string {
 }
 
 describe("ExpiryBadge", () => {
-  it("labels each state with text and the §5.6 token classes", () => {
+  it("labels each state with text and uses solid badge colors for expiry alerts", () => {
     const { rerender } = render(<ExpiryBadge date={iso(-3)} />, { wrapper: Provider })
 
     const expired = screen.getByText("Expired 3d")
     expect(expired).toHaveAttribute("data-status", "expired")
-    expect(expired.className).toContain("text-destructive")
+    expect(expired).toHaveClass("bg-badge-expired", "text-badge-expired-foreground")
 
     rerender(<ExpiryBadge date={iso(2)} />)
     const expiring = screen.getByText("2d left")
     expect(expiring).toHaveAttribute("data-status", "expiring")
-    expect(expiring.className).toContain("text-warning")
+    expect(expiring).toHaveClass("bg-badge-expiring", "text-badge-expiring-foreground")
 
     rerender(<ExpiryBadge date={iso(0)} />)
     expect(screen.getByText("Expires today")).toHaveAttribute("data-status", "expiring")

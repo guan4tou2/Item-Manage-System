@@ -44,3 +44,23 @@ export async function updateGroupMemberRole(
 export async function removeGroupMember(groupId: string, userId: string, token: string | null): Promise<void> {
   await apiFetch(`/groups/${groupId}/members/${userId}`, { method: "DELETE", accessToken: token })
 }
+
+export async function createGroupInvitation(
+  groupId: string, role: "editor" | "viewer", token: string | null, viewerHours?: number,
+): Promise<{ token: string; expires_at: string }> {
+  return (await apiFetch(`/groups/${groupId}/invitation`, {
+    method: "POST", accessToken: token, body: JSON.stringify({ role, viewer_hours: viewerHours }),
+  })).json()
+}
+
+export async function joinGroup(inviteToken: string, token: string): Promise<GroupSummary> {
+  return (await apiFetch("/groups/join", {
+    method: "POST", accessToken: token, body: JSON.stringify({ token: inviteToken }),
+  })).json()
+}
+
+export async function transferGroupOwnership(groupId: string, userId: string, token: string | null): Promise<GroupSummary> {
+  return (await apiFetch(`/groups/${groupId}/transfer-ownership`, {
+    method: "POST", accessToken: token, body: JSON.stringify({ user_id: userId }),
+  })).json()
+}

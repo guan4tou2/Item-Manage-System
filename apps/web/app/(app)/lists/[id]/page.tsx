@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import {
   DndContext,
   KeyboardSensor,
@@ -18,6 +19,7 @@ import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 
+import { ResetChecklist } from "@/components/home/checklists"
 import { EditableOnly } from "@/components/common/editable-only"
 import { KindBadge } from "@/components/lists/kind-badge"
 import { ShareDialog } from "@/components/lists/share-dialog"
@@ -80,15 +82,19 @@ export default function ListDetailPage() {
 
   if (query.isLoading) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame width="reading">
         <Skeleton className="h-8 w-60" />
         <Skeleton className="h-32 w-full" />
-      </section>
+      </PageFrame>
     )
   }
   if (!query.data) {
     return (
-      <section className="p-6 text-muted-foreground">List not found.</section>
+      <PageFrame width="reading">
+        <PageTitle>{t("lists.title")}</PageTitle>
+        <p role="alert">{t("interface.listUnavailable")}</p>
+        <Button variant="outline" onClick={() => void query.refetch()}>{t("home.retry")}</Button>
+      </PageFrame>
     )
   }
 
@@ -121,7 +127,7 @@ export default function ListDetailPage() {
     .reduce((acc, e) => acc + Number(e.price) * (e.quantity ?? 1), 0)
 
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame width="reading">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -134,10 +140,10 @@ export default function ListDetailPage() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2 break-words">
-          <h1 className="text-2xl font-semibold">{list.title}</h1>
-          <div className="flex items-center gap-2">
+          <PageTitle>{list.title}</PageTitle>
+          <div className="flex flex-wrap items-center gap-2">
             <KindBadge kind={kind} />
             <span className="text-sm text-muted-foreground">
               {t("lists.detail.entryCount", {
@@ -172,7 +178,8 @@ export default function ListDetailPage() {
         </div>
 
         <EditableOnly>
-          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <div className="flex flex-wrap gap-2">
+          {list.done_count > 0 && <ResetChecklist id={listId} />}
           <ShareDialog listId={listId} />
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -204,7 +211,7 @@ export default function ListDetailPage() {
         </EditableOnly>
       </div>
 
-      <div className="rounded-lg border">
+      <div className="rounded-lg border bg-card">
         {list.entries.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
             {t("lists.entry.empty")}
@@ -241,9 +248,10 @@ export default function ListDetailPage() {
               e.preventDefault()
               onAdd()
             }}
-            className="flex gap-2"
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"
           >
             <Input
+              aria-label={t("lists.entry.placeholder")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder={t("lists.entry.placeholder")}
@@ -255,6 +263,6 @@ export default function ListDetailPage() {
           </div>
         </EditableOnly>
       </div>
-    </section>
+    </PageFrame>
   )
 }

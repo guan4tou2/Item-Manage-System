@@ -115,7 +115,7 @@ Phase 依賴圖（依 §四 總表）：
 
 ## 五、UI/UX 設計契約（跨階段）
 
-> 2026-10-15 設計審查（`/plan-design-review`）產出。本節條目為所有 phase 的 UI 實作契約；各 phase 展開 task-level 計畫時，直接將對應條目帶入驗收。
+> 本節保留 2026-10-15 設計審查（`/plan-design-review`）產出的歷史決策與 Phase 對照。現行跨階段 UI 規範及驗收基準請見根目錄 [DESIGN.md](../../DESIGN.md)。
 
 ### 5.1 儀表板資訊階層契約（Phase 22 建立，24／27 遵循）
 

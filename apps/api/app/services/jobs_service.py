@@ -99,4 +99,5 @@ async def run_job(session: AsyncSession, name: str) -> JobRun:
 
     await repo.finish(session, row, status=status, result=payload)
     await session.commit()
+    await session.refresh(row)
     return row

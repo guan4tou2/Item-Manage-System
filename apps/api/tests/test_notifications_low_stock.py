@@ -89,3 +89,14 @@ async def test_low_stock_notification_has_link_to_item(client, auth):
     n = next(i for i in lst["items"] if i["type"] == "low_stock")
     assert n["link"] == f"/items/{item_id}"
     assert "牙膏" in n["title"]
+
+
+async def test_low_stock_fires_when_decrementing_from_threshold(client, auth):
+    create = await client.post(
+        "/api/items", headers=auth, json={"name": "牙膏", "quantity": 3, "min_quantity": 2},
+    )
+    item_id = create.json()["id"]
+    await client.patch(f"/api/items/{item_id}", headers=auth, json={"quantity": 2})
+    assert await _count_low_stock(client, auth) == 0
+    await client.patch(f"/api/items/{item_id}", headers=auth, json={"quantity": 1})
+    assert await _count_low_stock(client, auth) == 1

@@ -87,6 +87,11 @@ test("viewer 旅程：一次性 banner、入口不渲染、後端 403、離開�
   const ownItemId = (await ownCreated.json()).id as string
   const groupId = await newGroup(request, ownerToken, `檢視群組 ${suffix}`)
   await addMember(request, ownerToken, groupId, viewer, "viewer")
+  expect((await request.get(`/api/items/${itemId}`, { headers: auth(viewerToken) })).status()).toBe(404)
+  const shared = await request.patch(`/api/items/${itemId}`, {
+    headers: auth(ownerToken), data: { household_id: groupId },
+  })
+  expect(shared.ok()).toBe(true)
 
   const me = await request.get("/api/users/me", { headers: auth(viewerToken) })
   expect((await me.json()).is_read_only).toBe(true)
@@ -130,6 +135,7 @@ test("viewer 旅程：一次性 banner、入口不渲染、後端 403、離開�
   // 離開群組 → 解除唯讀（零成員 → 可寫）
   await page.goto(`/collaboration/groups/${groupId}`)
   await page.getByRole("button", { name: "離開群組" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "離開群組" }).click()
   await page.waitForURL("**/collaboration")
   await page.goto("/items")
   await expect(page.getByRole("link", { name: "新增物品" })).toBeVisible()

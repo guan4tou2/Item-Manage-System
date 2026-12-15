@@ -13,14 +13,15 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import days_left, today_taipei
+from app.models.home import HomeRecord
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.repositories import expiry_alerts_repository as alerts_repo
-from app.services import jobs_service, notifications_service
+from app.services import food_service, jobs_service, notifications_service
 
 logger = logging.getLogger(__name__)
 
@@ -64,16 +65,57 @@ def _levels_for(expiry_date: date, today: date) -> list[str]:
 
 
 async def _candidates(session: AsyncSession) -> list[_Candidate]:
+    opened = select(func.coalesce(func.sum(HomeRecord.remaining_quantity), 0)).where(
+        HomeRecord.batch_id == ItemBatch.id, HomeRecord.kind == "opened", HomeRecord.completed_at.is_(None),
+    ).correlate(ItemBatch).scalar_subquery()
     stmt = (
         select(ItemBatch.id, Item.owner_id, Item.name, ItemBatch.expiry_date)
         .join(Item, Item.id == ItemBatch.item_id)
         .where(
             ItemBatch.is_depleted.is_(False),
+            ItemBatch.quantity > opened,
             ItemBatch.expiry_date.is_not(None),
             Item.is_deleted.is_(False),
         )
     )
     return [_Candidate(*row) for row in (await session.execute(stmt)).all()]
+
+
+async def _due_reminders(session: AsyncSession, day: date) -> tuple[int, int]:
+    opened_stock = Item.quantity > 0
+    effective_due = food_service.effective_opening_due()
+    stmt = (
+        select(HomeRecord, Item)
+        .join(Item, HomeRecord.item_id == Item.id)
+        .outerjoin(ItemBatch, ItemBatch.id == HomeRecord.batch_id)
+        .where(
+            HomeRecord.completed_at.is_(None), HomeRecord.notified_on.is_(None),
+            Item.is_deleted.is_(False), effective_due <= day,
+            or_(
+                HomeRecord.kind != "opened",
+                (opened_stock & or_(HomeRecord.batch_id.is_(None), ItemBatch.quantity > 0)),
+            ),
+        )
+        .order_by(HomeRecord.id).with_for_update(of=HomeRecord, skip_locked=True)
+    )
+    by_recipient: dict[UUID, int] = {}
+    for row, item in await session.execute(stmt):
+        row.notified_on = day
+        recipient = item.owner_id
+        if row.assignee_id is not None and row.assignee_id in await food_service.assignee_ids(session, item):
+            recipient = row.assignee_id
+        by_recipient[recipient] = by_recipient.get(recipient, 0) + 1
+    notices = [
+        (recipient, f"有 {count} 筆家庭提醒已到期", "請至我的家確認待辦事項。", "/home")
+        for recipient, count in by_recipient.items()
+    ]
+    for notice in notices:
+        await food_service.stage_notice(session, *notice)
+    if notices:
+        await session.commit()
+        for notice in notices:
+            await food_service.deliver_notice(session, *notice)
+    return sum(by_recipient.values()), len(by_recipient)
 
 
 async def scan(
@@ -83,6 +125,12 @@ async def scan(
     day = today if today is not None else today_taipei()
     result = jobs_service.JobResult()
 
+    try:
+        result.processed, result.emitted = await _due_reminders(session, day)
+    except Exception as exc:
+        await session.rollback()
+        logger.exception("家庭提醒掃描失敗")
+        result.errors.append(f"home: {type(exc).__name__}")
     candidates = await _candidates(session)
     if not candidates:
         return result

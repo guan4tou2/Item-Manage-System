@@ -242,6 +242,7 @@ export function LocationsPanel() {
   }
 
   const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.target instanceof HTMLInputElement || event.nativeEvent.isComposing) return
     const index = visibleRows.findIndex((row) => row.node.id === focusedId)
     const current = index >= 0 ? visibleRows[index] : undefined
     if (event.key === "ArrowDown") {
@@ -357,7 +358,7 @@ export function LocationsPanel() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter") void submitNew()
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) void submitNew()
                 if (event.key === "Escape") setDraft("")
               }}
               placeholder={t("locations.tree.namePlaceholder")}
@@ -403,7 +404,7 @@ export function LocationsPanel() {
         ref={containerRef}
         role="tree"
         aria-label={t("nav.locations")}
-        className="rounded-sm border p-1"
+        className="rounded-lg border bg-card p-1"
         onKeyDown={onKeyDown}
         onDragOver={readOnly ? undefined : (event) => {
           if (dragId !== null && canMove(flat, dragId, null)) event.preventDefault()
@@ -469,15 +470,16 @@ export function LocationsPanel() {
               }}
             />
             {!readOnly && addingChildOf === node.id ? (
-              <div className="flex items-center gap-2 py-2" style={{ paddingInlineStart: (depth + 1) * 16 }}>
+              <div className="flex flex-wrap items-center gap-2 py-2" style={{ paddingInlineStart: `min(25%, ${(depth + 1) * 16}px)` }}>
                 <Input
                   autoFocus
+                  className="min-w-0 sm:flex-1"
                   value={draft}
                   aria-label={t("locations.tree.addChild")}
                   placeholder={t("locations.tree.namePlaceholder")}
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") void submitNew()
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) void submitNew()
                     if (event.key === "Escape") {
                       setAddingChildOf(null)
                       setDraft("")

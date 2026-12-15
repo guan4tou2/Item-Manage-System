@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.item import ItemRead
+from app.services.household_service import ItemScope
 
 SearchFallbackReason = Literal[
     "ai_disabled", "quota_exhausted", "upstream_error", "unparsed"
@@ -17,6 +18,8 @@ class SearchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(min_length=1, max_length=300)
+    owner_scope: ItemScope = "visible"
+    household_id: UUID | None = None
 
     @field_validator("query")
     @classmethod

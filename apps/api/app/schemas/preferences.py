@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 
@@ -33,6 +34,8 @@ class PreferencesRead(BaseModel):
     #: Phase 34：允許把物品摘要送往 Gemini（AI 搜尋／問答）；預設關閉
     ai_data_sharing_enabled: bool = False
 
+    default_household_id: UUID | None = None
+
     model_config = ConfigDict(extra="allow")
 
 
@@ -44,5 +47,7 @@ class PreferencesUpdate(BaseModel):
     report_monthly_enabled: bool | None = None
     report_weekly_enabled: bool | None = None
     ai_data_sharing_enabled: bool | None = None
+
+    default_household_id: UUID | None = None
 
     model_config = ConfigDict(extra="allow")

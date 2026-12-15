@@ -8,9 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.models.asset import AssetFile
 from app.models.category import Category
+from app.models.consolidate import ItemAlias
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
 from app.models.group import Group
+from app.models.home import HomeRecord
+from app.models.inventory import InventoryMovement
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.item_history import ItemVersion, QuantityLog
@@ -18,6 +22,7 @@ from app.models.list import List as UserList
 from app.models.loan import ItemLoan
 from app.models.location import Location
 from app.models.notification_preference import NotificationPreference
+from app.models.shopping import ShoppingBudget, ShoppingEntry, ShoppingEvent
 from app.models.stocktake import Stocktake, StocktakeItem
 from app.models.tag import Tag
 from app.models.user import User
@@ -30,7 +35,9 @@ from app.schemas.preferences import currency_from_raw
 #: v1 → v2：locations 改樹欄位；v2 → v3：items.cost／lists.budget／entry.price；
 #: v3 → v4（Phase 29）：items.barcode/track_batches＋批次／借還／歷程／盤點／
 #: webhooks／通知偏好／幣別等全量實體。
-FORMAT_VERSION = 4
+#: v4 → v5：庫存單位、包裝、目標量、家庭物品紀錄與個人採買紀錄。
+#: v5 → v6：私人資產紀錄及分次歸還。
+FORMAT_VERSION = 6
 
 
 def _serialize(value: Any) -> Any:
@@ -65,15 +72,27 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
         .order_by(Item.created_at, Item.id)
     )
     items = (await session.execute(items_stmt)).scalars().all()
+    assets = {str(asset.item_id): {
+        **asset.data, "files": [], "pin": None, "location_id": None,
+    } for asset in await session.scalars(select(AssetFile).where(AssetFile.owner_id == owner_id))}
+    aliases: dict[UUID, list[str]] = {}
+    for row in await session.scalars(
+        select(ItemAlias).join(Item, Item.id == ItemAlias.item_id)
+        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .order_by(ItemAlias.name, ItemAlias.id)
+    ):
+        aliases.setdefault(row.item_id, []).append(row.name)
     items_data = [
         {
             **_row_to_dict(
                 i, ["id", "name", "description", "barcode", "quantity", "min_quantity",
-                     "cost", "track_batches",
+                     "cost", "track_batches", "unit", "pack_size", "target_quantity", "measure_label", "measure_factor",
                      "notes", "is_favorite", "category_id", "location_id",
                      "warehouse_id", "image_id", "created_at", "updated_at"],
             ),
             "tag_names": sorted(t.name for t in i.tags),
+            "aliases": aliases.get(i.id, []),
+            "asset": assets.get(str(i.id)),
         }
         for i in items
     ]
@@ -138,6 +157,54 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
         .order_by(ItemVersion.created_at, ItemVersion.id)
     )).scalars().all()
 
+    home_records = (await session.execute(
+        select(HomeRecord).where(HomeRecord.item_id.in_(user_item_ids))
+        .order_by(HomeRecord.created_at, HomeRecord.id)
+    )).scalars().all()
+
+    personal_shopping = (await session.execute(
+        select(ShoppingEntry).where(ShoppingEntry.owner_id == owner_id)
+        .order_by(ShoppingEntry.updated_at, ShoppingEntry.id)
+    )).scalars().all()
+    shopping_event_rows = await session.execute(
+        select(ShoppingEvent, InventoryMovement).join(ShoppingEntry, ShoppingEntry.id == ShoppingEvent.entry_id)
+        .outerjoin(InventoryMovement, InventoryMovement.id == ShoppingEvent.movement_id)
+        .where(ShoppingEntry.owner_id == owner_id, ShoppingEvent.action != "duplicate")
+        .order_by(ShoppingEvent.created_at, ShoppingEvent.id)
+    )
+    exported_item_ids = {item.id for item in items}
+    exported_batch_ids = {str(batch.id) for batch in batches}
+    shopping_events: dict[UUID, list[dict[str, Any]]] = {}
+    for event, movement in shopping_event_rows:
+        purchase = _row_to_dict(
+            event, ["id", "actor_name", "action", "quantity", "expiry_date", "created_at",
+                    "amount", "currency", "store", "note", "unit", "related_event_id"],
+        )
+        if movement is not None and movement.item_id in exported_item_ids and (
+            not movement.tracked or (len(movement.batches) == 1 and set(movement.batches) <= exported_batch_ids)
+        ):
+            purchase["stock_receipt"] = {
+                "quantity": movement.quantity, "tracked": movement.tracked, "batches": movement.batches,
+            }
+        shopping_events.setdefault(event.entry_id, []).append(purchase)
+    shopping_data = [
+        {
+            **_row_to_dict(
+                entry, ["item_name", "unit", "requested_quantity", "received_quantity",
+                        "pending_quantity", "pending_expiry_date", "status", "updated_at", "store",
+                        "pack_size", "unlisted", "out_of_stock", "pending_price", "pending_currency"],
+            ),
+            "item_id": str(entry.item_id) if entry.item_id in exported_item_ids else None,
+            "assigned": entry.assignee_id == owner_id,
+            "events": shopping_events.get(entry.id, []),
+        }
+        for entry in personal_shopping
+    ]
+    shopping_budgets = await session.scalars(
+        select(ShoppingBudget).where(ShoppingBudget.owner_id == owner_id)
+        .order_by(ShoppingBudget.month, ShoppingBudget.currency)
+    )
+
     lists = (await session.execute(
         select(UserList).where(UserList.owner_id == owner_id)
         .options(selectinload(UserList.entries))
@@ -160,7 +227,7 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
     ]
 
     stocktakes = (await session.execute(
-        select(Stocktake).where(Stocktake.owner_id == owner_id)
+        select(Stocktake).where(Stocktake.owner_id == owner_id, Stocktake.household_id.is_(None))
         .order_by(Stocktake.started_at, Stocktake.id)
     )).scalars().all()
     stocktake_ids = [s.id for s in stocktakes]
@@ -180,7 +247,7 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
             "items": [
                 _row_to_dict(
                     row,
-                    ["item_id", "expected_quantity", "actual_quantity", "note", "scanned_at"],
+                    ["item_id", "expected_quantity", "actual_quantity", "note", "scanned_at", "counted_at", "count_source"],
                 )
                 for row in stocktake_items_by_stocktake.get(s.id, [])
             ],
@@ -266,9 +333,21 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
             _row_to_dict(
                 loan,
                 ["id", "item_id", "borrower_user_id", "borrower_label", "lent_at",
-                 "expected_return", "returned_at", "notes"],
+                 "expected_return", "returned_at", "notes", "quantity", "returned_quantity"],
             )
             for loan in loans
+        ],
+        "home_records": [
+            _row_to_dict(
+                row, ["item_id", "kind", "note", "opened_on", "due_on", "interval_days",
+                      "notified_on", "created_at", "completed_at", "batch_id", "opening_quantity",
+                      "remaining_quantity", "storage_zone", "completion_note"],
+            )
+            for row in home_records
+        ],
+        "shopping_entries": shopping_data,
+        "shopping_budgets": [
+            _row_to_dict(budget, ["month", "currency", "amount"]) for budget in shopping_budgets
         ],
         "quantity_logs": [
             _row_to_dict(

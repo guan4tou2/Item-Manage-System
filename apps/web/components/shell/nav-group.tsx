@@ -29,7 +29,7 @@ export function NavGroup({ group, pathname, onSelect }: Props) {
         data-testid={`nav-group-header-${group.id}`}
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
-        className="text-muted-foreground hover:bg-accent/50 flex w-full items-center justify-between rounded-md px-3 py-2 text-xs font-semibold tracking-wide uppercase"
+        className="text-muted-foreground hover:bg-accent/50 flex min-h-11 w-full items-center justify-between rounded-md px-3 py-2 text-xs font-semibold tracking-wide uppercase"
       >
         {t(group.labelKey as never)}
         <ChevronDown
@@ -46,14 +46,15 @@ export function NavGroup({ group, pathname, onSelect }: Props) {
           className="mt-1 flex flex-col gap-1"
         >
           {group.items.map((item) => {
-            const active = pathname.startsWith(item.href)
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
             return (
               <button
                 key={item.key}
                 type="button"
+                aria-current={active ? (pathname === item.href ? "page" : "location") : undefined}
                 onClick={() => onSelect(item.href)}
                 className={cn(
-                  "rounded-md px-3 py-2 text-left text-sm",
+                  "min-h-11 rounded-md px-3 py-2 text-left text-sm",
                   active
                     ? "bg-accent text-accent-foreground"
                     : "hover:bg-accent hover:text-accent-foreground",

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.cookies import set_refresh_cookie
@@ -17,9 +19,10 @@ from app.schemas.user import (
     UserProfileUpdate,
     UserPublic,
 )
-from app.services import api_tokens_service, preferences_service, profile_service, visibility_service
+from app.services import api_tokens_service, preferences_service, profile_service, visibility_service, welcome_service
 from app.services.auth_service import AuthService
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/users", tags=["users"])
 
 
@@ -28,6 +31,15 @@ async def get_me(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> UserPublic:
+    user_id = user.id
+    try:
+        await welcome_service.touch(session, user_id)
+    except SQLAlchemyError:
+        logger.warning("last-use recording failed", exc_info=True)
+        await session.rollback()
+        user = await session.get(User, user_id)
+        if user is None:
+            raise HTTPException(status_code=401, detail="user not found")
     return await visibility_service.user_public(session, user)
 
 

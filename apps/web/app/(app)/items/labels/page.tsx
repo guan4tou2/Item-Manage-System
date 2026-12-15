@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft, FileDown, Printer } from "lucide-react"
@@ -55,20 +56,21 @@ export default function BulkItemLabelsPage() {
 
   if (ids.length === 0) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame>
+        <PageTitle>{t("items.labels.title")}</PageTitle>
         <p className="text-sm text-muted-foreground">{t("items.labels.empty")}</p>
         <Button asChild variant="outline">
           <Link href="/items">{t("items.labels.backToItems")}</Link>
         </Button>
-      </section>
+      </PageFrame>
     )
   }
 
   if (labels.isLoading) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame>
         <Skeleton className="h-40 w-full max-w-3xl" />
-      </section>
+      </PageFrame>
     )
   }
 
@@ -97,10 +99,10 @@ export default function BulkItemLabelsPage() {
   }
 
   return (
-    <section className="space-y-6 p-6 print:space-y-0 print:p-0">
+    <PageFrame className="print:space-y-0">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
-          <h1 className="text-2xl font-semibold">{t("items.labels.title")}</h1>
+          <PageTitle>{t("items.labels.title")}</PageTitle>
           <p className="text-sm text-muted-foreground">
             {t("items.labels.summary", { count: printableItems.length })}
           </p>
@@ -181,6 +183,6 @@ export default function BulkItemLabelsPage() {
           })}
         </div>
       )}
-    </section>
+    </PageFrame>
   )
 }

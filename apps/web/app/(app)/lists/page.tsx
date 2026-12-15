@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
 
@@ -7,12 +8,6 @@ import { EditableOnly } from "@/components/common/editable-only"
 import { KindBadge } from "@/components/lists/kind-badge"
 import { ListCard } from "@/components/lists/list-card"
 import { NewListDialog } from "@/components/lists/new-list-dialog"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useLists } from "@/lib/hooks/use-lists"
@@ -37,17 +32,10 @@ export default function ListsPage() {
   const isEmpty = (query.data?.items.length ?? 0) === 0
 
   return (
-    <section className="space-y-6 p-6">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbPage>{t("lists.title")}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <PageFrame>
 
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t("lists.title")}</h1>
+        <PageTitle>{t("lists.title")}</PageTitle>
         <EditableOnly>
           <NewListDialog />
         </EditableOnly>
@@ -103,6 +91,6 @@ export default function ListsPage() {
           })}
         </div>
       )}
-    </section>
+    </PageFrame>
   )
 }

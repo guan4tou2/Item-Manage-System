@@ -40,6 +40,7 @@ from app.services import (
     preferences_service,
 )
 from app.services.ai_mode import ai_enabled
+from app.services.household_service import ItemScope
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +114,8 @@ def _applied(
 
 
 async def _run_search(
-    session: AsyncSession, owner_id: UUID, filters: dict[str, Any]
+    session: AsyncSession, owner_id: UUID, filters: dict[str, Any], *,
+    owner_scope: ItemScope = "visible", household_id: UUID | None = None,
 ):
     return await items_service.list_items(
         session,
@@ -131,6 +133,8 @@ async def _run_search(
         sort=filters.get("sort"),
         page=1,
         per_page=SEARCH_LIMIT,
+        owner_scope=owner_scope,
+        household_id=household_id,
     )
 
 
@@ -140,11 +144,12 @@ async def _fallback(
     query: str,
     catalog: ai_search_filters.Catalog,
     reason: str,
-    unresolved: list[str] | None = None,
+    unresolved: list[str] | None = None, *,
+    owner_scope: ItemScope = "visible", household_id: UUID | None = None,
 ) -> SearchResponse:
     """關鍵字 fallback：以整句為 `q`（與現行搜尋一致），不報錯。"""
     filters = {"q": query}
-    result = await _run_search(session, owner_id, filters)
+    result = await _run_search(session, owner_id, filters, owner_scope=owner_scope, household_id=household_id)
     return SearchResponse(
         filters=_normalized_filters(filters),
         applied=_applied(filters, catalog),
@@ -285,7 +290,11 @@ def _citations_from_answer(
     return citations
 
 
-async def search(session: AsyncSession, owner_id: UUID, query: str) -> SearchResponse:
+async def search(
+    session: AsyncSession, owner_id: UUID, query: str, *,
+    owner_scope: ItemScope = "visible", household_id: UUID | None = None,
+) -> SearchResponse:
+    scope = {"owner_scope": owner_scope, "household_id": household_id}
     prefs = await preferences_service.get_preferences(session, user_id=owner_id)
     if not prefs.ai_data_sharing_enabled:
         raise HTTPException(status_code=403, detail="ai_opt_in_required")
@@ -294,26 +303,26 @@ async def search(session: AsyncSession, owner_id: UUID, query: str) -> SearchRes
     settings = get_settings()
 
     if not ai_enabled(settings):
-        return await _fallback(session, owner_id, query, catalog, "ai_disabled")
+        return await _fallback(session, owner_id, query, catalog, "ai_disabled", **scope)
 
     if not await ai_quota.consume(session, owner_id):
-        return await _fallback(session, owner_id, query, catalog, "quota_exhausted")
+        return await _fallback(session, owner_id, query, catalog, "quota_exhausted", **scope)
 
     try:
         payload = await ai_service.call_gemini_search_filters(query, catalog)
     except ai_service.AiUpstreamError as exc:
         logger.info("ai search translation failed: %s", exc)
         reason = "unparsed" if "JSON" in str(exc) or "empty" in str(exc) else "upstream_error"
-        return await _fallback(session, owner_id, query, catalog, reason)
+        return await _fallback(session, owner_id, query, catalog, reason, **scope)
 
     parsed = ai_search_filters.filters_from_llm(payload, catalog)
     if parsed.is_empty:
         # 無任何可用條件 → 以整句關鍵字搜尋（避免全表掃描）
         return await _fallback(
-            session, owner_id, query, catalog, "unparsed", parsed.unresolved
+            session, owner_id, query, catalog, "unparsed", parsed.unresolved, **scope
         )
 
-    result = await _run_search(session, owner_id, parsed.filters)
+    result = await _run_search(session, owner_id, parsed.filters, **scope)
     return SearchResponse(
         filters=_normalized_filters(parsed.filters),
         applied=_applied(parsed.filters, catalog),

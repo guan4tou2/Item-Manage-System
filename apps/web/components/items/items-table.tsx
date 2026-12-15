@@ -25,6 +25,7 @@ interface ItemsTableProps {
   /** 到期模式（§5.5）：行內 −1 與批次展開。 */
   expiryMode?: boolean
   onConsumeOne?: (item: ItemRead) => void
+  canConsume?: (item: ItemRead) => boolean
 }
 
 export function ItemsTable({
@@ -34,6 +35,7 @@ export function ItemsTable({
   getRowDisabled,
   expiryMode = false,
   onConsumeOne,
+  canConsume,
 }: ItemsTableProps) {
   const t = useTranslations()
   const [expandedIds, setExpandedIds] = useState<string[]>([])
@@ -47,7 +49,7 @@ export function ItemsTable({
   const someSelected = selectedSelectableIds.length > 0 && !allSelected
   const columnCount = 5 + (selectionEnabled ? 1 : 0) + (expiryMode ? 1 : 0)
   const mobileCellClass =
-    "grid grid-cols-[minmax(5rem,40%)_1fr] items-start gap-3 px-4 py-3 text-sm before:text-xs before:font-medium before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:content-none"
+    "grid min-w-0 grid-cols-[minmax(3.5rem,24%)_minmax(0,1fr)] items-center gap-3 px-3 py-1.5 text-sm [overflow-wrap:anywhere] before:text-xs before:font-medium before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:py-3 md:before:content-none"
 
   const updateSelection = (ids: string[]) => {
     onSelectionChange?.(Array.from(new Set(ids)))
@@ -74,11 +76,11 @@ export function ItemsTable({
   }
 
   return (
-    <Table className="block min-w-0 border-separate border-spacing-0 md:table">
-      <TableHeader className="sr-only md:table-header-group">
+    <Table className="block min-w-0 border-separate border-spacing-0 md:table md:table-fixed md:overflow-hidden md:rounded-lg md:border md:bg-card">
+      <TableHeader className="sr-only md:not-sr-only md:table-header-group">
         <TableRow>
           {selectionEnabled ? (
-            <TableHead className="w-10">
+            <TableHead className="w-12">
               <Checkbox
                 aria-label={t("items.list.selectAll")}
                 checked={allSelected ? true : someSelected ? "indeterminate" : false}
@@ -87,15 +89,15 @@ export function ItemsTable({
               />
             </TableHead>
           ) : null}
-          <TableHead>{t("items.list.columnName")}</TableHead>
+          <TableHead className="w-[28%]">{t("items.list.columnName")}</TableHead>
           <TableHead>{t("items.list.columnCategory")}</TableHead>
           <TableHead>{t("items.list.columnLocation")}</TableHead>
-          <TableHead className="text-right">{t("items.list.columnQuantity")}</TableHead>
+          <TableHead className="w-36 text-right">{t("items.list.columnQuantity")}</TableHead>
           <TableHead>{t("items.list.columnTags")}</TableHead>
-          {expiryMode ? <TableHead>{t("items.list.columnActions")}</TableHead> : null}
+          {expiryMode ? <TableHead className="w-32">{t("items.list.columnActions")}</TableHead> : null}
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="block w-full md:table-row-group md:[&_td]:border-t">
         {items.map((i) => {
           const rowDisabled = Boolean(getRowDisabled?.(i))
           const selected = selectedSet.has(i.id)
@@ -109,11 +111,11 @@ export function ItemsTable({
           return (
             <Fragment key={i.id}>
               <TableRow
-                className="mb-3 block rounded-md border bg-card transition-colors last:mb-0 md:table-row md:rounded-none md:border-x-0 md:border-t-0 md:bg-transparent"
+                className="relative mb-3 block w-full rounded-lg border bg-card py-2 transition-colors last:mb-0 md:table-row md:rounded-none md:border-x-0 md:border-t-0 md:bg-transparent"
                 data-state={selected ? "selected" : undefined}
               >
                 {selectionEnabled ? (
-                  <TableCell className="flex justify-end px-4 pb-0 pt-4 md:table-cell md:w-10 md:p-4">
+                  <TableCell className="absolute top-2 right-1 grid size-11 place-items-center p-0 md:static md:table-cell md:p-3">
                     <Checkbox
                       aria-label={t("items.list.selectItem", { name: i.name })}
                       checked={selected}
@@ -123,13 +125,13 @@ export function ItemsTable({
                   </TableCell>
                 ) : null}
                 <TableCell
-                  className={`${mobileCellClass} min-w-0 md:min-w-40`}
+                  className={`${mobileCellClass} py-0 md:py-1 ${selectionEnabled ? 'pr-12 md:pr-3' : ''}`}
                   data-label={nameLabel}
                   data-testid="items-table-name-cell"
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <Link
-                      className="font-medium underline-offset-2 hover:underline"
+                      className="flex min-h-11 min-w-0 items-center font-semibold underline-offset-2 [overflow-wrap:anywhere] hover:underline"
                       href={`/items/${i.id}`}
                     >
                       {i.name}
@@ -158,14 +160,14 @@ export function ItemsTable({
                   )}
                 </TableCell>
                 <TableCell
-                  className={`${mobileCellClass} text-right tabular-nums md:text-right`}
+                  className={`${mobileCellClass} tabular-nums md:text-right`}
                   data-label={quantityLabel}
                   data-testid="items-table-quantity-cell"
                 >
-                  {i.quantity}
+                  <span>{i.quantity.toLocaleString("en-US")} {i.unit}</span>
                 </TableCell>
                 <TableCell
-                  className={`${mobileCellClass} min-w-0`}
+                  className={`${mobileCellClass} min-w-0 ${!i.tags?.length ? 'hidden md:table-cell' : ''}`}
                   data-label={tagsLabel}
                   data-testid="items-table-tags-cell"
                 >
@@ -199,16 +201,18 @@ export function ItemsTable({
                             <ChevronRight className="h-4 w-4" aria-hidden="true" />
                           )}
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="h-11 min-w-11 px-3"
-                          aria-label={t("items.list.consumeOneAria", { name: i.name })}
-                          disabled={i.quantity <= 0}
-                          onClick={() => onConsumeOne?.(i)}
-                        >
-                          <Minus className="h-4 w-4" aria-hidden="true" />1
-                        </Button>
+                        {onConsumeOne && (canConsume?.(i) ?? true) ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="h-11 min-w-11 px-3"
+                            aria-label={t("items.list.consumeOneAria", { name: i.name })}
+                            disabled={i.quantity <= 0}
+                            onClick={() => onConsumeOne?.(i)}
+                          >
+                            <Minus className="h-4 w-4" aria-hidden="true" />1
+                          </Button>
+                        ) : null}
                       </div>
                     ) : (
                       "—"

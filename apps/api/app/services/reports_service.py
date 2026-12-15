@@ -1,7 +1,7 @@
 """定期報表生成（Phase 31 月報、Phase 42 週報）。
 
 - 期間固定 Asia/Taipei：月報為完整月份、週報為完整 ISO 週；時間欄位以 UTC 半開區間查詢
-- 可見範圍沿用 `visibility_service.visible_item_owner_ids()`（本人＋同群組）
+- 可見範圍包含本人及明確分享給所屬家庭的物品
 - `build_payload` 只讀不寫；job 負責冪等落地與交付
 """
 from __future__ import annotations
@@ -34,7 +34,6 @@ from app.services import (
     notifications_service,
     preferences_service,
     report_render,
-    visibility_service,
 )
 
 #: 月報的「即將到期」視窗（與列表的 7 天不同；以期末為基準）
@@ -121,32 +120,28 @@ async def build_payload(
     currency: str,
     kind: ReportKind = "monthly",
 ) -> ReportPayload:
-    owner_ids = sorted(
-        await visibility_service.visible_item_owner_ids(session, user_id)
-    )
-
-    item_count, quantity = await reports_repository.totals(session, owner_ids)
+    item_count, quantity = await reports_repository.totals(session, user_id)
 
     created = await reports_repository.items_created(
-        session, owner_ids, start=period.start_utc, end=period.end_utc
+        session, user_id, start=period.start_utc, end=period.end_utc
     )
     deleted = await reports_repository.items_deleted(
-        session, owner_ids, start=period.start_utc, end=period.end_utc
+        session, user_id, start=period.start_utc, end=period.end_utc
     )
     quantity_in, quantity_out = await reports_repository.quantity_deltas(
-        session, owner_ids, start=period.start_utc, end=period.end_utc
+        session, user_id, start=period.start_utc, end=period.end_utc
     )
 
     expiry_soon, expired = await reports_repository.expiry_counts(
         session,
-        owner_ids,
+        user_id,
         period_end=period.end,
         horizon_days=EXPIRING_HORIZON_DAYS,
     )
     loans_out, loans_returned, loans_overdue = (
         await reports_repository.loan_counts(
             session,
-            owner_ids,
+            user_id,
             start=period.start_utc,
             end=period.end_utc,
             period_end=period.end,
@@ -154,7 +149,7 @@ async def build_payload(
     )
     end_value, created_value, deleted_value, log_delta_value, unpriced = (
         await reports_repository.valuation_parts(
-            session, owner_ids, start=period.start_utc, end=period.end_utc
+            session, user_id, start=period.start_utc, end=period.end_utc
         )
     )
     end_dec = _as_decimal(end_value)
@@ -172,13 +167,13 @@ async def build_payload(
     )
 
     category_rows = await reports_repository.top_categories(
-        session, owner_ids, limit=TOP_BUCKETS
+        session, user_id, limit=TOP_BUCKETS
     )
     location_rows = await reports_repository.top_locations(
-        session, owner_ids, limit=TOP_BUCKETS
+        session, user_id, limit=TOP_BUCKETS
     )
     locations = []
-    for owner_id in owner_ids:
+    for owner_id in await reports_repository.visible_location_owners(session, user_id):
         locations.extend(await locations_repository.fetch_all(session, owner_id))
     paths = locations_repository.paths_for(
         locations, [loc_id for loc_id, _ in location_rows if loc_id is not None]
@@ -250,8 +245,10 @@ async def _deliver_report(
     link = f"/reports/{report_id}"
     absolute = f"{get_settings().public_web_url.rstrip('/')}{link}"
 
+    from app.services.notification_schedule_service import external_allowed
+
     delivered = False
-    if user.email and await notification_prefs.is_enabled(
+    if user.email and await external_allowed(session, user_id, "report_ready") and await notification_prefs.is_enabled(
         session, user_id, type="report_ready", channel="email"
     ):
         text = report_render.render_text(payload, language, absolute)
@@ -305,10 +302,7 @@ async def _generate(
             )
             if not getattr(prefs, enabled_field):
                 continue
-            owner_ids = await visibility_service.visible_item_owner_ids(
-                session, user_id
-            )
-            if not await reports_repository.has_visible_items(session, owner_ids):
+            if not await reports_repository.has_visible_items(session, user_id):
                 continue
             existing = await reports_repository.get_by_user_period(
                 session, user_id, period.key

@@ -5,18 +5,14 @@ from uuid import UUID
 
 import qrcode
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.models.item import Item
 from app.models.location import Location
 from app.repositories import items_repository, locations_repository
-
-
-async def _get_owned_item(session: AsyncSession, owner_id: UUID, item_id: UUID):
-    item = await items_repository.get_owned(session, owner_id, item_id)
-    if item is None or item.is_deleted:
-        raise HTTPException(status_code=404, detail="item not found")
-    return item
+from app.services.household_service import get_item, visible_item
 
 
 async def _get_owned_location(
@@ -63,14 +59,14 @@ def render_qr_png(payload: str, *, box_size: int = 8, border: int = 2) -> bytes:
 async def get_item_qr_png(
     session: AsyncSession, owner_id: UUID, item_id: UUID
 ) -> bytes:
-    await _get_owned_item(session, owner_id, item_id)
+    await get_item(session, owner_id, item_id)
     return render_qr_png(_deep_link_for(item_id))
 
 
 async def get_item_label(
     session: AsyncSession, owner_id: UUID, item_id: UUID
 ) -> dict:
-    item = await _get_owned_item(session, owner_id, item_id)
+    item = await get_item(session, owner_id, item_id)
     return _item_label_dict(item)
 
 
@@ -92,7 +88,9 @@ async def get_item_labels_bulk(
     與單張標籤同一口徑；標籤 PDF 端點使用。
     """
     unique_ids = list(dict.fromkeys(item_ids))
-    items = await items_repository.get_owned_many(session, owner_id, unique_ids)
+    items = await session.scalars(select(Item).where(
+        Item.id.in_(unique_ids), Item.is_deleted.is_(False), visible_item(owner_id),
+    ))
     by_id = {item.id: item for item in items}
     if len(by_id) != len(unique_ids):
         raise HTTPException(status_code=404, detail="item not found")

@@ -8,27 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.group import GroupMember
 from app.models.user import User
 from app.schemas.user import UserPublic
-
-
-async def visible_item_owner_ids(
-    session: AsyncSession, user_id: UUID
-) -> set[UUID]:
-    """Owner ids whose items the given user may read.
-
-    = {user's own id} ∪ {user_ids of all fellow group members}
-    """
-    ids: set[UUID] = {user_id}
-    own_groups = (await session.execute(
-        select(GroupMember.group_id).where(GroupMember.user_id == user_id)
-    )).scalars().all()
-    if not own_groups:
-        return ids
-    stmt = select(GroupMember.user_id).where(
-        GroupMember.group_id.in_(own_groups)
-    )
-    for uid in (await session.execute(stmt)).scalars():
-        ids.add(uid)
-    return ids
+from app.services.household_service import active_membership
 
 
 async def read_only_user_ids(
@@ -47,7 +27,7 @@ async def read_only_user_ids(
     if not user_ids:
         return set()
     stmt = select(GroupMember.user_id, GroupMember.role).where(
-        GroupMember.user_id.in_(list(user_ids))
+        GroupMember.user_id.in_(list(user_ids)), active_membership()
     )
     roles_by_user: dict[UUID, set[str]] = {}
     for uid, role in (await session.execute(stmt)).all():

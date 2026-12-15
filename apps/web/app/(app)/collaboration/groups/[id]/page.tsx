@@ -1,6 +1,11 @@
 "use client"
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { HouseholdInvite } from "@/components/collaboration/household-invite"
+import { transferGroupOwnership } from "@/lib/api/groups"
+import { useAccessToken } from "@/lib/auth/use-auth"
 import { useParams, useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { AddMemberDialog } from "@/components/collaboration/add-member-dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
@@ -17,6 +22,7 @@ const ASSIGNABLE_ROLES: GroupAssignableRole[] = ["admin", "editor", "viewer"]
 
 export default function GroupDetailPage() {
   const t = useTranslations()
+  const format = useFormatter()
   const params = useParams()
   const router = useRouter()
   const id = String(params.id)
@@ -24,10 +30,25 @@ export default function GroupDetailPage() {
   const remove = useRemoveGroupMember(id)
   const del = useDeleteGroup()
   const updateRole = useUpdateMemberRole(id)
+  const token = useAccessToken()
+  const queryClient = useQueryClient()
+  const transfer = useMutation({
+    mutationFn: (userId: string) => transferGroupOwnership(id, userId, token),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["groups"] })
+      toast.success(t("household.transferred"))
+    },
+    onError: () => toast.error(t("household.transferFailed")),
+  })
   const currentUserId = useAuthStore((s) => s.user?.id ?? "")
 
-  if (query.isLoading) return <section className="p-6"><Skeleton className="h-8 w-60" /></section>
-  if (!query.data) return <section className="p-6">Not found.</section>
+  if (query.isLoading) return <PageFrame width="reading"><Skeleton className="h-8 w-60" /></PageFrame>
+  if (!query.data) return (
+    <PageFrame width="reading">
+      <p role="alert">{t("household.loadFailed")}</p>
+      <Button onClick={() => void query.refetch()}>{t("household.retry")}</Button>
+    </PageFrame>
+  )
   const g = query.data
   // Phase 30：owner／admin 可管理成員；editor／viewer 僅能檢視角色
   const canManage = g.my_role === "owner" || g.my_role === "admin"
@@ -45,7 +66,7 @@ export default function GroupDetailPage() {
   }
 
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame width="reading">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem><BreadcrumbLink href="/collaboration">{t("collab.title")}</BreadcrumbLink></BreadcrumbItem>
@@ -53,8 +74,8 @@ export default function GroupDetailPage() {
           <BreadcrumbItem><BreadcrumbPage>{g.name}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="flex items-start justify-between">
-        <h1 className="text-2xl font-semibold">{g.name}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageTitle>{g.name}</PageTitle>
         {g.is_owner ? (
           <AlertDialog>
             <AlertDialogTrigger asChild><Button variant="outline" size="sm">{t("collab.groups.detail.delete")}</Button></AlertDialogTrigger>
@@ -70,14 +91,31 @@ export default function GroupDetailPage() {
             </AlertDialogContent>
           </AlertDialog>
         ) : (
-          <Button variant="outline" size="sm" onClick={async () => { await remove.mutateAsync(currentUserId); router.push("/collaboration") }}>
-            {t("collab.groups.detail.leave")}
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" size="sm" disabled={remove.isPending}>{t("collab.groups.detail.leave")}</Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("collab.groups.detail.leave")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("household.leaveHint")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("household.cancel")}</AlertDialogCancel>
+                <AlertDialogAction onClick={() => remove.mutate(currentUserId, {
+                  onSuccess: () => router.push("/collaboration"),
+                  onError: () => toast.error(t("household.leaveFailed")),
+                })}>{t("collab.groups.detail.leave")}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </div>
 
+      {canManage ? <HouseholdInvite groupId={id} /> : null}
+
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{t("collab.groups.memberCount", { count: g.member_count })}</h2>
             {canManage ? (
@@ -86,14 +124,19 @@ export default function GroupDetailPage() {
           </div>
           {canManage ? <AddMemberDialog groupId={id} /> : null}
         </div>
-        <ul className="divide-y rounded-sm border">
+        <ul className="divide-y rounded-lg border bg-card">
           {g.members.map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between gap-3 p-3">
-              <span className="min-w-0 truncate font-medium">{m.username}</span>
-              <div className="flex shrink-0 items-center gap-2">
+            <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{m.username}</p>
+                {m.expires_at ? <p className="text-sm text-muted-foreground">{t("familyPlus.viewerUntil", {
+                  date: format.dateTime(new Date(m.expires_at), { dateStyle: "medium", timeStyle: "short" }),
+                })}</p> : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 {m.role === "owner" ? (
                   <Badge variant="secondary">{t("collab.roles.owner")}</Badge>
-                ) : canManage ? (
+                ) : canManage && !m.expires_at ? (
                   <Select
                     value={m.role}
                     onValueChange={(role) => changeRole(m, role)}
@@ -114,6 +157,23 @@ export default function GroupDetailPage() {
                 ) : (
                   <Badge variant="outline">{t(`collab.roles.${m.role}`)}</Badge>
                 )}
+                {g.is_owner && m.role !== "owner" && !m.expires_at ? (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="sm" disabled={transfer.isPending}>{t("household.transfer")}</Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{t("household.transfer")}</AlertDialogTitle>
+                        <AlertDialogDescription>{t("household.transferHint", { name: m.username })}</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{t("household.cancel")}</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => transfer.mutate(m.user_id)}>{t("household.transfer")}</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                ) : null}
                 {canManage && m.role !== "owner" ? (
                   <Button variant="ghost" size="sm" onClick={() => remove.mutate(m.user_id)}>{t("collab.groups.detail.removeMember")}</Button>
                 ) : null}
@@ -122,6 +182,6 @@ export default function GroupDetailPage() {
           ))}
         </ul>
       </div>
-    </section>
+    </PageFrame>
   )
 }

@@ -1,0 +1,63 @@
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from fastapi import HTTPException
+from sqlalchemy import or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.base import _utcnow
+from app.models.group import Group, GroupMember
+from app.models.item import Item
+
+
+ItemScope = Literal["visible", "mine", "private", "household"]
+
+
+def active_membership():
+    return or_(GroupMember.expires_at.is_(None), GroupMember.expires_at > _utcnow())
+
+
+def group_id_query(user_id: UUID, *, write: bool = False):
+    membership = select(GroupMember.group_id).where(GroupMember.user_id == user_id, active_membership())
+    if write:
+        membership = membership.where(GroupMember.role.in_(("admin", "editor")))
+    return select(Group.id).where(or_(Group.owner_id == user_id, Group.id.in_(membership)))
+
+
+async def group_ids(
+    session: AsyncSession, user_id: UUID, *, write: bool = False
+) -> set[UUID]:
+    return set(await session.scalars(group_id_query(user_id, write=write)))
+
+
+def visible_item(user_id: UUID, *, write: bool = False):
+    return or_(Item.owner_id == user_id, Item.household_id.in_(group_id_query(user_id, write=write)))
+
+
+def can_read_cost(item: Item, user_id: UUID) -> bool:
+    return item.owner_id == user_id or not item.hide_cost
+
+
+def visible_cost_and_notes(
+    cost: Decimal | None, notes: str | None, *, hide_cost: bool, hide_notes: bool,
+) -> tuple[Decimal | None, str | None]:
+    return (None if hide_cost else cost, None if hide_notes else notes)
+
+
+async def get_item(
+    session: AsyncSession, user_id: UUID, item_id: UUID, *,
+    write: bool = False, for_update: bool = False
+) -> Item:
+    from app.repositories.items_repository import _load_options
+
+    criteria = (Item.id == item_id, Item.is_deleted.is_(False), visible_item(user_id, write=write))
+    stmt = select(Item).where(*criteria).options(*_load_options())
+    if for_update:
+        if session.get_bind().dialect.name == "sqlite":
+            await session.execute(update(Item.__table__).where(*criteria).values(updated_at=Item.updated_at))
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    item = await session.scalar(stmt)
+    if item is None:
+        raise HTTPException(404, "item not found")
+    return item

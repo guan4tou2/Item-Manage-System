@@ -11,9 +11,17 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.audit import AuditFacets, AuditFacetValue, AuditLogPage, AuditLogRead
 from app.schemas.user import UserAdminUpdate, UserPublic
-from app.services import admin_service, audit_service, visibility_service
+from app.services import admin_service, audit_service, operations_service, visibility_service
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+@router.get("/operations")
+async def operations(
+    admin: User = Depends(get_current_admin),
+    session: AsyncSession = Depends(get_db),
+) -> operations_service.OperationsOverview:
+    return await operations_service.overview(session, admin)
 
 
 def _as_utc(value: Optional[datetime]) -> Optional[datetime]:

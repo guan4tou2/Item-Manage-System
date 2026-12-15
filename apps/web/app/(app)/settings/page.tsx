@@ -1,56 +1,73 @@
-"use client"
+'use client'
 
-import Link from "next/link"
-import { useTranslations } from "next-intl"
-import { ChevronRight } from "lucide-react"
+import { useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { PageFrame, PageHeading } from '@/components/common/page-frame'
+import Link from 'next/link'
+import { useTranslations } from 'next-intl'
+import { ChevronRight } from 'lucide-react'
 
-import { BootstrapAdminButton } from "@/components/settings/bootstrap-admin-button"
-import { SETTINGS_GROUPS } from "@/components/settings/settings-nav"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from "@/components/ui/breadcrumb"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { useMe } from "@/lib/hooks/use-profile"
+import { CheckForUpdate } from '@/components/pwa/service-worker-provider'
+import { BootstrapAdminButton } from '@/components/settings/bootstrap-admin-button'
+import { SETTINGS_GROUPS } from '@/components/settings/settings-nav'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { useMe } from '@/lib/hooks/use-profile'
 
 export default function SettingsPage() {
   const t = useTranslations()
   const me = useMe()
   const isAdmin = me.data?.is_admin === true
-  const groups = SETTINGS_GROUPS.filter((group) => !group.pages.every((p) => p.adminOnly) || isAdmin)
+  const [query, setQuery] = useState('')
+  const term = query.trim().normalize('NFKC').toLowerCase()
+  const groups = SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    pages: group.pages.filter((page) => {
+      if (page.adminOnly && !isAdmin) return false
+      return (
+        !term ||
+        [
+          t(`settings.index.groups.${group.id}.title`),
+          t(`settings.index.pages.${page.id}.title`),
+          t(`settings.index.pages.${page.id}.description`),
+        ].some((label) => label.normalize('NFKC').toLowerCase().includes(term))
+      )
+    }),
+  })).filter((group) => group.pages.length > 0)
 
   return (
-    <section className="space-y-6 p-4 sm:p-6">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbPage>{t("settings.title")}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-        <p className="text-muted-foreground max-w-3xl text-sm">{t("settings.subtitle")}</p>
+    <PageFrame width="reading">
+      <PageHeading title={t('settings.title')} description={t('settings.subtitle')}>
+        <CheckForUpdate />
+      </PageHeading>
+      <div className="flex min-w-0 items-center gap-2">
+        <Input
+          type="search"
+          className="min-w-0 flex-1"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('interface.settingsSearch')}
+          aria-label={t('interface.settingsSearch')}
+        />
+        {query && (
+          <Button variant="ghost" onClick={() => setQuery('')}>
+            {t('interface.clearQuery')}
+          </Button>
+        )}
       </div>
-
-      <BootstrapAdminButton />
-
       {me.isError ? (
         <Card className="border-dashed">
           <CardContent className="space-y-3 pt-6">
-            <p className="text-sm text-muted-foreground">{t("settings.index.loadError")}</p>
+            <p className="text-sm text-muted-foreground">{t('settings.index.loadError')}</p>
             <Button size="sm" variant="outline" onClick={() => me.refetch()}>
-              {t("settings.index.retry")}
+              {t('settings.index.retry')}
             </Button>
           </CardContent>
         </Card>
       ) : me.isLoading ? (
         <div
           aria-busy="true"
-          aria-label={t("settings.index.loading")}
+          aria-label={t('settings.index.loading')}
           className="grid gap-4 md:grid-cols-2"
         >
           {[0, 1, 2, 3].map((i) => (
@@ -58,46 +75,54 @@ export default function SettingsPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="divide-y rounded-lg border bg-card px-4 sm:px-6">
+          {!groups.length && (
+            <p role="status" className="py-8 text-sm text-muted-foreground">
+              {t('interface.settingsEmpty')}
+            </p>
+          )}
           {groups.map((group) => (
-            <Card key={group.id}>
-              <CardHeader>
-                <CardTitle className="text-lg">
+            <section
+              key={group.id}
+              aria-labelledby={'group-' + group.id}
+              className="grid gap-x-8 gap-y-2 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+            >
+              <div className="space-y-1 md:pt-2">
+                <h2 id={'group-' + group.id} className="font-semibold">
                   {t(`settings.index.groups.${group.id}.title`)}
-                </CardTitle>
-                <CardDescription>
+                </h2>
+                <p className="text-sm text-muted-foreground">
                   {t(`settings.index.groups.${group.id}.description`)}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-1">
-                  {group.pages.map((page) => (
-                    <li key={page.id}>
-                      <Link
-                        href={page.href}
-                        className="group -mx-2 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium">
-                            {t(`settings.index.pages.${page.id}.title`)}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {t(`settings.index.pages.${page.id}.description`)}
-                          </span>
+                </p>
+              </div>
+              <ul className="min-w-0 divide-y">
+                {group.pages.map((page) => (
+                  <li key={page.id}>
+                    <Link
+                      href={page.href}
+                      className="group -mx-2 flex min-h-11 items-center gap-3 rounded-md px-2 py-3 text-sm transition-colors hover:bg-muted"
+                    >
+                      <span className="space-y-1 min-w-0 flex-1">
+                        <span className="block font-medium">
+                          {t(`settings.index.pages.${page.id}.title`)}
                         </span>
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
+                        <span className="block text-muted-foreground">
+                          {t(`settings.index.pages.${page.id}.description`)}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        aria-hidden
+                        className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
       )}
-    </section>
+      {!me.isError && !me.isLoading && !isAdmin && <BootstrapAdminButton />}
+    </PageFrame>
   )
 }

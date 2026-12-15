@@ -9,10 +9,11 @@ import type { BarcodeLocalMatch } from "@/lib/api/barcodes"
 
 interface Props {
   matches: BarcodeLocalMatch[]
+  onSelect?: (id: string) => void
 }
 
 /** 內查多筆命中：縮圖＋名稱＋位置路徑＋數量（§5.4 掃碼 SUCCESS）。 */
-export function BarcodeCandidates({ matches }: Props) {
+export function BarcodeCandidates({ matches, onSelect }: Props) {
   const t = useTranslations()
   if (matches.length === 0) return null
 
@@ -25,6 +26,7 @@ export function BarcodeCandidates({ matches }: Props) {
         {matches.map((match) => (
           <li key={match.id}>
             <Link
+              onClick={onSelect ? e => {e.preventDefault(); onSelect(match.id)} : undefined}
               href={`/items/${match.id}` as never}
               className="flex items-center gap-3 rounded-sm p-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             >

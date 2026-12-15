@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 #: Stored membership roles. `owner` is never stored — it is derived from
 #: `groups.owner_id` (single source of truth, checked before the role).
@@ -25,6 +25,7 @@ class GroupMemberRead(BaseModel):
     user_id: UUID
     username: str
     joined_at: datetime
+    expires_at: datetime | None = None
     role: EffectiveRole
 
 
@@ -52,3 +53,27 @@ class GroupAddMember(BaseModel):
 class GroupMemberRoleUpdate(BaseModel):
     role: MemberRole
     model_config = ConfigDict(extra="forbid")
+
+
+class GroupInviteCreate(BaseModel):
+    role: Literal["editor", "viewer"] = "viewer"
+    viewer_hours: int | None = Field(default=None, ge=1, le=168)
+
+    @model_validator(mode="after")
+    def validate_viewer_hours(self) -> "GroupInviteCreate":
+        if self.viewer_hours is not None and self.role != "viewer":
+            raise ValueError("temporary access is only available for viewers")
+        return self
+
+
+class GroupInviteRead(BaseModel):
+    token: str
+    expires_at: datetime
+
+
+class GroupInviteAccept(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
+
+
+class GroupOwnershipTransfer(BaseModel):
+    user_id: UUID

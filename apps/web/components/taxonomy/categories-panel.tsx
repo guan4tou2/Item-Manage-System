@@ -50,7 +50,7 @@ export function CategoriesPanel() {
   return (
     <div className="space-y-4">
       <EditableOnly>
-        <div className="flex gap-2">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto]">
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -58,7 +58,7 @@ export function CategoriesPanel() {
           aria-label={t("taxonomy.categories.name")}
         />
         <Select value={parent} onValueChange={setParent}>
-          <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={t("taxonomy.categories.parent")}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="none">{t("taxonomy.categories.noParent")}</SelectItem>
             {flat.map((c) => (
@@ -77,7 +77,7 @@ export function CategoriesPanel() {
       ) : (
         <ul className="space-y-1">
           {flat.map((c) => (
-            <li key={c.id} className="flex items-center justify-between border rounded-sm px-3 py-2">
+            <li key={c.id} className="flex items-center justify-between gap-2 border bg-card rounded-md px-3 py-2">
               <span>{c.label}</span>
               <EditableOnly>
                 <Button

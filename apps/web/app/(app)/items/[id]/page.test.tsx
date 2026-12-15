@@ -14,6 +14,10 @@ import { toast } from "sonner"
 const push = vi.hoisted(() => vi.fn())
 const deleteMock = vi.hoisted(() => vi.fn())
 
+vi.mock("@/components/inventory/inventory-actions", () => ({ InventoryActions: () => null }))
+vi.mock("@/components/inventory/inventory-insights", () => ({ InventoryInsights: () => null }))
+vi.mock("@/components/home/reminders", () => ({ Reminders: () => null }))
+vi.mock("@/components/shopping/add-to-shopping-button", () => ({ ItemShoppingAction: () => null }))
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "item-1" }),
   useRouter: () => ({ push }),
@@ -50,6 +54,7 @@ vi.mock("@/lib/auth/use-auth", () => ({
 
 vi.mock("@/lib/hooks/use-items", () => ({
   useDeleteItem: () => ({ isPending: false, mutateAsync: deleteMock }),
+  useUpdateItem: () => ({ mutate: vi.fn(), isPending: false }),
   useItem: () => ({
     data: {
       id: "item-1",
@@ -157,6 +162,27 @@ describe("ItemDetailPage", () => {
         "jwt",
       )
     })
+  })
+
+  it("saves the custom values currently shown for a queued edit", async () => {
+    useOfflineState.setState({ rows: [{
+      kind: "update", item_id: "item-1", owner_user_id: "owner-1", client_id: "draft",
+      created_at: "2026-06-19T00:00:00Z", status: "pending", attempts: 0, error_code: null,
+      customFields: [], trackBatches: true,
+      values: { name: "Network switch", quantity: 2, category_id: null, location_id: null, tag_names: [], custom_values: { "7": "SN-local" } },
+    }] })
+    const { unmount } = renderPage()
+    try {
+      expect(await screen.findByText("SN-local")).toBeInTheDocument()
+      fireEvent.click(screen.getByRole("button", { name: "Save as template" }))
+      await waitFor(() => expect(customizationApi.createItemTemplate).toHaveBeenCalledWith(
+        expect.objectContaining({ payload: expect.objectContaining({ custom_values: { "7": "SN-local" } }) }),
+        "jwt",
+      ))
+    } finally {
+      unmount()
+      useOfflineState.setState({ rows: [] })
+    }
   })
 
   it("copies the barcode to the clipboard", async () => {

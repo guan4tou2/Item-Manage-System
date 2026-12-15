@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, _utcnow
@@ -24,6 +24,8 @@ class Stocktake(Base):
     owner_id: Mapped[UUID] = mapped_column(
         GUID(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    household_id: Mapped[UUID | None] = mapped_column(GUID(), ForeignKey("groups.id", ondelete="CASCADE"), index=True)
+    assignments: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
@@ -34,6 +36,12 @@ class StocktakeItem(Base):
     __tablename__ = "stocktake_items"
     __table_args__ = (
         UniqueConstraint("stocktake_id", "item_id", name="uq_stocktake_items_st_item"),
+        CheckConstraint(
+            "(count_source IS NULL AND counted_at IS NULL) OR "
+            "(count_source IS NOT NULL AND count_source = 'recorded' AND counted_at IS NULL) OR "
+            "(count_source IS NOT NULL AND count_source IN ('online', 'offline') AND counted_at IS NOT NULL)",
+            name="ck_stocktake_items_count_time",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -43,7 +51,10 @@ class StocktakeItem(Base):
     item_id: Mapped[UUID] = mapped_column(
         GUID(), ForeignKey("items.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    counted_by_id: Mapped[UUID | None] = mapped_column(GUID(), ForeignKey("users.id", ondelete="SET NULL"))
     expected_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     actual_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    counted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    count_source: Mapped[str | None] = mapped_column(String(12))
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

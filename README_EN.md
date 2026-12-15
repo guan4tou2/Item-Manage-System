@@ -1,6 +1,6 @@
 # 🏠 Item Management System v2
 
-> **v2 全面重寫已完成**：Next.js 16 + FastAPI + PostgreSQL 16。v1（Flask + Jinja2）已下線，歷史快照保留於 `v1-final` tag。
+> v2 runs on Next.js 16, FastAPI, and PostgreSQL 16. The `v1-final` tag preserves the retired Flask and Jinja2 version.
 
 Inventory for homes and small teams: track where things are, who borrowed what, what's expiring, what's running low. Includes camera QR scanning, AI image recognition, installable PWA, webhooks, and LINE/Telegram/Email/Web Push notifications.
 
@@ -12,8 +12,8 @@ Inventory for homes and small teams: track where things are, who borrowed what, 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black.svg)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-blue.svg)
-![API Tests](https://img.shields.io/badge/API%20tests-1593%20passed-brightgreen.svg)
-![Web Tests](https://img.shields.io/badge/Web%20tests-1034%20passed-brightgreen.svg)
+![API Tests](https://img.shields.io/badge/API%20tests-1672%20passed-brightgreen.svg)
+![Web Tests](https://img.shields.io/badge/Web%20tests-1076%20passed-brightgreen.svg)
 
 [Features](#-features) •
 [Quick Start](#-quick-start) •
@@ -23,11 +23,17 @@ Inventory for homes and small teams: track where things are, who borrowed what, 
 [Changelog](CHANGELOG.md) •
 [License](#-license)
 
+[繁體中文](README.md)
+
 </div>
 
 ---
 
 ## ✨ Features
+
+For tasks, feature entry points, permissions, and limits, see the [requirements and features map](docs/product/requirements-features.md) (Traditional Chinese).
+
+Start with room and category templates on the dashboard. Review stale counts and missing details under Home, and preview what your family will see before sharing. Administrators can check backups, jobs, notifications and storage under Settings → System health.
 
 ### Items & organization
 - 📦 **Item CRUD** — name, description, quantity, image, notes, tags, favorite
@@ -79,11 +85,11 @@ Inventory for homes and small teams: track where things are, who borrowed what, 
 ### Data in/out
 - 📥 **Bulk CSV import** — dry-run preview, per-row validation, failure reasons with row numbers
 - 📤 **CSV export** — streamed output that respects query filters
-- 💾 **Full backup** — `GET /api/backup/export` versioned JSON dump
+- 💾 **Account data backup** — `GET /api/backup/export` versioned JSON; back up image files separately
 
 ### Collaboration
 - 👥 **Groups** — share item visibility across users
-- 🔒 **Roles** — admin / member
+- 🔒 **Group roles** — admin / editor / viewer; viewers have read-only access
 - 📜 **Audit** — who did what
 
 ### Mobile / PWA
@@ -110,11 +116,11 @@ make up
 # → http://localhost/
 ```
 
-Register your first user at `/signup`, then promote yourself via the "啟用管理員 / Enable admin" button in Settings (calls `POST /api/admin/bootstrap`).
+For a fresh installation, choose “Create account” on the login page or open `/signup`. The [account setup guide](docs/DEVELOPMENT.md#建立第一個帳號) also covers API registration. After signing in, choose “Become the first admin” in Settings if no administrator exists.
 
-### 本機開發（不使用 Docker）
+### Local development without Docker
 
-需要 Python 3.13、Node.js 22、pnpm 9.12.0、uv 與可連線的 PostgreSQL 16。API 與 Web 分別啟動；本機的資料庫連線、API base 與環境變數設定請依[開發指南](docs/DEVELOPMENT.md)。Compose 的 PostgreSQL 沒有對主機發佈 port。
+Use Python 3.13, Node.js 22, pnpm 9.12.0, uv, and a reachable PostgreSQL 16 instance. Start the API and web app separately. The Compose database port is internal to Docker. For the local database connection, API base URL, and environment variables, see the [development guide](docs/DEVELOPMENT.md).
 
 ### Required env vars
 
@@ -129,29 +135,24 @@ Register your first user at `/signup`, then promote yourself via the "啟用管�
 | `TELEGRAM_BOT_TOKEN` | (opt) Telegram push |
 | `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` | (opt) Web Push |
 
-常用設定見 [.env.example](.env.example)；完整欄位以 `apps/api/app/config.py` 為準。
+See [.env.example](.env.example) for common settings and [the API configuration](apps/api/app/config.py) for the full list.
 
 ---
 
 ## 🏗 Architecture
 
-```
-monorepo (pnpm workspace)
-├── apps/
-│   ├── api/          FastAPI 0.162.6 + SQLAlchemy 2.0 async + Pydantic v2 + Alembic
-│   └── web/          Next.js 16 App Router + shadcn/ui + Tailwind + next-intl
-├── packages/
-│   └── api-types/    OpenAPI schema → TS types (generator in generate.mjs)
-├── docs/             架構、開發、排程與路線圖
-├── nginx/            HTTP 反向代理
-└── docker-compose.yml  v2 服務編排
-```
+| Location | Stack and responsibility |
+| --- | --- |
+| [`apps/api/`](apps/api) | FastAPI, SQLAlchemy, Pydantic, and Alembic |
+| [`apps/web/`](apps/web) | Next.js App Router, shadcn/ui, Tailwind, and next-intl |
+| [`packages/api-types/`](packages/api-types) | TypeScript types generated from OpenAPI |
+| [`nginx/`](nginx) · [`docker-compose.yml`](docker-compose.yml) | HTTP reverse proxy and service orchestration |
 
 - **Database**: PostgreSQL 16 (prod) / SQLite (tests). Cross-backend columns unified through custom `GUID` and `JSONType` decorators
 - **Auth**: JWT access token (15 min) + httpOnly refresh cookie (7 day)
-- **Migrations**: Alembic (current head `0033`)
+- **Migrations**: Alembic (current head `0047`)
 - **OpenAPI**: auto-generated by FastAPI; TS types in `packages/api-types` regen after every schema change
-- **Tests**: pytest-asyncio + FastAPI TestClient (1593 passed); vitest + jsdom (1034 passed across 160 files)
+- **Tests**: pytest-asyncio + FastAPI TestClient (1672 passed); vitest + jsdom (1076 passed across 169 files)
 
 ---
 
@@ -163,7 +164,7 @@ Full spec is auto-generated by FastAPI:
 - OpenAPI JSON: http://localhost:8000/api/openapi.json
 - Repo: [`packages/api-types/openapi.json`](packages/api-types/openapi.json)
 
-文件頁與 `/api/openapi.json` 僅 dev 預設開啟，`API_DOCS_ENABLED` 可覆寫；非 dev 預設關閉。`make gen-types` 的離線 schema 匯出不受影響。部署包含 DB readiness、request id／結構化日誌與 nginx CSP，詳見[部署指南](Deployment_Guide_zh-TW.md)。
+The API documentation and schema URLs are enabled by default in development. Set `API_DOCS_ENABLED` to override the default. The offline schema export for `make gen-types` works independently of that setting. For database readiness checks, structured logs and request IDs, or the nginx Content Security Policy, see the [deployment guide](Deployment_Guide_zh-TW.md).
 
 Main route families:
 
@@ -172,12 +173,12 @@ Main route families:
 | `/api/auth` | register / login / refresh / logout |
 | `/api/items` | CRUD + search + favorites + bulk CSV + labels |
 | `/api/categories` · `/api/locations` · `/api/warehouses` · `/api/tags` | taxonomy |
-| `/api/items/{id}/loans` | loan lifecycle |
+| `/api/items/{item_id}/loans` | loan lifecycle |
 | `/api/stats/*` | overview / by-category / by-location / by-warehouse / by-tag / low-stock / active-loans / trend / activity / recent |
 | `/api/notifications` | in-app notifications |
 | `/api/webhooks` | custom HTTP hooks + HMAC signing |
 | `/api/images` | upload / fetch / delete |
-| `/api/ai/suggest` | Gemini recognition |
+| `/api/ai/suggest-from-image` | Gemini recognition |
 | `/api/backup/export` | data export |
 | `/api/admin/*` | admin (user list, audit log) |
 
@@ -185,16 +186,16 @@ Main route families:
 
 ## 📚 Documentation
 
-| Doc | Content |
-|-----|---------|
-| [CHANGELOG.md](CHANGELOG.md) | 逐 phase 變更 |
-| [FEATURES.md](FEATURES.md) | Per-feature deep dive (v2) |
-| [docs/v2-roadmap.md](docs/v2-roadmap.md) | Sub-project roadmap and status |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture diagrams, data flow, layering |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Development workflow, testing, migrations |
-| [Deployment_Guide_zh-TW.md](Deployment_Guide_zh-TW.md) | Deployment guide (zh-TW) |
-| [User_Manual_zh-TW.md](User_Manual_zh-TW.md) | User manual (zh-TW) |
-| [README.md](README.md) | 繁體中文 README |
+See the [documentation index](DOCS_INDEX.md) for the full guide and repository map.
+
+| Task | Documentation |
+| --- | --- |
+| Get started or look up a workflow | [User workflows](docs/product/user-flows.md) · [User manual](User_Manual_zh-TW.md) |
+| Develop locally or find source code | [Development guide](docs/DEVELOPMENT.md) · [Source directory map](DOCS_INDEX.md#原始碼目錄) |
+| Deploy or operate the service | [Deployment guide](Deployment_Guide_zh-TW.md) · [Scheduling guide](docs/scheduling.md) |
+| View the Traditional Chinese overview | [繁體中文 README](README.md) |
+
+The guides linked here are in Traditional Chinese.
 
 ---
 
@@ -203,11 +204,11 @@ Main route families:
 ```bash
 # API
 make test-api
-# → 1593 passed
+# → 1672 passed
 
 # Web
 make test-web
-# → 1034 passed across 160 files
+# → 1076 passed across 169 files
 ```
 
 ---

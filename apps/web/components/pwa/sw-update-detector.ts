@@ -40,7 +40,9 @@ export function wireUpdateDetector(
     opts.onUpdateReady(registration.waiting)
   }
 
+  let unwatch: (() => void) | undefined
   const onUpdateFound = () => {
+    unwatch?.()
     const installing = registration.installing
     if (!installing) return
 
@@ -48,24 +50,29 @@ export function wireUpdateDetector(
     // its statechange to "installed" and ensure there's already a
     // controller (otherwise this is first install, not an update).
     const onStateChange = () => {
-      if (installing.state === "installed" && container.controller) {
+      if (installing.state === 'redundant') unwatch?.()
+      if (installing.state === 'installed' && container.controller) {
         opts.onUpdateReady(installing)
-        installing.removeEventListener("statechange", onStateChange)
+        installing.removeEventListener('statechange', onStateChange)
       }
     }
-    installing.addEventListener("statechange", onStateChange)
+    unwatch = () => installing.removeEventListener('statechange', onStateChange)
+    installing.addEventListener('statechange', onStateChange)
+    onStateChange()
   }
 
-  registration.addEventListener("updatefound", onUpdateFound)
+  registration.addEventListener('updatefound', onUpdateFound)
+  if (registration.installing) onUpdateFound()
 
   const onControllerChange = () => {
     opts.onControllerChange()
   }
-  container.addEventListener("controllerchange", onControllerChange)
+  container.addEventListener('controllerchange', onControllerChange)
 
   return () => {
-    registration.removeEventListener("updatefound", onUpdateFound)
-    container.removeEventListener("controllerchange", onControllerChange)
+    unwatch?.()
+    registration.removeEventListener('updatefound', onUpdateFound)
+    container.removeEventListener('controllerchange', onControllerChange)
   }
 }
 
@@ -74,7 +81,7 @@ export function wireUpdateDetector(
  * which will fire `controllerchange` on the container.
  */
 export function applyUpdate(waiting: ServiceWorker): void {
-  waiting.postMessage({ type: "SKIP_WAITING" })
+  waiting.postMessage({ type: 'SKIP_WAITING' })
 }
 
 /**

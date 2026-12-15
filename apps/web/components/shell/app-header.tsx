@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 
 import { InstallPwaButton } from "@/components/pwa/install-pwa-button"
 
+import { SiteBrand } from "@/components/common/site-brand"
 import { MobileNav } from "./mobile-nav"
 import { NAV_ITEMS, STATS_MENU_ITEMS } from "./nav-items"
 import { NotificationBell } from "./notification-bell"
@@ -31,9 +32,9 @@ function StatsMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "flex items-center gap-1 rounded-md px-3 py-1.5 text-sm transition-colors",
+          "flex items-center gap-1 rounded-md px-3 py-3 text-sm whitespace-nowrap transition-colors",
           active
-            ? "bg-accent text-accent-foreground"
+            ? "bg-accent text-primary"
             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
         )}
       >
@@ -43,7 +44,7 @@ function StatsMenu() {
       <DropdownMenuContent align="start">
         {STATS_MENU_ITEMS.map((item) => (
           <DropdownMenuItem key={item.key} asChild>
-            <Link href={item.href}>{t(item.labelKey as never)}</Link>
+            <Link aria-current={pathname.startsWith(item.href)?"page":undefined} href={item.href}>{t(item.labelKey as never)}</Link>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -51,21 +52,38 @@ function StatsMenu() {
   )
 }
 
+const secondary = new Set(["categories", "locations", "notifications", "lists", "collab", "settings", "stocktakes"])
+
+function MoreMenu() {
+  const t = useTranslations()
+  const pathname = usePathname()
+  const links = NAV_ITEMS.filter(item => secondary.has(item.key))
+  return <DropdownMenu>
+    <DropdownMenuTrigger className={cn("flex min-h-11 items-center gap-1 rounded-md px-3 text-sm hover:bg-accent",links.some(i => pathname.startsWith(i.href)) ? "bg-accent" : "text-muted-foreground")}>
+      {t("home.more")}<ChevronDown className="size-4" aria-hidden/>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-44">
+      {links.map(item => <DropdownMenuItem key={item.key} asChild><Link aria-current={pathname.startsWith(item.href)?"page":undefined} className="min-h-11" href={item.href}>{t(item.labelKey as never)}</Link></DropdownMenuItem>)}
+    </DropdownMenuContent>
+  </DropdownMenu>
+}
+
 export function AppHeader() {
   const t = useTranslations()
   const pathname = usePathname()
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-background px-4 md:px-6">
+    <header className="sticky top-0 z-40 border-b bg-card print:hidden">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-1 px-2 sm:gap-3 sm:px-6 lg:h-16">
       <MobileNav />
       <Link
         href="/dashboard"
-        className="flex items-center font-semibold tracking-tight"
+        className="flex min-h-11 min-w-0 flex-1 items-center lg:max-w-56 lg:flex-initial"
       >
-        {t("appName")}
+        <SiteBrand className="max-w-full" />
       </Link>
-      <nav className="ml-6 hidden min-w-0 items-center gap-1 overflow-x-auto lg:flex">
-        {NAV_ITEMS.map((item) => {
+      <nav aria-label={t("a11y.mainNav")} className="hidden min-w-0 items-center gap-1 overflow-x-auto lg:ml-3 lg:flex">
+        {NAV_ITEMS.filter(i => !secondary.has(i.key)).map((item) => {
           if (item.key === "statistics") {
             return <StatsMenu key={item.key} />
           }
@@ -74,10 +92,11 @@ export function AppHeader() {
             <Link
               key={item.key}
               href={item.href}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-1.5 text-sm transition-colors",
+                "inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-offset-[-2px]",
                 active
-                  ? "bg-accent text-accent-foreground"
+                  ? "bg-accent text-primary"
                   : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
               )}
             >
@@ -85,11 +104,13 @@ export function AppHeader() {
             </Link>
           )
         })}
+        <MoreMenu />
       </nav>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <InstallPwaButton />
         <NotificationBell />
         <UserMenu />
+      </div>
       </div>
     </header>
   )

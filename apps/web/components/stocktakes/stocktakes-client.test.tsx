@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ApiError } from '@/lib/api/client'
 import * as itemsApi from '@/lib/api/items'
 import * as stocktakeApi from '@/lib/api/stocktakes'
 import { useAuthStore } from '@/lib/auth/auth-store'
@@ -12,6 +14,7 @@ import { StocktakesClient } from './stocktakes-client'
 
 vi.mock('@/lib/auth/use-auth', () => ({
   useAccessToken: () => 'jwt',
+  useCurrentUser: () => useAuthStore((state) => state.user),
 }))
 
 vi.mock('sonner', () => ({
@@ -23,6 +26,7 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/lib/api/items', () => ({
   listItems: vi.fn(),
+  getItem: vi.fn(),
 }))
 
 vi.mock('@/lib/api/stocktakes', () => ({
@@ -109,6 +113,7 @@ async function readyItemSelect() {
 
 describe('StocktakesClient', () => {
   beforeEach(() => {
+    useAuthStore.setState({ accessToken: 'jwt', user: { id: 'user_1', is_read_only: false } as never })
     vi.clearAllMocks()
     vi.mocked(stocktakeApi.listStocktakes).mockResolvedValue([openStocktake])
     vi.mocked(stocktakeApi.getStocktake).mockResolvedValue(detail)
@@ -141,7 +146,7 @@ describe('StocktakesClient', () => {
       items: [item, matchedItem, overItem],
       total: 3,
       page: 1,
-      per_page: 100,
+      per_page: 25,
     })
   })
 
@@ -151,6 +156,21 @@ describe('StocktakesClient', () => {
     expect(await screen.findByText('June stocktake')).toBeInTheDocument()
     expect(await screen.findByText('Batteries')).toBeInTheDocument()
     expect(await screen.findByText('-2')).toBeInTheDocument()
+  })
+
+  it('shows the name of a previously counted item outside the picker page', async () => {
+    vi.mocked(itemsApi.listItems).mockResolvedValueOnce({
+      items: [matchedItem],
+      total: 30,
+      page: 1,
+      per_page: 25,
+    })
+    vi.mocked(itemsApi.getItem).mockResolvedValueOnce(item)
+    renderClient()
+
+    expect(await screen.findByRole('link', { name: 'Batteries' })).toBeInTheDocument()
+    expect(itemsApi.getItem).toHaveBeenCalledWith(item.id, 'jwt')
+    expect(itemsApi.listItems).toHaveBeenCalledTimes(1)
   })
 
   it('creates a new stocktake session', async () => {
@@ -189,6 +209,81 @@ describe('StocktakesClient', () => {
     })
   })
 
+  it('finds an owned item beyond the first 100 and keeps the choice while searching', async () => {
+    const lastItem = { ...item, id: 'item_101', name: 'Zinc screws' }
+    const sharedItem = { ...item, id: 'shared', owner_id: 'someone-else', name: 'Shared screws' }
+    vi.mocked(itemsApi.listItems).mockImplementation(async ({ page = 1, q }) => ({
+      items: q ? [sharedItem] : page === 5 ? [lastItem, sharedItem] : [item],
+      total: q ? 1 : 102,
+      page,
+      per_page: 25,
+    }))
+    renderClient()
+    const picker = await readyItemSelect()
+    expect(itemsApi.listItems).toHaveBeenCalledTimes(1)
+    for (let page = 2; page <= 5; page++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+      await screen.findByText(`Page ${page} of 5`)
+    }
+    expect(within(picker).getByRole('option', { name: 'Zinc screws (10)' })).toBeInTheDocument()
+    expect(within(picker).queryByRole('option', { name: 'Shared screws (10)' })).not.toBeInTheDocument()
+    fireEvent.change(picker, { target: { value: lastItem.id } })
+    fireEvent.change(screen.getByLabelText('Actual quantity'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Find an item'), { target: { value: '  screws  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    await screen.findByText('No items you can count match this search.')
+    expect(itemsApi.listItems).toHaveBeenLastCalledWith(
+      { q: 'screws', page: 1, perPage: 25, sort: 'name_asc', ownerScope: 'mine' },
+      'jwt',
+    )
+    expect(picker).toHaveValue(lastItem.id)
+    fireEvent.click(screen.getByRole('button', { name: 'Record count' }))
+    await waitFor(() => {
+      expect(stocktakeApi.scanStocktakeItem).toHaveBeenCalledWith(
+        'st_1', { item_id: lastItem.id, actual_quantity: 0, note: null }, 'jwt',
+      )
+    })
+  })
+
+  it('retries the failed item page and lets the user continue through their items', async () => {
+    vi.mocked(itemsApi.listItems)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({
+        items: [matchedItem],
+        total: 26,
+        page: 1,
+        per_page: 25,
+      })
+      .mockResolvedValueOnce({ items: [item], total: 26, page: 2, per_page: 25 })
+    renderClient()
+
+    expect(await screen.findByText('Could not load items.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry loading items' }))
+    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByRole('option', { name: 'Batteries (10)' })).toBeInTheDocument()
+  })
+
+  it('rejects fractional, exponent, negative, and out-of-range counts and clears quantity on item change', async () => {
+    renderClient()
+    const picker = await readyItemSelect()
+    const quantity = screen.getByLabelText('Actual quantity')
+    const submit = screen.getByRole('button', { name: 'Record count' })
+    fireEvent.change(picker, { target: { value: item.id } })
+
+    for (const value of ['1.25', '2e1', '-1', '2147483648']) {
+      fireEvent.change(quantity, { target: { value } })
+      expect(quantity).toHaveAttribute('aria-invalid', 'true')
+      expect(submit).toBeDisabled()
+    }
+    fireEvent.change(quantity, { target: { value: '12' } })
+    expect(submit).toBeEnabled()
+    fireEvent.change(picker, { target: { value: matchedItem.id } })
+    expect(quantity).toHaveValue(null)
+    expect(submit).toBeDisabled()
+    expect(stocktakeApi.scanStocktakeItem).not.toHaveBeenCalled()
+  })
+
   it('clears scan inputs, focuses the next item, and announces readiness', async () => {
     renderClient()
 
@@ -211,7 +306,7 @@ describe('StocktakesClient', () => {
     expect(screen.getByText('Recorded, ready for next item')).toBeInTheDocument()
     expect(screen.getByLabelText('Actual quantity')).toHaveValue(null)
     expect(screen.getByLabelText('Note')).toHaveValue('')
-    expect(itemSelect).toHaveFocus()
+    await waitFor(() => expect(itemSelect).toHaveFocus())
   })
 
   it('groups scanned rows by discrepancy status', async () => {
@@ -279,7 +374,9 @@ describe('StocktakesClient', () => {
 
     renderClient()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Complete stocktake' }))
+    const complete = await screen.findByRole('button', { name: 'Complete stocktake' })
+    await waitFor(() => expect(complete).toBeEnabled())
+    fireEvent.click(complete)
 
     await waitFor(() => {
       expect(stocktakeApi.completeStocktake).toHaveBeenCalledWith('st_1', 'jwt')
@@ -289,7 +386,9 @@ describe('StocktakesClient', () => {
   it('confirms completion when discrepancies exist', async () => {
     renderClient()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Complete stocktake' }))
+    const complete = await screen.findByRole('button', { name: 'Complete stocktake' })
+    await waitFor(() => expect(complete).toBeEnabled())
+    fireEvent.click(complete)
 
     expect(screen.getByText('Complete with discrepancies?')).toBeInTheDocument()
     expect(screen.getByText('Matched 0 · Missing 1 · Over-counted 0 · Total delta -2')).toBeInTheDocument()
@@ -300,6 +399,48 @@ describe('StocktakesClient', () => {
     await waitFor(() => {
       expect(stocktakeApi.completeStocktake).toHaveBeenCalledWith('st_1', 'jwt')
     })
+  })
+
+  it('recovers a failed record load before allowing completion', async () => {
+    vi.mocked(stocktakeApi.getStocktake).mockRejectedValueOnce(new ApiError(503, null))
+    renderClient()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the latest stocktake records.')
+    const complete = screen.getByRole('button', { name: 'Complete stocktake' })
+    expect(complete).toBeDisabled()
+    expect(stocktakeApi.completeStocktake).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reload stocktake records' }))
+    await waitFor(() => expect(complete).toBeEnabled())
+    fireEvent.click(complete)
+    expect(screen.getByText('Matched 0 · Missing 1 · Over-counted 0 · Total delta -2')).toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      { code: 'stocktake_insufficient_quantity', item_id: 'item_1' },
+      'The adjustment for Batteries would leave stock below zero. Check the original count or cancel and start a new stocktake.',
+    ],
+    [
+      { code: 'stocktake_item_unavailable', item_id: 'missing-item' },
+      'The item missing-item is no longer available. Cancel this stocktake and start a new one.',
+    ],
+    [
+      { code: 'stocktake_recount_required', item_id: 'item_1' },
+      'Another stocktake adjusted Batteries after your count. Recount it, record the new quantity in this stocktake, then try again.',
+    ],
+    ['stocktake already resolved', 'Could not update stocktake.'],
+  ])('explains completion errors and keeps the session available', async (detail, message) => {
+    vi.mocked(stocktakeApi.completeStocktake).mockRejectedValueOnce(new ApiError(409, { detail }))
+    renderClient()
+    await readyItemSelect()
+    const complete = screen.getByRole('button', { name: 'Complete stocktake' })
+    await waitFor(() => expect(complete).toBeEnabled())
+    fireEvent.click(complete)
+    fireEvent.click(screen.getByRole('button', { name: 'Complete anyway' }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message))
+    expect(screen.getByRole('button', { name: 'Cancel stocktake' })).toBeEnabled()
   })
 })
 
@@ -312,7 +453,7 @@ describe('StocktakesClient read-only viewer (Phase 30)', () => {
       items: [item, matchedItem, overItem],
       total: 3,
       page: 1,
-      per_page: 100,
+      per_page: 25,
     })
   })
 

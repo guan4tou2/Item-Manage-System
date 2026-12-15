@@ -5,12 +5,13 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import delete as sa_delete
+from sqlalchemy import delete as sa_delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.image import Image
-from app.services.visibility_service import visible_item_owner_ids
+from app.models.item import Item
+from app.services.household_service import visible_item
 
 
 _ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -22,13 +23,16 @@ _EXT_BY_MIME = {
 }
 
 
-async def upload(session: AsyncSession, owner_id: UUID, upload_file: UploadFile) -> Image:
+async def upload(session: AsyncSession, owner_id: UUID, upload_file: UploadFile, *, document: bool = False) -> Image:
     settings = get_settings()
     mime = (upload_file.content_type or "").lower()
-    if mime not in _ALLOWED_MIME:
+    pdf = document and mime == "application/pdf"
+    if not pdf and mime not in _ALLOWED_MIME:
         raise HTTPException(status_code=415, detail=f"unsupported mime: {mime!r}")
 
     data = await upload_file.read()
+    if pdf and not data.startswith(b"%PDF-"):
+        raise HTTPException(415, "invalid document")
     if len(data) == 0:
         raise HTTPException(status_code=400, detail="empty upload")
     if len(data) > settings.max_image_bytes:
@@ -37,7 +41,7 @@ async def upload(session: AsyncSession, owner_id: UUID, upload_file: UploadFile)
     owner_dir = Path(settings.media_dir) / str(owner_id)
     owner_dir.mkdir(parents=True, exist_ok=True)
     img_id = uuidlib.uuid4()
-    ext = _EXT_BY_MIME.get(mime, "")
+    ext = ".pdf" if pdf else _EXT_BY_MIME.get(mime, "")
     storage_path = owner_dir / f"{img_id}{ext}"
     storage_path.write_bytes(data)
 
@@ -61,10 +65,13 @@ async def get_visible(
     image = await session.get(Image, image_id)
     if image is None:
         return None
-    visible = await visible_item_owner_ids(session, viewer_id)
-    if image.owner_id not in visible:
-        return None
-    return image
+    if image.owner_id == viewer_id:
+        return image
+    shared = await session.scalar(select(Item.id).where(
+        Item.owner_id == image.owner_id, Item.image_id == image_id,
+        Item.is_deleted.is_(False), visible_item(viewer_id),
+    ).limit(1))
+    return image if shared is not None else None
 
 
 async def delete(session: AsyncSession, owner_id: UUID, image_id: UUID) -> bool:

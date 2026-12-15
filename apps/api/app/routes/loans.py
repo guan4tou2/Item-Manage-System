@@ -37,10 +37,11 @@ async def create_loan(
 async def mark_returned(
     item_id: UUID,
     loan_id: UUID,
+    quantity: int | None = None,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    return await svc.mark_returned(session, user.id, item_id, loan_id)
+    return await svc.mark_returned(session, user.id, item_id, loan_id, quantity)
 
 
 @router.delete(

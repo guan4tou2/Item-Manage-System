@@ -43,6 +43,7 @@ export function AiSearchChips({ applied, unresolved }: Props) {
     labels.push(t("ai.search.labels.loan", { value: t(`ai.search.loan.${applied.loan}`) }))
   }
   if (applied.favorite === true) labels.push(t("ai.search.labels.favorite"))
+  if (applied.favorite === false) labels.push(t("ai.search.labels.nonFavorite"))
   if (applied.min_quantity !== null || applied.max_quantity !== null) {
     const range =
       applied.min_quantity !== null && applied.max_quantity !== null

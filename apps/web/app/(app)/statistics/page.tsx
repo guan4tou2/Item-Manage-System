@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useTranslations } from "next-intl"
 
 import { CategoryChart } from "@/components/stats/category-chart"
@@ -33,7 +34,7 @@ export default function StatisticsPage() {
   const trend = useTrend(30)
 
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame>
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -46,7 +47,7 @@ export default function StatisticsPage() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <h1 className="text-2xl font-semibold">{t("stats.title")}</h1>
+      <PageTitle>{t("stats.title")}</PageTitle>
 
       <ValueSection />
 
@@ -64,6 +65,6 @@ export default function StatisticsPage() {
         />
         <TagChart buckets={tags.data ?? []} loading={tags.isLoading} />
       </div>
-    </section>
+    </PageFrame>
   )
 }

@@ -7,7 +7,8 @@ async function register(request: import("@playwright/test").APIRequestContext, u
   const password = "secret1234"
   const reg = await request.post("/api/auth/register", { data: { email, username, password } })
   expect(reg.status()).toBe(201)
-  return { username, password }
+  const { access_token: accessToken } = await reg.json()
+  return { username, password, accessToken }
 }
 
 async function loginUi(page: import("@playwright/test").Page, username: string, password: string) {
@@ -57,6 +58,17 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await page.getByRole("alertdialog").getByRole("button", { name: "刪除" }).click()
   await page.waitForURL("**/items")
   await expect(page.getByText("還沒有任何物品")).toBeVisible()
+
+  await page.getByRole("link", { name: "回收站", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "回收站" })).toBeVisible()
+  await expect(page.getByText("數量 3", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "還原 LED 燈泡", exact: true }).click()
+  await expect(page.getByText("回收站沒有物品。")).toBeVisible()
+
+  await page.getByRole("link", { name: "返回物品", exact: true }).click()
+  await page.getByRole("link", { name: "LED 燈泡", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "LED 燈泡" })).toBeVisible()
+  await expect(page.getByText("臥室用", { exact: true })).toBeVisible()
 })
 
 test("filtering by tag narrows results", async ({ page, request }) => {
@@ -71,13 +83,56 @@ test("filtering by tag narrows results", async ({ page, request }) => {
     await tagInput.fill(tag)
     await tagInput.press("Enter")
     await page.getByRole("button", { name: /^儲存$/ }).click()
-    await page.waitForURL("**/items/**")
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible()
   }
 
   await page.goto("/items")
   await page.getByRole("button", { name: "廚具" }).click()
   await expect(page.getByRole("link", { name: "杯子" })).toBeVisible()
   await expect(page.getByRole("link", { name: "筆" })).toHaveCount(0)
+})
+
+test.describe("filtered list recovery", () => {
+  test.use({ serviceWorkers: "block" })
+
+  test("retries the same query and shows the item returned by the API", async ({ page, request }) => {
+    const { username, password, accessToken } = await register(request, `retry_${unique()}`)
+    const name = "驗收用路由器"
+    const created = await request.post("/api/items", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      data: { name, quantity: 3 },
+    })
+    expect(created.status()).toBe(201)
+    await loginUi(page, username, password)
+
+    const query = new URLSearchParams({ q: "路由器", min_quantity: "2" })
+    const matchesList = (url: URL) => url.pathname === "/api/items" && url.searchParams.has("q")
+    await page.route(matchesList, route => route.fulfill({ status: 503, json: { detail: "Unavailable" } }))
+    await page.goto(`/items?${query}`)
+    const error = page.getByRole("alert").filter({ hasText: "無法載入物品清單。" })
+    await expect(error).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText("沒有符合條件的物品", { exact: true })).toBeHidden()
+
+    await page.unroute(matchesList)
+    const retried = page.waitForResponse(response => matchesList(new URL(response.url())))
+    await page.getByRole("button", { name: "重試", exact: true }).click()
+    const response = await retried
+    expect(response.status()).toBe(200)
+    for (const [key, value] of query) {
+      expect(new URL(response.url()).searchParams.get(key)).toBe(value)
+      expect(new URL(page.url()).searchParams.get(key)).toBe(value)
+    }
+    await expect(page.getByRole("link", { name, exact: true })).toBeVisible()
+    await expect(error).toBeHidden()
+
+    const search = page.getByRole("textbox", { name: "搜尋物品名稱或描述…" })
+    await search.fill("找不到的驗收品名")
+    await expect(page.getByText("沒有符合條件的物品", { exact: true })).toBeVisible()
+    await page.getByRole("button", { name: "清除搜尋與篩選" }).click()
+    await expect(page).toHaveURL(/\/items$/)
+    await expect(search).toHaveValue("")
+    await expect(page.getByRole("link", { name, exact: true })).toBeVisible()
+  })
 })
 
 test("cannot view another user's item", async ({ page, request }) => {

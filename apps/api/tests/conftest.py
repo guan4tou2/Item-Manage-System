@@ -14,8 +14,12 @@ import app.models  # noqa: F401, E402 — 將所有 ORM model 註冊至 Base.met
 
 
 @pytest.fixture
-async def test_engine():
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
+async def test_engine(request):
+    # Parallel HTTP requests need independent connections to the same database.
+    database = getattr(request, "param", ":memory:")
+    if database != ":memory:":
+        database = request.getfixturevalue("tmp_path") / database
+    engine = create_async_engine(f"sqlite+aiosqlite:///{database}", echo=False)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield engine

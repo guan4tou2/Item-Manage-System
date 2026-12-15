@@ -39,6 +39,8 @@ async def list_items(
     min_quantity: int | None = Query(default=None, ge=0),
     max_quantity: int | None = Query(default=None, ge=0),
     sort: Literal["expiry_asc", "name_asc", "created_desc"] | None = None,
+    owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
+    household_id: UUID | None = None,
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=20, ge=1, le=100),
     user: User = Depends(get_current_user),
@@ -59,6 +61,8 @@ async def list_items(
         min_quantity=min_quantity,
         max_quantity=max_quantity,
         sort=sort,
+        owner_scope=owner_scope,
+        household_id=household_id,
         page=page,
         per_page=per_page,
     )
@@ -115,6 +119,26 @@ async def bulk_delete_items(
     session: AsyncSession = Depends(get_db),
 ) -> ItemBulkResult:
     return await items_service.bulk_delete_items(session, user.id, body)
+
+
+@router.get("/trash", response_model=ItemListResponse)
+async def list_deleted_items(
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> ItemListResponse:
+    return await items_service.list_deleted_items(session, user.id, page=page, per_page=per_page)
+
+
+@router.post("/{item_id}/restore", status_code=204, response_class=Response)
+async def restore_item(
+    item_id: UUID,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    await items_service.restore_item(session, user.id, item_id)
+    return Response(status_code=204)
 
 
 @router.get("/{item_id}", response_model=ItemRead)

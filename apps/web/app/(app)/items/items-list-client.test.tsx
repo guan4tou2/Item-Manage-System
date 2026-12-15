@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -95,18 +95,20 @@ function renderClient() {
     },
   })
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale="en" messages={enMessages}>
         <ItemsListClient />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   )
+  return { ...view, queryClient }
 }
 
 describe("ItemsListClient bulk actions", () => {
   beforeEach(() => {
     replace.mockReset()
+    useAuthStore.setState({ user: { id: "owner-1", is_read_only: false } as never })
     searchParamsRef.current = new URLSearchParams()
     vi.restoreAllMocks()
     vi.spyOn(itemsApi, "listItems").mockResolvedValue({
@@ -121,6 +123,8 @@ describe("ItemsListClient bulk actions", () => {
       consumed: [{ batch_id: "batch-1", quantity: 1 }],
     } as never)
   })
+
+  afterEach(() => useAuthStore.setState({ user: null }))
 
   it("confirms and bulk deletes selected items", async () => {
     renderClient()
@@ -198,6 +202,72 @@ describe("ItemsListClient bulk actions", () => {
     expect(replace).toHaveBeenCalledWith("/items?expiry=expiring_soon&sort=expiry_asc", {
       scroll: false,
     })
+  })
+
+  it.each(["favorite=false", "loan=overdue", "min_quantity=0", "max_quantity=0"])(
+    "can clear %s when a filtered list has no matches",
+    async (query) => {
+      searchParamsRef.current = new URLSearchParams(query)
+      vi.mocked(itemsApi.listItems).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 20 })
+      renderClient()
+
+      expect(await screen.findByText("No items match your filters")).toBeInTheDocument()
+      expect(screen.queryByRole("link", { name: "Create your first item" })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }))
+      expect(replace).toHaveBeenCalledWith("/items", { scroll: false })
+    },
+  )
+
+  it("retries a failed search and keeps its filters", async () => {
+    searchParamsRef.current = new URLSearchParams("q=router&location=7")
+    vi.mocked(itemsApi.listItems).mockRejectedValueOnce(new Error("Unavailable"))
+    renderClient()
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load items.")
+    expect(screen.queryByText("No items match your filters")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+
+    expect(await screen.findByRole("checkbox", { name: "Select Router" })).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(itemsApi.listItems).toHaveBeenCalledTimes(2)
+    expect(itemsApi.listItems).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: "router", locationId: 7 }),
+      "jwt",
+    )
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("clears an unmatched search and its filters from the empty result", async () => {
+    searchParamsRef.current = new URLSearchParams("q=unknown&location=7")
+    vi.mocked(itemsApi.listItems).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 20 })
+    renderClient()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Clear search and filters" }))
+    expect(replace).toHaveBeenCalledWith("/items", { scroll: false })
+  })
+
+  it("keeps visible items when a background refresh fails", async () => {
+    const { queryClient } = renderClient()
+    expect(await screen.findByRole("checkbox", { name: "Select Router" })).toBeInTheDocument()
+
+    vi.mocked(itemsApi.listItems).mockRejectedValueOnce(new Error("Unavailable"))
+    await act(() => queryClient.invalidateQueries({ queryKey: ["items"] }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Showing the last loaded results.")
+    expect(screen.getByRole("checkbox", { name: "Select Router" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
+  })
+
+  it("recovers an unavailable results page without losing the search or filters", async () => {
+    searchParamsRef.current = new URLSearchParams("q=router&location=7&page=4")
+    vi.mocked(itemsApi.listItems).mockResolvedValue({ items: [], total: 22, page: 4, per_page: 20 })
+    renderClient()
+
+    expect(await screen.findByText("This page is no longer available.")).toBeInTheDocument()
+    expect(screen.queryByText("No items match your filters")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }))
+    expect(replace).toHaveBeenCalledWith("/items?q=router&location=7&page=2", { scroll: false })
   })
 
   it("lands in expiry mode from a deep link and consumes FEFO one with clearing feedback", async () => {

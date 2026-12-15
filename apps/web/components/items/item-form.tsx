@@ -4,15 +4,18 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckCircle2, RotateCcw, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type BaseSyntheticEvent } from "react"
 import { useForm, type Path } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { createBody } from "@/lib/offline/steps"
 import { useOnline } from "@/lib/offline/runtime"
 import { LocationSelect } from "@/components/locations/location-select"
 
 import { CategorySelect } from "@/components/categories/category-select"
+import { SharePreviewDialog, type SharePreview } from "./share-preview-dialog"
+import { NewItemSharing } from "./new-item-sharing"
 import { ImageUpload } from "./image-upload"
 import { TagMultiSelect } from "./tag-multi-select"
 import { Button } from "@/components/ui/button"
@@ -29,11 +32,16 @@ import type { LocationRead } from "@/lib/api/locations"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { CURRENCY_SYMBOLS, type Currency } from "@/lib/format/currency"
 import { useBarcodeLookup } from "@/lib/hooks/use-barcode-lookup"
-import { COST_PATTERN } from "@/lib/items/cost"
+import { COST_PATTERN, itemCostPayload } from "@/lib/items/cost"
 import { usePreferences } from "@/lib/preferences/use-preferences"
 import { canonicalizeBarcode, isBarcodeLike } from "@/lib/scan/barcode"
 
 const customValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()])
+
+const optionalStockQuantity = z.preprocess(
+  (value) => value === "" ? null : typeof value === "string" ? Number(value) : value,
+  z.number().int().min(0).max(2147483647).nullish(),
+)
 
 export const itemFormSchema = z.object({
   name: z.string().min(1, "nameRequired").max(200, "nameMax"),
@@ -53,7 +61,17 @@ export const itemFormSchema = z.object({
       .int("quantityInteger")
       .min(0, "quantityMin"),
   ),
+  unit: z.string().trim().max(32).optional(),
+  pack_size: z.preprocess(
+    (value) => value === "" ? 1 : typeof value === "string" ? Number(value) : value,
+    z.number().int().min(1).max(2147483647).optional(),
+  ),
+  min_quantity: optionalStockQuantity,
+  target_quantity: optionalStockQuantity,
   notes: z.string().optional(),
+  household_id: z.string().nullable().optional(),
+  hide_cost: z.boolean().optional(),
+  hide_notes: z.boolean().optional(),
   image_id: z.string().nullable().optional(),
   tag_names: z.array(z.string()),
   custom_values: z.record(z.string(), customValueSchema).default({}),
@@ -65,7 +83,7 @@ export type ItemFormValues = z.infer<typeof itemFormSchema>
 
 interface Props {
   defaultValues: ItemFormValues
-  onSubmit: (values: ItemFormValues) => void | Promise<void>
+  onSubmit: (values: ItemFormValues, event?: BaseSyntheticEvent) => void | Promise<void>
   onCancel: () => void
   submitting: boolean
   categories: CategoryTreeNode[]
@@ -79,6 +97,7 @@ interface Props {
   onTrackBatchesChange?: (value: boolean) => void
   /** 由 /scan 流程帶入的條碼（`?barcode=`）：自動查詢並只填空白欄位。 */
   barcodePrefill?: string | null
+  showSharing?: boolean
 }
 
 interface AppliedField {
@@ -103,7 +122,7 @@ export function ItemForm({
   defaultValues, onSubmit, onCancel, submitting,
   categories, locations, tagSuggestions, customFields = [], itemTemplates = [],
   trackBatches = false, trackBatchesLocked = false, disableEnableTracking = false, onTrackBatchesChange,
-  barcodePrefill = null,
+  barcodePrefill = null, showSharing = false,
 }: Props) {
   const t = useTranslations()
   const online = useOnline()
@@ -112,11 +131,15 @@ export function ItemForm({
   const currency = prefs.data?.currency ?? "TWD"
   const currencySymbol = CURRENCY_SYMBOLS[currency as Currency] ?? currency
   const [aiBusy, setAiBusy] = useState(false)
+  const [draftToShare, setDraftToShare] = useState<(ItemFormValues & { household_id: string }) | null>(null)
   const [appliedTemplate, setAppliedTemplate] = useState<AppliedTemplateState | null>(null)
   const templateButtonRefs = useRef(new Map<number, HTMLButtonElement | null>())
   const form = useForm<ItemFormInput, unknown, ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
-    defaultValues,
+    defaultValues: {
+      unit: "", pack_size: 1, min_quantity: undefined, target_quantity: undefined,
+      ...defaultValues,
+    },
   })
 
   const [lookupCode, setLookupCode] = useState<string | null>(null)
@@ -281,10 +304,44 @@ export function ItemForm({
     }, 0)
   }
 
+  const viewAsHousehold = (values: ItemFormValues & { household_id: string }): SharePreview => {
+    const queue = [...categories]
+    let category = null
+    while (queue.length) {
+      const node = queue.shift()
+      if (!node) break
+      if (node.id === values.category_id) {
+        category = node.name
+        break
+      }
+      queue.push(...(node.children ?? []))
+    }
+    return {
+      household_name: "",
+      items: [{
+        id: null, updated_at: null, owner_username: "", name: values.name,
+        description: values.description || null, barcode: canonicalizeBarcode(values.barcode ?? "") || null,
+        quantity: values.quantity, unit: values.unit ?? "", category,
+        location: locations.find((entry) => entry.id === values.location_id)?.path ?? null,
+        tags: Array.from(new Set(values.tag_names.map((name) => name.trim().toLowerCase()).filter(Boolean))),
+        image_id: values.image_id ?? null,
+        cost: values.hide_cost ? null : itemCostPayload(values.cost),
+        notes: values.hide_notes ? null : values.notes || null,
+        hide_cost: values.hide_cost ?? false, hide_notes: values.hide_notes ?? false,
+      }],
+    }
+  }
+
   return (
     <form
-      onSubmit={form.handleSubmit(onSubmit)}
-      className="space-y-4 max-w-xl"
+      onSubmit={form.handleSubmit((values, event) => {
+        if (showSharing && values.household_id) {
+          setDraftToShare({ ...values, household_id: values.household_id })
+          return
+        }
+        return onSubmit(showSharing ? { ...values, household_id: null } : values, event)
+      })}
+      className="w-full min-w-0 space-y-5 rounded-lg border bg-card p-4 sm:p-6"
       aria-label="item-form"
     >
       {itemTemplates.length > 0 ? (
@@ -415,7 +472,7 @@ export function ItemForm({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label>{t("items.form.category")}</Label>
           <CategorySelect
@@ -488,6 +545,29 @@ export function ItemForm({
           )}
         </div>
       )}
+
+      <fieldset className="grid gap-4 rounded-md border p-4 sm:grid-cols-2">
+        <legend className="px-1 text-sm font-medium">{t("inventory.settings.title")}</legend>
+        {(["unit", "pack_size", "min_quantity", "target_quantity"] as const).map((field) => {
+          const error = form.formState.errors[field]
+          return (
+            <div key={field} className="space-y-1">
+              <Label htmlFor={field}>{t(`inventory.settings.${field}`)}</Label>
+              <Input
+                id={field}
+                type={field === "unit" ? "text" : "number"}
+                min={field === "pack_size" ? 1 : 0}
+                max={field === "unit" ? undefined : 2147483647}
+                maxLength={field === "unit" ? 32 : undefined}
+                aria-invalid={!!error}
+                aria-describedby={error ? `${field}-error` : undefined}
+                {...form.register(field)}
+              />
+              {error && <p id={`${field}-error`} role="alert" className="text-sm text-destructive">{t("inventory.settings.invalid")}</p>}
+            </div>
+          )
+        })}
+      </fieldset>
 
       <div>
         <Label htmlFor="cost">{t("items.form.cost")}</Label>
@@ -583,6 +663,17 @@ export function ItemForm({
         <Textarea id="notes" rows={2} {...form.register("notes")} />
       </div>
 
+      {showSharing ? (
+        <NewItemSharing
+          householdId={form.watch("household_id")}
+          hideCost={form.watch("hide_cost") ?? false}
+          hideNotes={form.watch("hide_notes") ?? false}
+          onHousehold={(value) => form.setValue("household_id", value, { shouldDirty: true })}
+          onHideCost={(value) => form.setValue("hide_cost", value, { shouldDirty: true })}
+          onHideNotes={(value) => form.setValue("hide_notes", value, { shouldDirty: true })}
+        />
+      ) : null}
+
       <div>
         <Label>{t("items.form.image")}</Label>
         <ImageUpload
@@ -605,14 +696,32 @@ export function ItemForm({
         </div>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 border-t pt-4">
         <Button type="submit" disabled={submitting}>
-          {submitting ? t("items.form.saving") : t("items.form.save")}
+          {submitting ? t("items.form.saving") : t(showSharing && form.watch("household_id") ? "sharePreview.open" : "items.form.save")}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t("items.form.cancel")}
         </Button>
       </div>
+      {draftToShare ? (
+        <SharePreviewDialog
+          request={{
+            household_id: draftToShare.household_id,
+            draft: {
+              ...createBody(draftToShare),
+              ...(draftToShare.hide_cost && { cost: undefined }),
+              ...(draftToShare.hide_notes && { notes: undefined }),
+            },
+          }}
+          offlineDraft={viewAsHousehold(draftToShare)}
+          onClose={() => setDraftToShare(null)} submitting={submitting} confirmation="create"
+          onConfirm={async () => {
+            await onSubmit(draftToShare)
+            setDraftToShare(null)
+          }}
+        />
+      ) : null}
     </form>
   )
 }

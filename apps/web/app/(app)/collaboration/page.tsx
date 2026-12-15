@@ -1,4 +1,5 @@
 "use client"
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useSearchParams } from "next/navigation"
 import { useState, useEffect } from "react"
 import { useTranslations } from "next-intl"
@@ -6,7 +7,6 @@ import { EditableOnly } from "@/components/common/editable-only"
 import { GroupCard } from "@/components/collaboration/group-card"
 import { NewGroupDialog } from "@/components/collaboration/new-group-dialog"
 import { TransferCard } from "@/components/collaboration/transfer-card"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useGroups } from "@/lib/hooks/use-groups"
 import { useTransfers } from "@/lib/hooks/use-transfers"
@@ -25,9 +25,8 @@ export default function CollaborationPage() {
   const userId = useAuthStore((s) => s.user?.id ?? "")
 
   return (
-    <section className="space-y-6 p-6">
-      <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbPage>{t("collab.title")}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
-      <h1 className="text-2xl font-semibold">{t("collab.title")}</h1>
+    <PageFrame>
+      <PageTitle>{t("collab.title")}</PageTitle>
       <Tabs value={tab} onValueChange={(v) => setTab(v as "groups" | "transfers")}>
         <TabsList>
           <TabsTrigger value="groups">{t("collab.tabs.groups")}</TabsTrigger>
@@ -57,6 +56,6 @@ export default function CollaborationPage() {
           )}
         </TabsContent>
       </Tabs>
-    </section>
+    </PageFrame>
   )
 }

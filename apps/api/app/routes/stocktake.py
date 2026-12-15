@@ -9,6 +9,7 @@ from app.auth.readonly import WriterGuardRoute
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.stocktake import (
+    StocktakeAssignment,
     StocktakeCreate,
     StocktakeDetail,
     StocktakeItemRead,
@@ -44,6 +45,16 @@ async def get_stocktake(
     session: AsyncSession = Depends(get_db),
 ):
     return await svc.get_stocktake_detail(session, user.id, stocktake_id)
+
+
+@router.patch("/{stocktake_id}/assignments", response_model=StocktakeDetail)
+async def assign_partition(
+    stocktake_id: UUID,
+    body: StocktakeAssignment,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    return await svc.assign_partition(session, user.id, stocktake_id, body)
 
 
 @router.post("/{stocktake_id}/scan", response_model=StocktakeItemRead)

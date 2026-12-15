@@ -170,7 +170,10 @@ async def deliver_all(
 
     `exclude` 讓呼叫端略過特定管道（月報以 HTML 版單獨寄 email，避免重複）。"""
     from app.services.notification_prefs import is_enabled
+    from app.services.notification_schedule_service import external_allowed
 
+    if not await external_allowed(session, user_id, type):
+        return {}
     user = await session.get(User, user_id)
     if user is None:
         return {}

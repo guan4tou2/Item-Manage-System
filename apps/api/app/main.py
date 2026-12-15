@@ -21,17 +21,27 @@ from app.routes import (
     health,
     images,
     item_history,
+    home,
+    inventory,
     items,
     items_bulk,
     jobs,
     labels,
     lists,
+    living,
+    inventory_review,
+    welcome,
+    share_preview,
+    consolidate,
+    settlement,
+    handoff,
     loans,
     locations,
     notifications,
     public_lists,
     reports,
     stats,
+    shopping,
     stocktake,
     tags,
     transfers,
@@ -69,6 +79,8 @@ def create_app() -> FastAPI:
     app.include_router(labels.router)
     app.include_router(items_bulk.router)
     app.include_router(items.router)
+    app.include_router(home.router)
+    app.include_router(inventory.router)
     app.include_router(batches.router)
     app.include_router(batches.item_consume_router)
     app.include_router(stats.router)
@@ -77,6 +89,13 @@ def create_app() -> FastAPI:
     app.include_router(public_lists.router)
     app.include_router(lists.router)
     app.include_router(groups.router)
+    app.include_router(living.router)
+    app.include_router(inventory_review.router)
+    app.include_router(welcome.router)
+    app.include_router(share_preview.router)
+    app.include_router(consolidate.router)
+    app.include_router(settlement.router)
+    app.include_router(handoff.router)
     app.include_router(loans.router)
     app.include_router(transfers.router)
     app.include_router(admin.router)
@@ -87,6 +106,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_search.router)
     app.include_router(customization.router)
     app.include_router(item_history.router)
+    app.include_router(shopping.router)
     app.include_router(stocktake.router)
     app.include_router(external_channels.router)
     app.include_router(warehouses.router)

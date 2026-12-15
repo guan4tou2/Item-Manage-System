@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -11,6 +11,7 @@ import type { ItemFormValues } from "@/components/items/item-form"
 import EditItemPage from "./page"
 import { offlineQueue, clearEditingPending, editPending, useOfflineState } from "@/lib/offline/runtime"
 import { ApiError, NetworkError } from "@/lib/api/client"
+import { listItemCustomValues } from "@/lib/api/customization"
 import { OfflineStorageError, type PendingItem } from "@/lib/offline/storage"
 
 const push = vi.hoisted(() => vi.fn())
@@ -48,12 +49,15 @@ vi.mock("sonner", () => ({
 
 vi.mock("@/components/items/item-form", () => ({
   ItemForm: (props: {
+    defaultValues: ItemFormValues
     onSubmit: (values: ItemFormValues) => void | Promise<void>
     trackBatches?: boolean
     trackBatchesLocked?: boolean
     onTrackBatchesChange?: (value: boolean) => void
   }) => (
     <div>
+      <span data-testid="item-name">{props.defaultValues.name}</span>
+      <span data-testid="custom-value">{String(props.defaultValues.custom_values["1"] ?? "")}</span>
       <span data-testid="tracking">{String(props.trackBatches)}</span>
       <span data-testid="locked">{String(props.trackBatchesLocked)}</span>
       <button type="button" onClick={() => props.onTrackBatchesChange?.(true)}>
@@ -63,7 +67,7 @@ vi.mock("@/components/items/item-form", () => ({
         type="button"
         onClick={() =>
           void props.onSubmit({
-            name: "Batteries",
+            name: "Spare batteries",
             description: "",
             category_id: null,
             location_id: null,
@@ -71,7 +75,7 @@ vi.mock("@/components/items/item-form", () => ({
             notes: "",
             image_id: null,
             tag_names: [],
-            custom_values: {},
+            custom_values: { "1": "local" },
           })
         }
       >
@@ -85,8 +89,9 @@ vi.mock("@/lib/auth/use-auth", () => ({
   useAccessToken: () => "jwt",
 }))
 
-vi.mock("@/lib/hooks/use-items", () => ({
-  useItem: () => ({ data: itemFixture, isLoading: false, isError: false }),
+vi.mock("@/lib/api/items", () => ({ getItem: vi.fn(async () => itemFixture) }))
+vi.mock("@/lib/hooks/use-items", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/hooks/use-items")>(),
   useUpdateItem: () => ({ isPending: false, mutateAsync: updateMock }),
 }))
 
@@ -112,10 +117,9 @@ vi.mock("@/lib/api/customization", () => ({
   saveItemCustomValues: vi.fn(),
 }))
 
-function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+function renderPage(queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+})) {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale="en" messages={enMessages}>
@@ -227,16 +231,27 @@ describe("Phase 52 offline edit", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
   })
   afterEach(() => { vi.restoreAllMocks(); clearEditingPending(); useOfflineState.setState({ rows: [], error: null }) })
-  it("stores an update with the original version, updates item cache and stays on the form without sending", async () => {
-    const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
-    const { queryClient } = renderPage()
+  it("shows queued edits and restores the last server values when the edit is discarded offline", async () => {
+    vi.mocked(listItemCustomValues).mockResolvedValueOnce([{ custom_field_id: 1, value: "original" }])
+    const save = vi.spyOn(offlineQueue, "save").mockImplementation(async (row) => {
+      useOfflineState.setState({ rows: [row] })
+    })
+    const { queryClient, unmount } = renderPage()
     fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
-    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: "update", item_id: "item-1", base_updated_at: itemFixture.updated_at, owner_user_id: "user_1", values: expect.objectContaining({ name: "Batteries" }) })))
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: "update", item_id: "item-1", base_updated_at: itemFixture.updated_at, owner_user_id: "user_1", values: expect.objectContaining({ name: "Spare batteries" }) })))
     expect(updateMock).not.toHaveBeenCalled()
-    expect(queryClient.getQueryData(["items", "item-1"])).toMatchObject({ name: "Batteries", quantity: 5 })
-    expect(toast.success).toHaveBeenCalledWith(enMessages.offline.saved)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(enMessages.offline.saved))
+    expect(screen.getByTestId("item-name")).toHaveTextContent("Spare batteries")
+    expect(screen.getByTestId("custom-value")).toHaveTextContent("local")
     // 離線時導頁需要連線抓頁面資料，會失敗：留在表單上。
     expect(push).not.toHaveBeenCalled()
+
+    unmount()
+    act(() => useOfflineState.setState({ rows: [] }))
+    renderPage(queryClient)
+    expect(await screen.findByTestId("item-name")).toHaveTextContent("Batteries")
+    expect(screen.getByTestId("custom-value")).toHaveTextContent("original")
+    expect(listItemCustomValues).toHaveBeenCalledTimes(1)
   })
   it.each(["network", "http"])("only queues %s failure after an online submit", async (kind) => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)

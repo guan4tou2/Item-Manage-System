@@ -1,6 +1,7 @@
 "use client"
 
-import { ListPlus, Loader2, X } from "lucide-react"
+import Link from "next/link"
+import { ShoppingBasket, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
@@ -11,9 +12,7 @@ interface Props {
   row: NotificationRead
   onOpen: (row: NotificationRead) => void
   onDelete: (id: string) => void
-  onAddToRestock?: (row: NotificationRead) => void
   opening?: boolean
-  restockPending?: boolean
 }
 
 function formatRelative(iso: string): string {
@@ -32,17 +31,17 @@ export function NotificationItem({
   row,
   onOpen,
   onDelete,
-  onAddToRestock,
   opening,
-  restockPending,
 }: Props) {
   const t = useTranslations()
   const unread = row.read_at === null
-  const canAddToRestock = row.type === "low_stock" && onAddToRestock
+  const restockItemId = row.type === "low_stock"
+    ? row.link?.match(/^\/items\/([0-9a-f-]{36})(?:[/?#]|$)/i)?.[1]
+    : undefined
   return (
     <li
       aria-label={row.title}
-      aria-busy={opening || restockPending ? "true" : "false"}
+      aria-busy={opening ? "true" : "false"}
       className={cn(
         "group flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-start",
         !unread && "opacity-70",
@@ -70,20 +69,12 @@ export function NotificationItem({
         ) : null}
       </button>
       <div className="flex items-center justify-end gap-2">
-        {canAddToRestock ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onAddToRestock(row)}
-            disabled={restockPending}
-          >
-            {restockPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            ) : (
-              <ListPlus className="h-4 w-4" aria-hidden />
-            )}
-            {t("notifications.actions.addToRestockList")}
+        {restockItemId ? (
+          <Button asChild variant="outline">
+            <Link href={{ pathname: "/shopping", query: { item: restockItemId } }}>
+              <ShoppingBasket aria-hidden />
+              {t("shopping.reviewRestock")}
+            </Link>
           </Button>
         ) : null}
         <Button

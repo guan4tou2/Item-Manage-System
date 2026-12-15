@@ -79,11 +79,11 @@ describe("BatchSection", () => {
 
     const expired = await screen.findByText("過期 3 天")
     expect(expired).toHaveAttribute("data-status", "expired")
-    expect(expired.className).toContain("text-destructive")
+    expect(expired).toHaveClass("bg-badge-expired", "text-badge-expired-foreground")
 
     const soon = screen.getByText("剩 2 天")
     expect(soon).toHaveAttribute("data-status", "expiring")
-    expect(soon.className).toContain("text-warning")
+    expect(soon).toHaveClass("bg-badge-expiring", "text-badge-expiring-foreground")
 
     expect(screen.getByText(iso(30))).toHaveAttribute("data-status", "ok")
   })

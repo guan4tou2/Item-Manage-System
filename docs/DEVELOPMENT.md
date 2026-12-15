@@ -14,7 +14,15 @@ make up
 # http://localhost/；API 規格：http://localhost/api/docs
 ```
 
-`make up` 會先匯出 OpenAPI、產生 api-types，再建置並啟動 Compose。API 容器啟動時自動遷移至 head（目前 `0033`）。首次使用到 `/signup` 註冊，首位使用者可於設定頁啟用管理員。停止服務用 `make down`，日誌用 `make logs`。
+`make up` 會先匯出 OpenAPI、產生 api-types，再建置並啟動 Compose。API 容器啟動時自動遷移至 head（目前 `0047`）。停止服務用 `make down`，日誌用 `make logs`。
+
+### 建立第一個帳號
+
+1. 開啟 Web 的 `/login`，選「建立帳號」進入 `/signup`。
+2. 填寫電子郵件、帳號與密碼。建立成功後會自動登入並開啟儀表板。日後請用帳號名稱與密碼登入。
+3. 若系統尚無管理員，在「設定」選「成為首位管理員」。
+
+也可呼叫 `POST /api/auth/register`，以 JSON 傳送 `email`、`username` 與 `password`。Compose 的 API 走站台 HTTP 入口 `http://localhost/api/auth/register`，獨立執行 API 時使用 `http://localhost:8000/api/auth/register`。登入 API 為 `POST /api/auth/login`，JSON 欄位為 `username` 與 `password`。管理員初始化 API 為 `POST /api/auth/bootstrap-admin`。
 
 ## 本機 API 與 Web
 

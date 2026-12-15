@@ -1,12 +1,23 @@
 /* IMS service worker — cache-first static, network-first navigation, offline fallback. */
-const CACHE = "ims-v3"
+// A release changes even when only the application bundles have changed.
+importScripts("/sw-version.js")
+const CACHE = "ims-v5" + "-" + self.IMS_RELEASE
 const STATIC_PREFIX = "/_next/static/"
 const OFFLINE_URL = "/offline"
 // Routes that are useless offline — skip caching and don't fall back to /offline.
 const SKIP_CACHE_PATHS = ["/scan"]
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE_URL])))
+  // The offline lookup needs the fallback's JS and CSS even on the first cold visit.
+  event.waitUntil(caches.open(CACHE).then(async (cache) => {
+    await cache.add(OFFLINE_URL)
+    const html = await (await cache.match(OFFLINE_URL)).text()
+    const files = new Set()
+    for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)) {
+      files.add(match[1].replaceAll("&amp;", "&"))
+    }
+    if (files.size) await cache.addAll([...files])
+  }))
   // Intentionally do NOT skipWaiting here — wait for the page to send a
   // SKIP_WAITING message once the user accepts the "new version" prompt.
 })
@@ -23,7 +34,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))),
+        Promise.all(keys.filter((k) => /^ims-v\d+(?:-[a-f0-9]+)?$/.test(k) && k !== CACHE).map((k) => caches.delete(k))),
       )
       .then(() => self.clients.claim()),
   )

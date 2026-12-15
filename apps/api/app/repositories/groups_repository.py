@@ -2,10 +2,12 @@ from __future__ import annotations
 from uuid import UUID
 
 from sqlalchemy import delete as sa_delete
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.group import Group, GroupMember
+from app.models.item import Item
+from app.services.household_service import active_membership
 
 
 async def create(session: AsyncSession, *, owner_id: UUID, name: str) -> Group:
@@ -29,7 +31,7 @@ async def get_for_member(
     stmt = (
         select(Group)
         .join(GroupMember, GroupMember.group_id == Group.id)
-        .where(Group.id == group_id, GroupMember.user_id == user_id)
+        .where(Group.id == group_id, GroupMember.user_id == user_id, active_membership())
     )
     return (await session.execute(stmt)).scalar_one_or_none()
 
@@ -38,7 +40,7 @@ async def list_for_user(session: AsyncSession, user_id: UUID) -> list[Group]:
     stmt = (
         select(Group)
         .join(GroupMember, GroupMember.group_id == Group.id)
-        .where(GroupMember.user_id == user_id)
+        .where(GroupMember.user_id == user_id, active_membership())
         .order_by(Group.created_at.desc())
     )
     return list((await session.execute(stmt)).scalars().all())
@@ -46,7 +48,7 @@ async def list_for_user(session: AsyncSession, user_id: UUID) -> list[Group]:
 
 async def member_count(session: AsyncSession, group_id: UUID) -> int:
     return int((await session.execute(
-        select(func.count(GroupMember.id)).where(GroupMember.group_id == group_id)
+        select(func.count(GroupMember.id)).where(GroupMember.group_id == group_id, active_membership())
     )).scalar_one())
 
 
@@ -61,6 +63,8 @@ async def update(session: AsyncSession, group: Group, fields: dict) -> Group:
 async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
     stmt = sa_delete(Group).where(Group.id == group_id, Group.owner_id == owner_id)
     result = await session.execute(stmt)
+    if result.rowcount:
+        await session.execute(sa_update(Item).where(Item.household_id == group_id).values(household_id=None))
     await session.commit()
     return (result.rowcount or 0) > 0
 
@@ -68,18 +72,20 @@ async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
 async def list_members(session: AsyncSession, group_id: UUID) -> list[GroupMember]:
     stmt = (
         select(GroupMember)
-        .where(GroupMember.group_id == group_id)
+        .where(GroupMember.group_id == group_id, active_membership())
         .order_by(GroupMember.joined_at)
     )
     return list((await session.execute(stmt)).scalars().all())
 
 
 async def get_member(
-    session: AsyncSession, group_id: UUID, user_id: UUID
+    session: AsyncSession, group_id: UUID, user_id: UUID, *, include_expired: bool = False,
 ) -> GroupMember | None:
     stmt = select(GroupMember).where(
-        GroupMember.group_id == group_id, GroupMember.user_id == user_id
+        GroupMember.group_id == group_id, GroupMember.user_id == user_id,
     )
+    if not include_expired:
+        stmt = stmt.where(active_membership())
     return (await session.execute(stmt)).scalar_one_or_none()
 
 
@@ -98,7 +104,7 @@ async def member_roles_for_user(
 ) -> dict[UUID, str]:
     """{group_id: role} for every membership of the given user."""
     stmt = select(GroupMember.group_id, GroupMember.role).where(
-        GroupMember.user_id == user_id
+        GroupMember.user_id == user_id, active_membership(),
     )
     return {group_id: role for group_id, role in (await session.execute(stmt)).all()}
 
@@ -122,5 +128,9 @@ async def remove_member(
         GroupMember.group_id == group_id, GroupMember.user_id == user_id
     )
     result = await session.execute(stmt)
+    if result.rowcount:
+        await session.execute(sa_update(Item).where(
+            Item.household_id == group_id, Item.owner_id == user_id,
+        ).values(household_id=None))
     await session.commit()
     return (result.rowcount or 0) > 0

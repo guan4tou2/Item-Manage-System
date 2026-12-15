@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.auth.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.user import User
+from app.models.notification import Notification
+from app.db.base import _utcnow
+from app.config import get_settings
 from app.schemas.notification import (
     MarkAllReadResponse,
     NotificationListResponse,
@@ -18,10 +23,54 @@ from app.schemas.notification_preferences import (
     NotificationPreferencesResponse,
     NotificationPreferencesUpdateRequest,
 )
+from app.schemas.notification_schedule import NotificationScheduleRead, NotificationScheduleWrite
+from app.services import audit_service, notification_schedule_service
 from app.services import notification_prefs as prefs_svc
 from app.services import notifications_service as svc
+from app.services.external_notifications import deliver_all
+from app.repositories import notifications_repository
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
+
+
+@router.post("/test-delivery")
+async def test_delivery(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Send one diagnostic message to the caller and report actual channel outcomes."""
+    recent = (await session.execute(
+        select(Notification.id).where(
+            Notification.user_id == user.id,
+            Notification.type == "system.delivery_test",
+            Notification.created_at >= _utcnow() - timedelta(minutes=1),
+        ).limit(1)
+    )).scalar_one_or_none()
+    if recent is not None:
+        raise HTTPException(status_code=429, detail="test delivery available once per minute")
+    title = "IMS 通知測試"
+    body = "這是家庭物品管理系統的測試通知。"
+    await notifications_repository.create(
+        session, user_id=user.id, type="system.delivery_test", title=title, body=body,
+    )
+    channels = await deliver_all(
+        session, user_id=user.id, title=title, body=body,
+        link="/settings/reminders", type="system.delivery_test",
+    )
+    settings = get_settings()
+    if not (settings.smtp_host and settings.smtp_from):
+        channels.pop("email", None)
+    if not settings.line_channel_access_token:
+        channels.pop("line", None)
+    if not settings.telegram_bot_token:
+        channels.pop("telegram", None)
+    if not (settings.vapid_private_key and settings.vapid_public_key):
+        channels.pop("web_push", None)
+    await audit_service.log(
+        session, user_id=user.id, action="notification.test_delivery",
+        resource_type="notification", meta={"channels": channels},
+    )
+    return {"in_app": True, "channels": channels}
 
 
 @router.get("", response_model=NotificationListResponse)
@@ -80,6 +129,21 @@ async def reset_preferences(
     return NotificationPreferencesResponse.model_validate(
         await prefs_svc.reset(session, user.id)
     )
+
+
+@router.get("/schedule", response_model=NotificationScheduleRead)
+async def notification_schedule(
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+):
+    return await notification_schedule_service.read(session, user.id)
+
+
+@router.put("/schedule", response_model=NotificationScheduleRead)
+async def save_notification_schedule(
+    body: NotificationScheduleWrite, user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    return await notification_schedule_service.save(session, user.id, body)
 
 
 @router.patch("/{notification_id}/read", response_model=NotificationRead)

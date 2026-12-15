@@ -26,12 +26,15 @@ test("non-admin：管理群組隱藏、admin 子頁顯示僅限管理員空態",
   await expect(page.getByText("通知與提醒", { exact: true })).toBeVisible()
   await expect(page.getByText("整合與資料", { exact: true })).toBeVisible()
   await expect(page.getByText("管理", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("系統尚無管理員。")).toBeVisible()
+  await expect(page.getByText("若系統尚無管理員，你可以成為首位管理員。")).toBeVisible()
 
   // 直接 URL 訪問 admin 子頁 → 空態（不 redirect）
   await page.goto("/settings/members")
   await expect(page.getByText("此頁僅限管理員檢視。")).toBeVisible()
   await expect(page).toHaveURL(/\/settings\/members$/)
+  await page.goto("/settings/operations")
+  await expect(page.getByText("此頁僅限管理員檢視。")).toBeVisible()
+  await expect(page.getByRole("button", { name: "重新檢查" })).toHaveCount(0)
 })
 
 test("bootstrap 後管理群組出現；環境已有 admin 時維持隱藏（依 API 分支）", async ({ page, request }) => {
@@ -51,12 +54,12 @@ test("bootstrap 後管理群組出現；環境已有 admin 時維持隱藏（依
 
   if (becameAdmin) {
     await expect(page.getByText("管理", { exact: true })).toBeVisible()
-    await expect(page.getByText("系統尚無管理員。")).toHaveCount(0)
+    await expect(page.getByText("若系統尚無管理員，你可以成為首位管理員。")).toHaveCount(0)
     await page.getByRole("link", { name: /成員管理/ }).click()
     await page.waitForURL("**/settings/members")
     await expect(page.getByRole("heading", { name: "成員管理" })).toBeVisible()
   } else {
     await expect(page.getByText("管理", { exact: true })).toHaveCount(0)
-    await expect(page.getByText("系統尚無管理員。")).toBeVisible()
+    await expect(page.getByText("若系統尚無管理員，你可以成為首位管理員。")).toBeVisible()
   }
 })

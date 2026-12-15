@@ -17,6 +17,8 @@ import type { ItemFilters } from "@/lib/api/items"
 interface Props {
   /** 結果回報給列表頁（`null` 表示清除）。 */
   onResults: (result: SearchResponse | null) => void
+  ownerScope?: ItemFilters["ownerScope"]
+  householdId?: string
 }
 
 /** 把 AI 解析出的條件轉成物品列表的 URL 參數（「在物品列表開啟」）。 */
@@ -30,7 +32,11 @@ function toItemFilters(result: SearchResponse): ItemFilters {
   if (applied.expiry === "expired" || applied.expiry === "expiring_soon") {
     filters.expiry = applied.expiry
   }
-  if (applied.sort === "expiry_asc" || applied.sort === "name_asc") {
+  if (applied.loan === "borrowed" || applied.loan === "overdue") filters.loan = applied.loan
+  if (applied.favorite != null) filters.favorite = applied.favorite
+  if (applied.min_quantity != null) filters.minQuantity = applied.min_quantity
+  if (applied.max_quantity != null) filters.maxQuantity = applied.max_quantity
+  if (applied.sort === "expiry_asc" || applied.sort === "name_asc" || applied.sort === "created_desc") {
     filters.sort = applied.sort
   }
   return filters
@@ -43,10 +49,10 @@ function toItemFilters(result: SearchResponse): ItemFilters {
  * - LLM 不可用：伺服器回 200＋`fallback_reason`，此處以中性提示說明（非錯誤）
  * - 未開啟資料分享：403 `ai_opt_in_required` → 引導至設定
  */
-export function AiSearchBar({ onResults }: Props) {
+export function AiSearchBar({ onResults, ownerScope, householdId }: Props) {
   const t = useTranslations()
   const router = useRouter()
-  const search = useAiSearch()
+  const search = useAiSearch({ ownerScope, householdId })
   const [query, setQuery] = useState("")
   const [result, setResult] = useState<SearchResponse | null>(null)
   const [optInRequired, setOptInRequired] = useState(false)
@@ -79,7 +85,7 @@ export function AiSearchBar({ onResults }: Props) {
 
   const openInList = () => {
     if (!result) return
-    const qs = filtersToSearchParams(toItemFilters(result)).toString()
+    const qs = filtersToSearchParams({ ...toItemFilters(result), ownerScope, householdId }).toString()
     router.push(qs ? `/items?${qs}` : "/items")
   }
 

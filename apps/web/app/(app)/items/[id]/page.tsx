@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ListPlus, Copy } from "lucide-react"
 import Link from "next/link"
@@ -39,6 +40,16 @@ import { usePreferences } from "@/lib/preferences/use-preferences"
 import { offlineQueue, usePendingItems } from "@/lib/offline/runtime"
 import { shouldQueue } from "@/lib/offline/queue"
 import { OfflineStorageError } from "@/lib/offline/storage"
+import {ConsolidatePanel} from "@/components/items/consolidate-panel"
+import {ItemHandoff} from "@/components/home/handoff"
+import { LastVerified } from "@/components/home/inventory-review"
+import { AssetPanel } from "@/components/home/asset-panel"
+import { InventoryActions } from "@/components/inventory/inventory-actions"
+import { InventoryInsights } from "@/components/inventory/inventory-insights"
+import { ItemShoppingAction } from "@/components/shopping/add-to-shopping-button"
+import { Reminders } from "@/components/home/reminders"
+import { useGroups } from "@/lib/hooks/use-groups"
+import { ItemHousehold } from "@/components/items/item-household"
 import { BatchSection } from "@/components/items/batch-section"
 
 function templatePayloadFromItem(item: ItemRead, customValues: ItemCustomValueRead[]) {
@@ -78,6 +89,7 @@ export default function ItemDetailPage() {
   const currency = prefs.data?.currency ?? "TWD"
   const readOnly = useReadOnly()
   const currentUserId = useAuthStore((s) => s.user?.id ?? "")
+  const groups = useGroups()
   const isOwner = item.data?.owner_id === currentUserId
   const customFields = useQuery({
     queryKey: ["customization", "custom-fields"],
@@ -89,13 +101,16 @@ export default function ItemDetailPage() {
     queryFn: () => listItemCustomValues(id, token),
     enabled: token !== null && !!id && isOwner,
   })
+  const displayedCustomValues = pending?.kind === "update" && pending.status !== "conflict"
+    ? Object.entries(pending.values.custom_values).map(([field, value]) => ({ custom_field_id: Number(field), value }))
+    : customValues.data ?? []
   const saveTemplate = useMutation({
     mutationFn: () => {
       if (!item.data) throw new Error("missing item")
       return createItemTemplate(
         {
           name: t("items.detail.templateName", { name: item.data.name }),
-          payload: templatePayloadFromItem(item.data, customValues.data ?? []),
+          payload: templatePayloadFromItem(item.data, displayedCustomValues),
         },
         token,
       )
@@ -146,46 +161,49 @@ export default function ItemDetailPage() {
   }
 
   if (pending?.kind === "delete" && pending.status !== "conflict") {
-    return <section className="space-y-4 p-6"><p role="status" className="text-sm text-muted-foreground">{t("offline.pendingDeletion")}</p><Link href="/items" className="inline-flex min-h-11 items-center text-primary underline">{t("viewer.notice.backToList")}</Link></section>
+    return <PageFrame><p role="status" className="text-sm text-muted-foreground">{t("offline.pendingDeletion")}</p><Link href="/items" className="inline-flex min-h-11 items-center text-primary underline">{t("viewer.notice.backToList")}</Link></PageFrame>
   }
 
   if (item.isLoading) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame>
         <Skeleton className="h-64 w-full max-w-2xl" />
-      </section>
+      </PageFrame>
     )
   }
   if (item.isError || !item.data) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame>
         <p className="text-muted-foreground">{t("items.detail.notFound")}</p>
-      </section>
+      </PageFrame>
     )
   }
 
   const i = item.data
+  const canAdjust = !readOnly && !pending && (isOwner || !!groups.data?.some(group =>
+    group.id === i.household_id && group.my_role !== "viewer"
+  ))
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame>
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem><BreadcrumbLink href="/items">{t("nav.items")}</BreadcrumbLink></BreadcrumbItem>
           <BreadcrumbSeparator />
-          <BreadcrumbItem><BreadcrumbPage>{i.name}</BreadcrumbPage></BreadcrumbItem>
+          <BreadcrumbItem><BreadcrumbPage className="line-clamp-1 max-w-[60vw] break-all">{i.name}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* min-w-0＋overflow-wrap:anywhere：沒有斷字機會的長名稱（條碼、代號）在手機寬度也要能折行，不可撐出水平捲軸 */}
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{i.name}</h1>
+          <PageTitle className="min-w-0 [overflow-wrap:anywhere]">{i.name}</PageTitle>
           {isOwner && pending?.kind !== "delete" ? (
             <EditableOnly>
               <FavoriteButton itemId={i.id} isFavorite={i.is_favorite} />
             </EditableOnly>
           ) : null}
         </div>
-        {pending?.kind !== "delete" && <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+        {pending?.kind !== "delete" && <div className="flex flex-wrap gap-2">
           {isOwner ? (
             <>
               <EditableOnly>
@@ -193,35 +211,29 @@ export default function ItemDetailPage() {
                   <Link href={`/items/${i.id}/edit`}>{t("items.detail.edit")}</Link>
                 </Button>
               </EditableOnly>
-              {/* 列印標籤為讀取性操作，viewer 維持可用（登錄決策） */}
-              <Button asChild variant="outline">
-                <Link href={`/items/${i.id}/label` as never}>{t("items.detail.printLabel")}</Link>
-              </Button>
-              <EditableOnly>
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => saveTemplate.mutate()}
-                    disabled={saveTemplate.isPending || customValues.isLoading}
-                  >
-                    <ListPlus className="mr-2 h-4 w-4" aria-hidden="true" />
-                    {saveTemplate.isPending
-                      ? t("items.detail.savingTemplate")
-                      : t("items.detail.saveAsTemplate")}
-                  </Button>
-                  <NewTransferDialog itemId={i.id} />
-                  <DeleteItemDialog onConfirm={handleDelete} pending={del.isPending} />
-                </>
-              </EditableOnly>
+
             </>
           ) : (
-            <ReadonlyBadge ownerUsername={i.owner_username} />
+            canAdjust ? <Badge variant="secondary" className="whitespace-normal [overflow-wrap:anywhere]">{t("home.sharedBy", {username:i.owner_username})}</Badge> : <ReadonlyBadge ownerUsername={i.owner_username} />
           )}
         </div>}
       </div>
 
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 [overflow-wrap:anywhere]">
+        <span className="font-medium tabular-nums">{t("items.form.quantity")} · {i.quantity} {i.unit}</span>
+        <span className="text-sm text-muted-foreground">{i.location?.path || t("home.noLocation")}</span>
+        {isOwner && <Badge variant="outline">{t(i.household_id ? "household.family" : "household.private")}</Badge>}
+      </div>
+
       {pending?.kind === "update" && <p role="status" className="text-sm text-muted-foreground">{t("offline.unsyncedChanges")}</p>}
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+          <InventoryActions key={i.id} item={i} disabled={!canAdjust} />
+          {canAdjust && <ItemShoppingAction itemId={i.id} />}
+        </div>
+        <Reminders key={i.id} itemId={i.id} editable={canAdjust} />
+      </div>
 
       {i.image_id ? (
         <AuthImage
@@ -256,10 +268,6 @@ export default function ItemDetailPage() {
             <LabelBarcode value={i.barcode} />
           </div>
         ) : null}
-        <div>
-          <dt className="text-sm text-muted-foreground">{t("items.form.quantity")}</dt>
-          <dd className="tabular-nums">{i.quantity}</dd>
-        </div>
         <div>
           <dt className="text-sm text-muted-foreground">{t("items.form.cost")}</dt>
           <dd className="tabular-nums" data-testid="item-cost">
@@ -302,33 +310,68 @@ export default function ItemDetailPage() {
         </div>
       </dl>
 
+      {canAdjust && <ConsolidatePanel id={i.id}/>}
+      {!pending && <ItemHandoff id={i.id}/>}
+      {isOwner && !pending && <LastVerified id={i.id} />}
+      {isOwner && !readOnly && !pending && <AssetPanel id={i.id} />}
+      <InventoryInsights itemId={i.id} />
+      <ItemHousehold
+        itemId={i.id}
+        householdId={i.household_id ?? null}
+        editable={isOwner && !readOnly && !pending}
+      />
+
       {i.track_batches ? <BatchSection itemId={i.id} canEdit={isOwner && !readOnly && pending?.kind !== "delete"} defaultCost={i.cost} currency={currency} /> : null}
 
       {isOwner ? (
         <ItemCustomValuesDetail
           customFields={customFields.data ?? []}
-          values={pending?.kind === "update" && pending.status !== "conflict"
-            ? Object.entries(pending.values.custom_values).map(([field, value]) => ({ custom_field_id: Number(field), value })) as ItemCustomValueRead[]
-            : customValues.data ?? []}
+          values={displayedCustomValues}
           loading={customFields.isLoading || customValues.isLoading}
         />
       ) : null}
 
       {isOwner && !readOnly && pending?.kind !== "delete" ? (
         <div className="max-w-2xl">
-          <LoanCard itemId={i.id} />
+          <LoanCard itemId={i.id} quantity={i.quantity} />
         </div>
       ) : null}
+
+      {isOwner && pending?.kind !== "delete" && (
+        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+              {/* 列印標籤為讀取性操作，viewer 維持可用（登錄決策） */}
+              <Button asChild variant="outline">
+                <Link href={`/items/${i.id}/label` as never}>{t("items.detail.printLabel")}</Link>
+              </Button>
+              <EditableOnly>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => saveTemplate.mutate()}
+                    disabled={saveTemplate.isPending || customValues.isLoading}
+                  >
+                    <ListPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+                    {saveTemplate.isPending
+                      ? t("items.detail.savingTemplate")
+                      : t("items.detail.saveAsTemplate")}
+                  </Button>
+                  <NewTransferDialog itemId={i.id} />
+                  <DeleteItemDialog onConfirm={handleDelete} pending={del.isPending} />
+                </>
+              </EditableOnly>
+        </div>
+      )}
 
       {readOnly ? (
         <p
           role="status"
           data-testid="viewer-item-notice"
-          className="sticky bottom-3 max-w-2xl rounded-md border bg-background/95 px-4 py-3 text-sm text-muted-foreground shadow-xs backdrop-blur-sm supports-[backdrop-filter]:bg-background/85"
+          className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-3 max-w-2xl rounded-md border bg-background/95 px-4 py-3 text-sm text-muted-foreground shadow-xs backdrop-blur-sm supports-[backdrop-filter]:bg-background/85"
         >
           {t("viewer.itemNotice")}
         </p>
       ) : null}
-    </section>
+    </PageFrame>
   )
 }

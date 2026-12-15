@@ -150,10 +150,10 @@ test("建立物品帶入條碼、詳情顯示並可用條碼搜尋", async ({ pa
   await expect(page.getByText("手輸條碼物品")).toBeVisible()
 })
 
-test.describe("行動版掃描 FAB（§5.7）", () => {
+test.describe("行動版底部掃碼入口", () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test("FAB 可見並導向掃描頁", async ({ page, request }) => {
+  test("底部掃碼連結可見並導向掃描頁", async ({ page, request }) => {
     const username = `scan_fab_${unique()}`
     await register(request, username)
     await loginUi(page, username)
@@ -165,7 +165,7 @@ test.describe("行動版掃描 FAB（§5.7）", () => {
   })
 })
 
-test("桌面版不顯示掃描 FAB，改用 nav 入口", async ({ page, request }) => {
+test("桌面版使用頁首掃碼入口", async ({ page, request }) => {
   const username = `scan_desktop_${unique()}`
   await register(request, username)
   await loginUi(page, username)

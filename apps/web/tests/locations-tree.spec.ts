@@ -91,6 +91,7 @@ test("建立三層樹並可展開收合", async ({ page, request }) => {
 
   await row(page, "1F").getByRole("button", { name: "1F 的更多操作" }).click()
   await page.getByRole("menuitem", { name: "新增子節點" }).click()
+  await expect(page.getByLabel("新增子節點")).toBeFocused()
   await page.getByLabel("新增子節點").fill("廚房")
   await page.getByLabel("新增子節點").press("Enter")
 

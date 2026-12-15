@@ -38,6 +38,7 @@ class TestGetPreferences:
             "report_monthly_enabled": True,
             "report_weekly_enabled": False,
             "ai_data_sharing_enabled": False,
+            "default_household_id": None,
         }
 
 

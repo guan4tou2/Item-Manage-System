@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import type { Route } from "next"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
@@ -29,19 +30,19 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
   const back = <Link href="/items/drafts" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">
     {t("ai.receipts.detail.back")}
   </Link>
-  if (readOnly || forbidden) return <section className="p-4 sm:p-6">
+  if (readOnly || forbidden) return <PageFrame>
     <ViewerNotice backHref="/items" backLabel={t("viewer.notice.backToList")} />
-  </section>
+  </PageFrame>
 
-  if (query.isPending) return <section className="space-y-6 p-4 sm:p-6" aria-busy="true" aria-label={t("ai.receipts.detail.title")}>
+  if (query.isPending) return <PageFrame  aria-busy="true" aria-label={t("ai.receipts.detail.title")}>
     {back}<Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" />
-  </section>
-  if (query.isError) return <section className="space-y-4 p-4 sm:p-6">
-    <h1 className="text-2xl font-semibold">{t("ai.receipts.detail.title")}</h1>
+  </PageFrame>
+  if (query.isError) return <PageFrame>
+    <PageTitle>{t("ai.receipts.detail.title")}</PageTitle>
     <p role="alert">{t(missing ? "ai.receipts.detail.notFound" : "ai.receipts.detail.error")}</p>
     {!missing ? <Button variant="outline" onClick={() => query.refetch()}>{t("ai.receipts.detail.retry")}</Button> : null}
     {back}
-  </section>
+  </PageFrame>
   const data = query.data
   const snapshot = data.snapshot
   const money = (value: string | null | undefined) => formatCurrency(value, snapshot?.currency ?? "XXX", locale)
@@ -66,9 +67,9 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
   const name = (line: Line) => line.status === "accepted" && line.item_id
     ? <Link className="block min-h-11 min-w-11 max-w-full break-words py-3 text-primary underline-offset-4 hover:underline" href={`/items/${line.item_id}` as Route}>{line.name ?? t("ai.drafts.card.untitled")}</Link>
     : line.name ?? t("ai.drafts.card.untitled")
-  return <section className="min-w-0 space-y-6 p-4 text-sm sm:p-6">
+  return <PageFrame className="text-sm">
     {back}
-    <h1 className="text-2xl font-semibold">{t("ai.receipts.detail.title")}</h1>
+    <PageTitle>{t("ai.receipts.detail.title")}</PageTitle>
     <ReceiptGroupHeader receiptId={receiptId} snapshot={snapshot ?? null} review={data.review ?? null} itemCount={data.lines.length} showViewLink={false} />
     <section aria-labelledby="receipt-arithmetic" className="space-y-3">
       <h2 id="receipt-arithmetic" className="font-semibold">{t("ai.receipts.detail.arithmetic")}</h2>
@@ -122,5 +123,5 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
         className="h-auto max-w-full rounded-md border" fallback={<p className="text-muted-foreground">{t("ai.receipts.detail.imageError")}</p>} /> :
         <p className="text-muted-foreground">{t("ai.receipts.detail.imageError")}</p>}
     </section>
-  </section>
+  </PageFrame>
 }

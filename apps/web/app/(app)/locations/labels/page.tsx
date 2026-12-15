@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft, Printer } from "lucide-react"
@@ -87,10 +88,10 @@ export default function LocationLabelsPage() {
   const showPicker = urlIds.length === 0
 
   return (
-    <section className="space-y-6 p-6 print:space-y-0 print:p-0">
+    <PageFrame className="print:space-y-0">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
-          <h1 className="text-2xl font-semibold">{t("locations.labels.title")}</h1>
+          <PageTitle>{t("locations.labels.title")}</PageTitle>
           <p className="text-sm text-muted-foreground">
             {showPicker
               ? t("locations.labels.pickerHint")
@@ -199,6 +200,6 @@ export default function LocationLabelsPage() {
           })}
         </div>
       ) : null}
-    </section>
+    </PageFrame>
   )
 }

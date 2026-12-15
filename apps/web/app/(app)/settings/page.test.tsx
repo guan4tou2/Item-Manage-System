@@ -52,6 +52,21 @@ describe("SettingsPage", () => {
     setMe()
   })
 
+  it("filters only accessible settings and restores the list when cleared", () => {
+    renderPage()
+    const search = screen.getByRole("searchbox", { name: enMessages.interface.settingsSearch })
+    fireEvent.change(search, { target: { value: "  ＢＡＣＫＵＰ  " } })
+    expect(screen.getByText(t.index.pages.backup.title).closest("a")).toHaveAttribute("href", "/settings/backup")
+    expect(screen.queryByText(t.index.pages.profile.title)).not.toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: t.index.pages.audit.title } })
+    expect(screen.queryByText(t.index.pages.audit.title)).not.toBeInTheDocument()
+    expect(screen.getByText(enMessages.interface.settingsEmpty)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: enMessages.interface.clearQuery }))
+    expect(search).toHaveValue("")
+    expect(screen.getByText(t.index.pages.profile.title)).toBeInTheDocument()
+  })
+
   it("renders the four groups with working links for admins", () => {
     setMe({ data: adminUser })
     renderPage()

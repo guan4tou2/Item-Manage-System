@@ -4,6 +4,12 @@ import * as api from "@/lib/api/groups"
 import { STALE_TIME } from "./constants"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
+function invalidateHouseholdAccess(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: ["groups"] })
+  void qc.resetQueries({ queryKey: ["items"] })
+  void qc.invalidateQueries({ queryKey: ["profile"] })
+}
+
 export function useGroups() {
   const token = useAccessToken()
   return useQuery({ queryKey: ["groups", "index"], queryFn: () => api.listGroups(token), enabled: token !== null, staleTime: STALE_TIME })
@@ -22,7 +28,7 @@ export function useUpdateGroup(id: string) {
 }
 export function useDeleteGroup() {
   const token = useAccessToken(); const qc = useQueryClient()
-  return useMutation({ mutationFn: (id: string) => api.deleteGroup(id, token), onSuccess: () => qc.invalidateQueries({ queryKey: ["groups"] }) })
+  return useMutation({ mutationFn: (id: string) => api.deleteGroup(id, token), onSuccess: () => invalidateHouseholdAccess(qc) })
 }
 export function useAddGroupMember(groupId: string) {
   const token = useAccessToken(); const qc = useQueryClient()
@@ -38,5 +44,5 @@ export function useUpdateMemberRole(groupId: string) {
 }
 export function useRemoveGroupMember(groupId: string) {
   const token = useAccessToken(); const qc = useQueryClient()
-  return useMutation({ mutationFn: (userId: string) => api.removeGroupMember(groupId, userId, token), onSuccess: () => qc.invalidateQueries({ queryKey: ["groups"] }) })
+  return useMutation({ mutationFn: (userId: string) => api.removeGroupMember(groupId, userId, token), onSuccess: () => invalidateHouseholdAccess(qc) })
 }

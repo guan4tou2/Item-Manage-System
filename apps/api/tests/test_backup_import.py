@@ -70,7 +70,7 @@ async def test_import_rejects_missing_format_version(client, auth):
 
 
 async def test_import_rejects_future_format_version(client, auth):
-    r = await _post(client, auth, doc={"format_version": 5})
+    r = await _post(client, auth, doc={"format_version": 7})
     assert r.status_code == 400
     assert "高於" in r.json()["detail"]
 
@@ -950,3 +950,52 @@ async def test_replace_dry_run_counts_without_writing(client, auth, db_session):
     exported = (await client.get("/api/backup/export", headers=auth)).json()
     assert [i["name"] for i in exported["items"]] == ["x"]
     assert await _backup_import_audits(db_session) == []
+
+
+async def test_v5_household_records_and_personal_shopping_round_trip(client, auth):
+    from tests.test_shopping import add, change
+
+    group = (await client.post("/api/groups", headers=auth, json={"name": "家庭"})).json()
+    shared = (await client.post("/api/items", headers=auth, json={
+        "name": "共享濾芯", "household_id": group["id"], "quantity": 1,
+        "unit": "個", "pack_size": 2, "target_quantity": 4,
+    })).json()
+    private = (await client.post("/api/items", headers=auth, json={"name": "個人濾芯", "quantity": 1})).json()
+    record_url = f"/api/home/items/{shared['id']}"
+    reminder = await client.post(record_url, headers=auth, json={
+        "kind": "maintenance", "note": "檢查濾芯", "due_on": "2027-01-05", "interval_days": 30,
+    })
+    assert reminder.status_code == 201
+    await add(client, auth, shared["id"], quantity=1)
+    entry = await add(client, auth, private["id"], quantity=2)
+    entry = await change(client, auth, entry, "purchase", quantity=1)
+    entry = await change(client, auth, entry, "receive")
+    assert entry["status"] == "partial"
+
+    exported = (await client.get("/api/backup/export", headers=auth)).json()
+    assert exported["format_version"] == 6
+    assert len(exported["shopping_entries"]) == 1
+    assert exported["shopping_entries"][0]["item_id"] == private["id"]
+
+    target = await _register(client, "shopping_restore")
+    restored = await _post(client, target, doc=exported, dry_run=False)
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["status"] == "ok", restored.json()["errors"]
+    items = (await client.get("/api/items", headers=target)).json()["items"]
+    new_shared = next(item for item in items if item["name"] == "共享濾芯")
+    new_private = next(item for item in items if item["name"] == "個人濾芯")
+    assert new_shared["household_id"] is None
+    assert [new_shared[k] for k in ("unit", "pack_size", "target_quantity")] == ["個", 2, 4]
+    assert new_private["id"] != private["id"] and new_private["quantity"] == 2
+    home = (await client.get(f"/api/home/records?item_id={new_shared['id']}", headers=target)).json()
+    assert [(row["kind"], row["note"], row["due_on"], row["interval_days"]) for row in home] == [
+        ("maintenance", "檢查濾芯", "2027-01-05", 30),
+    ]
+    entries = (await client.get("/api/shopping?personal=true", headers=target)).json()["entries"]
+    assert len(entries) == 1 and entries[0]["item_id"] == new_private["id"]
+    events = (await client.get(f"/api/shopping/{entries[0]['id']}/events", headers=target)).json()
+    assert [row["action"] for row in events] == ["receive", "purchase", "add"]
+    assert entries[0]["received_quantity"] == 1 and entries[0]["status"] == "partial"
+    entry = await change(client, target, entries[0], "purchase", quantity=1)
+    await change(client, target, entry, "receive")
+    assert (await client.get(f"/api/items/{new_private['id']}", headers=target)).json()["quantity"] == 3

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageTitle } from "@/components/common/page-frame"
 import { useLocale, useTranslations } from "next-intl"
 
 import { Badge } from "@/components/ui/badge"
@@ -63,7 +64,7 @@ export function ReportSummary({ payload, heading }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold">{heading}</h1>
+        <PageTitle>{heading}</PageTitle>
         {!payload.has_activity && (
           <Badge variant="secondary">
             {tReports(isWeekly ? "noActivityWeekly" : "noActivity")}

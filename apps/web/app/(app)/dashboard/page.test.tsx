@@ -6,6 +6,11 @@ import enMessages from "@/messages/en.json"
 
 import DashboardPage from "./page"
 
+vi.mock("@/components/inventory/household-activity", () => ({ HouseholdActivity: () => null }))
+vi.mock("@/components/inventory/inventory-insights", () => ({ InventoryInsights: () => null }))
+vi.mock("@/components/dashboard/return-summary", () => ({ DashboardReturnSummary: () => null }))
+vi.mock("@/components/home/dashboard-tools", () => ({ DashboardTools: () => null }))
+vi.mock("@/components/home/reminders", () => ({ Reminders: () => null }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))

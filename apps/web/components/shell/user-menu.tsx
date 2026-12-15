@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Languages, LogOut, Palette, Settings } from "lucide-react"
 
+import {listOfflineStocktakes} from "@/lib/offline/stocktake"
 import { offlineQueue } from "@/lib/offline/runtime"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -50,7 +51,7 @@ export function UserMenu() {
     if (user) {
       try {
         const rows = await offlineQueue.storage.list(user.id)
-        if (rows.length) {
+        if (rows.length || (await listOfflineStocktakes(user.id)).some(row=>row.counts.length>0)) {
           setConfirmLogout(true)
           return
         }

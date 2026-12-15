@@ -13,7 +13,7 @@ async def test_export_empty(client, auth):
     r = await client.get("/api/backup/export", headers=auth)
     assert r.status_code == 200
     body = r.json()
-    assert body["format_version"] == 4
+    assert body["format_version"] == 6
     assert body["items"] == []
     assert body["categories"] == []
     assert "Content-Disposition" in r.headers
@@ -57,7 +57,7 @@ async def test_export_includes_tree_locations(client, auth):
 
     body = (await client.get("/api/backup/export", headers=auth)).json()
 
-    assert body["format_version"] == 4
+    assert body["format_version"] == 6
     by_id = {loc["id"]: loc for loc in body["locations"]}
     assert by_id[floor["id"]]["parent_id"] is None
     assert by_id[room["id"]]["parent_id"] == floor["id"]
@@ -100,7 +100,7 @@ async def test_export_with_priced_list_does_not_crash(client, auth):
 
 async def test_export_v4_new_keys_on_empty_account(client, auth):
     body = (await client.get("/api/backup/export", headers=auth)).json()
-    assert body["format_version"] == 4
+    assert body["format_version"] == 6
     for key in (
         "item_custom_values",
         "item_batches",

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
@@ -37,7 +38,6 @@ import { clearEditingPending, getEditingPending, offlineQueue, useOnline, usePen
 import { shouldQueue } from "@/lib/offline/queue"
 import { OfflineStorageError } from "@/lib/offline/storage"
 import { updateBody } from "@/lib/offline/steps"
-import { optimisticItem } from "@/lib/offline/optimistic"
 
 export default function EditItemPage() {
   const t = useTranslations()
@@ -76,27 +76,27 @@ export default function EditItemPage() {
   })
 
   if (pending?.kind === "delete") {
-    return <section className="space-y-4 p-6"><p role="status" className="text-sm text-muted-foreground">{t("offline.pendingDeletion")}</p><Link href="/items" className="inline-flex min-h-11 items-center text-primary underline">{t("viewer.notice.backToList")}</Link></section>
+    return <PageFrame width="form"><p role="status" className="text-sm text-muted-foreground">{t("offline.pendingDeletion")}</p><Link href="/items" className="inline-flex min-h-11 items-center text-primary underline">{t("viewer.notice.backToList")}</Link></PageFrame>
   }
 
   if (item.isError) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame width="form">
         <p className="text-muted-foreground">{t("items.detail.notFound")}</p>
-      </section>
+      </PageFrame>
     )
   }
   if (item.isLoading || customFields.isLoading || customValues.isLoading || !item.data) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame width="form">
         <Skeleton className="h-64 w-full max-w-xl" />
-      </section>
+      </PageFrame>
     )
   }
 
   if (readOnly) {
     return (
-      <section className="space-y-6 p-6">
+      <PageFrame width="form">
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
@@ -112,12 +112,12 @@ export default function EditItemPage() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <h1 className="text-2xl font-semibold">{t("items.detail.edit")}</h1>
+        <PageTitle>{t("items.detail.edit")}</PageTitle>
         <ViewerNotice
           backHref={`/items/${id}`}
           backLabel={t("items.detail.backToItem")}
         />
-      </section>
+      </PageFrame>
     )
   }
 
@@ -137,6 +137,10 @@ export default function EditItemPage() {
     category_id: item.data.category?.id ?? null,
     location_id: item.data.location?.id ?? null,
     quantity: item.data.quantity,
+    unit: item.data.unit,
+    pack_size: item.data.pack_size,
+    min_quantity: item.data.min_quantity,
+    target_quantity: item.data.target_quantity,
     notes: item.data.notes ?? "",
     image_id: item.data.image_id ?? null,
     tag_names: item.data.tags.map((tag) => tag.name),
@@ -171,9 +175,6 @@ export default function EditItemPage() {
           status: "pending", error_code: null, attempts: 0,
           values, trackBatches: tracking, customFields: customFields.data ?? editing?.customFields ?? [],
         })
-        await queryClient.cancelQueries({ queryKey: ["items", id] })
-        queryClient.setQueryData(["items", id], optimisticItem(item.data, values, cats.data ?? [], locs.data ?? []))
-        queryClient.setQueryData(["items", id, "custom-values"], Object.entries(values.custom_values).map(([field, value]) => ({ custom_field_id: Number(field), value })))
         clearEditingPending()
         toast.success(t("offline.saved"))
         if (reachable) {
@@ -201,7 +202,7 @@ export default function EditItemPage() {
   }
 
   return (
-    <section className="space-y-6 p-6">
+    <PageFrame width="form">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -217,7 +218,7 @@ export default function EditItemPage() {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <h1 className="text-2xl font-semibold">{t("items.detail.edit")}</h1>
+      <PageTitle>{t("items.detail.edit")}</PageTitle>
       {pending && <p role="status" className="text-sm text-muted-foreground">{t("offline.unsyncedChanges")}</p>}
       <ItemForm
         defaultValues={defaults}
@@ -235,6 +236,6 @@ export default function EditItemPage() {
           if (next && online) void enableTracking()
         }}
       />
-    </section>
+    </PageFrame>
   )
 }

@@ -40,6 +40,44 @@ class TestItemCreate:
         assert resp.status_code == 401
 
 
+class TestTrash:
+    async def test_restores_deleted_items_with_original_details(self, client, auth_headers):
+        deleted = (await client.post("/api/items", headers=auth_headers, json={
+            "name": "Restore me", "quantity": 8, "tag_names": ["pantry"], "notes": "Shelf 2",
+        })).json()
+        item_url = f"/api/items/{deleted['id']}"
+        assert (await client.delete(item_url, headers=auth_headers)).status_code == 204
+        assert (await client.get(item_url, headers=auth_headers)).status_code == 404
+        assert (await client.get("/api/items", headers=auth_headers)).json()["total"] == 0
+        trash = (await client.get("/api/items/trash?per_page=1", headers=auth_headers)).json()
+        assert trash["total"] == 1
+        assert [item["id"] for item in trash["items"]] == [deleted["id"]]
+
+        assert (await client.post(f"{item_url}/restore", headers=auth_headers)).status_code == 204
+        assert (await client.post(f"{item_url}/restore", headers=auth_headers)).status_code == 404
+        assert (await client.get("/api/items/trash", headers=auth_headers)).json()["total"] == 0
+        restored = (await client.get(item_url, headers=auth_headers)).json()
+        for key in ("id", "name", "quantity", "tags", "notes"):
+            assert restored[key] == deleted[key]
+
+    async def test_bulk_deleted_items_remain_private_to_owner(self, client, auth_headers):
+        first = (await client.post("/api/items", headers=auth_headers, json={"name": "First"})).json()
+        second = (await client.post("/api/items", headers=auth_headers, json={"name": "Second"})).json()
+        bulk = await client.post("/api/items/bulk-delete", headers=auth_headers, json={
+            "item_ids": [first["id"], second["id"]],
+        })
+        assert bulk.status_code == 200
+        trash = (await client.get("/api/items/trash", headers=auth_headers)).json()
+        assert {item["id"] for item in trash["items"]} == {first["id"], second["id"]}
+        other = await client.post("/api/auth/register", json={
+            "email": "trash-other@example.com", "username": "trash-other", "password": "secret1234",
+        })
+        other_headers = {"Authorization": f"Bearer {other.json()['access_token']}"}
+        assert (await client.get("/api/items/trash", headers=other_headers)).json()["total"] == 0
+        attempt = await client.post(f"/api/items/{first['id']}/restore", headers=other_headers)
+        assert attempt.status_code == 404
+
+
 class TestItemList:
     async def test_empty(self, client, auth_headers):
         resp = await client.get("/api/items", headers=auth_headers)
@@ -70,6 +108,59 @@ class TestItemList:
         assert body["page"] == 1
         assert body["per_page"] == 2
         assert len(body["items"]) == 2
+
+    async def test_mine_scope_filters_shared_items_before_search_and_pagination(self, client, auth_headers):
+        registered = await client.post("/api/auth/register", json={
+            "email": "shared@t.io", "username": "shared_user", "password": "secret1234",
+        })
+        assert registered.status_code == 201
+        shared_login = await client.post("/api/auth/login", json={
+            "username": "shared_user", "password": "secret1234",
+        })
+        shared_headers = {"Authorization": f"Bearer {shared_login.json()['access_token']}"}
+        group = await client.post("/api/groups", headers=auth_headers, json={"name": "Shared stock"})
+        membership = await client.post(
+            f"/api/groups/{group.json()['id']}/members",
+            headers=auth_headers,
+            json={"username": "shared_user"},
+        )
+        assert membership.status_code == 201
+
+        for headers, name in [
+            (shared_headers, "Cable A shared"),
+            (auth_headers, "Cable B mine"),
+            (shared_headers, "Cable C shared"),
+            (auth_headers, "Cable D mine"),
+            (auth_headers, "Unrelated item"),
+        ]:
+            data = {"name": name}
+            if name.endswith("shared"):
+                data["household_id"] = group.json()["id"]
+            created = await client.post("/api/items", headers=headers, json=data)
+            assert created.status_code == 201
+
+        params = {"q": "Cable", "sort": "name_asc", "per_page": 1}
+        visible = await client.get("/api/items", headers=auth_headers, params=params)
+        assert visible.status_code == 200
+        assert visible.json()["total"] == 4
+        assert [item["name"] for item in visible.json()["items"]] == ["Cable A shared"]
+
+        for page, name in [(1, "Cable B mine"), (2, "Cable D mine")]:
+            response = await client.get("/api/items", headers=auth_headers, params={
+                **params, "owner_scope": "mine", "page": page,
+            })
+            assert response.status_code == 200
+            body = response.json()
+            assert (body["total"], body["page"], body["per_page"]) == (2, page, 1)
+            assert [item["name"] for item in body["items"]] == [name]
+
+        other_user = await client.get("/api/items", headers=shared_headers, params={
+            **params, "owner_scope": "mine", "per_page": 10,
+        })
+        assert other_user.status_code == 200
+        assert [item["name"] for item in other_user.json()["items"]] == [
+            "Cable A shared", "Cable C shared",
+        ]
 
     async def test_per_page_upper_bound_422(self, client, auth_headers):
         resp = await client.get("/api/items?per_page=101", headers=auth_headers)
@@ -121,6 +212,34 @@ class TestItemUpdate:
         )
         assert resp.status_code == 200
         assert resp.json()["name"] == "new"
+
+    async def test_patch_returns_moved_and_cleared_category_and_location(self, client, auth_headers):
+        async def create(resource, **body):
+            response = await client.post(f"/api/{resource}", headers=auth_headers, json=body)
+            assert response.status_code == 201
+            return response.json()
+
+        tools = await create("categories", name="Tools")
+        office = await create("categories", name="Office")
+        room = await create("locations", name="Office")
+        drawer = await create("locations", name="Drawer", parent_id=room["id"])
+        item = await create("items", name="Scissors", category_id=tools["id"], location_id=room["id"])
+        url = f"/api/items/{item['id']}"
+
+        moved = await client.patch(url, headers=auth_headers, json={
+            "category_id": office["id"], "location_id": drawer["id"],
+        })
+        assert moved.status_code == 200
+        assert moved.json()["category"]["id"] == office["id"]
+        assert moved.json()["location"]["id"] == drawer["id"]
+        assert moved.json()["location"]["path"] == drawer["path"]
+
+        cleared = await client.patch(url, headers=auth_headers, json={
+            "category_id": None, "location_id": None,
+        })
+        assert cleared.status_code == 200
+        assert cleared.json()["category"] is None
+        assert cleared.json()["location"] is None
 
     async def test_patch_replaces_tags(self, client, auth_headers):
         created = (await client.post(

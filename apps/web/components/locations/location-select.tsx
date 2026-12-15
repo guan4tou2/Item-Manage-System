@@ -27,6 +27,7 @@ interface Props {
   onChange: (id: number | null) => void
   nodes?: LocationRead[]
   allowNone?: boolean
+  noneText?: string
   /** 顯示用標籤（桌面 Select 的 aria-label 前綴）。 */
   label?: string
   testId?: string
@@ -41,6 +42,7 @@ export function LocationSelect({
   onChange,
   nodes,
   allowNone = true,
+  noneText,
   label,
   testId,
 }: Props) {
@@ -66,7 +68,7 @@ export function LocationSelect({
     )
   }, [value, flat])
 
-  const noneLabel = t("items.form.noneOption")
+  const noneLabel = noneText ?? t("items.form.noneOption")
   const selectedPath =
     value !== null ? (flat.find((node) => node.id === value)?.path ?? null) : null
 

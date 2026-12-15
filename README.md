@@ -12,8 +12,8 @@
 ![Next.js](https://img.shields.io/badge/Next.js-16-black.svg)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-blue.svg)
-![API Tests](https://img.shields.io/badge/API%20tests-1593%20passed-brightgreen.svg)
-![Web Tests](https://img.shields.io/badge/Web%20tests-1034%20passed-brightgreen.svg)
+![API Tests](https://img.shields.io/badge/API%20tests-1672%20passed-brightgreen.svg)
+![Web Tests](https://img.shields.io/badge/Web%20tests-1076%20passed-brightgreen.svg)
 
 [功能](#-核心功能) •
 [快速開始](#-快速開始) •
@@ -23,11 +23,17 @@
 [變更紀錄](CHANGELOG.md) •
 [授權](#-授權)
 
+[English](README_EN.md)
+
 </div>
 
 ---
 
 ## ✨ 核心功能
+
+依使用任務查看功能入口、權限及限制，見[需求與功能對照](docs/product/requirements-features.md)。
+
+家庭首次使用可在儀表板預覽房間與分類範本。平時從「我的家 → 整理」查找未盤點、缺漏和異常的物品。分享前可預覽家人看得到的資料。操作見[家庭日常](User_Manual_zh-TW.md#家庭日常)，管理員維護見[整站備份](docs/operations/service-backup.md)。
 
 ### 物品與組織
 - 📦 **物品 CRUD** — 名稱、描述、數量、圖片、備註、標籤、收藏
@@ -79,11 +85,11 @@
 ### 資料進出
 - 📥 **CSV 批次匯入** — dry-run 預覽、per-row 驗證、失敗原因附列號
 - 📤 **CSV 匯出** — 支援 query 篩選的串流輸出
-- 💾 **完整備份** — `GET /api/backup/export` JSON dump（versioned）
+- 💾 **帳號資料備份** — `GET /api/backup/export` 版本化 JSON；圖片檔案須另行備份
 
 ### 協作
 - 👥 **群組** — 跨用戶分享物品可見性
-- 🔒 **權限** — admin / member
+- 🔒 **群組權限** — admin / editor / viewer；檢視者維持唯讀
 - 📜 **稽核** — 誰做了什麼
 
 ### 手機 / PWA
@@ -110,7 +116,7 @@ make up
 # → http://localhost/
 ```
 
-首次登入請先註冊（`/signup`），之後可自行啟用管理員：在設定頁按「啟用管理員」按鈕（呼叫 `POST /api/admin/bootstrap`）。
+全新安裝時，從登入頁選「建立帳號」或開啟 `/signup`。[帳號建立方式](docs/DEVELOPMENT.md#建立第一個帳號)也包含 API 用法。若系統尚無管理員，登入後可在「設定」選「成為首位管理員」。
 
 ### 本機開發（不使用 Docker）
 
@@ -135,23 +141,18 @@ make up
 
 ## 🏗 技術架構
 
-```
-monorepo (pnpm workspace)
-├── apps/
-│   ├── api/          FastAPI 0.162.6 + SQLAlchemy 2.0 async + Pydantic v2 + Alembic
-│   └── web/          Next.js 16 App Router + shadcn/ui + Tailwind + next-intl
-├── packages/
-│   └── api-types/    OpenAPI schema → TS types (產生器在 generate.mjs)
-├── docs/             架構、開發、排程與路線圖
-├── nginx/            HTTP 反向代理
-└── docker-compose.yml  v2 服務編排
-```
+| 目錄 | 技術與責任 |
+| --- | --- |
+| [`apps/api/`](apps/api) | FastAPI、SQLAlchemy、Pydantic 與 Alembic |
+| [`apps/web/`](apps/web) | Next.js App Router、shadcn/ui、Tailwind 與 next-intl |
+| [`packages/api-types/`](packages/api-types) | 從 OpenAPI 產生 TypeScript 型別 |
+| [`nginx/`](nginx) · [`docker-compose.yml`](docker-compose.yml) | HTTP 反向代理與服務編排 |
 
 - **資料庫**：PostgreSQL 16（正式環境）/ SQLite（測試）。跨後端欄位用自訂 `GUID`、`JSONType` decorator 統一抽象
 - **驗證**：JWT access token（15 min）+ httpOnly refresh cookie（7 day）
-- **遷移**：Alembic（目前在 `0033`）
+- **遷移**：Alembic（目前在 `0047`）
 - **OpenAPI**：FastAPI 自動產生，TS 型別由 `packages/api-types` 每次 regen 同步
-- **測試**：pytest-asyncio + FastAPI TestClient（1593 passed）、vitest + jsdom（1034 passed across 160 files）
+- **測試**：pytest-asyncio + FastAPI TestClient（1672 passed）、vitest + jsdom（1076 passed across 169 files）
 
 ---
 
@@ -172,12 +173,12 @@ monorepo (pnpm workspace)
 | `/api/auth` | register / login / refresh / logout |
 | `/api/items` | CRUD + search + favorites + bulk CSV + labels |
 | `/api/categories` · `/api/locations` · `/api/warehouses` · `/api/tags` | 分類體系 |
-| `/api/items/{id}/loans` | 借出週期 |
+| `/api/items/{item_id}/loans` | 借出週期 |
 | `/api/stats/*` | overview / by-category / by-location / by-warehouse / by-tag / low-stock / active-loans / trend / activity / recent |
 | `/api/notifications` | 站內通知 |
 | `/api/webhooks` | 自訂 HTTP hooks + HMAC 簽章 |
 | `/api/images` | 上傳 / 取得 / 刪除 |
-| `/api/ai/suggest` | Gemini 辨識 |
+| `/api/ai/suggest-from-image` | Gemini 辨識 |
 | `/api/backup/export` | 資料匯出 |
 | `/api/admin/*` | 管理員（users 列表、audit log） |
 
@@ -185,16 +186,14 @@ monorepo (pnpm workspace)
 
 ## 📚 文件
 
-| 文件 | 內容 |
-|------|------|
-| [CHANGELOG.md](CHANGELOG.md) | 逐 phase 變更 |
-| [FEATURES.md](FEATURES.md) | 每個功能的詳細說明（v2） |
-| [docs/v2-roadmap.md](docs/v2-roadmap.md) | 子專案路線圖與現況 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架構圖、資料流、分層策略 |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 開發流程、測試、遷移 |
-| [Deployment_Guide_zh-TW.md](Deployment_Guide_zh-TW.md) | 部署指南 |
-| [User_Manual_zh-TW.md](User_Manual_zh-TW.md) | 使用手冊 |
-| [README_EN.md](README_EN.md) | 專案入口（README_EN） |
+完整的角色導覽與目錄配置見[文件索引](DOCS_INDEX.md)。
+
+| 你的任務 | 文件 |
+| --- | --- |
+| 第一次使用或查詢操作步驟 | [使用者流程](docs/product/user-flows.md) · [使用手冊](User_Manual_zh-TW.md) |
+| 在本機開發或查找原始碼 | [開發指南](docs/DEVELOPMENT.md) · [原始碼目錄](DOCS_INDEX.md#原始碼目錄) |
+| 部署或維護服務 | [部署指南](Deployment_Guide_zh-TW.md) · [排程指南](docs/scheduling.md) |
+| 查看英文說明 | [English README](README_EN.md) |
 
 ---
 
@@ -203,11 +202,11 @@ monorepo (pnpm workspace)
 ```bash
 # API
 make test-api
-# → 1593 passed
+# → 1672 passed
 
 # Web
 make test-web
-# → 1034 passed across 160 files
+# → 1076 passed across 169 files
 ```
 
 ---

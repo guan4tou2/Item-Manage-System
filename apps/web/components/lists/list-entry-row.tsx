@@ -28,7 +28,7 @@ export function ListEntryRow({
   return (
     <li
       className={cn(
-        "flex items-center gap-3 border-b px-4 py-2",
+        "flex items-center gap-2 border-b px-2 sm:gap-3 sm:px-4 py-2",
         entry.is_done && "opacity-60",
       )}
     >
@@ -47,8 +47,8 @@ export function ListEntryRow({
         onCheckedChange={() => onToggle(entry.id)}
         aria-label={entry.name}
       />
-      <div className="flex-1 space-y-1">
-        <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={cn("font-medium", entry.is_done && "line-through")}>
             {entry.name}
           </span>

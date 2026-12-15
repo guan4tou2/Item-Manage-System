@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { filtersFromSearchParams } from "../items/filters"
 import { bulkDeleteItems, bulkUpdateItems, listItems } from "./items"
 
 const originalFetch = global.fetch
@@ -71,6 +72,28 @@ describe("items api client", () => {
 
     expect(global.fetch).toHaveBeenLastCalledWith(
       "/api/items?expiry=expiring_soon&sort=expiry_asc",
+      expect.objectContaining({ credentials: "include" }),
+    )
+  })
+
+  it("sends the authenticated owner scope for stocktake item searches", async () => {
+    mockJson({ items: [], total: 0, page: 2, per_page: 25 })
+
+    await listItems({ q: "Cables", ownerScope: "mine", page: 2, perPage: 25 }, "jwt")
+
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      "/api/items?q=Cables&owner_scope=mine&page=2&per_page=25",
+      expect.objectContaining({ credentials: "include" }),
+    )
+  })
+
+  it.each(["true", "false"])("sends the favorite=%s list filter to the API", async (value) => {
+    mockJson({ items: [], total: 0, page: 1, per_page: 20 })
+
+    await listItems(filtersFromSearchParams(new URLSearchParams({ favorite: value })), "jwt")
+
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      `/api/items?favorite=${value}`,
       expect.objectContaining({ credentials: "include" }),
     )
   })

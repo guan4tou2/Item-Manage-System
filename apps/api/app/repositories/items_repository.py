@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
 from datetime import date, timedelta
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -13,6 +12,8 @@ from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.loan import ItemLoan
 from app.models.tag import item_tags
+from app.repositories.item_aliases_repository import alias_match
+from app.services.household_service import visible_item
 
 
 def _base_filter_owners(base, owner_ids):
@@ -46,43 +47,35 @@ async def get_owned(
     *,
     for_update: bool = False,
 ) -> Item | None:
-    stmt = (
-        _base_query(owner_id)
-        .where(Item.id == item_id)
-        .options(*_load_options())
-    )
-    if for_update:
-        # PG 才有效：鎖 item 列序列化批次寫入；SQLite 方言會省略，
-        # 正確性另由 batches_repository 的條件式 UPDATE 承擔。
-        stmt = stmt.with_for_update()
-    return (await session.execute(stmt)).scalar_one_or_none()
+    rows = await get_owned_many(session, owner_id, [item_id], for_update=for_update)
+    return rows[0] if rows else None
 
 
 async def get_owned_many(
     session: AsyncSession,
     owner_id: UUID,
     item_ids: list[UUID],
+    *,
+    for_update: bool = False,
 ) -> list[Item]:
-    """一次取多筆本人（未刪除）物品；供標籤 PDF 等批次唯讀場景使用。"""
     if not item_ids:
         return []
-    stmt = (
-        _base_query(owner_id)
-        .where(Item.id.in_(item_ids))
-        .options(*_load_options())
+    criteria = (
+        Item.owner_id == owner_id,
+        Item.is_deleted.is_(False),
+        Item.id.in_(item_ids),
     )
+    stmt = select(Item).where(*criteria).options(*_load_options())
+    if for_update:
+        if session.get_bind().dialect.name == "sqlite":
+            # SQLite omits FOR UPDATE. Acquire its write lock before reading the
+            # version, without advancing updated_at on a rejected request.
+            await session.execute(
+                update(Item.__table__).where(*criteria).values(updated_at=Item.updated_at)
+            )
+        # A stable lock order also serializes overlapping bulk edits.
+        stmt = stmt.order_by(Item.id).with_for_update().execution_options(populate_existing=True)
     return list((await session.execute(stmt)).scalars().all())
-
-
-async def get_visible(
-    session: AsyncSession, owner_ids: Iterable[UUID], item_id: UUID
-) -> Item | None:
-    stmt = (
-        _base_query(set(owner_ids))
-        .where(Item.id == item_id)
-        .options(*_load_options())
-    )
-    return (await session.execute(stmt)).scalar_one_or_none()
 
 
 def _soonest_expiry_subquery():
@@ -120,8 +113,7 @@ async def list_by_barcode(
 ) -> list[Item]:
     """內查：owner 範圍、canonical 精確比對（同條碼可多件）。"""
     stmt = (
-        _base_query(owner_id)
-        .where(Item.barcode == code)
+        select(Item).where(Item.is_deleted.is_(False), visible_item(owner_id), Item.barcode == code)
         .order_by(Item.name.asc(), Item.created_at.desc())
         .options(*_load_options())
     )
@@ -145,8 +137,12 @@ async def list_paginated(
     sort: str | None = None,
     page: int,
     per_page: int,
+    visibility=None,
 ) -> tuple[list[tuple[Item, date | None]], int]:
-    base = _base_query(owner_ids)
+    base = (
+        _base_query(owner_ids) if visibility is None
+        else select(Item).where(Item.is_deleted.is_(False), *visibility)
+    )
     soonest = _soonest_expiry_subquery()
 
     if q:
@@ -156,6 +152,7 @@ async def list_paginated(
                 Item.name.ilike(like),
                 Item.description.ilike(like),
                 Item.barcode.ilike(like),
+                alias_match(q),
             )
         )
     if category_id is not None:
@@ -228,11 +225,44 @@ async def create(session: AsyncSession, item: Item) -> Item:
 
 
 async def save(session: AsyncSession, item: Item) -> Item:
+    await session.flush()
+    # Changing a foreign key does not refresh an already-loaded ORM relationship.
+    stmt = (
+        select(Item).where(Item.id == item.id).options(*_load_options())
+        .execution_options(populate_existing=True)
+    )
+    saved = (await session.execute(stmt)).scalar_one()
     await session.commit()
-    stmt = select(Item).where(Item.id == item.id).options(*_load_options())
-    return (await session.execute(stmt)).scalar_one()
+    return saved
 
 
 async def soft_delete(session: AsyncSession, item: Item) -> None:
     item.is_deleted = True
     await session.commit()
+
+
+async def list_deleted(
+    session: AsyncSession, owner_id: UUID, *, page: int, per_page: int
+) -> tuple[list[Item], int]:
+    criteria = (Item.owner_id == owner_id, Item.is_deleted.is_(True), Item.merged_into_id.is_(None))
+    total = await session.scalar(select(func.count()).select_from(Item).where(*criteria))
+    rows = await session.scalars(
+        select(Item).where(*criteria).options(*_load_options())
+        .order_by(Item.updated_at.desc(), Item.id)
+        .offset((page - 1) * per_page).limit(per_page)
+    )
+    return list(rows), total or 0
+
+
+async def restore_deleted(session: AsyncSession, owner_id: UUID, item_id: UUID) -> bool:
+    restored = await session.scalar(
+        update(Item)
+        .where(
+            Item.id == item_id, Item.owner_id == owner_id,
+            Item.is_deleted.is_(True), Item.merged_into_id.is_(None),
+        )
+        .values(is_deleted=False)
+        .returning(Item.id)
+    )
+    await session.commit()
+    return restored is not None

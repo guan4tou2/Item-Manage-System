@@ -3,6 +3,7 @@
 
 @layer base {
   :root {
+    --canvas: 216 33% 97.5%;
     --background: 0 0% 100%;
     --foreground: 222 47% 11%;
 
@@ -19,12 +20,12 @@
     --secondary-foreground: 222 47% 11%;
 
     --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted-foreground: 215 20% 39%;
 
     --accent: 210 40% 96%;
     --accent-foreground: 222 47% 11%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 44%;
     --destructive-foreground: 210 20% 98%;
 
     --warning: 32 95% 44%;
@@ -32,6 +33,11 @@
 
     --success: 142 71% 35%;
     --success-foreground: 210 20% 98%;
+
+    --badge-expired: 0 72% 45%;
+    --badge-expired-foreground: 0 0% 100%;
+    --badge-expiring: 32 95% 44%;
+    --badge-expiring-foreground: 28 100% 10%;
 
     --border: 214 32% 91%;
     --input: 214 32% 91%;
@@ -41,6 +47,7 @@
   }
 
   .dark {
+    --canvas: 222 47% 6%;
     --background: 222 47% 6%;
     --foreground: 210 20% 98%;
 
@@ -50,14 +57,14 @@
     --popover: 222 47% 8%;
     --popover-foreground: 210 20% 98%;
 
-    --primary: 217 91% 60%;
+    --primary: 214 96% 69%;
     --primary-foreground: 222 47% 11%;
 
     --secondary: 217 33% 17%;
     --secondary-foreground: 210 20% 98%;
 
     --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
+    --muted-foreground: 215 20% 72%;
 
     --accent: 217 33% 17%;
     --accent-foreground: 210 20% 98%;
@@ -70,6 +77,9 @@
 
     --success: 142 69% 58%;
     --success-foreground: 222 47% 11%;
+
+    --badge-expiring: 38 92% 60%;
+    --badge-expiring-foreground: 30 100% 8%;
 
     --border: 217 33% 17%;
     --input: 217 33% 17%;
@@ -151,3 +161,40 @@
     border-bottom-width: calc(1px * var(--tw-divide-y-reverse));
   }
 }
+
+.ims-page {
+  overflow-wrap: anywhere;
+}
+@layer base {
+  .ims-page :where(section, article, aside, form, fieldset, [role='tabpanel']) {
+    min-width: 0;
+  }
+  .ims-page :where(section, article, aside, form, details).border {
+    background-color: hsl(var(--card));
+  }
+}
+@media (width < 30rem) {
+  html.ims-large .ims-dashboard-actions svg { display: none; }
+}
+:where(a, button, input, summary, select, textarea, [tabindex]) {
+  scroll-margin-block: 5rem calc(5rem + env(safe-area-inset-bottom));
+  touch-action: manipulation;
+}
+:where(a, button, summary, select, [tabindex]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html.ims-large { font-size: 120%; }
+html.ims-large :is(button:not([role='checkbox'], [role='switch'], [role='radio']), input:not([type=checkbox],[type=radio]),select) { min-height: 48px; }
+html.ims-large :is(.text-xs, .text-sm) { font-size: 0.95rem; line-height: 1.5; }
+html.ims-large .ims-nav-label { font-size: .75rem; }
+html[data-ims-locked="true"] body { visibility: hidden; }

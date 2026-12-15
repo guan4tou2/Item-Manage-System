@@ -39,6 +39,16 @@ test("group + loan + transfer end-to-end", async ({ browser, request }) => {
   const bobPage = await (await browser.newContext()).newPage()
   await loginUi(bobPage, bob)
   await bobPage.goto("/items")
+  await expect(bobPage.getByText("Alice 的傘")).toHaveCount(0)
+
+  await alicePage.goto(`/items/${itemId}`)
+  await alicePage.getByRole("combobox", { name: "分享範圍" }).click()
+  await alicePage.getByRole("option", { name: "家人", exact: true }).click()
+  await alicePage.getByRole("button", { name: "預覽分享內容" }).click()
+  await expect(alicePage.getByRole("dialog", { name: "家人可見的物品資料" })).toBeVisible()
+  await alicePage.getByRole("button", { name: "確認分享" }).click()
+  await expect(alicePage.getByText("已更新分享範圍")).toBeVisible()
+  await bobPage.reload()
   await expect(bobPage.getByText("Alice 的傘")).toBeVisible()
   await bobPage.getByText("Alice 的傘").click()
   await expect(bobPage.getByText(/由 .+ 分享/)).toBeVisible()
@@ -48,6 +58,8 @@ test("group + loan + transfer end-to-end", async ({ browser, request }) => {
   await alicePage.getByLabel("接收者使用者名稱").fill(bob)
   await alicePage.getByRole("button", { name: "送出請求" }).click()
 
+  // The dialog closes after the transfer is saved. The recipient fetches once on arrival.
+  await expect(alicePage.getByRole("dialog")).toBeHidden()
   await bobPage.goto("/collaboration?tab=transfers")
   await bobPage.getByRole("button", { name: "接受" }).click()
   await expect(bobPage.getByText(/已接受/)).toBeVisible()

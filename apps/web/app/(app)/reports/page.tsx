@@ -1,15 +1,10 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useTranslations } from "next-intl"
 
 import { ReportCard } from "@/components/reports/report-card"
 import { ReportsEmpty } from "@/components/reports/reports-empty"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePreferences } from "@/lib/preferences/use-preferences"
@@ -64,19 +59,12 @@ export default function ReportsPage() {
   }
 
   return (
-    <section className="space-y-6 p-4 sm:p-6">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbPage>{t("title")}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <PageFrame>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        <PageTitle>{t("title")}</PageTitle>
         <p className="text-muted-foreground text-sm">{t("description")}</p>
       </div>
       {renderContent()}
-    </section>
+    </PageFrame>
   )
 }

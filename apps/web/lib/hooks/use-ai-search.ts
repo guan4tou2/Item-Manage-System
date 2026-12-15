@@ -2,6 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query"
 
+import type { ItemFilters } from "@/lib/api/items"
 import * as api from "@/lib/api/ai-search"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
@@ -11,10 +12,10 @@ import { useAccessToken } from "@/lib/auth/use-auth"
  * 搜尋結果不進快取（每次句子不同、且含 AI 理解結果），以 mutation 呈現
  * 「送出 → 理解中 → 結果」的單次流程。
  */
-export function useAiSearch() {
+export function useAiSearch(scope?: Pick<ItemFilters, "ownerScope" | "householdId">) {
   const token = useAccessToken()
   return useMutation({
-    mutationFn: (query: string) => api.aiSearch(query, token),
+    mutationFn: (query: string) => scope ? api.aiSearch(query, token, scope) : api.aiSearch(query, token),
   })
 }
 

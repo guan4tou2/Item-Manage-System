@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { AlertTriangle, CheckCircle2, Clock, RotateCcw, XCircle } from "lucide-react"
 
@@ -8,6 +9,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useJobStatus } from "@/lib/hooks/use-job-status"
+import { useAccessToken } from "@/lib/auth/use-auth"
+import { apiFetch, isApiError } from "@/lib/api/client"
 
 const JOB_NAME = "expiry-scan"
 
@@ -49,6 +52,26 @@ function RunStatus({ status }: { status: string }) {
 export function RemindersPanel() {
   const t = useTranslations("settings.reminders")
   const { data, isError, isLoading, refetch } = useJobStatus(JOB_NAME)
+  const token = useAccessToken()
+  const [testBusy, setTestBusy] = useState(false)
+  const [testResult, setTestResult] = useState<string | null>(null)
+
+  async function sendTest() {
+    setTestBusy(true)
+    setTestResult(null)
+    try {
+      const response = await apiFetch('/notifications/test-delivery', { method: 'POST', accessToken: token })
+      const result = await response.json() as { in_app: boolean; channels: Record<string, boolean> }
+      const external = Object.entries(result.channels)
+      setTestResult(external.length
+        ? t('testResult', { channels: external.map(([name, ok]) => `${name}: ${ok ? '✓' : '✕'}`).join(' · ') })
+        : t('testInAppOnly'))
+    } catch (error) {
+      setTestResult(isApiError(error) && error.status === 429 ? t('testWait') : t('testFailed'))
+    } finally {
+      setTestBusy(false)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -85,6 +108,16 @@ export function RemindersPanel() {
 
   return (
     <div className="space-y-4">
+      <Card>
+        <CardHeader><CardTitle className="text-base">{t('testTitle')}</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p className="text-muted-foreground">{t('testDescription')}</p>
+          <Button type="button" variant="outline" disabled={testBusy || !token} onClick={() => void sendTest()}>
+            {testBusy ? t('testSending') : t('testSend')}
+          </Button>
+          {testResult ? <p role="status">{testResult}</p> : null}
+        </CardContent>
+      </Card>
       {warning ? (
         <div
           className="border-warning/40 bg-warning/5 flex items-start gap-2 rounded-md border px-3 py-2"

@@ -56,7 +56,7 @@ describe("MobileNav", () => {
     await openDrawer(user)
 
     const inventory = screen.getByTestId("nav-group-items-inventory")
-    expect(within(inventory).getByText(messages.nav.dashboard)).toBeInTheDocument()
+    expect(within(inventory).getByRole("button", { name: messages.nav.dashboard })).toHaveAttribute("aria-current", "page")
     expect(within(inventory).getByText(messages.nav.items)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.scan)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.stocktakes)).toBeInTheDocument()
@@ -111,6 +111,7 @@ describe("MobileNav", () => {
     )
 
     expect(pushMock).toHaveBeenCalledWith("/reports")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("navigates to items from its group", async () => {

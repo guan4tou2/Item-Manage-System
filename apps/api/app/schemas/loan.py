@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class LoanCreate(BaseModel):
+    quantity: int = Field(default_factory=lambda: 1, ge=1, le=2147483647)
     borrower_username: Optional[str] = Field(default=None, min_length=1, max_length=50)
     borrower_label: Optional[str] = Field(default=None, min_length=1, max_length=200)
     expected_return: Optional[date] = None
@@ -22,6 +23,8 @@ class LoanCreate(BaseModel):
 
 
 class LoanRead(BaseModel):
+    quantity: int = Field(default_factory=lambda: 1)
+    returned_quantity: int = Field(default_factory=int)
     id: UUID
     item_id: UUID
     borrower_user_id: Optional[UUID]

@@ -16,7 +16,9 @@ make up
 docker compose ps
 ```
 
-`make up` 先匯出 OpenAPI、產生 TypeScript 型別，再執行 `docker compose up -d --build`。API 容器會先執行 `alembic upgrade head`（目前到 `0033`），成功後才啟動 uvicorn。首次使用至 `/signup` 註冊；首位使用者可於設定頁啟用管理員。
+**升級家庭版前請先做完整備份。** 遷移 `0035` 將既有物品的家庭欄位留空。升級後，家人看不到先前依群組自動顯示的物品，擁有者須在物品詳情的「分享範圍」逐件指定家庭。後續遷移加入庫存異動、採買和家庭提醒。降版會移除新欄位及紀錄，請用升級前的完整備份復原。
+
+`make up` 先匯出 OpenAPI、產生 TypeScript 型別，再執行 `docker compose up -d --build`。API 容器會先執行 `alembic upgrade head`（目前到 `0047`），成功後才啟動 uvicorn。首次使用從登入頁建立帳號，或直接開啟 `/signup`。註冊成功後進入儀表板。系統尚無管理員時，可在「設定」選「成為首位管理員」。
 
 ## 環境設定
 
@@ -37,6 +39,20 @@ docker compose ps
 API 的 `MEDIA_DIR` 由 Compose 設為 `/app/media` 並掛載 `media` volume。Web 在 Compose 使用相對 API base `/api`；開發展示路由預設關閉，正式部署不要啟用 `ENABLE_DEV_ROUTES`。
 
 選用通知整合另需設定 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`；LINE 使用 `LINE_CHANNEL_ACCESS_TOKEN`，Telegram 使用 `TELEGRAM_BOT_TOKEN`，Web Push 使用 `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_EMAIL`。使用者仍需在設定頁綁定通道與啟用通知偏好。設定的權威來源是 `apps/api/app/config.py`；[環境範例](.env.example) 並未列出所有選用設定。
+
+## 家庭版升級與每日通知
+
+升級至 `0047` 前先做[完整備份](docs/operations/service-backup.md)。個人 JSON 只涵蓋可移轉的個人資料。確認遷移及服務健康後，若要啟用個人每日摘要，請另外依[排程指南](docs/scheduling.md)設定 `notification-digest`。建議每 15 分鐘執行，實際到達時間視排程及使用者時區而定。
+
+## 沒有 SMTP 時復原帳號
+
+在部署主機的專案目錄執行互動式指令，以帳號名稱（不是 Email）指定本人或家人的帳號：
+
+```bash
+docker compose exec api python scripts/reset_password.py ACCOUNT_USERNAME
+```
+
+終端會要求輸入並重複新密碼（不回顯、不接受命令列密碼參數）；長度須為 8–128 字。成功後會撤銷該帳號先前的瀏覽器登入階段與未使用的郵件重設連結，接著以新密碼登入。此指令只能由有 Docker／伺服器存取權的維護者執行，適合尚未設定 SMTP 或唯一管理員忘記密碼的家庭。
 
 ## TLS 與 proxy
 
@@ -77,7 +93,7 @@ curl -fsS -X POST "$IMS_BASE_URL/api/jobs/expiry-scan/run" \
 
 - 透過站台註冊／登入並完成物品操作，確認 API 與圖片讀寫；開發環境 API 規格為 `/api/docs`，schema 為 `/api/openapi.json`；非 dev 預設關閉（含 `/api/redoc`）。離線匯出 `app.openapi()` 不受開關影響。
 - 以 `make logs` 檢查服務日誌；`make down` 停止服務並保留 volumes。
-- `pgdata` 保存資料庫、`media` 保存圖片。備份需涵蓋資料庫與圖片；不要使用 `docker compose down -v`，除非確定要刪除資料。
+- `pgdata` 保存資料庫、`media` 保存圖片。完整備份、自動排程與空白環境還原演練見 [家庭服務完整備份與還原](docs/operations/service-backup.md)；不要使用 `docker compose down -v`，除非確定要刪除資料。
 
 ## 版本發佈
 

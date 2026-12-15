@@ -7,13 +7,13 @@ from app.auth.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.item import Item
 from app.models.user import User
-from app.repositories import items_repository, locations_repository
+from app.repositories import items_repository
 from app.schemas.barcode import (
     BarcodeExternal,
     BarcodeLocalMatch,
     BarcodeLookupResponse,
 )
-from app.services import barcode_service
+from app.services import barcode_service, items_service
 
 router = APIRouter(prefix="/api/barcodes", tags=["barcodes"])
 
@@ -32,20 +32,13 @@ async def lookup_barcode(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> BarcodeLookupResponse:
-    """內查（owner 範圍、canonical 精確比對）；無命中才外查（含快取）。"""
+    """內查（本人或家庭共用物品、canonical 精確比對）；無命中才外查（含快取）。"""
     canonical = barcode_service.canonicalize(code)
     if not canonical or len(canonical) > MAX_CODE_LENGTH:
         raise HTTPException(status_code=422, detail="invalid barcode")
 
     items = await items_repository.list_by_barcode(session, user.id, canonical)
-    paths: dict[int, str] = {}
-    if items:
-        location_ids = sorted(
-            {item.location_id for item in items if item.location_id is not None}
-        )
-        if location_ids:
-            locations = await locations_repository.fetch_all(session, user.id)
-            paths = locations_repository.paths_for(locations, location_ids)
+    paths = await items_service.paths_for_items(session, items)
     matches = [
         BarcodeLocalMatch(
             id=item.id,

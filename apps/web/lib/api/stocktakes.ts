@@ -78,3 +78,13 @@ export async function cancelStocktake(
     })
   ).json()
 }
+
+export async function assignStocktakePartition(
+  id: string,
+  body: { location_id: number | null; assignee_id: string | null },
+  token: string | null,
+): Promise<StocktakeDetail> {
+  return (await apiFetch(`/stocktakes/${id}/assignments`, {
+    method: "PATCH", accessToken: token, body: JSON.stringify(body),
+  })).json()
+}

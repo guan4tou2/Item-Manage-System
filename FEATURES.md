@@ -2,7 +2,7 @@
 
 v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建了幾乎所有功能，並新增了 AI、webhook、PWA、雙語等。本文按功能區塊說明具體實作細節與相關 API 路由。
 
-高階總覽請直接看 [README.md](README.md)；逐 phase 變更請看 [CHANGELOG.md](CHANGELOG.md)。
+依使用者任務查需求、功能入口與限制，先看[需求與功能對照](docs/product/requirements-features.md)。高階總覽請看 [README.md](README.md)；逐 phase 變更請看 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -11,9 +11,10 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 **資料欄位**：`name`（必填）、`description`、`quantity`（預設 1、non-neg 約束）、`min_quantity`（選，用於低庫存警示）、`notes`、`is_favorite`、`image_id`、`category_id`、`location_id`、`warehouse_id`、`tags[]`、`created_at` / `updated_at`、`is_deleted`（soft delete）。
 
 **主要路由**：
-- `GET /api/items` — 列表 + 搜尋（`q`、`category_id`、`location_id`、`warehouse_id`、`tag_ids[]`、`favorite`、`min_quantity`、`page`、`page_size`）
+- `GET /api/items` — 列表 + 搜尋（`q`、`category_id`、`location_id`、`location_scope`、`warehouse_id`、`tag_ids[]`、`favorite`、`expiry`、`loan`、數量上下限、`sort`、`page`、`per_page`）
 - `POST /api/items` / `GET|PATCH|DELETE /api/items/{id}`
 - `POST /api/items/{id}/favorite` 切換收藏
+- `GET /api/items/trash` 查看本人已刪除物品、`POST /api/items/{id}/restore` 還原原筆資料
 - `GET /api/items/{id}/history` 觀看 quantity log + version snapshot 合併時序
 
 ### 批次成本（Phase 49）
@@ -27,8 +28,8 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ## 🏷 分類體系
 
-- **分類（Categories）** — 單層，依名稱唯一 per 用戶
-- **位置（Locations）** — 樓層 / 房間 / 區域；`sort_order` 支援手動排序；可附樓層平面圖並在圖上標示子位置的區域（Phase 47）：`/locations/{id}/plan` 檢視時點區域即可看到該位置（含子孫）的物品；編輯時拖曳畫矩形或用鍵盤調整。區域存於子位置的 `plan_region`（相對父位置圖片的 0–1 矩形），搬移位置或移除圖片時由伺服器自動清除
+- **分類（Categories）** — `parent_id` 組成分類樹；同一使用者的同層分類名稱唯一
+- **位置（Locations）** — `parent_id` 組成任意深度的位置樹，可用樓層 / 房間 / 區域命名；`sort_order` 支援手動排序；可附樓層平面圖並在圖上標示子位置的區域（Phase 47）：`/locations/{id}/plan` 檢視時點區域即可看到該位置（含子孫）的物品；編輯時拖曳畫矩形或用鍵盤調整。區域存於子位置的 `plan_region`（相對父位置圖片的 0–1 矩形），搬移位置或移除圖片時由伺服器自動清除
 - **倉庫（Warehouses）** — 跨實體場所隔離，`(owner_id, name)` 唯一
 - **標籤（Tags）** — 多對多，同時支援物品間共用
 - **自訂欄位（Custom Fields）** — `item_types` 定義某類物品有哪些自訂欄位；`item_templates` 定義預設值組合；每件物品可在 `custom_values` JSON 存值
@@ -50,8 +51,8 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ### 掃描（Phase 15）
 - `/scan` 路由 + 全域導航「掃碼」入口
-- 動態 import [`qr-scanner`](https://github.com/nimiq/qr-scanner) 不進 server bundle
-- 偏好後置相機（`preferredCamera: "environment"`）、自動跳轉到 `/items/{id}`
+- 掃描元件僅在瀏覽器端動態載入；優先使用原生 `BarcodeDetector`，不支援時退回 `@zxing/browser`，辨識 QR 與常見一維商品條碼
+- 偏好後置相機（`facingMode: "environment"`）；本系統物品 QR 可開詳情、位置 QR 可開對應位置清單；同一商品條碼有多筆時顯示候選
 - `extractItemIdFromPayload()` 純函式識別：完整 URL、巢狀路徑前綴、裸 UUID、大小寫不敏感、前後空白
 - 相機拒權 / 無相機 / 初始化錯誤三種狀態都有繁中文案
 - 桌機 fallback：貼 URL、UUID 或關鍵字可搜尋 / 導航
@@ -60,7 +61,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ## 🤖 AI 辨識（Phase 3）
 
-- `POST /api/ai/suggest` — 請求 body 帶 `image_id`，回傳 `{ name, description, category_hint, tags[] }`
+- `POST /api/ai/suggest-from-image` — 請求 body 帶 `image_id`，回傳物品名稱、描述、分類與標籤建議
 - 實作細節：
   - `google-genai` 3.1 SDK；模型由 `GEMINI_MODEL` 設定（預設 `gemini-3.6-flash`）。原本寫死的 `gemini-2.0-flash` 已於 2026-06-01 被 Google 關閉
   - 提示語為繁體中文，限定 JSON 結構輸出
@@ -80,13 +81,14 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ### 借出（Loans）
 - `item_loans` 表含 `borrower_user_id`（系統內部用戶）或 `borrower_label`（外部姓名）二擇一
-- 每件物品同時最多一筆未歸還借出（部分索引 `WHERE returned_at IS NULL`）
+- 可分借多人。借出量扣除已歸還量為在外數量，總和不能超過庫存。歸還時用 `?quantity=` 指定部分歸還，省略則歸還該筆餘額。
 - `POST /api/items/{id}/loans` 開借出，`POST /api/items/{id}/loans/{loan_id}/return` 歸還
 - 儀表板自動排序未歸還、計算 `is_overdue`
 
 ### 群組（Groups）
-- 跨用戶分享物品可見性
-- 權限：`admin` / `member`
+- 每件物品透過 `household_id` 指定一個家庭，留空代表私人。舊資料亦預設私人。支援單次邀請連結及 QR、移交擁有權及退出。退出者分享的物品回到私人範圍。
+- `GET /api/items` 支援 `owner_scope` 篩選所有可見、本人、私人、家庭，另可指定 `household_id`。分享會揭露位置和家庭提醒，可分別隱藏成本與備註。新物品可設定預設分享範圍，既有物品可批次調整。唯讀邀請可指定加入後的有效時數。
+- 群組角色：`admin` / `editor` / `viewer`；擁有者與 admin 可管理成員，editor 可編輯獲授權內容，viewer 僅檢視
 - 轉移紀錄：位置 / 倉庫變更進 `item_transfers` 表
 
 ### 清單分享唯讀連結（Phase 50）
@@ -133,11 +135,33 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ---
 
+## 家庭日常
+
+- 首次設定可預覽位置、分類範本及選填的家庭群組。帳號至少 7 天未使用時，儀表板提供回訪摘要與待辦。
+- 「庫存整理助手」依本人有效物品檢查失效關聯、數量與批次或借出數不一致、重複條碼、缺位置／分類／照片及尚未或久未盤點。照片檢查涵蓋資料庫關聯，未逐檔檢查媒體內容。
+- 物品詳情的上次盤點取符合條件的已完成盤點，分辨線上、離線與舊紀錄時間。一般編輯不刷新盤點日期。
+- 新增、詳情、批次分享以 `POST /api/share-preview` 預覽家人能看到的欄位。送出既有物品時檢查版本。
+
+- **取用與補貨**　`/api/inventory` 記錄基本單位、整包換算、補滿、耗損及撤銷。跨過最低門檻才觸發通知。各位置彙總限制為同條碼、同單位的可見項目。私有且未追蹤批次的條碼物品可分裝。儀表板提供近 30 天取用與耗損統計、家庭動態。
+- **採買**　`/shopping` 使用 `/api/shopping`。同一範圍與物品僅保留一筆進行中需求，支援認領、暫緩、部分購買及分次入庫。購買與收貨分開，重送使用相同請求識別碼。
+- **我的家**　`/home` 使用 `/api/home/records` 顯示開封、保固、保養、待歸位與遺失提醒。提醒權限跟隨物品。到期透過 `expiry-scan` 向擁有者發送一次摘要。生活清單有九種範本，支援防災包人數、搬家箱號、換季標籤與私人週期檢查。保養選擇連動耗材時，庫存與提醒會一起寫入。
+- **採買明細**　未建檔需求可先記名稱與單位，收貨才建物品。可記商店、實付、部分退貨、退款和月預算。AI 收據草稿可綁定明細，避免同一品項再次建檔。
+- **食品**　開封餘量可連結批次，追蹤常溫、冷藏及冷凍歷史。今日優先、每月浪費與料理建議在 `/home?tab=food`，料理比對採本機規則。有指派的提醒允許受指派者回報。
+- **家庭盤點**　線上依位置指派，分區進度每 4 秒更新。同一件被他人先記錄時要重新核對。個人離線盤點另行準備。
+- **搜尋與整理**　`/api/living/search` 查可見物品、私人位置、住所、清單、家庭及成員。`/api/living/review` 列出可嘗試復原的異動、已刪、久未異動及低庫存項目。`/api/living/unpack/{location_id}` 僅移動來源直屬的自有物品。
+- **資產檔案**　`/api/living/assets/{item_id}` 限物主使用，儲存時比對版號。包含型號、序號、購入資訊、耗材、位置照片標記、附件及維護歷史。事件日誌不會自動變更庫存。
+- **實際可用量**　`/api/living/availability/{item_id}` 和首頁搜尋列出存放路徑、總量、未歸還量與有效預留扣除後的可用量。寫入會重新檢查庫存。
+- **別名與合併**　`/api/consolidate` 比對名稱與條碼，支援別名、份量換算、合併來源查詢與有條件撤銷。不同家庭範圍、單位、位置、批次或有不相容關聯的物品不直接相加。
+- **交接**　`/api/handoff` 彙整買入、取用、協尋及歸位。物品預留時數為 1 至 168 小時。指派兒童任務時，依現有成員與權限檢查回報及確認。
+- **代墊**　`/api/settlements/{group_id}` 提供家庭收貨事件的分攤、結清及退款後重算。僅可查看本人有權讀取費用的項目。
+- **通知時段**　`/api/notifications/schedule` 設定個人時區、安靜時段、每日摘要與接收管道。未讀摘要由 `notification-digest` 工作處理。
+- **離線**　可在「我的家」儲存自己的搜尋副本，離線盤點另行準備。同步檢查當時庫存、物品版本及最近一次掃描時間，衝突保留在裝置。
+
 ## 📋 盤點與庫存（Phase 6）
 
-- `stocktake_sessions` 代表一輪盤點（名稱、建立時間、完成時間）
-- `stocktake_items`：每件物品在此輪中掃到的實際數量（`expected = 當下 items.quantity`、`counted` 由使用者輸入）
-- `POST /api/stocktake/{id}/scan` upsert；`POST /api/stocktake/{id}/complete` 套用 `counted - expected` 的差額並在 `quantity_logs` 寫入 `reason=stocktake:<session_name>`
+- 每張盤點單存於 `stocktakes`。`POST /api/stocktakes/{id}/scan` 會在 `stocktake_items` 記錄掃描當時的帳面庫存及實際清點數量，重掃同一物品即可更新這筆紀錄。
+- `POST /api/stocktakes/{id}/complete` 把「實際清點數量 − 掃描當時帳面庫存」加到目前庫存，保留掃描後的進出貨。結算會一次提交整張單的庫存、批次、數量紀錄與完成狀態。
+- 對於有盤點差異的物品，如果物品已失效、差額會使庫存低於零，或另一張單在掃描後已調整該物品，結算會回傳 `409` 及物品 ID，整張單維持開啟。重疊盤點可重新清點並記錄該物品後再結算。
 
 ---
 
@@ -164,7 +188,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 ## 🔗 Webhooks（Phase 10 + Phase 21 + Phase 44）
 
 - 用戶於設定頁新增 HTTP endpoint + 選擇訂閱事件
-- 支援事件：`item.created` / `item.updated` / `item.deleted`
+- 支援事件包含 `item.created`、`item.updated`、`item.deleted` 與 `inventory.low`。庫存從門檻以上降至門檻以下時，低庫存事件會帶出 `id`、`quantity` 與 `minimum`。
 - 派送時機：`items_service.create_item / update_item / delete_item` 主交易 commit 後
 - HMAC-SHA256 簽章於 `X-IMS-Signature` header（計算方式 `HMAC(secret, body_bytes)`，hex digest）
 - `webhook_deliveries` 表記錄每次派送 `status_code`、`response_excerpt`（前 500 字元）、`attempt`、`next_retry_at`
@@ -223,7 +247,8 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 節流查詢／寫入／重置失敗採 fail-soft（log warning＋rollback），不讓登入變成 500
 - **Proxy 信任邊界**：compose 的 uvicorn 以 `--proxy-headers --forwarded-allow-ips='*'` 取得 nginx 後方真實 IP；API 只 `expose` 對內。若直接暴露 API，必須移除此旗標或限制 proxy IP，否則來源 IP 可被偽造
 - Web 登入表單對 `429` 顯示「嘗試次數過多，請稍後再試」，其餘維持「帳號或密碼錯誤」
-- **不做**：CAPTCHA／MFA／WebAuthn、註冊／refresh／忘記密碼 rate limit、管理員解鎖 UI、Redis 滑動視窗、稽核原始 IP／User-Agent
+- **忘記密碼**：`/forgot-password` 寄送短效單次連結，`/reset-password` 設新密碼並撤銷舊登入階段；需設定 SMTP。寄送有冷卻時間。
+- **不做**：CAPTCHA／MFA／WebAuthn、註冊／refresh rate limit、管理員解鎖 UI、Redis 滑動視窗、稽核原始 IP／User-Agent
 
 ### Session 撤銷（Phase 44）
 
@@ -255,11 +280,14 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ---
 
-## 💾 備份匯出（Phase 9）
+## 💾 備份與還原（Phase 9、29）
 
-- `GET /api/backup/export` — 使用者全資料 JSON dump
-- `format_version: 1` 用於未來 schema 相容
-- 涵蓋：items（含 soft-deleted）、categories、locations、warehouses、tags、custom_fields、item_templates、loans、quantity_logs、webhooks、api_tokens（只含 metadata，不含明文）、audit_logs
+- 管理員可從「設定 → 系統健康」查看 `GET /api/admin/operations` 的整站備份與還原紀錄、排程最近狀態、24 小時站內通知數、自己的提醒測試結果及媒體磁碟用量。詳見[備份指南](docs/operations/service-backup.md)。
+
+- `GET /api/backup/export` — 匯出目前帳號的 JSON 資料；目前 `format_version: 6`
+- 涵蓋物品與批次、分類、位置、標籤、倉庫、自訂結構、借出、數量及版本紀錄、清單、盤點、Webhook、通知偏好與擁有的群組。物品的單位、包裝量、補滿目標、家庭物品紀錄與個人採買、預算、部分歸還、使用中物品的別名、份量換算與資產文字紀錄一併備份。還原時物品屬於匯入帳號的私人庫存，群組只保留名稱
+- 不含圖片與 PDF、照片標記、共同盤點、家庭身份與分帳、交接、通知時段、合併封存歷史、AI 草稿、庫存異動撤銷資料、稽核紀錄與 API 權杖；匯出資料不能單獨視為服務與媒體檔案的完整災難復原備份
+- `POST /api/backup/import` 支援先以 `dry_run=true` 預覽，再選只新增或取代模式；取代模式需輸入確認字串
 - `datetime` 正規化為 ISO-8601，`UUID` 正規化為字串
 
 ---
@@ -277,7 +305,8 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `format-detection.telephone: false`
 
 ### Service Worker
-- Cache 名稱 `ims-v2`；install 時 precache `/offline`
+- 每次建置用 `/sw-version.js` 區分 `ims-v5-<release>` 快取，安裝時預存 `/offline` 及其靜態資源。
+- 設定頁可手動檢查更新，前景連線時每小時自動檢查。確認更新前重新讀取該帳號在此裝置的物品佇列和離線盤點，保留延後選項。
 - `/_next/static/*` cache-first
 - Navigate 請求 network-first → fallback cache → `/offline`
 - `/scan` 排除在 navigate cache 外（相機頁離線無用）
@@ -289,12 +318,13 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 冪等重送：每筆新增佇列項目以 `crypto.randomUUID()` 作為 `Idempotency-Key`，`POST /api/items` 同 key 重送回 `200` 且不會重複建立；伺服器端以 `idempotency_keys` 表（Migration 0033）在同一交易內記錄
 - 失敗處置：網路層失敗會在下次同步時重試；`401` 暫停等重新登入；`412` 進入 `conflict`；刪除遇 `404` 視為完成，修改遇 `404` 標為失敗；其他確定性 4xx 標為 `failed`，新增／修改可編輯後重送或捨棄；`5xx` 連續 5 次後標為失敗
 - 離線時也能修改與刪除已經開著的物品；儲存修改後留在編輯表單，顯示「有尚未同步的修改」；刪除後留在詳情頁，顯示「已排入刪除」。離線時不導頁，避免 Next.js 換頁抓取資料失敗
-- API 版本檢查：`PATCH`／`DELETE /api/items/{item_id}` 支援選填 `If-Match`（物品的 `updated_at`）；不符回 `412`，`detail = {"code":"item_modified","current": ItemRead}`；格式錯誤 `422`，沒帶標頭行為不變；`update_item` 每次成功都推進 `updated_at`。沒有新增 migration，head 仍為 `0033`
+- API 版本檢查：`PATCH`／`DELETE /api/items/{item_id}` 支援選填 `If-Match`（物品的 `updated_at`）；不符回 `412`，`detail = {"code":"item_modified","current": ItemRead}`；格式錯誤 `422`，沒帶標頭行為不變；`update_item` 每次成功都推進 `updated_at`。
 - 佇列新增 `update`／`delete` 與 `conflict`；同一物品只留一筆，保留最早版本。待同步區塊顯示動作種類；別人改過時會問你要用哪一版，可「查看目前內容」「用我的版本」（或「仍要刪除」）／「捨棄」。刪除遇 `404` 視為完成，修改遇 `404` 標為失敗
 - 頁面與 service worker 共用 `lib/offline/engine.ts`；`scripts/build-offline-engine.mjs` 產生 `public/offline-engine.js`，產物提交進版本庫並以測試檢查同步
 - 背景同步：Chromium 系瀏覽器的 `sync` 事件（tag `ims-offline-sync`）經 Web Locks 取得同步鎖，以 httpOnly refresh cookie 換 access token，只處理 token `sub` 與擁有者相同的項目；完成後 `postMessage` 通知開著的頁面。Safari、Firefox（含 iOS）維持下次開啟 App 時同步；衝突與失敗不發系統通知，下次開 App 在待同步區塊查看
-- 限制：只能離線編輯／刪除已經開著的物品；不做欄位合併、離線批次操作／收藏／batch／清單／盤點／圖片上傳／AI。離線時編輯表單停用圖片上傳、AI 與啟用批次追蹤；已上傳的 `image_id` 保留；從未開過 App 的離線啟動不保證可用
-- 衝突偵測限制：其他寫入若推進 `updated_at`，會保守地視為衝突；標籤以外的關聯資料（自訂欄位值、batch）變更不會被偵測為衝突；`If-Match` 檢查與寫入間沒有列鎖，極短時間內的並行寫入仍可能後寫覆蓋先寫
+- 限制：只能離線編輯／刪除已經開著的物品；不做欄位合併、離線批次操作／收藏／batch／清單／圖片上傳／AI。離線時編輯表單停用圖片上傳、AI 與啟用批次追蹤；已上傳的 `image_id` 保留；從未開過 App 的離線啟動不保證可用
+- 離線盤點：在 `/stocktakes` 連線時先儲存物品快照，可在同裝置離線記錄實際數量；重新連線後手動同步。API 以快照中的 `expected_quantity` 檢查庫存基準，若已變更則回 `409 stocktake_baseline_changed` 並保留本地記錄供重新清點。未同步前不可結算盤點；完成結算仍須連線。
+- 物品的版本檢查與寫入在同一交易持鎖執行。同一版號送出兩筆修改時，只有一筆會成功。批次編輯標籤也會推進版號。獨立儲存的自訂欄位值仍有自己的寫入流程，物品版號僅涵蓋會更新 `items.updated_at` 的異動。
 - 背景同步驗證範圍：已在關閉分頁後以 CDP 觸發 `sync` 事件驗證 service worker 送出；測試 Chromium 的排程停用，未實測恢復連線時瀏覽器自行觸發 `sync`，也未在真實 Android Chrome 實測
 
 ---
@@ -304,16 +334,13 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - next-intl 處理訊息字典
 - `messages/zh-TW.json` / `messages/en.json`
 - Cookie `ims_locale` 存偏好（由 `lib/i18n/request.ts` 在伺服器端讀取並注入到 server components）
-- 設定頁提供切換，自動呼叫 `/api/preferences` 同步到後端
+- 設定頁提供切換，透過 `/api/users/me/preferences` 同步到後端
 
 ---
 
 ## 🧪 測試
 
-- **API**: pytest-asyncio + FastAPI TestClient + aiosqlite（每個 test 一個乾淨 in-memory DB）。**1593 passed**；golden eval **28 passed／1 skipped**；`ruff check` 零違規（`All checks passed!`）。
-- **Web**: vitest + @testing-library/react + jsdom。**1034 passed across 160 files**（Node 22 與 Node 24 皆通過）。
-- **E2E**: 主代理以 Docker Compose 重建的完整 PostgreSQL stack 跑 Playwright chromium，涵蓋 Phase 52 離線修改（1280px／375px）、衝突後用我的版本、離線刪除與關閉分頁後 CDP 觸發 `sync` 五個情境；完整結果：**104 passed／1 skipped**（Docker Compose 完整 stack，chromium）。
-- **TS**: `tsc --noEmit` 嚴格模式乾淨；`next build` 成功。
+家庭版 0047 在隔離環境的測試紀錄和驗收步驟見[驗收清單](docs/qa/acceptance.md)。API 使用 pytest、HTTPX 與 SQLite，整站驗證使用 PostgreSQL 16。Web 元件使用 Vitest 和 Testing Library，瀏覽器流程使用 Playwright。AI 成功路徑採 stub。
 
 ---
 

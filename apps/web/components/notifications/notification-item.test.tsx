@@ -62,24 +62,21 @@ describe("NotificationItem", () => {
   })
 
   it("shows a restock action only for low-stock notifications", () => {
-    const onAddToRestock = vi.fn()
     render(
       <NotificationItem
-        row={{ ...baseRow, type: "low_stock", title: "Low stock", link: "/items/item-1" }}
+        row={{ ...baseRow, type: "low_stock", title: "Low stock", link: "/items/2d34dfdc-0fe8-4af5-949a-55305f1d04e8" }}
         onOpen={vi.fn()}
         onDelete={vi.fn()}
-        onAddToRestock={onAddToRestock}
       />,
       { wrapper: Provider },
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "Add to restock list" }))
-    expect(onAddToRestock).toHaveBeenCalled()
+    expect(screen.getByRole("link", { name: "Review restock" })).toHaveAttribute("href", "/shopping?item=2d34dfdc-0fe8-4af5-949a-55305f1d04e8")
   })
 
   it("hides the restock action for non-low-stock notifications", () => {
     render(<NotificationItem row={baseRow} onOpen={vi.fn()} onDelete={vi.fn()} />, { wrapper: Provider })
 
-    expect(screen.queryByRole("button", { name: "Add to restock list" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Review restock" })).not.toBeInTheDocument()
   })
 })

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.dependencies import get_current_user
 from app.auth.readonly import WriterGuardRoute
 from app.db.session import get_db
+from app.models.item import Item
 from app.models.user import User
 from app.schemas.batch import (
     BatchConsume,
@@ -20,6 +21,7 @@ from app.schemas.batch import (
 from app.schemas.item import ItemRead
 from app.services import batches_service as svc
 from app.services import items_service
+from app.services.household_service import can_read_cost
 
 router = APIRouter(route_class=WriterGuardRoute, prefix="/api/items/{item_id}/batches", tags=["batches"])
 
@@ -34,7 +36,14 @@ async def list_batches(
     session: AsyncSession = Depends(get_db),
 ):
     batches = await svc.list_batches(session, user.id, item_id)
-    return [BatchRead.from_batch(b) for b in batches]
+    item = await session.get(Item, item_id)
+    hidden = {}
+    if item is not None and item.owner_id != user.id:
+        if not can_read_cost(item, user.id):
+            hidden["unit_cost"] = None
+        if item.hide_notes:
+            hidden["note"] = None
+    return [BatchRead.from_batch(batch).model_copy(update=hidden) for batch in batches]
 
 
 @router.post("", response_model=BatchRead, status_code=status.HTTP_201_CREATED)

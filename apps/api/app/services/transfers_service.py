@@ -114,6 +114,7 @@ async def accept_transfer(
     if active_loan is not None:
         raise HTTPException(status_code=409, detail="item is currently on loan")
     item.owner_id = t.to_user_id
+    item.household_id = None
     resolved = await transfers_repository.resolve(session, t, status="accepted")
     recipient = (await session.execute(
         select(User).where(User.id == t.to_user_id)

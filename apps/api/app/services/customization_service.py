@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 from uuid import UUID
 
@@ -20,6 +21,7 @@ from app.schemas.customization import (
     ItemTypeCreate,
     ItemTypeRead,
 )
+from app.services.household_service import get_item
 
 
 # --- item types ---
@@ -103,7 +105,7 @@ async def _ensure_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> 
 async def get_item_custom_values(
     session: AsyncSession, owner_id: UUID, item_id: UUID
 ) -> list[ItemCustomValueRead]:
-    await _ensure_item(session, owner_id, item_id)
+    await get_item(session, owner_id, item_id)
     rows = (await session.execute(
         select(ItemCustomValue).where(ItemCustomValue.item_id == item_id)
     )).scalars().all()

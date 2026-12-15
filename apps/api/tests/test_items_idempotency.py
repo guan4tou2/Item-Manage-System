@@ -5,13 +5,9 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, update
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.db.base import Base, _utcnow
-from app.db.session import get_db
-from app.main import create_app
+from app.db.base import _utcnow
 from app.models.favorite_audit_token import AuditLog
 from app.models.idempotency_key import IdempotencyKey
 from app.models.item import Item
@@ -131,33 +127,17 @@ async def test_unique_conflict_rolls_back_item_and_replays(client, headers, db_s
     dispatch.assert_not_awaited()
 
 
-async def test_parallel_replay_sqlite_file(tmp_path, monkeypatch):
-    # 檔案 SQLite 使用真正的獨立連線，避免 :memory: 單一連線假並行。
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'parallel.db'}")
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    maker = async_sessionmaker(engine, expire_on_commit=False)
-    app = create_app()
-
-    async def db():
-        async with maker() as session:
-            yield session
-
-    app.dependency_overrides[get_db] = db
+@pytest.mark.parametrize("test_engine", ["parallel.db"], indirect=True)
+async def test_parallel_replay_sqlite_file(client, db_session, monkeypatch):
     dispatch = AsyncMock()
     monkeypatch.setattr(webhooks_service, "dispatch", dispatch)
-    try:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            headers = {**await login(client), "Idempotency-Key": str(uuid4())}
-            responses = await asyncio.gather(*[
-                client.post("/api/items", headers=headers, json={"name": "同一物品", "tag_names": ["新標籤"]})
-                for _ in range(4)
-            ])
-            assert sorted(r.status_code for r in responses) == [200, 200, 200, 201]
-            assert len({r.json()["id"] for r in responses}) == 1
-        async with maker() as session:
-            assert await session.scalar(select(func.count()).select_from(Item)) == 1
-            assert await session.scalar(select(func.count()).select_from(IdempotencyKey)) == 1
-        dispatch.assert_awaited_once()
-    finally:
-        await engine.dispose()
+    headers = {**await login(client), "Idempotency-Key": str(uuid4())}
+    responses = await asyncio.gather(*[
+        client.post("/api/items", headers=headers, json={"name": "同一物品", "tag_names": ["新標籤"]})
+        for _ in range(4)
+    ])
+    assert sorted(r.status_code for r in responses) == [200, 200, 200, 201]
+    assert len({r.json()["id"] for r in responses}) == 1
+    assert await db_session.scalar(select(func.count()).select_from(Item)) == 1
+    assert await db_session.scalar(select(func.count()).select_from(IdempotencyKey)) == 1
+    dispatch.assert_awaited_once()

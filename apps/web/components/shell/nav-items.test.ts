@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import { NAV_GROUPS, NAV_ITEMS, STATS_MENU_ITEMS } from "./nav-items"
 
 describe("nav-items", () => {
-  it("keeps eleven first-level entries", () => {
-    expect(NAV_ITEMS).toHaveLength(11)
+  it("includes household and shopping destinations", () => {
+    expect(NAV_ITEMS.map(item => item.href)).toEqual(expect.arrayContaining(["/shopping","/home"]))
   })
 
   it("puts statistics and reports in the statistics menu", () => {

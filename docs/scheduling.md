@@ -51,6 +51,18 @@ export IMS_PAT="ims_pat_xxxxxxxxxxxxxxxx"       # 步驟 1 的 Token
 
 週報 job 生成**上一個完整 ISO 週**（週一 00:00 至週日 24:00，台北時區）；週一執行生成前一週，其他日子補跑也生成「最近一個已結束的完整週」。週報預設**關閉**，使用者需在 `/settings/reports` 開啟「每週摘要」才會收到。
 
+### 3d. 家庭未讀摘要
+
+使用者在通知設定中選擇摘要時間、時區與一個可用管道。建議每 15 分鐘檢查一次，實際處理時間取決於排程執行時間與安靜時段。
+
+```cron
+*/15 * * * * curl -fsS -X POST "$IMS_BASE_URL/api/jobs/notification-digest/run" -H "Authorization: Bearer $IMS_PAT"
+```
+
+未啟用摘要的帳號不處理。同一個當地日期不重複產生摘要。統計區間為相鄰兩個摘要時間之間，排除已讀、先前摘要及測試通知。設定安靜時段後，站內通知仍保留。一般外部提醒暫停，已過期、借用逾期及手動測試通知例外。外部通知仍需完成管道設定。
+
+可透過 `GET /api/jobs/notification-digest/status` 核對工作結果，再由測試帳號核對收到的站內摘要。外部送達要另行確認收件端。
+
 ### 4. 驗證
 
 ```bash
@@ -62,6 +74,8 @@ curl -fsS "$IMS_BASE_URL/api/jobs/expiry-scan/status" -H "Authorization: Bearer 
 ```
 
 也可以直接在 UI 檢查：**設定 → 通知與提醒 → 提醒排程**。剛觸發過應顯示「成功」＋時間；超過 26 小時未執行會出現停跑警示與 cron 片段。
+
+同頁的「傳送測試通知」會建立一則站內通知，並顯示已設定的 Email、LINE、Telegram、Web Push 管道本次送出成功或失敗。每位使用者每分鐘最多測試一次。這能檢查通知投遞；排程是否正常仍以 job 上次執行時間為準。
 
 ---
 

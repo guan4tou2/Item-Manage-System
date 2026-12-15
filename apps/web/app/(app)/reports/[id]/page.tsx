@@ -1,5 +1,6 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
@@ -65,7 +66,7 @@ export default function ReportDetailPage() {
     if (notFound) {
       return (
         <div className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed p-12 text-center">
-          <p className="text-muted-foreground text-sm">{t("detail.notFound")}</p>
+          <PageTitle className="text-lg">{t("detail.notFound")}</PageTitle>
           {renderBack()}
         </div>
       )
@@ -74,7 +75,7 @@ export default function ReportDetailPage() {
     if (report.isError || !report.data) {
       return (
         <div className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed p-12 text-center">
-          <p className="text-muted-foreground text-sm">{t("detail.loadError")}</p>
+          <PageTitle className="text-lg">{t("detail.loadError")}</PageTitle>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => void report.refetch()}>
               {t("detail.retry")}
@@ -99,7 +100,7 @@ export default function ReportDetailPage() {
   }
 
   return (
-    <section className="space-y-6 p-4 sm:p-6">
+    <PageFrame width="reading">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -116,6 +117,6 @@ export default function ReportDetailPage() {
         </BreadcrumbList>
       </Breadcrumb>
       {renderContent()}
-    </section>
+    </PageFrame>
   )
 }

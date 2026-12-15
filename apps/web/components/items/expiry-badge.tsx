@@ -30,7 +30,7 @@ interface Props {
   fallback?: "date" | "none"
 }
 
-/** 到期 badge（§5.6）：已過期紅／7 天內橙／其餘中性且不只用顏色表達。 */
+/** 到期徽章（DESIGN.md §3）：已過期紅、7 天內橙，搭配狀態文字。 */
 export function ExpiryBadge({ date, className, fallback = "date" }: Props) {
   const t = useTranslations()
   const days = daysUntil(date)
@@ -40,7 +40,7 @@ export function ExpiryBadge({ date, className, fallback = "date" }: Props) {
       <span
         data-status="expired"
         className={cn(
-          "inline-flex items-center rounded-sm bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive",
+          "inline-flex items-center rounded-sm bg-badge-expired px-1.5 py-0.5 text-xs font-semibold text-badge-expired-foreground dark:ring-1 dark:ring-badge-expired-foreground/14",
           className,
         )}
       >
@@ -54,7 +54,7 @@ export function ExpiryBadge({ date, className, fallback = "date" }: Props) {
       <span
         data-status="expiring"
         className={cn(
-          "inline-flex items-center rounded-sm bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning",
+          "inline-flex items-center rounded-sm bg-badge-expiring px-1.5 py-0.5 text-xs font-semibold text-badge-expiring-foreground",
           className,
         )}
       >

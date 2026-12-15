@@ -1,14 +1,9 @@
 "use client"
 
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import dynamic from "next/dynamic"
 import { useTranslations } from "next-intl"
 
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from "@/components/ui/breadcrumb"
 
 // 掃描引擎（原生 BarcodeDetector／@zxing/browser）僅存在於瀏覽器環境，
 // 保持 client-only 動態載入以免進 server bundle。
@@ -23,21 +18,14 @@ const QrScannerView = dynamic(
 export default function ScanPage() {
   const t = useTranslations()
   return (
-    <section className="space-y-6 p-6">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbPage>{t("nav.scan")}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <PageFrame>
 
-      <h1 className="text-2xl font-semibold">{t("nav.scan")}</h1>
+      <PageTitle>{t("nav.scan")}</PageTitle>
       <p className="text-sm text-muted-foreground">
         {t("scan.instruction")}
       </p>
 
       <QrScannerView />
-    </section>
+    </PageFrame>
   )
 }

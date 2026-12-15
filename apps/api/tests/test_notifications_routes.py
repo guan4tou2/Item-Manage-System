@@ -99,3 +99,20 @@ class TestDelete:
         nid = other_list["items"][0]["id"]
         r = await client.delete(f"/api/notifications/{nid}", headers=auth)
         assert r.status_code == 404
+async def test_delivery_reports_in_app_and_rate_limits(client, auth, monkeypatch):
+    from types import SimpleNamespace
+
+    async def fake_deliver(*args, **kwargs):
+        return {"email": False}
+
+    monkeypatch.setattr("app.routes.notifications.deliver_all", fake_deliver)
+    monkeypatch.setattr("app.routes.notifications.get_settings", lambda: SimpleNamespace(
+        smtp_host="smtp.example.com", smtp_from="ims@example.com",
+        line_channel_access_token="", telegram_bot_token="",
+        vapid_private_key="", vapid_public_key="",
+    ))
+    first = await client.post("/api/notifications/test-delivery", headers=auth)
+    assert first.status_code == 200
+    assert first.json() == {"in_app": True, "channels": {"email": False}}
+    second = await client.post("/api/notifications/test-delivery", headers=auth)
+    assert second.status_code == 429

@@ -45,9 +45,9 @@ export function AdminUsersPanel() {
   }
 
   return (
-    <div className="rounded-sm border">
-      <Table>
-        <TableHeader>
+    <div className="rounded-lg border bg-card">
+      <Table className="block md:table">
+        <TableHeader className="sr-only md:not-sr-only md:table-header-group">
           <TableRow>
             <TableHead>{t("settings.admin.cols.username")}</TableHead>
             <TableHead>{t("settings.admin.cols.email")}</TableHead>
@@ -55,18 +55,18 @@ export function AdminUsersPanel() {
             <TableHead className="text-right">{t("settings.admin.cols.actions")}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="block md:table-row-group">
           {rows.map((u) => (
-            <TableRow key={u.id}>
-              <TableCell className="font-medium">{u.username}</TableCell>
-              <TableCell>{u.email}</TableCell>
-              <TableCell className="space-x-1">
+            <TableRow key={u.id} className="block space-y-1 p-3 md:table-row md:space-y-0 md:p-0">
+              <TableCell className="block p-0 font-medium md:table-cell md:p-3">{u.username}</TableCell>
+              <TableCell className="block p-0 text-muted-foreground md:table-cell md:p-3">{u.email}</TableCell>
+              <TableCell className="block space-x-1 p-0 md:table-cell md:p-3">
                 <Badge variant={u.is_active ? "default" : "secondary"}>
                   {u.is_active ? t("settings.admin.status.active") : t("settings.admin.status.inactive")}
                 </Badge>
                 {u.is_admin ? <Badge variant="outline">{t("settings.admin.status.admin")}</Badge> : null}
               </TableCell>
-              <TableCell className="space-x-2 text-right">
+              <TableCell className="block space-x-2 p-0 pt-2 md:table-cell md:p-3 md:text-right">
                 <Button
                   size="sm"
                   variant="outline"
