@@ -115,7 +115,7 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
   await expect(page.getByTestId("item-cost")).toHaveText("NT$99.50")
 })
 
-test("首頁估值卡：行動卡之後、連結至統計頁", async ({ page, request }) => {
+test("估值只在統計頁：首頁不顯示估值卡", async ({ page, request }) => {
   const u = `val4_${unique()}`
   await register(request, u)
   const token = await apiToken(request, u)
@@ -126,17 +126,11 @@ test("首頁估值卡：行動卡之後、連結至統計頁", async ({ page, re
 
   await loginUi(page, u)
 
-  const card = page.getByTestId("value-card")
-  await expect(card).toBeVisible()
-  await expect(page.getByTestId("value-card-amount")).toHaveText("NT$3,500")
+  await expect(page.getByTestId("expiry-card")).toBeVisible()
+  await expect(page.getByTestId("value-card")).toHaveCount(0)
+  await expect(page.getByText("NT$3,500")).toHaveCount(0)
 
-  // DOM 序：在到期卡與借出卡（皆為行動卡）之後
-  const cardEl = await card.elementHandle()
-  const expiryEl = await page.getByTestId("expiry-card").elementHandle()
-  const loansEl = await page.getByText("目前沒有未歸還的借出", { exact: true }).elementHandle()
-  expect(await isBefore(expiryEl!, cardEl!)).toBe(true)
-  expect(await isBefore(loansEl!, cardEl!)).toBe(true)
-
-  await page.getByTestId("value-card-link").click()
-  await page.waitForURL("**/statistics")
+  await page.goto("/statistics")
+  await expect(page.getByRole("heading", { name: "庫存估值" })).toBeVisible()
+  await expect(page.getByText("NT$3,500").first()).toBeVisible()
 })

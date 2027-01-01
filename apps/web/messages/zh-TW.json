@@ -1,7 +1,7 @@
 {
   "welcome": {
     "setup": "設定家庭空間",
-    "setupDescription": "選擇範本，預覽要加入你帳號的位置和分類。也可一併建立家庭群組。",
+    "setupDescription": "套用前會先列出要新增的位置與分類。",
     "template": "範本",
     "templates": {
       "apartment": "多房間住宅",
@@ -13,7 +13,6 @@
     "household": "包含家庭群組",
     "householdName": "家庭名稱",
     "preview": "預覽設定",
-    "loading": "載入預覽中…",
     "setupReview": "將新增{created}項，沿用{reused}項。",
     "kind": {
       "location": "位置",
@@ -24,21 +23,15 @@
     "create": "新增",
     "back": "上一步",
     "confirmSetup": "確認套用",
-    "applying": "套用中…",
     "setupError": "無法完成設定。請確認選項後再試。",
     "setupDone": "已新增{created}項，沿用{reused}項。",
     "openHouseholds": "前往家庭群組",
     "nextAddItem": "新增物品",
-    "welcomeBack": "上次來過之後",
-    "since": "自上次使用（{date}）以來",
+    "since": "{date}之後的變動",
     "acknowledge": "標記已查看",
     "returnLoadError": "暫時無法載入回訪摘要。",
-    "retry": "重試",
     "dismissError": "無法將摘要標記為已查看。",
-    "changes": "最近變更",
-    "todos": "待處理事項",
     "noChanges": "這段期間沒有可顯示的變更。",
-    "noTodos": "目前沒有待處理事項。",
     "activity": {
       "item_created": "新建庫存物品",
       "item_updated": "更新物品",
@@ -47,12 +40,8 @@
       "handoff_updated": "交接更新"
     },
     "todo": {
-      "low_stock": "低庫存（{count}）",
-      "food_expiring": "已過期或即將到期的庫存（{count}）",
-      "reminders_due": "到期提醒（{count}）",
-      "shopping_open": "待處理採買（{count}）",
-      "handoffs_open": "待交接（{count}）",
-      "loans_overdue": "逾期未還（{count}）"
+      "shopping_open": "{count}項採買待處理",
+      "handoffs_open": "{count}項交接待處理"
     }
   },
   "settlement": {
@@ -329,7 +318,6 @@
     "listenItem": "朗讀物品與位置",
     "noSpeak": "此裝置暫時無法朗讀，請查看畫面文字。",
     "photoBrowse": "看圖找物",
-    "galleryHint": "先顯示收藏，再列出最近更新的物品。點選圖片可查看位置或記錄取用。",
     "galleryNext": "看更多物品",
     "pickUse": "完成並扣耗材",
     "part": "已關聯的耗材",
@@ -341,8 +329,8 @@
     "purchaseTotal": "購入總價",
     "ownedCost": "累計持有成本",
     "costDefinition": "購入總價加上維修、保養與照護支出。未填購入總價時只列已知支出。",
-    "unsynced": "此帳號有{n}筆物品或盤點紀錄尚待同步。切換後請回到原帳號完成同步。仍要登出嗎？",
-    "queueUnknown": "無法讀取待同步筆數。仍要登出嗎？",
+    "unsynced": "此帳號有{n}筆物品或盤點紀錄尚待同步。切換後請回到原帳號完成同步。",
+    "queueUnknown": "無法讀取待同步筆數。",
     "autoHint": "閒置登出不會等待同步。下次請用原帳號在這台裝置繼續。",
     "againCreate": "連續新增，保留分類和位置",
     "continueHint": "已儲存「{name}」，可直接輸入下一件。",
@@ -427,7 +415,7 @@
     "unpackHint": "將來源位置直屬的自有物品全部移到目的地。子位置內容維持原位。",
     "from": "來源",
     "to": "目的地",
-    "confirm": "確定移動選取的物品？",
+    "confirm": "要移動這個位置裡的所有物品嗎？",
     "moved": "已移動{n}件物品",
     "move": "移動",
     "house": "住所與收納",
@@ -444,7 +432,6 @@
     "results": "搜尋結果",
     "seeItems": "查看所有符合的物品",
     "voice": "語音輸入",
-    "voiceHint": "例如「衛生紙用了兩包」。先核對物品與數量，再確認取用。",
     "listen": "正在聆聽…",
     "voiceNo": "此瀏覽器不支援語音或未取得麥克風權限。可直接輸入。",
     "use": "取用",
@@ -465,41 +452,29 @@
     "days": "近{n}天",
     "restore": "還原",
     "undoNow": "撤銷",
-    "reviewHint": "列出你最近可嘗試撤銷的取用與補貨。已用盡的批次或已轉移的物品可能無法復原。",
     "empty": "目前沒有符合項目。",
     "ai": "AI整理建議",
     "ask": "取得建議",
     "question": "請根據這些物品列出三項可執行的家庭整理或補貨建議，說明依據。",
-    "aiHint": "依目前清單最多10項提出建議。需在偏好中允許AI資料分享。",
     "aiFailed": "AI目前無法提供建議，請檢查偏好與服務設定。",
     "lowEvent": "庫存跌破門檻",
-    "automation": "通知其他系統",
-    "automationHint": "在Webhook訂閱「庫存跌破門檻」，讓自動化服務接收物品ID、庫存量及最低存量。",
-    "custom": "自訂首頁",
+    "custom": "顯示",
     "large": "放大文字與按鈕",
     "shared": "共用裝置",
     "timeout": "閒置自動登出",
     "off": "關閉",
     "mins": "{n}分鐘",
     "switch": "切換使用者",
-    "switchHint": "切換時會登出，下一位使用者需登入。共用裝置請勿保留離線資料。",
-    "first": "開始管理家裡的物品",
-    "setup": "先建立家庭或房間，再加入第一件物品。私人使用可直接新增物品。",
-    "family": "建立或邀請家人",
     "room": "新增位置",
-    "sort": "調整順序",
-    "up": "向上移動",
-    "down": "向下移動",
     "close": "關閉",
-    "tools": "家庭工具",
+    "tools": "工具",
     "today": "待辦",
     "food": "食品",
     "organize": "整理",
-    "settings": "偏好",
+    "settings": "這台裝置",
     "pinLabel": "標記位置",
     "unlink": "解除關聯",
     "filter": "搜尋自己的物品",
-    "selectAction": "常用操作",
     "recent": "最近異動",
     "supplyMissing": "耗材已移除",
     "fileHint": "可上傳照片或PDF，每個檔案會在選取時上傳，儲存後才會加入資產。",
@@ -509,8 +484,17 @@
     "transfer": "調撥住所",
     "check": "查看",
     "unsaved": "尚未儲存",
-    "quickNote": "先確認品項與換算單位。取用或補貨會直接更新庫存。",
-    "blocked": "離線期間無法執行此操作。"
+    "blocked": "離線期間無法執行此操作。",
+    "restored": "已還原「{name}」",
+    "undoNamed": "撤銷「{name}」的庫存異動",
+    "restoreNamed": "還原「{name}」",
+    "houseCount": "{name}（{n}件）",
+    "transferNamed": "調撥「{name}」",
+    "transferConfirm": "要把「{name}」調撥到{to}嗎？",
+    "tabs": "我的家分頁",
+    "switchConfirm": "仍要登出嗎？",
+    "stay": "取消",
+    "signOut": "登出"
   },
   "appName": "物品管理系統",
   "home": {
@@ -518,13 +502,13 @@
     "schoolItems": "書包、聯絡簿、作業、水壺、餐具、文具、運動服",
     "sharedBy": "由{username}分享，可調整庫存",
     "title": "我的家",
-    "reminders": "家庭提醒",
+    "reminders": "提醒",
     "today": "今天到期",
     "overdue": "已逾期{days}天",
     "soon": "剩{days}天",
     "all": "所有提醒",
-    "empty": "目前沒有待辦。從物品詳情設定開封、保養或歸位提醒。",
-    "noDue": "這週沒有到期的家庭提醒。",
+    "empty": "沒有提醒。到物品頁可以設定開封期限、保養或歸位提醒。",
+    "noDue": "7天內沒有到期的提醒。",
     "openItems": "找物品",
     "add": "新增提醒",
     "kind": "提醒類型",
@@ -538,15 +522,13 @@
     "days": "開封後天數",
     "interval": "每隔幾天保養（留空為單次）",
     "note": "備註（可選）",
-    "noteHint": "放在哪裡、誰拿走或要更換的零件",
-    "hint": "提醒隨物品共用。完成提醒不會變更數量。",
     "save": "儲存提醒",
     "history": "已完成紀錄",
     "complete": "完成",
     "returned": "已歸位",
     "found": "已找到",
     "later": "延後一天",
-    "cancel": "取消提醒",
+    "cancel": "移除提醒",
     "confirm": "要移除這筆提醒嗎？",
     "error": "無法讀取資料，請再試一次。",
     "retry": "重試",
@@ -557,8 +539,7 @@
     "templates": "生活清單",
     "create": "建立清單",
     "reset": "重新勾選",
-    "resetConfirm": "確定要清除勾選？清單項目會保留。",
-    "templateHint": "建立後可修改、分享，回程時可清除勾選再核對。",
+    "resetConfirm": "清單項目會保留。",
     "travel": "旅行",
     "moving": "搬家",
     "camping": "露營",
@@ -579,8 +560,6 @@
     "noMatch": "沒有符合的項目",
     "search": "輸入物品名稱或條碼",
     "locationSearch": "搜尋名稱、位置或條碼",
-    "simple": "簡易模式",
-    "full": "完整模式",
     "favorites": "常用物品",
     "addItem": "新增物品",
     "navLabel": "常用功能",
@@ -598,7 +577,11 @@
     "filter": "篩選提醒",
     "every": "每{days}天",
     "allKinds": "全部",
-    "noRecords": "沒有此類提醒。"
+    "noRecords": "沒有此類提醒。",
+    "itemEmpty": "這件物品沒有提醒。",
+    "confirmBody": "「{item}」的{kind}提醒會從清單移除。",
+    "keep": "取消",
+    "resetTitle": "要清除勾選嗎？"
   },
   "nav": {
     "categories": "分類",
@@ -623,74 +606,49 @@
   },
   "dashboard": {
     "title": "首頁",
-    "overview": {
-      "items": "物品",
-      "quantity": "總數量",
-      "categories": "分類",
-      "locations": "位置",
-      "warehouses": "倉庫",
-      "lowStock": "低庫存",
-      "activeLoans": "活躍借出"
-    },
     "activity": {
       "title": "最近活動",
-      "loading": "載入中…",
-      "empty": "沒有最近活動",
-      "kindQuantity": "數量",
-      "kindLoanOut": "借出",
-      "kindLoanReturn": "歸還",
-      "kindSnapshot": "變更"
+      "quantityUp": "<item>{name}</item>增加{count}",
+      "quantityDown": "<item>{name}</item>減少{count}",
+      "quantityChanged": "<item>{name}</item>的數量有變動",
+      "lent": "借出<item>{name}</item>",
+      "lentTo": "借出<item>{name}</item>給{borrower}",
+      "returned": "<item>{name}</item>已歸還",
+      "edited": "變更<item>{name}</item>的資料",
+      "deletedItem": "已刪除的物品"
     },
     "lowStock": {
       "shortBy": "缺{count}",
-      "title": "低庫存警示",
-      "loading": "載入中…",
-      "empty": "目前沒有物品低於最低庫存",
-      "createRestockList": "建立補貨清單",
-      "creatingRestockList": "建立清單中…",
-      "restockListTitle": "補貨{date}",
-      "restockCreated": "補貨清單已建立。",
-      "restockFailed": "無法建立補貨清單。"
+      "title": "低庫存",
+      "onHand": "{quantity}／{minimum}"
     },
     "expiry": {
-      "title": "到期行動",
-      "loadFailed": "無法載入到期資訊。",
-      "retry": "重試",
-      "allGood": "一切安好・無到期物",
+      "title": "到期",
+      "allGood": "沒有已過期或7天內到期的物品。",
       "expired": "已過期",
-      "expiredCount": "{count}件",
       "expiringSoon": "7天內到期",
-      "expiringSoonCount": "{count}件",
-      "soonestExpired": "最急：{name}，已過期{days}天",
-      "soonestExpiring": "最急：{name}，{days}天內到期",
-      "remindedToday": "今天已彙總提醒"
+      "count": "{count}件",
+      "expiredDays": "已過期{days}天",
+      "dueToday": "今天到期",
+      "daysLeft": "剩{days}天"
     },
     "activeLoans": {
-      "title": "活躍借出",
-      "loading": "載入中…",
-      "empty": "目前沒有未歸還的借出",
-      "loanInfo": "借給{borrower} · 預計{date}",
-      "overdue": "已逾期"
+      "title": "借出中",
+      "overdue": "逾期未還",
+      "lentTo": "借給{borrower}",
+      "due": "預計{date}歸還",
+      "viewAll": "查看全部{count}件"
     },
-    "value": {
-      "title": "庫存估值",
-      "unpricedNote": "未填成本{unpriced}／{total}件",
-      "emptyNote": "還沒有任何成本。為物品填上成本後，這裡會顯示庫存價值。",
-      "viewStats": "查看統計",
-      "goFill": "前往補成本",
-      "loadFailed": "無法載入庫存估值。",
-      "retry": "重試"
-    },
-    "recent": {
-      "title": "最近物品",
-      "viewAll": "查看全部",
-      "empty": "尚無物品"
-    },
-    "quickLinks": {
-      "items": "管理物品",
-      "stocktakes": "執行盤點",
-      "stats": "查看統計",
-      "taxonomy": "設定分類與位置"
+    "firstRun": {
+      "title": "還沒有物品",
+      "body": "先建立家裡的位置與分類，新增物品時可以直接選。",
+      "addDirectly": "直接新增物品",
+      "viewerTitle": "還沒有可以查看的物品",
+      "viewerBody": "家人把物品設為共用後，會出現在這裡。",
+      "openSharing": "查看家人共用",
+      "memberTitle": "家裡還沒有共用物品",
+      "memberBody": "家人把物品設為共用後會出現在這裡，你也可以先新增自己的物品。",
+      "addItem": "新增物品"
     }
   },
   "stocktakes": {
@@ -1598,20 +1556,29 @@
     "title": "通知",
     "filters": {
       "all": "全部",
-      "unread": "未讀"
+      "unread": "未讀",
+      "label": "篩選通知"
     },
     "actions": {
-      "markRead": "標為已讀",
       "markAllRead": "全部標為已讀",
-      "delete": "刪除"
+      "deleteNamed": "刪除「{title}」"
     },
     "empty": {
-      "title": "尚無通知",
-      "cta": "回到首頁"
+      "title": "沒有通知。",
+      "unread": "沒有未讀通知。",
+      "showAll": "查看全部通知"
     },
     "loadMore": "載入更多",
     "bell": {
       "label": "通知"
+    },
+    "unread": "未讀",
+    "deleted": "已刪除通知",
+    "deleteFailed": "無法刪除通知。",
+    "markFailed": "無法標為已讀。",
+    "stale": {
+      "restocked": "已補足，現有{quantity}{unit}",
+      "deleted": "這件物品已刪除"
     }
   },
   "lists": {
@@ -2687,9 +2654,6 @@
   "foodPlus": {
     "unopenedToMove": "只能分裝未開封庫存，請減少數量後再試一次。",
     "food": "食材管理",
-    "loading": "載入食材…",
-    "retry": "重試",
-    "loadFailed": "無法載入食材資料。",
     "itemStock": "開封與存放狀態",
     "opened": "已開封",
     "unopened": "未開封",
@@ -2760,7 +2724,6 @@
   },
   "handoff": {
     "center": "家庭交接中心",
-    "retry": "重試載入交接",
     "noWork": "目前沒有待處理的交接。",
     "recent": "近期交接與庫存活動",
     "kind": {
@@ -2947,15 +2910,12 @@
     "empty": "沒有符合篩選的待處理物品。",
     "loadFailed": "無法載入庫存整理資料。",
     "verificationFailed": "無法讀取上次盤點。",
-    "retry": "重試",
     "editItem": "編輯物品",
     "checkDuplicates": "檢查重複物品",
     "issueLabel": "待處理項目",
     "optionCount": "{label}（{count, number}）",
     "noVerification": "尚無已完成的盤點紀錄",
     "daysSince": "已過{days, number}天",
-    "recordedHint": "舊盤點只保留提交時間。若曾離線盤點，這是同步時間。",
-    "offlineHint": "日期來自離線盤點時的裝置時間。",
     "source": {
       "online": "上次盤點{date}",
       "offline": "離線盤點{date}",

@@ -47,18 +47,38 @@ describe("NotificationItem", () => {
     expect(screen.queryByTestId("unread-dot")).not.toBeInTheDocument()
   })
 
-  it("fires onOpen when row is clicked", () => {
+  it("is a link to the target and reports the click so the page can mark it read", () => {
     const onOpen = vi.fn()
     render(<NotificationItem row={baseRow} onOpen={onOpen} onDelete={vi.fn()} />, { wrapper: Provider })
-    fireEvent.click(screen.getByRole("button", { name: /open notification/i }))
+    const link = screen.getByRole("link", { name: /Welcome/ })
+    expect(link).toHaveAttribute("href", "/dashboard")
+    expect(link).toHaveTextContent("Unread")
+    fireEvent.click(link)
     expect(onOpen).toHaveBeenCalledWith(baseRow)
   })
 
-  it("fires onDelete when delete button clicked", () => {
+  it("is a button when the notification has nowhere to go", () => {
+    const onOpen = vi.fn()
+    const row = { ...baseRow, link: null }
+    render(<NotificationItem row={row} onOpen={onOpen} onDelete={vi.fn()} />, { wrapper: Provider })
+    fireEvent.click(screen.getByRole("button", { name: /^Unread/ }))
+    expect(onOpen).toHaveBeenCalledWith(row)
+  })
+
+  it("names the delete button after the notification", () => {
     const onDelete = vi.fn()
     render(<NotificationItem row={baseRow} onOpen={vi.fn()} onDelete={onDelete} />, { wrapper: Provider })
-    fireEvent.click(screen.getByRole("button", { name: /delete/i }))
-    expect(onDelete).toHaveBeenCalledWith(baseRow.id)
+    fireEvent.click(screen.getByRole("button", { name: "Delete “Welcome”" }))
+    expect(onDelete).toHaveBeenCalledWith(baseRow)
+  })
+
+  it("prints relative time in words, not abbreviations", () => {
+    const created = new Date(Date.now() - 5 * 60_000).toISOString()
+    render(
+      <NotificationItem row={{ ...baseRow, created_at: created }} onOpen={vi.fn()} onDelete={vi.fn()} />,
+      { wrapper: Provider },
+    )
+    expect(screen.getByText(/minutes ago|yesterday/)).toBeInTheDocument()
   })
 
   it("shows a restock action only for low-stock notifications", () => {
