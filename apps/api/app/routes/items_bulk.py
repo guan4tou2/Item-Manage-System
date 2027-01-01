@@ -59,16 +59,17 @@ async def bulk_import_items(
     if file.content_type not in {"text/csv", "application/vnd.ms-excel", "text/plain"}:
         # Many browsers send text/csv; some send octet-stream — tolerate common variants
         if file.content_type not in {"application/octet-stream"}:
-            raise HTTPException(
-                status_code=415, detail=f"unsupported content-type: {file.content_type}"
-            )
+            raise HTTPException(status_code=415, detail={
+                "code": "unsupported_media_type", "received": file.content_type or "",
+                "allowed": ["text/csv"],
+            })
+    if file.size is not None and file.size > MAX_CSV_BYTES:
+        raise HTTPException(status_code=413, detail={"code": "file_too_large", "max_bytes": MAX_CSV_BYTES})
     raw = await file.read()
     if len(raw) == 0:
-        raise HTTPException(status_code=400, detail="empty file")
+        raise HTTPException(status_code=400, detail={"code": "empty_file"})
     if len(raw) > MAX_CSV_BYTES:
-        raise HTTPException(
-            status_code=413, detail=f"file exceeds {MAX_CSV_BYTES} bytes"
-        )
+        raise HTTPException(status_code=413, detail={"code": "file_too_large", "max_bytes": MAX_CSV_BYTES})
     summary = await csv_service.import_csv(session, user.id, raw)
     return BulkImportSummary(
         created_count=summary.created_count,

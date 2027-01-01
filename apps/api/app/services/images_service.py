@@ -24,20 +24,34 @@ _EXT_BY_MIME = {
 }
 
 
+def _unsupported(mime: str, *, document: bool) -> HTTPException:
+    allowed = sorted(_ALLOWED_MIME | ({"application/pdf"} if document else set()))
+    return HTTPException(status_code=415, detail={
+        "code": "unsupported_media_type", "received": mime, "allowed": allowed,
+    })
+
+
+def _too_large(limit: int) -> HTTPException:
+    # 介面用 max_bytes 說「超過 10 MB」；數字來自設定，不寫死在前端。
+    return HTTPException(status_code=413, detail={"code": "file_too_large", "max_bytes": limit})
+
+
 async def upload(session: AsyncSession, owner_id: UUID, upload_file: UploadFile, *, document: bool = False) -> Image:
     settings = get_settings()
     mime = (upload_file.content_type or "").lower()
     pdf = document and mime == "application/pdf"
     if not pdf and mime not in _ALLOWED_MIME:
-        raise HTTPException(status_code=415, detail=f"unsupported mime: {mime!r}")
+        raise _unsupported(mime, document=document)
+    if upload_file.size is not None and upload_file.size > settings.max_image_bytes:
+        raise _too_large(settings.max_image_bytes)  # 已知大小就不必先整個讀進記憶體
 
     data = await upload_file.read()
     if pdf and not data.startswith(b"%PDF-"):
-        raise HTTPException(415, "invalid document")
+        raise _unsupported(mime, document=document)
     if len(data) == 0:
-        raise HTTPException(status_code=400, detail="empty upload")
+        raise HTTPException(status_code=400, detail={"code": "empty_file"})
     if len(data) > settings.max_image_bytes:
-        raise HTTPException(status_code=413, detail="file too large")
+        raise _too_large(settings.max_image_bytes)
 
     owner_dir = Path(settings.media_dir) / str(owner_id)
     owner_dir.mkdir(parents=True, exist_ok=True)
