@@ -1655,41 +1655,44 @@
   },
   "collab": {
     "title": "Family sharing",
-    "tabs": {
-      "groups": "Groups",
-      "transfers": "Transfers"
-    },
     "groups": {
-      "new": "New group",
-      "empty": "No groups yet",
-      "memberCount": "{count} members",
-      "youAreOwner": "Owner",
+      "new": "Create family group",
+      "empty": "No family group yet. Create one to share items with your family.",
+      "memberCount": "{count, plural, one {# member} other {# members}}",
       "detail": {
-        "addMember": "Add member",
-        "addMemberUsernamePlaceholder": "Username",
-        "removeMember": "Remove",
-        "confirmRemove": "Remove this member?",
-        "delete": "Delete group",
-        "confirmDelete": "Delete this group? Members will lose visibility of each other's items.",
-        "leave": "Leave group",
         "roleFor": "Role for {username}",
-        "memberRole": "Role",
         "roleChanged": "Updated the role for {username}",
-        "changeRoleFailed": "Could not change the role. Try again"
-      }
+        "changeRoleFailed": "Could not change the role. Try again."
+      },
+      "heading": "Family groups",
+      "nameLabel": "Name",
+      "createFailed": "Could not create the family group. Try again.",
+      "columns": {
+        "name": "Name",
+        "role": "Your role",
+        "members": "Members",
+        "owner": "Owner"
+      },
+      "summary": "You are {role}. {count, plural, one {# member} other {# members}}, owned by {owner}"
     },
     "roles": {
       "owner": "Owner",
       "admin": "Admin",
       "editor": "Editor",
       "viewer": "Viewer",
-      "hint": "Admins can add and manage members; editors can create and edit content; viewers can only look around."
+      "can": {
+        "owner": "Manages members and invitations, and can transfer ownership or delete the family group. For items, the same as an editor.",
+        "admin": "Invites and removes members and changes roles. For items, the same as an editor.",
+        "editor": "Can take and restock shared items, join shopping and stocktakes, and share their own items with the family. An item’s name, location and other details are edited by the person who created it.",
+        "viewer": "Can only look at shared items; cannot take, restock or change them."
+      },
+      "heading": "What each role can do"
     },
     "transfers": {
       "actions": {
         "accept": "Accept",
         "reject": "Reject",
-        "cancel": "Cancel"
+        "cancel": "Cancel transfer"
       },
       "status": {
         "pending": "Pending",
@@ -1697,7 +1700,11 @@
         "rejected": "Rejected",
         "cancelled": "Cancelled"
       },
-      "empty": "No transfer requests"
+      "heading": "Item transfers",
+      "accepted": "Accepted “{name}”",
+      "rejected": "Rejected the transfer of “{name}”",
+      "cancelled": "Cancelled the transfer of “{name}”",
+      "failed": "Could not update this transfer. Try again."
     },
     "loan": {
       "card": {
@@ -1737,6 +1744,72 @@
     },
     "readonly": {
       "sharedBy": "Shared by {username} (read-only)"
+    },
+    "cancel": "Cancel",
+    "group": {
+      "yourRole": "You are {role} in this family group. ",
+      "rename": "Rename",
+      "nameLabel": "Family group name",
+      "saveName": "Save name",
+      "renamed": "Renamed to “{name}”",
+      "renameFailed": "Could not rename. Try again.",
+      "notFound": "This family group could not be found. It may have been deleted, or you are no longer a member.",
+      "transfer": "Transfer ownership",
+      "transferTitle": "Transfer ownership of “{name}” to {username}?",
+      "transferBody": "You will become an admin, and any unused invitation link will stop working.",
+      "transferred": "Ownership transferred to {username}",
+      "transferFailed": "Could not transfer ownership. Try again.",
+      "leave": "Leave family group",
+      "leaveTitle": "Leave “{name}”?",
+      "leaveBody": "You will no longer see items shared with this family group, and items you shared here become private again.",
+      "left": "Left “{name}”",
+      "leaveFailed": "Could not leave the family group. Try again.",
+      "ownerExitHeading": "Transfer or delete",
+      "ownerExitBody": "The owner cannot leave directly. To leave, first transfer ownership from a member’s “⋯” menu. Deleting stops everyone from seeing each other’s shared items.",
+      "delete": "Delete family group",
+      "deleteTitle": "Delete “{name}”?",
+      "deleteBody": "All {count, plural, one {# member} other {# members}} stop seeing each other’s shared items. Shared items become private again and are not deleted. This cannot be undone.",
+      "deleted": "Deleted “{name}”",
+      "deleteFailed": "Could not delete the family group. Try again."
+    },
+    "members": {
+      "heading": "Members ({count})",
+      "you": " (you)",
+      "accessUntil": "Access ends {date}",
+      "actionsFor": "More actions for {username}",
+      "remove": "Remove member",
+      "removeTitle": "Remove {username} from “{name}”?",
+      "removeBody": "They will no longer see items shared with this family group, and items they shared here become private again. You can invite them back later.",
+      "removed": "Removed {username}",
+      "removeFailed": "Could not remove the member. Try again.",
+      "addByUsername": "Add by username",
+      "username": "Their username",
+      "role": "Role",
+      "add": "Add member",
+      "added": "Added {username}",
+      "addFailed": "Could not add the member. Try again."
+    },
+    "invite": {
+      "title": "Invite family",
+      "role": "Role after joining",
+      "viewer": "Viewer",
+      "editor": "Editor",
+      "duration": "Access duration",
+      "unlimited": "No limit",
+      "hours": "{hours, select, 1 {1 hour after joining} 24 {1 day after joining} 168 {7 days after joining} other {{hours} hours after joining}}",
+      "create": "Create invitation link",
+      "rules": "The link works for 24 hours and only once. Creating a new link cancels the previous one.",
+      "link": "Invitation link",
+      "copy": "Copy link",
+      "copied": "Invitation link copied",
+      "qr": "QR code for the invitation link",
+      "qrFailed": "Could not generate a QR code. You can still copy the link.",
+      "failed": "Could not create an invitation link. Try again.",
+      "existingAccount": "If they already have an account you can add them directly, without sending a link.",
+      "signupInviteNeeded": "Family without an account need a sign-up invite link first. This site does not allow open registration.",
+      "manageSignupInvites": "Manage sign-up invites",
+      "askSiteAdmin": " Sign-up invites come from the site administrator.",
+      "managersOnly": "Only the owner and admins can invite or remove members. Ask {owner} if you need this."
     }
   },
   "reports": {
@@ -2621,42 +2694,10 @@
     "saved": "Sharing updated",
     "failed": "Could not update sharing",
     "retry": "Retry",
-    "manage": "Manage households",
-    "invite": "Invite a household member",
-    "inviteHint": "The link expires after 24 hours and can be used once. Creating a new link replaces the previous one.",
-    "inviteRole": "New member role",
-    "viewer": "Viewer",
-    "editor": "Editor",
-    "createLink": "Create invitation link",
-    "link": "Invitation link",
-    "copy": "Copy link",
-    "copied": "Invitation link copied",
-    "qr": "Household invitation QR code",
-    "qrFailed": "Could not generate a QR code. You can still copy the invitation link.",
-    "inviteFailed": "Could not create an invitation link",
-    "join": "Join a household",
-    "missingInvitation": "Open a household invitation link to continue.",
-    "joinSignIn": "Sign in or create an account to accept the invitation.",
-    "signIn": "Sign in",
-    "signUp": "Create an account",
-    "accept": "Accept invitation",
-    "joinFailed": "Could not join. The invitation may have expired or been used, or you may already be a member.",
-    "cancel": "Cancel",
-    "loading": "Working…",
-    "transfer": "Transfer ownership",
-    "transferHint": "Transfer ownership to {name}? You will become an admin, and any unused invitation link will expire.",
-    "transferred": "Household ownership transferred",
-    "transferFailed": "Could not transfer ownership",
-    "leaveHint": "You will lose access to this household's shared items, and any items you shared with it will become private.",
-    "leaveFailed": "Could not leave the household",
-    "loadFailed": "Could not load the household."
+    "manage": "Manage households"
   },
   "familyPlus": {
     "sharingPrivacy": "Choose which information household members can see before sharing.",
-    "viewerDuration": "Viewer access duration",
-    "viewerUnlimited": "No expiration",
-    "viewerHours": "{hours, plural, one {# hour after joining} other {# hours after joining}}",
-    "viewerUntil": "Access ends {date}",
     "hideCost": "Hide cost from household members",
     "hideNotes": "Hide notes from household members",
     "saveDefault": "Set my default",
@@ -3180,23 +3221,20 @@
       "retry": "Retry"
     },
     "group": {
-      "title": "LINE group",
-      "intro": "Add the official account to your family's LINE group to receive digests of shared household items and look up item locations and quantities with commands.",
-      "unavailable": "The server has not finished LINE setup (channel access token and channel secret), so LINE groups cannot be bound yet.",
-      "askManager": "Not bound yet. Ask the household owner or an admin to generate a binding code.",
+      "title": "LINE group (optional)",
+      "intro": "You can also link this family group to your family’s LINE group to get digests of shared items and look up locations and quantities there.",
       "stepInvite": "Invite the official account to your family's LINE group",
       "stepGenerate": "Generate a group binding code here",
-      "stepSend": "A household member with a linked LINE account sends \"/綁定 code\" in that LINE group",
+      "stepSend": "A family group member with a linked LINE account sends \"/綁定 code\" in that LINE group",
       "generate": "Generate group binding code",
       "regenerate": "Generate again",
-      "generating": "Generating…",
       "generateFailed": "Could not generate a binding code. Try again later.",
       "send": "Send this in the LINE group: {message}",
       "waiting": "Waiting for the code to arrive from the LINE group…",
-      "privacy": "Everyone in the LINE group sees the digests and query results. They only include items shared with this household, never private items, costs or notes.",
+      "privacy": "Everyone in the LINE group sees the digests and query results. They only include items shared with this family group, never private items, costs or notes.",
       "boundTo": "Bound to LINE group \"{name}\".",
       "boundUnnamed": "Bound to a LINE group.",
-      "boundAt": "Bound on {date}.",
+      "boundAt": " Bound on {date}.",
       "pushMode": "Digest push",
       "mode": {
         "daily": "Daily",
@@ -3206,10 +3244,9 @@
       "digestTime": "Push time (Taipei time)",
       "pushSummary": "Digest push: {mode} {time}",
       "save": "Save settings",
-      "saving": "Saving…",
       "saved": "Push settings updated.",
       "saveFailed": "Could not save push settings. Try again later.",
-      "quotaHint": "Pushes use the official account's monthly message quota, counted per group member. Nothing is pushed again when the content has not changed. Query commands in the group are free.",
+      "quotaHint": "Pushes use the official account’s monthly message quota, counted per group member. Unchanged content is not pushed again, and queries in the group are free.",
       "lastStatus": {
         "none": "No digest has been pushed yet.",
         "sent": "The latest digest was sent.",
@@ -3218,14 +3255,16 @@
         "quota": "The latest digest was skipped because the monthly message quota ran out.",
         "failed": "The latest push failed. It will be retried at the next push time."
       },
-      "lastPushedAt": "Last sent: {date}.",
+      "lastPushedAt": " Last sent: {date}.",
       "unbind": "Unbind",
-      "unbindHint": "This LINE group will stop receiving digests and can no longer query household items. The official account stays in the group; remove it in LINE if needed.",
+      "unbindHint": "This LINE group stops receiving digests and can no longer look up shared items. The official account stays in the group; remove it in LINE if needed.",
       "unbound": "LINE group unbound.",
       "unbindFailed": "Could not unbind. Try again later.",
       "cancel": "Cancel",
-      "loadFailed": "Could not load the LINE group binding status.",
-      "retry": "Retry"
+      "openSetup": "Set up LINE group",
+      "closeSetup": "Hide",
+      "unbindTitle": "Unlink LINE group “{name}”?",
+      "unbindTitleUnnamed": "Unlink the LINE group?"
     }
   },
   "einvoice": {
@@ -3458,5 +3497,31 @@
       "quota_exhausted": "Today’s AI quota is used up. Try again tomorrow.",
       "upstream_error": "The AI service is unavailable right now. Try again shortly."
     }
+  },
+  "join": {
+    "title": "Join a family group",
+    "titleNamed": "Join “{name}”",
+    "group": "Family group",
+    "memberCount": " ({count, plural, one {# member} other {# members}} now)",
+    "owner": "Owner",
+    "role": "Your role",
+    "viewerHours": "Access lasts {hours, select, 1 {1 hour} 24 {1 day} 168 {7 days} other {{hours} hours}} after you join, then ends.",
+    "expires": "Link valid until",
+    "noDetails": "Accepting adds you to the family group that invited you.",
+    "signedInAs": "You are signed in as {username}.",
+    "accept": "Join family group",
+    "cancel": "Cancel",
+    "signInFirst": "Sign in to join.",
+    "signIn": "Sign in",
+    "signUp": "Create an account",
+    "inviteOnly": "No account yet? This site needs a sign-up invite link to create one. Ask the person who invited you.",
+    "missing": "Open this page from a family invitation link.",
+    "unavailable": "This invitation link has expired or was already used. Ask the person who invited you for a new one.",
+    "alreadyMember": "You are already a member of “{name}”.",
+    "alreadyMemberUnnamed": "You are already a member of this family group.",
+    "viewGroup": "View family group",
+    "goFamily": "Go to Family sharing",
+    "failed": "Could not join the family group. Try again.",
+    "joined": "Joined “{name}”"
   }
 }

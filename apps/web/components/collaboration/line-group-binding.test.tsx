@@ -69,11 +69,39 @@ describe('LineGroupBinding', () => {
     vi.mocked(api.getLineGroupStatus).mockResolvedValue(unbound)
   })
 
-  it('explains when the server has no LINE configuration', async () => {
-    vi.mocked(api.getLineGroupStatus).mockResolvedValue({ ...unbound, webhook_configured: false })
+  async function settled() {
+    await waitFor(() => expect(api.getLineGroupStatus).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
+  it.each([
+    ['the server has no LINE channel', { configured: false, webhook_configured: false }],
+    ['the webhook is not set up', { webhook_configured: false }],
+    ['a member without manage rights looks at an unbound group', { can_manage: false }],
+  ])('renders nothing when %s', async (_label, patch) => {
+    vi.mocked(api.getLineGroupStatus).mockResolvedValue({ ...unbound, ...patch })
+    const view = renderSection()
+    await settled()
+    expect(view.container).toBeEmptyDOMElement()
+  })
+
+  it('stays out of the way when the status cannot be loaded', async () => {
+    vi.mocked(api.getLineGroupStatus).mockRejectedValue(new Error('offline'))
+    const view = renderSection()
+    await settled()
+    expect(view.container).toBeEmptyDOMElement()
+  })
+
+  it('keeps the setup steps closed until a manager asks for them', async () => {
     renderSection()
-    expect(await screen.findByText(/has not finished LINE setup/)).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'LINE group (optional)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Generate group binding code' })).not.toBeInTheDocument()
+    const open = screen.getByRole('button', { name: 'Set up LINE group' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(open)
+    expect(screen.getByRole('button', { name: 'Generate group binding code' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.queryByRole('button', { name: 'Generate group binding code' })).not.toBeInTheDocument()
   })
 
   it('lets a manager generate a group code with the exact message to send', async () => {
@@ -82,19 +110,13 @@ describe('LineGroupBinding', () => {
       expires_at: new Date(Date.now() + 600000).toISOString(),
     })
     renderSection()
-    expect(await screen.findByText(/Everyone in the LINE group sees/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up LINE group' }))
+    expect(screen.getByText(/Everyone in the LINE group sees/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Generate group binding code' }))
 
     expect(await screen.findByText('WXYZ-2345')).toBeInTheDocument()
     expect(api.createLineGroupBindingCode).toHaveBeenCalledWith('g1', 'jwt')
     expect(screen.getByText('Send this in the LINE group: /綁定 WXYZ-2345')).toBeInTheDocument()
-  })
-
-  it('tells non-managers to ask the owner or an admin', async () => {
-    vi.mocked(api.getLineGroupStatus).mockResolvedValue({ ...unbound, can_manage: false })
-    renderSection()
-    expect(await screen.findByText(/Ask the household owner or an admin/)).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('shows the bound group, last push result and saves push settings', async () => {
@@ -122,7 +144,7 @@ describe('LineGroupBinding', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Push settings updated.'))
   })
 
-  it('unbinds only after confirmation', async () => {
+  it('unbinds only after a confirmation that names the LINE group', async () => {
     const user = userEvent.setup()
     vi.mocked(api.getLineGroupStatus).mockResolvedValue(bound)
     vi.mocked(api.unbindLineGroup).mockResolvedValue(undefined)
@@ -131,27 +153,22 @@ describe('LineGroupBinding', () => {
     await user.click(await screen.findByRole('button', { name: 'Unbind' }))
     expect(api.unbindLineGroup).not.toHaveBeenCalled()
     const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('stop receiving digests')
+    expect(dialog).toHaveTextContent('Unlink LINE group “Family chat”?')
+    expect(dialog).toHaveTextContent('stops receiving digests')
 
     vi.mocked(api.getLineGroupStatus).mockResolvedValue(unbound)
-    await user.click(screen.getByRole('button', { name: 'Unbind' }))
+    const confirm = screen.getByRole('button', { name: 'Unbind' })
+    expect(confirm.className).toContain('bg-destructive')
+    await user.click(confirm)
     await waitFor(() => expect(api.unbindLineGroup).toHaveBeenCalledWith('g1', 'jwt'))
-    expect(await screen.findByRole('button', { name: 'Generate group binding code' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Set up LINE group' })).toBeInTheDocument()
   })
 
-  it('shows members a read-only summary', async () => {
+  it('shows members a read-only summary of a bound group', async () => {
     vi.mocked(api.getLineGroupStatus).mockResolvedValue({ ...bound, can_manage: false })
     renderSection()
     expect(await screen.findByText('Digest push: Daily 09:00')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
-
-  it('offers a retry when loading fails', async () => {
-    vi.mocked(api.getLineGroupStatus).mockRejectedValueOnce(new Error('offline'))
-    renderSection()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load')
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('button', { name: 'Generate group binding code' })).toBeInTheDocument()
   })
 
   it('reports a failed save', async () => {
@@ -168,6 +185,7 @@ describe('LineGroupBinding', () => {
 
   it('renders Traditional Chinese copy', async () => {
     renderSection('zh-TW')
-    expect(await screen.findByRole('button', { name: '產生群組綁定碼' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '設定LINE群組' }))
+    expect(screen.getByRole('button', { name: '產生群組綁定碼' })).toBeInTheDocument()
   })
 })

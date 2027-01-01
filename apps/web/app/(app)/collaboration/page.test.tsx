@@ -51,7 +51,7 @@ describe("CollaborationPage read-only viewer (Phase 30)", () => {
     })
     renderPage()
 
-    expect(screen.queryByRole("button", { name: "New group" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Create family group" })).not.toBeInTheDocument()
   })
 
   it("keeps the new-group entry for writers (zero regression)", () => {
@@ -61,6 +61,6 @@ describe("CollaborationPage read-only viewer (Phase 30)", () => {
     })
     renderPage()
 
-    expect(screen.getByRole("button", { name: "New group" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Create family group" })).toBeInTheDocument()
   })
 })

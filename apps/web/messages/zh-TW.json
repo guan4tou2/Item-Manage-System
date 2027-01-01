@@ -1655,41 +1655,44 @@
   },
   "collab": {
     "title": "家人共用",
-    "tabs": {
-      "groups": "群組",
-      "transfers": "轉移"
-    },
     "groups": {
-      "new": "新增群組",
-      "empty": "尚無群組",
+      "new": "建立家庭群組",
+      "empty": "還沒有家庭群組。建立後可以邀請家人一起查看和管理物品。",
       "memberCount": "{count}人",
-      "youAreOwner": "擁有者",
       "detail": {
-        "addMember": "加入成員",
-        "addMemberUsernamePlaceholder": "對方使用者名稱",
-        "removeMember": "移除",
-        "confirmRemove": "確定移除此成員？",
-        "delete": "刪除群組",
-        "confirmDelete": "確定刪除此群組？所有成員將失去彼此物品的可見性。",
-        "leave": "離開群組",
         "roleFor": "{username}的角色",
-        "memberRole": "角色",
         "roleChanged": "已更新{username}的角色",
-        "changeRoleFailed": "無法變更角色，請稍後再試"
-      }
+        "changeRoleFailed": "無法變更角色，請再試一次。"
+      },
+      "heading": "家庭群組",
+      "nameLabel": "名稱",
+      "createFailed": "無法建立家庭群組，請再試一次。",
+      "columns": {
+        "name": "名稱",
+        "role": "你的角色",
+        "members": "成員",
+        "owner": "擁有者"
+      },
+      "summary": "你是{role}，共{count}人，擁有者是{owner}"
     },
     "roles": {
       "owner": "擁有者",
       "admin": "管理員",
       "editor": "編輯者",
       "viewer": "檢視者",
-      "hint": "管理員可加入與管理成員；編輯者可新增與修改內容；檢視者僅能查看。"
+      "can": {
+        "owner": "管理成員與邀請，可以移交擁有權或刪除家庭群組。物品方面與編輯者相同。",
+        "admin": "邀請與移除成員、調整角色。物品方面與編輯者相同。",
+        "editor": "可以取用、補貨家人共用的物品，參與採買與盤點，也能把自己的物品設為家人共用。物品的名稱、位置等內容由建立它的人修改。",
+        "viewer": "只能查看家人共用的物品，不能取用、補貨或修改。"
+      },
+      "heading": "各角色可以做什麼"
     },
     "transfers": {
       "actions": {
         "accept": "接受",
         "reject": "拒絕",
-        "cancel": "取消"
+        "cancel": "取消轉移"
       },
       "status": {
         "pending": "等待中",
@@ -1697,7 +1700,11 @@
         "rejected": "已拒絕",
         "cancelled": "已取消"
       },
-      "empty": "尚無轉移請求"
+      "heading": "物品轉移",
+      "accepted": "已接受「{name}」",
+      "rejected": "已拒絕「{name}」的轉移",
+      "cancelled": "已取消「{name}」的轉移",
+      "failed": "無法處理這筆轉移，請再試一次。"
     },
     "loan": {
       "card": {
@@ -1737,6 +1744,72 @@
     },
     "readonly": {
       "sharedBy": "由{username}分享（唯讀）"
+    },
+    "cancel": "取消",
+    "group": {
+      "yourRole": "你在這個家庭群組是{role}。",
+      "rename": "改名",
+      "nameLabel": "家庭群組名稱",
+      "saveName": "儲存名稱",
+      "renamed": "已改名為「{name}」",
+      "renameFailed": "無法改名，請再試一次。",
+      "notFound": "找不到這個家庭群組。可能已經刪除，或你已不是成員。",
+      "transfer": "移交擁有權",
+      "transferTitle": "要把「{name}」的擁有權移交給{username}嗎？",
+      "transferBody": "移交後你會變成管理員，還沒用過的邀請連結會失效。",
+      "transferred": "已將擁有權移交給{username}",
+      "transferFailed": "無法移交擁有權，請再試一次。",
+      "leave": "離開家庭群組",
+      "leaveTitle": "要離開「{name}」嗎？",
+      "leaveBody": "離開後看不到這個家庭群組共用的物品，你分享到這裡的物品會改回私人。",
+      "left": "已離開「{name}」",
+      "leaveFailed": "無法離開家庭群組，請再試一次。",
+      "ownerExitHeading": "移交或刪除",
+      "ownerExitBody": "擁有者不能直接離開。要離開的話，先從成員列的「⋯」把擁有權移交給別人。刪除後所有成員都看不到彼此共用的物品。",
+      "delete": "刪除家庭群組",
+      "deleteTitle": "要刪除「{name}」嗎？",
+      "deleteBody": "{count}位成員都會看不到彼此共用的物品，共用的物品改回各自私人，不會被刪除。這個動作無法復原。",
+      "deleted": "已刪除「{name}」",
+      "deleteFailed": "無法刪除家庭群組，請再試一次。"
+    },
+    "members": {
+      "heading": "成員（{count}人）",
+      "you": "（你）",
+      "accessUntil": "可查看到{date}",
+      "actionsFor": "{username}的更多操作",
+      "remove": "移除成員",
+      "removeTitle": "要把{username}移出「{name}」嗎？",
+      "removeBody": "對方會看不到這個家庭群組共用的物品，對方分享到這裡的物品會改回私人。之後可以再邀請回來。",
+      "removed": "已移除{username}",
+      "removeFailed": "無法移除成員，請再試一次。",
+      "addByUsername": "用使用者名稱加入",
+      "username": "對方的使用者名稱",
+      "role": "角色",
+      "add": "加入成員",
+      "added": "已加入{username}",
+      "addFailed": "無法加入成員，請再試一次。"
+    },
+    "invite": {
+      "title": "邀請家人",
+      "role": "加入後的角色",
+      "viewer": "檢視者",
+      "editor": "編輯者",
+      "duration": "檢視期限",
+      "unlimited": "不限時間",
+      "hours": "{hours, select, 1 {加入後1小時} 24 {加入後1天} 168 {加入後7天} other {加入後{hours}小時}}",
+      "create": "產生邀請連結",
+      "rules": "連結24小時內有效，只能用一次。產生新連結後，之前的連結失效。",
+      "link": "邀請連結",
+      "copy": "複製連結",
+      "copied": "已複製邀請連結",
+      "qr": "邀請連結的QR Code",
+      "qrFailed": "無法產生QR Code，仍可複製邀請連結。",
+      "failed": "無法產生邀請連結，請再試一次。",
+      "existingAccount": "對方已經有帳號的話，也可以直接加入，不必傳連結。",
+      "signupInviteNeeded": "還沒有帳號的家人要先用註冊邀請連結建立帳號，這個網站不開放自行註冊。",
+      "manageSignupInvites": "管理註冊邀請",
+      "askSiteAdmin": "註冊邀請由網站管理員提供。",
+      "managersOnly": "只有擁有者和管理員可以邀請或移除成員。需要的話請找{owner}。"
     }
   },
   "reports": {
@@ -2621,42 +2694,10 @@
     "saved": "已更新分享範圍",
     "failed": "無法儲存分享範圍",
     "retry": "重試",
-    "manage": "管理家庭",
-    "invite": "邀請家庭成員",
-    "inviteHint": "連結24小時內有效，可使用一次。生成新連結會讓舊連結失效。",
-    "inviteRole": "新成員角色",
-    "viewer": "檢視者",
-    "editor": "編輯者",
-    "createLink": "產生邀請連結",
-    "link": "邀請連結",
-    "copy": "複製連結",
-    "copied": "已複製邀請連結",
-    "qr": "家庭邀請QR Code",
-    "qrFailed": "無法產生QR Code，仍可複製邀請連結。",
-    "inviteFailed": "無法產生邀請連結",
-    "join": "加入家庭",
-    "missingInvitation": "請開啟家庭邀請連結。",
-    "joinSignIn": "請先登入或註冊，再接受邀請。",
-    "signIn": "登入",
-    "signUp": "註冊",
-    "accept": "接受邀請",
-    "joinFailed": "無法加入。邀請可能已過期、已使用，或你已是成員。",
-    "cancel": "取消",
-    "loading": "處理中…",
-    "transfer": "移交擁有權",
-    "transferHint": "將家庭擁有權移交給{name}？你會成為管理員，尚未使用的邀請將失效。",
-    "transferred": "已移交家庭擁有權",
-    "transferFailed": "無法移交家庭擁有權",
-    "leaveHint": "離開後將無法使用此家庭的共用物品，你分享至此家庭的物品會改為私人。",
-    "leaveFailed": "無法退出家庭",
-    "loadFailed": "無法載入家庭資料。"
+    "manage": "管理家庭"
   },
   "familyPlus": {
     "sharingPrivacy": "分享前可選擇要對家庭成員隱藏的資訊。",
-    "viewerDuration": "檢視者存取期限",
-    "viewerUnlimited": "不限時間",
-    "viewerHours": "加入後{hours, number}小時",
-    "viewerUntil": "存取至{date}",
     "hideCost": "對家庭成員隱藏成本",
     "hideNotes": "對家庭成員隱藏備註",
     "saveDefault": "設為我的預設",
@@ -3180,23 +3221,20 @@
       "retry": "重試"
     },
     "group": {
-      "title": "LINE群組",
-      "intro": "把官方帳號加入家人的LINE群組後，可以在群組收到家庭共享物品的摘要，並用指令查詢物品位置與數量。",
-      "unavailable": "伺服器尚未完成LINE設定（channel access token與channel secret），暫時無法綁定LINE群組。",
-      "askManager": "尚未綁定。請家庭群組的擁有者或管理員產生綁定碼。",
+      "title": "LINE群組（選用）",
+      "intro": "也可以把這個家庭群組綁到家人的LINE群組，在那裡收到共用物品的摘要、用指令查位置與數量。",
       "stepInvite": "把官方帳號邀請進家人的LINE群組",
       "stepGenerate": "在這裡產生群組綁定碼",
-      "stepSend": "由已連結個人LINE的家庭成員，在該LINE群組傳送「/綁定 綁定碼」",
+      "stepSend": "由已連結個人LINE的家庭群組成員，在該LINE群組傳送「/綁定 綁定碼」",
       "generate": "產生群組綁定碼",
       "regenerate": "重新產生",
-      "generating": "產生中…",
       "generateFailed": "無法產生綁定碼，請稍後再試。",
       "send": "請在LINE群組傳送：{message}",
       "waiting": "等待LINE群組傳送綁定碼…",
-      "privacy": "LINE群組裡的每個人都會看到推播與查詢結果。內容只包含這個家庭群組共享的物品，不含私人物品、成本與備註。",
+      "privacy": "LINE群組裡的每個人都會看到推播與查詢結果。內容只包含這個家庭群組共用的物品，不含私人物品、成本與備註。",
       "boundTo": "已綁定LINE群組「{name}」。",
       "boundUnnamed": "已綁定LINE群組。",
-      "boundAt": "綁定日期{date}。",
+      "boundAt": "綁定日期：{date}。",
       "pushMode": "摘要推播",
       "mode": {
         "daily": "每天",
@@ -3206,10 +3244,9 @@
       "digestTime": "推播時間（臺北時間）",
       "pushSummary": "摘要推播：{mode} {time}",
       "save": "儲存設定",
-      "saving": "儲存中…",
       "saved": "已更新推播設定。",
       "saveFailed": "無法儲存推播設定，請稍後再試。",
-      "quotaHint": "推播會用掉官方帳號的每月訊息額度，以群組人數計算；沒有新內容時不會重複推播。群組內的查詢指令不計額度。",
+      "quotaHint": "推播會用掉官方帳號的每月訊息額度（以群組人數計）。內容沒變時不會重複推播，群組內的查詢不計額度。",
       "lastStatus": {
         "none": "尚未推播過摘要。",
         "sent": "最近一次摘要已送出。",
@@ -3220,12 +3257,14 @@
       },
       "lastPushedAt": "上次送出：{date}。",
       "unbind": "解除綁定",
-      "unbindHint": "解除後這個LINE群組不會再收到摘要，也無法查詢家庭物品。官方帳號仍會留在群組中，需要時請在LINE將它移出。",
+      "unbindHint": "這個LINE群組不會再收到摘要，也不能查詢家人共用的物品。官方帳號會留在群組裡，要移出請在LINE操作。",
       "unbound": "已解除LINE群組綁定。",
       "unbindFailed": "無法解除綁定，請稍後再試。",
       "cancel": "取消",
-      "loadFailed": "無法讀取LINE群組綁定狀態。",
-      "retry": "重試"
+      "openSetup": "設定LINE群組",
+      "closeSetup": "收起",
+      "unbindTitle": "要解除LINE群組「{name}」的綁定嗎？",
+      "unbindTitleUnnamed": "要解除LINE群組的綁定嗎？"
     }
   },
   "einvoice": {
@@ -3458,5 +3497,31 @@
       "quota_exhausted": "今天的AI用量已達上限，請明天再試。",
       "upstream_error": "AI服務暫時無法使用，請稍後再試。"
     }
+  },
+  "join": {
+    "title": "加入家庭群組",
+    "titleNamed": "加入「{name}」",
+    "group": "家庭群組",
+    "memberCount": "（目前{count}人）",
+    "owner": "擁有者",
+    "role": "加入後的角色",
+    "viewerHours": "{hours, select, 1 {加入後1小時內} 24 {加入後1天內} 168 {加入後7天內} other {加入後{hours}小時內}}可以查看，之後自動失效。",
+    "expires": "連結有效至",
+    "noDetails": "接受後會加入邀請你的家庭群組。",
+    "signedInAs": "目前登入的帳號是{username}。",
+    "accept": "加入家庭群組",
+    "cancel": "取消",
+    "signInFirst": "登入後才能加入。",
+    "signIn": "登入",
+    "signUp": "建立帳號",
+    "inviteOnly": "還沒有帳號的話，這個網站要有註冊邀請連結才能建立帳號，請向邀請你的人索取。",
+    "missing": "這個頁面要從家庭邀請連結開啟。",
+    "unavailable": "這個邀請連結已失效或已被使用。請向邀請你的人索取新的連結。",
+    "alreadyMember": "你已經是「{name}」的成員。",
+    "alreadyMemberUnnamed": "你已經是這個家庭群組的成員。",
+    "viewGroup": "查看家庭群組",
+    "goFamily": "前往家人共用",
+    "failed": "無法加入家庭群組，請再試一次。",
+    "joined": "已加入「{name}」"
   }
 }
