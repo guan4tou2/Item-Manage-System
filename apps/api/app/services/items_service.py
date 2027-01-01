@@ -40,6 +40,7 @@ from app.services import (
     preferences_service,
     item_history_service,
     notifications_service,
+    versioning,
     webhooks_service,
 )
 
@@ -426,18 +427,7 @@ def _advance_version(item: Item) -> None:
 async def _check_if_match(
     session: AsyncSession, item: Item, if_match: str | None, *, viewer_id: UUID | None = None,
 ) -> None:
-    if if_match is None:
-        return
-    value = if_match.strip()
-    if value.startswith("W/"):
-        value = value[2:]
-    if value.startswith('"') and value.endswith('"'):
-        value = value[1:-1]
-    try:
-        expected = _as_utc(datetime.fromisoformat(value))
-    except ValueError:
-        raise HTTPException(status_code=422, detail="invalid If-Match timestamp") from None
-    if expected != _as_utc(item.updated_at):
+    if versioning.is_stale(if_match, item.updated_at):
         current = await _read_with_location(session, item, viewer_id=viewer_id)
         raise HTTPException(
             status_code=412,

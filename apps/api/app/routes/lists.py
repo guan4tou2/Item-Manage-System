@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user
@@ -60,10 +60,11 @@ async def get_list(
 async def update_list(
     list_id: UUID,
     body: ListUpdate,
+    if_match: str | None = Header(default=None, alias="If-Match"),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> ListSummary:
-    return await svc.update_list(session, user.id, list_id, body)
+    return await svc.update_list(session, user.id, list_id, body, if_match=if_match)
 
 
 @router.delete(
@@ -99,10 +100,11 @@ async def update_entry(
     list_id: UUID,
     entry_id: UUID,
     body: ListEntryUpdate,
+    if_match: str | None = Header(default=None, alias="If-Match"),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> ListEntryRead:
-    return await svc.update_entry(session, user.id, list_id, entry_id, body)
+    return await svc.update_entry(session, user.id, list_id, entry_id, body, if_match=if_match)
 
 
 @router.post("/{list_id}/entries/{entry_id}/toggle", response_model=ListEntryRead)
