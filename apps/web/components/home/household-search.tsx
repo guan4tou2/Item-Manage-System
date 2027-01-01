@@ -140,7 +140,6 @@ export function HouseholdSearch() {
         />
         <Button
           type="button"
-          title={t('living.voiceHint')}
           aria-label={t('living.voice')}
           variant="ghost"
           size="icon"

@@ -1,16 +1,29 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ListChecks } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { useItems } from '@/lib/hooks/use-items'
-import { Input } from '@/components/ui/input'
+import { BlockError, BlockLoading } from '@/components/common/block-state'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import { apiFetch } from '@/lib/api/client'
+import { useApiErrorMessage } from '@/lib/api/use-api-error'
+import { useItems } from '@/lib/hooks/use-items'
 import { useAccessToken } from '@/lib/auth/use-auth'
 
 const presets = [
@@ -75,6 +88,7 @@ export function Checklists() {
   const token = useAccessToken()
   const qc = useQueryClient()
   const router = useRouter()
+  const describe = useApiErrorMessage()
   const create = useMutation({
     mutationFn: async () =>
       (
@@ -93,22 +107,17 @@ export function Checklists() {
       if (plan) void qc.invalidateQueries({ queryKey: ['home'] })
       router.push(`/lists/${id}`)
     },
-    onError: () => toast.error(t('failed')),
+    onError: (error) => toast.error(describe(error, t('failed'))),
   })
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <ListChecks className="size-4 text-primary" aria-hidden />
-        {t('templates')}
-      </h2>
-      <p className="text-sm text-muted-foreground">{t('templateHint')}</p>
+    <section className="min-w-0 space-y-3" aria-label={t('templates')}>
+      <h2 className="flex min-h-11 items-center text-base font-semibold">{t('templates')}</h2>
       <div className="flex flex-wrap gap-2">
         {presets.map((p) => (
           <Button
             key={p}
-            variant={p === template ? 'secondary' : 'outline'}
+            variant={p === template ? 'secondary' : 'ghost'}
             aria-pressed={p === template}
-            className="aria-pressed:ring-1 aria-pressed:ring-primary"
             disabled={create.isPending}
             onClick={() => {
               setTemplate(p)
@@ -156,22 +165,17 @@ export function Checklists() {
           />
         </label>
       )}
-      <ul className="grid max-h-60 list-inside list-disc gap-1 overflow-auto text-sm sm:grid-cols-2">
+      <ul className="grid max-h-60 list-inside list-disc gap-1 overflow-auto border-y py-3 text-sm sm:grid-cols-2">
         {entries.map((name) => (
           <li key={name}>{name}</li>
         ))}
       </ul>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-5"
-          checked={plan}
-          onChange={(e) => setPlan(e.target.checked)}
-        />
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <Checkbox checked={plan} onCheckedChange={(value) => setPlan(value === true)} />
         {l('repeatReview')}
       </label>
       {plan && (
-        <div className="space-y-2 rounded-md border p-3 text-sm">
+        <div className="space-y-2 border-l-2 pl-3 text-sm">
           <p>{l('privateReview')}</p>
           <PrivateItem
             filter={filter}
@@ -227,24 +231,30 @@ function PrivateItem({
         value={filter}
         onChange={(e) => onFilter(e.target.value)}
       />
-      {query.isError ? (
-        <Button onClick={() => void query.refetch()}>{t('home.retry')}</Button>
-      ) : query.isLoading ? (
-        <p>{t('home.loading')}</p>
-      ) : !query.data?.items.length ? (
-        <p>{t('living.empty')}</p>
+      {query.data === undefined ? (
+        query.isError ? (
+          <BlockError
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <BlockLoading rows={1} />
+        )
+      ) : !query.data.items.length ? (
+        <p className="text-muted-foreground">{t('living.empty')}</p>
       ) : (
         <label className="block">
           {t('living.planSource')}
           <select
-            className="min-h-11 w-full rounded-md border bg-background"
+            className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-2 text-base sm:text-sm"
             value={value}
             onChange={(e) => onSelect(e.target.value)}
           >
             <option value="">{t('living.choose')}</option>
             {query.data.items.map((i) => (
               <option key={i.id} value={i.id}>
-                {i.name} {i.location?.name}
+                {i.location?.name ? `${i.name} · ${i.location.name}` : i.name}
               </option>
             ))}
           </select>
@@ -257,21 +267,30 @@ export function ResetChecklist({ id }: { id: string }) {
   const t = useTranslations('home')
   const token = useAccessToken()
   const qc = useQueryClient()
+  const describe = useApiErrorMessage()
   const reset = useMutation({
     mutationFn: () =>
       apiFetch('/home/checklists/' + id + '/reset', { accessToken: token, method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['lists'] }),
-    onError: () => toast.error(t('failed')),
+    onError: (error) => toast.error(describe(error, t('failed'))),
   })
   return (
-    <Button
-      variant="outline"
-      disabled={reset.isPending}
-      onClick={() => {
-        if (window.confirm(t('resetConfirm'))) reset.mutate()
-      }}
-    >
-      {t('reset')}
-    </Button>
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" disabled={reset.isPending}>
+          {t('reset')}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('resetTitle')}</AlertDialogTitle>
+          <AlertDialogDescription>{t('resetConfirm')}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('keep')}</AlertDialogCancel>
+          <AlertDialogAction onClick={() => reset.mutate()}>{t('reset')}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

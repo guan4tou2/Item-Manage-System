@@ -6,10 +6,22 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { BlockError, BlockLoading } from '@/components/common/block-state'
 import { LocationSelect } from '@/components/locations/location-select'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apiFetch } from '@/lib/api/client'
+import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import { type ItemRead, updateItem } from '@/lib/api/items'
 import { useAccessToken } from '@/lib/auth/use-auth'
 import { useItems, invalidateItemWorkflowSurfaces } from '@/lib/hooks/use-items'
@@ -37,7 +49,9 @@ export function HomeStorage() {
     page,
     perPage: 6,
   })
-  const failed = () => toast.error(t('living.failed'))
+  const describe = useApiErrorMessage()
+  const failed = (error: unknown) => toast.error(describe(error, t('living.failed')))
+  const [ask, setAsk] = useState<{ title: string; body: string; run: () => void } | null>(null)
   const refresh = () => {
     invalidateItemWorkflowSurfaces(qc)
     setPage(1)
@@ -71,9 +85,9 @@ export function HomeStorage() {
       refresh()
       toast.success(t('living.saved'))
     },
-    onError: () => {
+    onError: (error) => {
       refresh()
-      failed()
+      failed(error)
     },
   })
   const [src, setSrc] = useState<number | null>(null)
@@ -94,11 +108,12 @@ export function HomeStorage() {
     },
     onError: failed,
   })
-  const style = 'block min-h-11 w-full rounded-md border bg-background px-2'
+  const style =
+    'mt-1 block min-h-11 w-full rounded-md border border-input bg-background px-2 text-base sm:text-sm'
   const destination = options.find((h) => String(h.id) === dest)?.name ?? t('living.noHouse')
   return (
-    <div className="space-y-4 min-w-0 rounded-lg border bg-card p-4 text-sm">
-      <h2 className="text-base font-semibold">{t('living.house')}</h2>
+    <section className="min-w-0 space-y-3 text-sm" aria-label={t('living.house')}>
+      <h2 className="flex min-h-11 items-center text-base font-semibold">{t('living.house')}</h2>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -117,10 +132,16 @@ export function HomeStorage() {
           {t('living.createHouse')}
         </Button>
       </form>
-      {houses.isError ? (
-        <Button onClick={() => void houses.refetch()}>{t('home.retry')}</Button>
-      ) : houses.isLoading ? (
-        <p role="status">{t('home.loading')}</p>
+      {houses.data === undefined ? (
+        houses.isError ? (
+          <BlockError
+            error={houses.error}
+            retrying={houses.isFetching}
+            onRetry={() => void houses.refetch()}
+          />
+        ) : (
+          <BlockLoading rows={2} />
+        )
       ) : (
         options.length > 0 && (
           <>
@@ -138,7 +159,7 @@ export function HomeStorage() {
                   <option value="">{t('living.allHomes')}</option>
                   {options.map((h) => (
                     <option key={h.id} value={h.id}>
-                      {h.name} ({h.item_count})
+                      {t('living.houseCount', { name: h.name, n: h.item_count })}
                     </option>
                   ))}
                 </select>
@@ -165,41 +186,48 @@ export function HomeStorage() {
                 setPage(1)
               }}
             />
-            <p className="text-muted-foreground">{t('living.transferHint')}</p>
-            {items.isLoading ? (
-              <p role="status">{t('home.loading')}</p>
-            ) : items.isError ? (
-              <Button onClick={() => void items.refetch()}>{t('home.retry')}</Button>
-            ) : !items.data?.items.length ? (
-              <p>{t('living.empty')}</p>
+            {items.data === undefined ? (
+              items.isError ? (
+                <BlockError
+                  error={items.error}
+                  retrying={items.isFetching}
+                  onRetry={() => void items.refetch()}
+                />
+              ) : (
+                <BlockLoading rows={3} />
+              )
+            ) : !items.data.items.length ? (
+              <p className="border-y py-4 text-muted-foreground">{t('living.empty')}</p>
             ) : (
-              <ul className="divide-y">
+              <ul className="divide-y border-y">
                 {items.data.items.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
                       <Link
-                        className="block truncate font-medium underline"
+                        className="block truncate font-medium underline-offset-4 hover:underline"
                         href={`/items/${item.id}`}
                       >
                         {item.name}
                       </Link>
                       <span className="text-muted-foreground">
                         {options.find((h) => h.id === item.warehouse_id)?.name ??
-                          t('living.noHouse')}{' '}
-                        · {item.quantity} {item.unit}
+                          t('living.noHouse')}
+                        {' · '}
+                        {item.quantity}
+                        {item.unit}
                       </span>
                     </div>
                     <Button
                       variant="outline"
                       disabled={transfer.isPending || String(item.warehouse_id ?? '') === dest}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            item.name + ' → ' + destination + '\n' + t('living.transferHint'),
-                          )
-                        )
-                          transfer.mutate(item)
-                      }}
+                      aria-label={t('living.transferNamed', { name: item.name })}
+                      onClick={() =>
+                        setAsk({
+                          title: t('living.transferConfirm', { name: item.name, to: destination }),
+                          body: t('living.transferHint'),
+                          run: () => transfer.mutate(item),
+                        })
+                      }
                     >
                       {t('living.transfer')}
                     </Button>
@@ -216,7 +244,7 @@ export function HomeStorage() {
                 >
                   {t('living.prev')}
                 </Button>
-                {page}
+                <span className="tabular-nums">{page}</span>
                 <Button
                   variant="outline"
                   disabled={page * 6 >= (items.data?.total ?? 0)}
@@ -229,9 +257,8 @@ export function HomeStorage() {
           </>
         )
       )}
-      <div className="space-y-3 border-t pt-4">
-        <h3 className="font-semibold">{t('living.unpack')}</h3>
-        <p className="text-muted-foreground">{t('living.unpackHint')}</p>
+      <div className="space-y-3 pt-4">
+        <h3 className="text-base font-semibold">{t('living.unpack')}</h3>
         <p>{t('living.from')}</p>
         <LocationSelect label={t('living.from')} allowNone={false} value={src} onChange={setSrc} />
         <p>{t('living.to')}</p>
@@ -239,10 +266,13 @@ export function HomeStorage() {
         <div className="flex flex-wrap gap-2">
           <Button
             disabled={!src || src === to || unpack.isPending}
-            onClick={() => {
-              if (window.confirm(t('living.unpackHint') + '\n' + t('living.confirm')))
-                unpack.mutate()
-            }}
+            onClick={() =>
+              setAsk({
+                title: t('living.confirm'),
+                body: t('living.unpackHint'),
+                run: () => unpack.mutate(),
+              })
+            }
           >
             {t('living.move')}
           </Button>
@@ -256,6 +286,18 @@ export function HomeStorage() {
           )}
         </div>
       </div>
-    </div>
+      <AlertDialog open={ask !== null} onOpenChange={(open) => !open && setAsk(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{ask?.body}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('home.keep')}</AlertDialogCancel>
+            <AlertDialogAction onClick={ask?.run}>{t('living.move')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   )
 }

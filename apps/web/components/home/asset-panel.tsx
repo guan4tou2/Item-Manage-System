@@ -2,14 +2,15 @@
 
 import type { components } from '@ims/api-types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderOpen, MapPin, Paperclip } from 'lucide-react'
+import { MapPin, Paperclip } from 'lucide-react'
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { AuthImage } from '@/components/common/auth-image'
 import { Button } from '@/components/ui/button'
+import { formatDateTime } from '@/lib/format/date'
 import { Input } from '@/components/ui/input'
 import { ApiError, apiFetch } from '@/lib/api/client'
 import { listItems } from '@/lib/api/items'
@@ -47,7 +48,6 @@ export function AssetPanel({ id }: { id: string }) {
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary className="cursor-pointer py-4 font-semibold">
-        <FolderOpen className="mx-2 inline size-5 text-primary" aria-hidden />
         {t('living.asset')}
       </summary>
       {query.isError ? (
@@ -65,6 +65,7 @@ export function AssetPanel({ id }: { id: string }) {
 
 function AssetEditor({ id, file }: { id: string; file: FileRead }) {
   const t = useTranslations('living')
+  const locale = useLocale()
   const token = useAccessToken()
   const qc = useQueryClient()
   const [draft, setDraft] = useState<Asset>(file.data)
@@ -221,12 +222,12 @@ function AssetEditor({ id, file }: { id: string; file: FileRead }) {
         <h3 className="font-semibold">{t('locate')}</h3>
         {file.last_move && (
           <p>
-            {t('lastMove')} · {new Date(file.last_move).toLocaleString()}
+            {t('lastMove')} · {formatDateTime(file.last_move, locale)}
           </p>
         )}
         {file.last_used && (
           <p>
-            {t('lastUse')} · {file.last_user} · {new Date(file.last_used).toLocaleString()}
+            {t('lastUse')} · {file.last_user} · {formatDateTime(file.last_used, locale)}
           </p>
         )}
         {file.place && (
