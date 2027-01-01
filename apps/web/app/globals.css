@@ -59,6 +59,8 @@
     --ims-bottom-inset: 5rem;
     /* toast 距離底部：lg 以下要讓開 64px 的底欄與安全區。 */
     --ims-toast-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    /* 頁面結尾留白：底欄 4rem 加上一條 toast 的位置，捲到底時頁尾的按鈕不會被 toast 蓋住。 */
+    --ims-page-end: calc(9rem + env(safe-area-inset-bottom));
 
     color-scheme: light;
   }
@@ -200,6 +202,7 @@
 @media (min-width: 1024px) {
   :root {
     --ims-toast-bottom: 1.5rem;
+    --ims-page-end: 5rem;
   }
 }
 
