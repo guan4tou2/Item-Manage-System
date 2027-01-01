@@ -2937,5 +2937,59 @@
     "page": "第 {page, number} 頁，共 {pages, number} 頁",
     "previous": "上一頁",
     "next": "下一頁"
+  },
+  "einvoice": {
+    "title": "電子發票",
+    "source": "電子發票",
+    "seller": "統編 {id}",
+    "noImage": "由電子發票 QR Code 匯入，沒有收據照片。",
+    "scanHint": "也可以掃描電子發票證明聯上左右兩個 QR Code，把購買的品項匯入為待確認草稿。",
+    "scanLeft": "已讀到右方 QR Code。請再掃描發票左方的 QR Code。",
+    "scanRight": "已讀到左方 QR Code 的 {count} 個品項，其餘品項記在右方。請繼續掃描右方 QR Code。",
+    "skipRight": "只匯入已讀到的品項",
+    "parsing": "解析發票中…",
+    "fields": {
+      "number": "發票號碼",
+      "date": "開立日期",
+      "seller": "賣方統編",
+      "buyer": "買方統編",
+      "total": "總計"
+    },
+    "items": {
+      "title": "品項（{count}）",
+      "line": "{quantity} × {price}",
+      "adjustment": "折扣或調整，不會建立草稿",
+      "untitled": "未命名品項"
+    },
+    "notices": {
+      "truncated": "QR Code 只記載 {total} 個品項中的 {parsed} 個，其餘請對照紙本補上。",
+      "truncatedLimit": "一次最多匯入 {count} 個品項，其餘請對照紙本補上。",
+      "discrepancy": "品項合計與發票總計相差 {amount}，請對照紙本確認。",
+      "currencyUnknown": "這張發票沒有標示幣別，金額僅供參考。",
+      "encoding": "品名可能有亂碼，匯入後請在草稿中修正。",
+      "malformed": "部分品項資料不完整，已略過無法判讀的內容。"
+    },
+    "merchant": {
+      "label": "商店名稱（選填）",
+      "hint": "QR Code 只有賣方統編，沒有店名。"
+    },
+    "confirmHint": "匯入後會建立待確認草稿，逐項確認後才會加入物品。",
+    "import": "匯入 {count} 個品項為草稿",
+    "importing": "匯入中…",
+    "imported": "已建立 {count} 筆待確認草稿",
+    "cancel": "取消",
+    "scanNext": "掃描下一張",
+    "duplicate": {
+      "title": "這張發票已經匯入過。",
+      "view": "查看已匯入的發票"
+    },
+    "errors": {
+      "invalid": "這個 QR Code 不是可辨識的電子發票格式。",
+      "leftRequired": "需要發票左方的 QR Code 才能辨識這張發票。",
+      "noItems": "這張發票的 QR Code 沒有記載可入庫的品項。可改用收據辨識或手動新增。",
+      "forbidden": "唯讀成員無法匯入發票。",
+      "generic": "無法處理這張發票，請再試一次。",
+      "retry": "重試"
+    }
   }
 }

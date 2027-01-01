@@ -24,6 +24,7 @@ export default function ScanPage() {
       <p className="text-sm text-muted-foreground">
         {t("scan.instruction")}
       </p>
+      <p className="text-sm text-muted-foreground">{t("einvoice.scanHint")}</p>
 
       <QrScannerView />
     </PageFrame>

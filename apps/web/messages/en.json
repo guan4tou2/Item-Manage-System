@@ -2937,5 +2937,59 @@
     "page": "Page {page, number} of {pages, number}",
     "previous": "Previous",
     "next": "Next"
+  },
+  "einvoice": {
+    "title": "E-invoice",
+    "source": "E-invoice",
+    "seller": "Tax ID {id}",
+    "noImage": "Imported from e-invoice QR codes; there is no receipt photo.",
+    "scanHint": "You can also scan the two QR codes on a Taiwan e-invoice to import the purchased items as drafts for review.",
+    "scanLeft": "Right QR code read. Now scan the QR code on the left of the invoice.",
+    "scanRight": "Left QR code read with {count, plural, one {# item} other {# items}}; the rest are in the right QR code. Scan the right QR code next.",
+    "skipRight": "Import only the items read so far",
+    "parsing": "Reading invoice…",
+    "fields": {
+      "number": "Invoice number",
+      "date": "Issued",
+      "seller": "Seller tax ID",
+      "buyer": "Buyer tax ID",
+      "total": "Total"
+    },
+    "items": {
+      "title": "Items ({count})",
+      "line": "{quantity} × {price}",
+      "adjustment": "Discount or adjustment; no draft will be created",
+      "untitled": "Unnamed item"
+    },
+    "notices": {
+      "truncated": "The QR codes list only {parsed} of {total} items. Add the rest from the paper invoice.",
+      "truncatedLimit": "Up to {count} items are imported at once. Add the rest from the paper invoice.",
+      "discrepancy": "Item total differs from the invoice total by {amount}. Check the paper invoice.",
+      "currencyUnknown": "This invoice does not state a currency; amounts are for reference only.",
+      "encoding": "Item names may be garbled. Fix them in the drafts after importing.",
+      "malformed": "Some item data was incomplete and has been skipped."
+    },
+    "merchant": {
+      "label": "Store name (optional)",
+      "hint": "The QR codes carry the seller tax ID but not the store name."
+    },
+    "confirmHint": "Importing creates drafts for review. Items are added only after you confirm each one.",
+    "import": "Import {count, plural, one {# item} other {# items}} as drafts",
+    "importing": "Importing…",
+    "imported": "{count, plural, one {# draft} other {# drafts}} created for review",
+    "cancel": "Cancel",
+    "scanNext": "Scan another",
+    "duplicate": {
+      "title": "This invoice has already been imported.",
+      "view": "View the imported invoice"
+    },
+    "errors": {
+      "invalid": "This QR code is not a recognisable e-invoice.",
+      "leftRequired": "The QR code on the left of the invoice is needed to identify it.",
+      "noItems": "The QR codes on this invoice list no items that can be stocked. Use receipt recognition or add items manually.",
+      "forbidden": "Read-only members cannot import invoices.",
+      "generic": "Could not process this invoice. Try again.",
+      "retry": "Retry"
+    }
   }
 }
