@@ -131,7 +131,7 @@ export default function BulkItemLabelsPage() {
             {t("items.labels.downloadPdf")}
           </Button>
           <Button type="button" onClick={() => window.print()} disabled={printableItems.length === 0}>
-            {t("items.labels.print", { count: printableItems.length })}
+            {printableItems.length > 0 ? t("items.labels.print", { count: printableItems.length }) : t("items.detail.print")}
           </Button>
         </PageHeading>
       </div>
@@ -140,14 +140,21 @@ export default function BulkItemLabelsPage() {
         <p role="alert" className="text-sm text-destructive print:hidden">{pdfError}</p>
       ) : null}
 
-      {skippedCount > 0 ? (
+      {skippedCount > 0 && printableItems.length > 0 ? (
         <p className="text-sm text-muted-foreground print:hidden">
           {t("items.labels.skipped", { count: skippedCount })}
         </p>
       ) : null}
 
       {printableItems.length === 0 ? (
-        <p className="text-sm text-muted-foreground print:hidden">{t("items.labels.notFound")}</p>
+        // 一張都拿不到：多半是連線或伺服器問題，給重試，而不是只說「已略過」
+        <div className="print:hidden">
+          <BlockError
+            message={t(skippedCount > 0 ? "items.labels.loadFailed" : "items.labels.notFound")}
+            onRetry={() => void labels.refetch()}
+            retrying={labels.isFetching}
+          />
+        </div>
       ) : (
         <div className="grid justify-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(6cm,6cm))] print:block">
           {printableItems.map((item) => {
