@@ -2,6 +2,8 @@
 
 v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建了幾乎所有功能，並新增了 AI、webhook、PWA、雙語等。本文按功能區塊說明具體實作細節與相關 API 路由。
 
+主要的使用方式是瀏覽器：手機與電腦是同一個網站、同一套功能，可安裝成 PWA。LINE 登入、Google 登入、LINE 通知與 LINE 群組機器人是選用的附加功能，各節標示「選用」者不設定也不影響其他功能。
+
 依使用者任務查需求、功能入口與限制，先看[需求與功能對照](docs/product/requirements-features.md)。高階總覽請看 [README.md](README.md)；逐 phase 變更請看 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
@@ -148,9 +150,9 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 用戶於設定頁綁定後，`deliver_all()` 根據綁定扇出。任何一個管道 HTTP 失敗只會記錄，不會 rollback。
 
-### LINE 官方帳號：綁定碼、家庭群組與指令（Phase 55）
+### LINE 官方帳號：綁定碼、家庭群組與指令（Phase 55，選用）
 
-需要部署者建立 LINE 官方帳號的 Messaging API channel，並設定 `LINE_CHANNEL_SECRET` 與 `LINE_CHANNEL_ACCESS_TOKEN`；`LINE_BOT_BASIC_ID` 只用來在設定頁顯示加好友連結。設定步驟見[部署指南](Deployment_Guide_zh-TW.md#line-官方帳號messaging-api)。
+選用的互動管道。站內通知、Web Push 與 Email 不依賴它；群組指令能查的內容在瀏覽器都查得到。需要部署者建立 LINE 官方帳號的 Messaging API channel，並設定 `LINE_CHANNEL_SECRET` 與 `LINE_CHANNEL_ACCESS_TOKEN`；`LINE_BOT_BASIC_ID` 只用來在設定頁顯示加好友連結。設定步驟見[部署指南](Deployment_Guide_zh-TW.md#line-官方帳號messaging-api)。
 
 - **Webhook**：`POST /api/line/webhook`。未設定 channel secret 回 `503`；`X-Line-Signature` 缺少或不符回 `401`；驗證通過一律回 `200`。以 `webhookEventId` 去重（紀錄保留 3 天），單次最多處理 100 個事件
 - **個人綁定**：「設定 › 通知管道」的 LINE 卡片產生 8 碼綁定碼（10 分鐘內有效、只能用一次），在與官方帳號的一對一聊天傳送即完成，不必查 user ID。綁定碼若被貼到群組會立即作廢。手動輸入 user ID 的舊方式仍可收通知，但未經驗證，不能在群組下查詢指令
@@ -302,7 +304,9 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - API：`GET /api/auth/options`（註冊模式、是否為第一個帳號、已啟用的登入服務）、`POST /api/auth/invites/check`、`POST /api/auth/register`（選填 `invite_token`；缺少回 `403 invite_required`，失效回 `403 invite_invalid`）、`GET|POST /api/admin/invites`、`DELETE /api/admin/invites/{id}`
 - 這裡的邀請是「建立帳號」用的；家庭群組頁既有的「邀請連結／QR」是讓已有帳號的人加入群組，兩者不同
 
-### LINE／Google 登入（Phase 54）
+### LINE／Google 登入（Phase 54，選用）
+
+帳號密碼是基本的登入方式，不需要任何外部服務。以下兩種登入由部署者決定是否啟用。
 
 - 兩者都走 OAuth 2.0 授權碼流程（含 PKCE、`state`、`nonce`），以 ID token 確認身分；簽章演算法固定為 Google `RS256`、LINE `HS256`／`ES256`
 - 啟用條件：該服務的 ID 與 secret 都有設定（`LINE_LOGIN_CHANNEL_ID`／`LINE_LOGIN_CHANNEL_SECRET`、`GOOGLE_OAUTH_CLIENT_ID`／`GOOGLE_OAUTH_CLIENT_SECRET`），且 `PUBLIC_WEB_URL` 為 https（`ENVIRONMENT=dev` 的 `http://localhost` 例外）。未啟用時登入頁不顯示按鈕
@@ -440,6 +444,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `messages/zh-TW.json` / `messages/en.json`
 - Cookie `ims_locale` 存偏好（由 `lib/i18n/request.ts` 在伺服器端讀取並注入到 server components）
 - 設定頁提供切換，透過 `/api/users/me/preferences` 同步到後端
+- 日期與時間一律以 `Asia/Taipei` 呈現（`lib/i18n/request.ts` 的 `timeZone`），不隨瀏覽器或伺服器的時區改變；使用範圍設定在臺灣
 
 ---
 

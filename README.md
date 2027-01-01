@@ -2,7 +2,7 @@
 
 > **v2 全面重寫已完成**：Next.js 16 + FastAPI + PostgreSQL 16。v1（Flask + Jinja2）已下線，歷史快照保留於 `v1-final` tag。
 
-家庭與小型團隊的物品管理：記錄放在哪裡、誰借走了、什麼快過期、什麼庫存不足。含相機 QR 掃描、電子發票匯入、AI 辨識、可安裝 PWA、webhook、LINE/Telegram/Email/Web Push 通知。以 Docker Compose 自架，可選用 Cloudflare Tunnel 讓家人從外面連線；註冊採邀請制，可用 LINE 或 Google 登入。
+家庭與小型團隊的物品管理：記錄放在哪裡、誰借走了、什麼快過期、什麼庫存不足。主要在瀏覽器使用，手機與電腦是同一個網址、功能相同，可安裝成 PWA。含相機 QR 掃描、電子發票匯入、AI 辨識、webhook 與站內／Web Push／Email 通知。以 Docker Compose 自架，可選用 Cloudflare Tunnel 讓家人從外面連線；註冊採邀請制。LINE 與 Google 登入、LINE／Telegram 通知與 LINE 群組機器人都是選用的附加功能，不設定也能完整使用。
 
 <div align="center">
 
@@ -59,7 +59,7 @@
 
 ### 通知
 - 📧 **Email**（SMTP via fastapi-mail）
-- 💬 **LINE 官方帳號** — 推播通知；用綁定碼或 LINE 登入連結帳號；可加入家庭 LINE 群組推播摘要，並以 `/查`、`/低庫存`、`/即將到期`、`/採買` 查詢（群組內所有人都看得到回覆）
+- 💬 **LINE 官方帳號**（選用）— 推播通知；用綁定碼或 LINE 登入連結帳號；可加入家庭 LINE 群組推播摘要，並以 `/查`、`/低庫存`、`/即將到期`、`/採買` 查詢（群組內所有人都看得到回覆）
 - 📱 **Telegram Bot `sendMessage`**
 - 🔔 **Web Push + VAPID**
 - ♻️ **Fail-soft** — 任何管道失敗不影響通知建立本身
@@ -90,6 +90,7 @@
 
 ### 帳號與登入
 - ✉️ **邀請制註冊** — 預設只有持管理員邀請連結的人能建立帳號；全新安裝的第一個帳號成為管理員
+- 🔑 **帳號密碼登入** — 基本的登入方式，不需要任何外部服務
 - 🔐 **LINE／Google 登入** — 選用；需自行申請憑證並有 HTTPS 網址。不以電子郵件自動合併帳號
 - 🛡 **登入防護** — 失敗節流與鎖定、登出所有裝置、忘記密碼（需 SMTP）
 
@@ -111,7 +112,7 @@
 - 🌐 **離線操作** — 開著 App 時可離線新增，也能修改與刪除已經開著的物品；先存在這台裝置，連線後同步，別人改過時會問你要用哪一版
 - 🔄 **背景同步** — Chromium 系瀏覽器支援關閉分頁後同步；Safari、Firefox（含 iOS）下次開 App 時同步。離線修改／刪除後留在原頁，背景衝突與失敗下次開 App 查看；瀏覽器恢復連線時自行觸發同步與真實 Android Chrome 尚未實測
 - 🎨 **深色模式** — 跟隨系統或手動切換
-- 🌍 **i18n** — 繁體中文 + English
+- 🌍 **i18n** — 繁體中文 + English；日期與時間一律以臺北時間顯示
 
 ---
 
@@ -144,7 +145,7 @@ Copy-Item .env.example .env
 
 **啟動後先開啟 `/signup` 建立自己的帳號。** 註冊預設為邀請制，資料庫裡的第一個帳號不需要邀請並成為管理員；之後的家人由管理員在「設定 › 邀請」產生連結加入。請在對外開放之前完成這一步。
 
-要讓家人從外面連線、啟用 LINE 或 Google 登入與 LINE 官方帳號，依[部署指南](Deployment_Guide_zh-TW.md#第一次對外上線的順序)的順序設定。這些流程尚未以真實的通道與憑證驗證，詳見該指南的[說明](Deployment_Guide_zh-TW.md#尚未實機驗證的部分)。
+到這裡就能用手機或電腦的瀏覽器完整使用，不需要 LINE 或 Google 的任何設定。要讓家人從外面連線，依[部署指南](Deployment_Guide_zh-TW.md#第一次對外上線的順序)的順序設定；LINE 登入、Google 登入與 LINE 官方帳號列在同一節的[選用附加功能](Deployment_Guide_zh-TW.md#選用的附加功能)。對外連線與這些附加功能尚未以真實的通道與憑證驗證，詳見該指南的[說明](Deployment_Guide_zh-TW.md#尚未實機驗證的部分)。
 
 開發者另需 `make install` 安裝測試與前端依賴，見[開發指南](docs/DEVELOPMENT.md)。
 

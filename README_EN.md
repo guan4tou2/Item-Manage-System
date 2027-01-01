@@ -2,7 +2,7 @@
 
 > v2 runs on Next.js 16, FastAPI, and PostgreSQL 16. The `v1-final` tag preserves the retired Flask and Jinja2 version.
 
-Inventory for homes and small teams: track where things are, who borrowed what, what's expiring, what's running low. Includes camera QR scanning, Taiwan e-invoice import, AI image recognition, installable PWA, webhooks, and LINE/Telegram/Email/Web Push notifications. Self-hosted with Docker Compose, with an optional Cloudflare Tunnel for access from outside the home; sign-up is invite-only, and members can sign in with LINE or Google.
+Inventory for homes and small teams: track where things are, who borrowed what, what's expiring, what's running low. It is used mainly in the browser: phones and desktops share one URL and the same features, and it installs as a PWA. Includes camera QR scanning, Taiwan e-invoice import, AI image recognition, webhooks, and in-app / Web Push / email notifications. Self-hosted with Docker Compose, with an optional Cloudflare Tunnel for access from outside the home; sign-up is invite-only. LINE and Google sign-in, LINE / Telegram notifications and the LINE group bot are optional add-ons; everything works without them.
 
 <div align="center">
 
@@ -59,7 +59,7 @@ Start with room and category templates on the dashboard. Review stale counts and
 
 ### Notifications
 - 📧 **Email** (SMTP via fastapi-mail)
-- 💬 **LINE Official Account** — push notifications; link an account with a one-time code or by signing in with LINE; add the bot to a family LINE group for digests and the `/查`, `/低庫存`, `/即將到期`, `/採買` lookup commands (everyone in the group sees the replies)
+- 💬 **LINE Official Account** (optional) — push notifications; link an account with a one-time code or by signing in with LINE; add the bot to a family LINE group for digests and the `/查`, `/低庫存`, `/即將到期`, `/採買` lookup commands (everyone in the group sees the replies)
 - 📱 **Telegram Bot `sendMessage`**
 - 🔔 **Web Push + VAPID**
 - ♻️ **Fail-soft** — a failing channel never blocks the notification itself
@@ -90,6 +90,7 @@ Start with room and category templates on the dashboard. Review stale counts and
 
 ### Accounts & sign-in
 - ✉️ **Invite-only sign-up** — by default only people with an administrator's invite link can create an account; the first account on a fresh install becomes the administrator
+- 🔑 **Username and password** — the basic sign-in method; needs no external service
 - 🔐 **LINE / Google sign-in** — optional; needs your own credentials and an HTTPS URL. Accounts are never merged by email address
 - 🛡 **Sign-in protection** — failure throttling and lockout, sign out of all devices, password reset (needs SMTP)
 
@@ -111,7 +112,7 @@ Start with room and category templates on the dashboard. Review stale counts and
 - 🌐 **Offline changes** — add items while the app is open, or edit and delete items already open; changes stay on this device until synced, and you choose which version to keep if someone else changed the item
 - 🔄 **Background sync** — Chromium browsers support syncing after the tab closes; Safari and Firefox (including iOS) sync when you next open the app. Offline edits/deletions keep you on the current page; check conflicts and failures next time you open the app. Automatic sync scheduling after reconnection and real Android Chrome remain untested
 - 🎨 **Dark mode** — follow system or manual toggle
-- 🌍 **i18n** — Traditional Chinese + English
+- 🌍 **i18n** — Traditional Chinese + English; dates and times are always shown in Taipei time
 
 ---
 
@@ -144,7 +145,7 @@ Copy-Item .env.example .env
 
 **Open `/signup` and create your own account as soon as the stack is up.** Sign-up is invite-only by default; the first account in an empty database needs no invite and becomes the administrator. Everyone after that joins through a link the administrator creates under Settings → Invites. Do this before exposing the site to the internet.
 
-To let family members connect from outside, or to enable LINE / Google sign-in and the LINE Official Account, follow the order in the [deployment guide](Deployment_Guide_zh-TW.md#第一次對外上線的順序). These flows have not yet been exercised with a real tunnel or real credentials; the guide lists [what is unverified](Deployment_Guide_zh-TW.md#尚未實機驗證的部分).
+At this point the site is fully usable from a phone or desktop browser, with no LINE or Google setup. To let family members connect from outside, follow the order in the [deployment guide](Deployment_Guide_zh-TW.md#第一次對外上線的順序); LINE sign-in, Google sign-in and the LINE Official Account are listed in the same section under [optional add-ons](Deployment_Guide_zh-TW.md#選用的附加功能). Outside access and these add-ons have not yet been exercised with a real tunnel or real credentials; the guide lists [what is unverified](Deployment_Guide_zh-TW.md#尚未實機驗證的部分).
 
 Developers also run `make install` for the test and front-end dependencies; see the [development guide](docs/DEVELOPMENT.md).
 

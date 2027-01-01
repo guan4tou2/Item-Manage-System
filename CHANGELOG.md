@@ -6,7 +6,7 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 
 ## [Unreleased]
 
-以下 Phase 53–58 與整合修正於 2027-01-01 至 2027-01-02 完成，尚未發佈版本。各段的測試數字是該 Phase 在自己的分支上執行的指定範圍，不是整合後的完整結果。
+以下 Phase 53–58 與整合修正於 2027-01-01 至 2027-01-02 完成，尚未發佈版本。瀏覽器（手機與電腦）仍是主要的使用方式；LINE 登入、Google 登入與 LINE 官方帳號是選用的附加功能，不設定不影響既有功能。各段的測試數字是該 Phase 在自己的分支上執行的指定範圍，不是整合後的完整結果。
 
 **完整測試結果：待 lead 於整合後填入**
 
@@ -103,6 +103,7 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 - **LINE 登入自動連結通知**：LINE 登入成功後，若已設定 Messaging API channel 且帳號尚無經綁定碼驗證的連結，自動建立 LINE 通知連結。LINE Login 與 Messaging API 兩個 channel 必須在同一個 Provider 底下
 - **排程加入 `line-group-digest`**：內建排程每 15 分鐘檢查家庭 LINE 群組摘要
 - **nginx 存取紀錄**：只記路徑，不記 query string 與 Referer
+- **日期時間一律以臺北時區呈現**：`apps/web/lib/i18n/request.ts` 設定 `timeZone: "Asia/Taipei"`。原本未指定時沿用伺服器時區（容器內為 UTC），畫面上的時間差 8 小時、凌晨的日期會少一天（瀏覽器實測 LINE 綁定碼的有效時間與群組綁定日期時發現）。現在不論觀看者的裝置在哪個時區，都顯示臺北時間
 - **`.env.example`**：補上 Phase 54–57 的變數，`REGISTRATION_MODE=invite`
 - **CI**：e2e 以 `REGISTRATION_MODE=open` 執行，並停用 scheduler 與 backup 服務
 - **未驗證**：以上整合後尚未以真實的 Cloudflare Tunnel、LINE 與 Google 憑證、真實電子發票驗證

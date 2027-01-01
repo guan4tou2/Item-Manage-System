@@ -10,6 +10,8 @@
 | `backup` | 每日線上備份到主機目錄（見[自動備份](#自動備份)） |
 | `cloudflared` | 選用，`tunnel` profile：以 Cloudflare Tunnel 對外提供 HTTPS（見[對外開放](#對外開放cloudflare-tunnel)） |
 
+家人主要透過瀏覽器使用本系統，手機與電腦都是同一個網址；核心部署只需要上表的服務。LINE 登入、Google 登入與 LINE 官方帳號都是**選用的附加功能**，不設定也不影響任何瀏覽器上的功能。
+
 只在家中區域網路試用時，照[建置與啟動](#建置與啟動)做完即可。要讓家人從外面連線，請依[第一次對外上線的順序](#第一次對外上線的順序)逐步進行。本文最後列出[尚未實機驗證的部分](#尚未實機驗證的部分)與[疑難排解](#疑難排解)。
 
 ## 建置與啟動
@@ -64,16 +66,33 @@ Copy-Item .env.example .env
 
 ## 第一次對外上線的順序
 
-順序有意義：先有管理員帳號，再開對外入口；先有 HTTPS 網址，才能設定 LINE 與 Google。
+順序有意義：先有管理員帳號，再開對外入口。做完「必要步驟」，站台就能完整使用：家人用手機或電腦的瀏覽器開啟 HTTPS 網址、以帳號密碼登入、安裝到主畫面、掃碼、收站內通知，都不需要任何 LINE 或 Google 設定。
+
+### 必要步驟
 
 1. **啟動前**：複製 `.env.example` 為 `.env`，換掉 `POSTGRES_PASSWORD`（`DATABASE_URL` 裡的密碼要一致）與 `JWT_SECRET`。資料庫密碼只在第一次建立 volume 時生效，之後改 `.env` 不會改變資料庫裡的密碼。
 2. **在區域網路啟動並建立自己的帳號**：`make up`（Windows：`./scripts/ims.ps1 up`），依[建立第一個帳號](#建立第一個帳號)完成，確認自己是管理員。此時 `ENVIRONMENT` 維持 `dev`，才能從區域網路的 HTTP 網址登入。
 3. **切換為正式設定**：在 `.env` 設定 `ENVIRONMENT=production`、`PUBLIC_WEB_URL=https://你的網域`、`CORS_ORIGINS=["https://你的網域"]`，並確認 `REGISTRATION_MODE=invite`。
 4. **建立 Cloudflare Tunnel**：依[對外開放](#對外開放cloudflare-tunnel)取得 token，Public Hostname 的服務指向 `http://nginx:8080`；在 `.env` 填入 `TUNNEL_TOKEN`、`COMPOSE_PROFILES=tunnel`、`HTTP_BIND=127.0.0.1`，再執行一次 `up`。
 5. **用 HTTPS 網址登入**，確認步驟 2 的帳號可以登入。之後家人在家裡也用這個網址。
-6. **（選用）LINE**：在同一個 Provider 底下建立 LINE Login channel 與 Messaging API channel，依[LINE 登入](#line-登入line-login)與[LINE 官方帳號](#line-官方帳號messaging-api)填入 `.env` 並登記回呼與 webhook 網址，再 `up`。
-7. **（選用）Google 登入**：依[Google 登入](#google-登入)建立 OAuth 用戶端並登記重新導向 URI，再 `up`。
-8. **驗證**：依[上線後檢查](#上線後檢查)逐項確認，然後才把邀請連結傳給家人。
+6. **驗證**：依[上線後檢查](#上線後檢查)的必要項目逐項確認。
+7. **邀請家人**：在「設定 › 邀請」產生連結傳給家人。家人用手機或電腦的瀏覽器開啟、建立帳號，並可安裝到主畫面（見[使用手冊](User_Manual_zh-TW.md#用手機或電腦的瀏覽器使用)）。
+
+到這裡就完成了。
+
+### 選用的附加功能
+
+下列功能彼此獨立，可以之後再加、只加其中幾項，或完全不加。其中 LINE 與 Google 相關的三項需要步驟 3、4 的 HTTPS 網址先就緒。
+
+| 附加功能 | 家人得到什麼 | 需要申請 | 設定 |
+|----------|--------------|----------|------|
+| LINE 登入 | 登入頁多一個「使用 LINE 登入」 | LINE Login channel | [LINE 登入](#line-登入line-login) |
+| Google 登入 | 登入頁多一個「使用 Google 登入」 | Google OAuth 用戶端 | [Google 登入](#google-登入) |
+| LINE 官方帳號 | 在 LINE 收通知、家庭 LINE 群組摘要與查詢指令 | LINE 官方帳號（Messaging API channel） | [LINE 官方帳號](#line-官方帳號messaging-api) |
+| 條碼外部查詢 | 掃到沒登記的條碼時查公開資料庫 | 不需要 | `.env` 設 `BARCODE_EXTERNAL_LOOKUP_ENABLED=true` |
+| Email 通知與密碼重設信 | 忘記密碼可自助重設 | SMTP 帳號 | `.env` 的 `SMTP_*` |
+
+同時要用 LINE 登入與 LINE 官方帳號時，兩個 channel 請建在同一個 Provider 底下。每加一項，改完 `.env` 重新 `up`，再做[上線後檢查](#上線後檢查)的對應選用項目。
 
 ## 環境設定
 
@@ -164,6 +183,8 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 
 ## LINE 登入（LINE Login）
 
+選用。不設定時登入頁只有帳號密碼，其他功能不受影響。
+
 以下主控台步驟依 LINE 的公開文件撰寫，介面名稱可能隨改版不同；本專案尚未以真實 channel 走過一遍。
 
 1. 在 [LINE Developers Console](https://developers.line.biz/console/) 選擇（或建立）一個 **Provider**。**LINE Login 與下一節的 Messaging API 兩個 channel 必須建在同一個 Provider 底下**：LINE 對不同 Provider 給同一個人不同的 user ID，分開建立的話，用 LINE 登入的家人不會自動完成通知綁定。
@@ -183,7 +204,7 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 
 ## Google 登入
 
-同樣依 Google 的公開文件撰寫，尚未以真實用戶端驗證。
+選用。同樣依 Google 的公開文件撰寫，尚未以真實用戶端驗證。
 
 1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立或選擇專案，設定 OAuth 同意畫面（使用者類型選「外部」）。
 2. 建立 **OAuth 2.0 用戶端 ID**，應用程式類型選「網頁應用程式」。
@@ -202,6 +223,8 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 兩種登入都只在 `PUBLIC_WEB_URL` 為 https 時啟用（`ENVIRONMENT=dev` 的 `http://localhost` 例外）。填了 ID 與 secret 卻看不到按鈕時，先檢查這一點。
 
 ## LINE 官方帳號（Messaging API）
+
+選用。LINE 只是瀏覽器之外多一個收通知與查詢的管道；不設定時，到期提醒、低庫存與採買仍然在站內通知、瀏覽器推播與 Email 送達。
 
 用途：以綁定碼連結個人 LINE 通知、把官方帳號加入家庭 LINE 群組推播摘要並回應查詢指令。步驟依 LINE 的公開文件撰寫，尚未以真實 channel 驗證。
 
@@ -299,18 +322,25 @@ make backup-verify   # 驗證最新一份
 
 ## 上線後檢查
 
-依序確認；任何一項不符先看[疑難排解](#疑難排解)。
+任何一項不符先看[疑難排解](#疑難排解)。
+
+### 必要項目
 
 1. `make ps`（Windows：`./scripts/ims.ps1 ps`）：`nginx`、`web`、`api`、`postgres`、`scheduler`、`backup` 都在執行，啟用通道時另有 `cloudflared`。
 2. 以 HTTPS 網址開啟站台並登入；瀏覽器開發者工具中，回應帶有 `Strict-Transport-Security`。
 3. 用無痕視窗開啟 `https://你的網域/signup`：應顯示本站採邀請制，無法直接建立帳號。
 4. 在「設定 › 邀請」建立一個邀請，用無痕視窗開啟連結，確認顯示邀請有效；測試完撤銷。
 5. 從區域網路的另一台裝置開啟 `http://主機位址/`：設定 `HTTP_BIND=127.0.0.1` 後應該連不上。
-6. 有設定 LINE／Google 登入時：登入頁出現對應按鈕，並以自己的帳號在「設定 › 登入方式」連結後實際登入一次。
-7. 有設定 LINE 官方帳號時：Webhook 的 Verify 成功；在「設定 › 通知管道」產生綁定碼並完成綁定；「設定 › 提醒排程」按「傳送測試通知」後 LINE 收到訊息。
-8. `docker compose exec scheduler python scripts/scheduler.py --list` 列出各工作與上次執行時間。
-9. `make backup` 後 `make backup-verify` 通過，主機的 `BACKUP_DIR` 有新的資料夾。
-10. 管理員在「設定 › 系統健康」看到備份與排程的最近紀錄。
+6. 用**手機**的瀏覽器開啟 HTTPS 網址並登入：可以安裝到主畫面，「掃碼」能開啟相機。再用**電腦**的瀏覽器登入同一個帳號，確認資料一致。
+7. `docker compose exec scheduler python scripts/scheduler.py --list` 列出各工作與上次執行時間。
+8. `make backup` 後 `make backup-verify` 通過，主機的 `BACKUP_DIR` 有新的資料夾。
+9. 管理員在「設定 › 系統健康」看到備份與排程的最近紀錄。
+
+### 選用項目（有設定才需要）
+
+- **LINE／Google 登入**：登入頁出現對應按鈕，並以自己的帳號在「設定 › 登入方式」連結後實際登入一次。
+- **LINE 官方帳號**：Webhook 的 Verify 成功；在「設定 › 通知管道」產生綁定碼並完成綁定；「設定 › 提醒排程」按「傳送測試通知」後 LINE 收到訊息。
+- **條碼外部查詢**：在「掃碼」輸入一個家中沒有的商品條碼，畫面顯示查詢結果或「公開資料庫查無此條碼」，而不是「外部商品查詢未啟用」。
 
 ## 驗證與資料保存
 
