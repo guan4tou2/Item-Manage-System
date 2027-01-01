@@ -102,7 +102,7 @@ test("拖曳標示後重新載入仍保留區域，手機無橫向溢出", async
   const image = page.getByRole("img", { name: "一樓的平面圖" })
   await expect(image).toBeVisible()
   await page.getByRole("button", { name: "開始標示" }).click()
-  await page.getByRole("button", { name: "選取子位置 廚房" }).click()
+  await page.getByRole("button", { name: "選取 廚房" }).click()
   const box = await image.boundingBox()
   expect(box).not.toBeNull()
   const saved = page.waitForResponse(

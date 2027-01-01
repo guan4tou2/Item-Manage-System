@@ -1763,7 +1763,8 @@
       "accepted": "已接受「{name}」",
       "rejected": "已拒絕「{name}」的轉移",
       "cancelled": "已取消「{name}」的轉移",
-      "failed": "無法處理這筆轉移，請再試一次。"
+      "failed": "無法處理這筆轉移，請再試一次。",
+      "loadFailed": "無法載入物品轉移。"
     },
     "loan": {
       "card": {

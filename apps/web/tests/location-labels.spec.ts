@@ -81,7 +81,7 @@ test("位置標籤列印頁：節點選單 → 列印頁顯示 QR 與名稱", as
 
   await page.goto("/locations")
   // 展開 1F 才能看到子節點
-  await page.getByTestId(`location-node-${floor}`).getByRole("button", { name: "展開" }).click()
+  await page.getByTestId(`location-node-${floor}`).getByRole("button", { name: /^展開/ }).click()
   const node = page.getByTestId(`location-node-${shelf}`)
   await node.getByRole("button", { name: /更多操作/ }).click()
   await page.getByRole("menuitem", { name: "列印標籤" }).click()
@@ -104,11 +104,11 @@ test("位置標籤列印頁：頁首入口 → 勾選模式", async ({ page, req
   await seedLocation(request, token, { name: "書房" })
 
   await page.goto("/locations")
-  await page.getByRole("button", { name: "列印位置標籤" }).click()
+  await page.getByRole("link", { name: "列印位置標籤" }).click()
   await expect(page).toHaveURL(/\/locations\/labels$/)
 
   await expect(page.getByText("選擇要貼標籤的位置")).toBeVisible()
-  const checkbox = page.getByRole("checkbox", { name: "書房" })
+  const checkbox = page.getByRole("checkbox", { name: /書房$/ })
   await expect(checkbox).toBeVisible()
   await checkbox.check()
   await expect(page.locator('[data-testid^="location-label-"]')).toHaveCount(1)

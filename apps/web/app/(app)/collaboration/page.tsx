@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react"
 
 import { NewGroupDialog } from "@/components/collaboration/new-group-dialog"
 import { TransferRow } from "@/components/collaboration/transfer-card"
-import { QueryBlock } from "@/components/common/block-state"
+import { BlockError, QueryBlock } from "@/components/common/block-state"
 import { PageFrame, PageHeading } from "@/components/common/page-frame"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import { useReadOnly } from "@/lib/auth/use-readonly"
@@ -96,7 +96,7 @@ export default function CollaborationPage() {
         </QueryBlock>
       </section>
 
-      {transferRows.length > 0 ? (
+      {transferRows.length > 0 || transfers.isError ? (
         <section
           ref={transfersRef}
           id="transfers"
@@ -106,11 +106,20 @@ export default function CollaborationPage() {
           <h2 id="transfers-heading" className="text-base font-semibold">
             {t("collab.transfers.heading")}
           </h2>
-          <ul role="list" className="divide-y border-y">
-            {transferRows.map((row) => (
-              <TransferRow key={row.id} row={row} currentUserId={userId} />
-            ))}
-          </ul>
+          {transferRows.length > 0 ? (
+            <ul role="list" className="divide-y border-y">
+              {transferRows.map((row) => (
+                <TransferRow key={row.id} row={row} currentUserId={userId} />
+              ))}
+            </ul>
+          ) : (
+            <BlockError
+              message={t("collab.transfers.loadFailed")}
+              error={transfers.error}
+              onRetry={() => void transfers.refetch()}
+              retrying={transfers.isFetching}
+            />
+          )}
         </section>
       ) : null}
     </PageFrame>

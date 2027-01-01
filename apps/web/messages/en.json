@@ -1763,7 +1763,8 @@
       "accepted": "Accepted “{name}”",
       "rejected": "Rejected the transfer of “{name}”",
       "cancelled": "Cancelled the transfer of “{name}”",
-      "failed": "Could not update this transfer. Try again."
+      "failed": "Could not update this transfer. Try again.",
+      "loadFailed": "Could not load item transfers."
     },
     "loan": {
       "card": {
