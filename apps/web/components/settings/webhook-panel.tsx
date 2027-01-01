@@ -335,7 +335,11 @@ export function WebhookPanel() {
     mutationFn: (webhook: WebhookRead) => deleteWebhook(webhook.id, token),
     onSuccess: (_, webhook) => {
       if (selectedId === webhook.id) setSelectedId(null)
-      queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+      // 先把它從清單快取拿掉並丟掉它的傳送紀錄，再重新抓清單；
+      // 否則清單還沒更新時會再選到它，對已刪除的 id 多問一次而得到 404
+      queryClient.setQueryData<WebhookRead[]>(['webhooks'], (rows) => rows?.filter((row) => row.id !== webhook.id))
+      queryClient.removeQueries({ queryKey: ['webhooks', webhook.id] })
+      queryClient.invalidateQueries({ queryKey: ['webhooks'], exact: true })
       toast.success(t('settings.webhooks.deletedToast', { name: webhook.name }))
     },
     onError: (error) => toast.error(describe(error, t('settings.webhooks.deleteFailed'))),

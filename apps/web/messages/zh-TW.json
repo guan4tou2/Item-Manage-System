@@ -114,7 +114,8 @@
     "saved": "通知排程已儲存",
     "saveError": "無法儲存通知排程，請再試一次。",
     "channelError": "這個管道目前無法使用，請改選其他管道。",
-    "loadError": "無法載入通知排程。"
+    "loadError": "無法載入通知排程。",
+    "digestHelpInApp": "每天一次彙整前一天的未讀通知。"
   },
   "shoppingPlus": {
     "existingItem": "選擇庫存物品",

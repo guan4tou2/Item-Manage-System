@@ -99,6 +99,8 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
         submit()
       }}
     >
+      {/* 時區只用來換算安靜時段與摘要時間；兩者都用不到時不顯示 */}
+      {hasExternal || digest ? (
       <div className="space-y-1.5">
         <Label htmlFor="schedule-timezone">{t("timezone")}</Label>
         <select
@@ -111,6 +113,7 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
           {zones.map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
       </div>
+      ) : null}
 
       {hasExternal ? (
       <div className="space-y-2">
@@ -180,7 +183,7 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
             }}
           />
         </div>
-        <p id="schedule-digest-help" className="text-sm text-muted-foreground">{t("digestHelp")}</p>
+        <p id="schedule-digest-help" className="text-sm text-muted-foreground">{t(hasExternal ? "digestHelp" : "digestHelpInApp")}</p>
         {digest ? (
           <>
             <div className="grid grid-cols-2 gap-3">

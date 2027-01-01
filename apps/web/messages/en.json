@@ -114,7 +114,8 @@
     "saved": "Notification schedule saved",
     "saveError": "Could not save the notification schedule. Try again.",
     "channelError": "This channel is not available right now. Choose another one.",
-    "loadError": "Could not load the notification schedule."
+    "loadError": "Could not load the notification schedule.",
+    "digestHelpInApp": "Once a day, a summary of the previous day’s unread notifications."
   },
   "shoppingPlus": {
     "existingItem": "From inventory",
