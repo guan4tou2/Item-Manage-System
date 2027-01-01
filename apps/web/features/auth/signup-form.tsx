@@ -76,6 +76,14 @@ export function SignupForm() {
     // 邀請連結是 `/signup#invite=<token>`：片段不會送到伺服器。
     const token = captureSignupInvite()
     if (token) verify(token)
+    // 已經開著註冊頁、再貼上邀請連結時只有片段改變，頁面不會重新載入。
+    const onHashChange = () => {
+      if (!window.location.hash.startsWith("#invite=")) return
+      const next = captureSignupInvite()
+      if (next) verify(next)
+    }
+    window.addEventListener("hashchange", onHashChange)
+    return () => window.removeEventListener("hashchange", onHashChange)
   }, [verify])
 
   const options = auth.options

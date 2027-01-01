@@ -150,6 +150,18 @@ describe("SignupForm with invites", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("45 seconds")
   })
 
+  it("picks up an invite link pasted into an already open sign-up page", async () => {
+    fetchMock.mockResolvedValue(json({ valid: true, group_name: null, expires_at: null }))
+    renderForm()
+    expect(screen.getByText(invites.required)).toBeInTheDocument()
+
+    window.history.replaceState(null, "", `/signup#invite=${INVITE}`)
+    fireEvent(window, new HashChangeEvent("hashchange"))
+
+    expect(await screen.findByText(invites.valid)).toBeInTheDocument()
+    expect(window.location.hash).toBe("")
+  })
+
   it("ignores a malformed fragment without asking the server", () => {
     window.history.replaceState(null, "", "/signup#invite=<script>")
     renderForm()
