@@ -7,6 +7,7 @@ import { Fragment } from "react"
 import { QueryBlock } from "@/components/common/block-state"
 import { ConfirmAction } from "@/components/settings/confirm-action"
 import { SettingsSection } from "@/components/settings/settings-page-shell"
+import { useServerHasExternalChannels } from "@/components/settings/use-channel-status"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import type { NotificationPreferencesResponse } from "@/lib/api/notification-preferences"
@@ -31,12 +32,14 @@ export function NotificationPreferencesPanel() {
   const query = useNotificationPreferences()
   const update = useUpdateNotificationPreferences()
   const reset = useResetNotificationPreferences()
+  const serverHasChannels = useServerHasExternalChannels()
 
   return (
     <QueryBlock query={query} loadingRows={6} errorMessage={t("loadError")}>
       {(data) => {
         const channels = data.channels.filter((channel) => data.channel_availability[channel])
-        const hasUnavailable = channels.length < data.channels.length
+        // 伺服器一個站外管道都沒設時（家用站台的預設情況），不提「還有管道可以連結」
+        const hasUnavailable = serverHasChannels === true && channels.length < data.channels.length
         const groups = GROUP_ORDER.map((id) => ({
           id,
           types: data.types.filter((type) => type.group === id),

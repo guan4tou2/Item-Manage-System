@@ -81,7 +81,7 @@ describe("CsvPanel", () => {
     await waitFor(() => {
       expect(vi.mocked(api.importItemsCsv)).toHaveBeenCalledWith(file, "jwt")
     })
-    expect(await screen.findByText("2 rows, 2 created, 0 failed.")).toBeInTheDocument()
+    expect(await screen.findByText("2 rows: 2 imported, 0 not imported.")).toBeInTheDocument()
     // toast 由 next-intl 內插 count 後以單一引數呼叫。
     expect(vi.mocked(toast.success)).toHaveBeenCalledTimes(1)
   })
@@ -98,6 +98,38 @@ describe("CsvPanel", () => {
     expect(cells[IMPORT_COLUMNS.indexOf("currency")]).toBe("JPY")
   })
 
+  it("says what the file must contain before a file is chosen", () => {
+    renderPanel()
+    const list = screen.getByRole("list", { name: t.requirements.title })
+    expect(list).toHaveTextContent("Every row needs an item name (name).")
+    expect(list).toHaveTextContent("TWD")
+  })
+
+  it("explains each failed row in plain language, never the server's raw text", async () => {
+    vi.mocked(api.importItemsCsv).mockResolvedValue({
+      total_rows: 4,
+      created_count: 1,
+      errors: [
+        { row: 2, reason: "name is required" },
+        { row: 3, reason: "invalid literal for int() with base 10: 'abc'" },
+        { row: 4, field: "cost", code: "invalid_number" },
+      ],
+    } as never)
+    const { container } = renderPanel()
+
+    const file = new File(["name\n"], "items.csv", { type: "text/csv" })
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [file] },
+    })
+
+    const errors = await screen.findByRole("list", { name: t.summary.errorsLabel })
+    expect(errors).toHaveTextContent("Row 2: The item name (name) is missing.")
+    expect(errors).toHaveTextContent("Row 3: Quantity (quantity) or minimum stock (min_quantity) must be a whole number; this row has “abc”.")
+    expect(errors).toHaveTextContent("Row 4: Cost (cost) must be a number from 0 with at most two decimals.")
+    expect(errors).not.toHaveTextContent("invalid literal")
+    expect(screen.getByText(t.summary.fixHint)).toBeInTheDocument()
+  })
+
   it("lists the rows that failed", async () => {
     vi.mocked(api.importItemsCsv).mockResolvedValue({
       total_rows: 1,
@@ -111,7 +143,7 @@ describe("CsvPanel", () => {
       target: { files: [file] },
     })
 
-    expect(await screen.findByText("Row 2: name is required")).toBeInTheDocument()
+    expect(await screen.findByText("Row 2: The item name (name) is missing.")).toBeInTheDocument()
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t.toast.importFailedWithErrors)
   })
 })

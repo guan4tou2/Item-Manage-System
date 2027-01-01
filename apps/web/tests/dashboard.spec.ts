@@ -139,6 +139,6 @@ test('mobile keyboard navigation, filters and settings search', async ({ page, r
   await expect(search).toHaveValue('')
   await search.fill('備份')
   await expect(page.locator('a[href="/settings/operations"]')).toHaveCount(0)
-  await page.locator('a[href="/settings/backup"]').click()
+  await page.getByRole('link', { name: '備份', exact: true }).click()
   await expect(page).toHaveURL(/\/settings\/backup$/)
 })

@@ -1969,7 +1969,9 @@
       "warnAskAdmin": "請通知管理員。",
       "testChannelSent": "{channel}：已送出",
       "testChannelFailed": "{channel}：未送出",
-      "testChannelSeparator": "、"
+      "testChannelSeparator": "、",
+      "testInAppDone": "站內通知已建立。",
+      "testDescriptionInApp": "傳送一則測試通知到站內。"
     },
     "reports": {
       "toggleTitle": "每月報表",
@@ -2185,7 +2187,7 @@
       "unlinkTitle": "要解除{channel}的連結嗎？",
       "unlinkBody": "解除後不會再從{channel}收到通知，之後可以重新連結。",
       "notConfigured": "這台伺服器沒有設定{channels}，所以這裡沒有列出。",
-      "noneConfigured": "這台伺服器沒有設定其他通知管道（{channels}），通知只會出現在站內。",
+      "noneConfigured": "這台伺服器沒有設定站外的通知管道（{channels}），通知只會出現在站內。",
       "listSeparator": "、"
     },
     "webhooks": {
@@ -2303,8 +2305,7 @@
       "loadFailed": "無法載入稽核記錄。"
     },
     "csv": {
-      "exportDescription": "下載一份CSV，包含所有未刪除的物品。",
-      "importDescription": "第一列是欄位名稱，只有name必填；currency要和帳號幣別相同。沒有的分類、位置或倉庫會自動建立。範例檔列出所有欄位。",
+      "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。",
       "downloadCsv": "匯出CSV",
       "selectCsvImport": "選擇CSV檔案",
       "toast": {
@@ -2317,12 +2318,42 @@
       "summary": {
         "errorRow": "第{row}列：{reason}",
         "moreErrors": "還有{count}筆錯誤沒有列出。",
-        "line": "共{total}列，建立{created}筆，失敗{failed}筆。"
+        "line": "共{total}列，匯入{created}筆，{failed}列沒有匯入。",
+        "errorsLabel": "沒有匯入的資料",
+        "fixHint": "其他列已經匯入。改好這幾列後，只匯入這幾列，以免重複。"
       },
       "exportTitle": "匯出物品",
       "importTitle": "匯入物品",
       "downloadSample": "下載範例檔",
-      "sampleRow": "衛生紙|12|2|199|TWD|三層，一串12包||日用品|1F|浴室|置物櫃|"
+      "sampleRow": "衛生紙|12|2|199|TWD|三層，一串12包||日用品|1F|浴室|置物櫃|",
+      "requirements": {
+        "title": "檔案要符合這些條件：",
+        "format": "UTF-8編碼的CSV，第一列是欄名。用範例檔改最不會出錯。",
+        "name": "每一列都要有物品名稱（name），其他欄可以留空。",
+        "numbers": "數量（quantity）和最低庫存（min_quantity）填0以上的整數，金額（cost）填數字。",
+        "currency": "幣別（currency）留空，或填帳號的幣別{currency}。"
+      },
+      "columns": {
+        "name": "物品名稱（name）",
+        "quantity": "數量（quantity）",
+        "min_quantity": "最低庫存（min_quantity）",
+        "cost": "金額（cost）",
+        "currency": "幣別（currency）",
+        "integerEither": "數量（quantity）或最低庫存（min_quantity）"
+      },
+      "errors": {
+        "nameRequired": "沒有填物品名稱（name）。",
+        "missingNameColumn": "檔案第一列沒有name欄，所以沒有匯入任何物品。請對照範例檔的欄名。",
+        "encoding": "檔案不是UTF-8編碼，所以沒有匯入任何物品。在Excel另存新檔時選「CSV UTF-8（逗號分隔）」。",
+        "currency": "幣別{value}和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
+        "currencyUnknown": "幣別和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
+        "integer": "{column}要填整數，這一列填的是「{value}」。",
+        "integerNoValue": "{column}要填整數。",
+        "negative": "{column}不能小於0。",
+        "cost": "金額（cost）要是0以上的數字，最多兩位小數。",
+        "generic": "這一列有資料的格式不正確，請對照範例檔。",
+        "genericField": "{column}的格式不正確，請對照範例檔。"
+      }
     },
     "backup": {
       "export": {

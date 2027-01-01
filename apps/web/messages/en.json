@@ -1969,7 +1969,9 @@
       "warnAskAdmin": "Tell your administrator.",
       "testChannelSent": "{channel}: sent",
       "testChannelFailed": "{channel}: not sent",
-      "testChannelSeparator": ", "
+      "testChannelSeparator": ", ",
+      "testInAppDone": "An in-app notification was created.",
+      "testDescriptionInApp": "Send a test notification to the app."
     },
     "reports": {
       "toggleTitle": "Monthly report",
@@ -2185,7 +2187,7 @@
       "unlinkTitle": "Unlink {channel}?",
       "unlinkBody": "You will stop receiving notifications on {channel}. You can link it again later.",
       "notConfigured": "This server is not set up for {channels}, so they are not listed here.",
-      "noneConfigured": "This server has no other notification channels set up ({channels}). Notifications only appear in the app.",
+      "noneConfigured": "This server has no outside notification channels set up ({channels}), so notifications appear in the app only.",
       "listSeparator": ", "
     },
     "webhooks": {
@@ -2303,8 +2305,7 @@
       "loadFailed": "Could not load the audit log."
     },
     "csv": {
-      "exportDescription": "Downloads a CSV of every item that is not deleted.",
-      "importDescription": "The first row holds the column names. Only name is required, and currency must match your account currency. Missing categories, locations and warehouses are created. The sample file lists every column.",
+      "exportDescription": "Download a CSV of all your own items that are not deleted.",
       "downloadCsv": "Export CSV",
       "selectCsvImport": "Choose a CSV file",
       "toast": {
@@ -2317,12 +2318,42 @@
       "summary": {
         "errorRow": "Row {row}: {reason}",
         "moreErrors": "{count} more errors are not listed.",
-        "line": "{total} rows, {created} created, {failed} failed."
+        "line": "{total} rows: {created} imported, {failed} not imported.",
+        "errorsLabel": "Rows that were not imported",
+        "fixHint": "The other rows were imported. Fix these rows and import only them, to avoid duplicates."
       },
       "exportTitle": "Export items",
       "importTitle": "Import items",
       "downloadSample": "Download sample file",
-      "sampleRow": "Toilet paper|12|2|199|TWD|3-ply pack of 12||Household|1F|Bathroom|Cabinet|"
+      "sampleRow": "Toilet paper|12|2|199|TWD|3-ply pack of 12||Household|1F|Bathroom|Cabinet|",
+      "requirements": {
+        "title": "The file must meet these conditions:",
+        "format": "A UTF-8 CSV whose first row holds the column names. Editing the sample file is the safest start.",
+        "name": "Every row needs an item name (name). Other columns may be empty.",
+        "numbers": "Quantity (quantity) and minimum stock (min_quantity) are whole numbers from 0. Cost (cost) is a number.",
+        "currency": "Leave currency (currency) empty, or use your account currency, {currency}."
+      },
+      "columns": {
+        "name": "Item name (name)",
+        "quantity": "Quantity (quantity)",
+        "min_quantity": "Minimum stock (min_quantity)",
+        "cost": "Cost (cost)",
+        "currency": "Currency (currency)",
+        "integerEither": "Quantity (quantity) or minimum stock (min_quantity)"
+      },
+      "errors": {
+        "nameRequired": "The item name (name) is missing.",
+        "missingNameColumn": "The first row has no “name” column, so nothing was imported. Compare the column names with the sample file.",
+        "encoding": "The file is not UTF-8, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
+        "currency": "Currency {value} differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
+        "currencyUnknown": "The currency differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
+        "integer": "{column} must be a whole number; this row has “{value}”.",
+        "integerNoValue": "{column} must be a whole number.",
+        "negative": "{column} cannot be below 0.",
+        "cost": "Cost (cost) must be a number from 0 with at most two decimals.",
+        "generic": "Something in this row has the wrong format. Compare it with the sample file.",
+        "genericField": "{column} has the wrong format. Compare it with the sample file."
+      }
     },
     "backup": {
       "export": {

@@ -106,7 +106,7 @@ test("匯出下載＋create_only round-trip：B 匯入 A 的備份", async ({ br
   await expect(itemsRow.locator("td").nth(2)).toHaveText("2")
   await expect(itemsRow.locator("td").nth(3)).toHaveText("2")
 
-  await pageB.getByRole("button", { name: "確認匯入" }).click()
+  await pageB.getByRole("button", { name: "匯入備份", exact: true }).click()
   await expect(pageB.getByRole("status")).toContainText(
     /匯入完成：建立\d+筆、刪除0筆/,
   )
@@ -136,14 +136,14 @@ test("replace：確認字串把關，清空後僅剩備份內容", async ({ brow
   await loginUi(page, target)
   await page.goto("/settings/backup")
 
-  await page.getByRole("radio", { name: "取代全部（先清空再匯入）" }).click()
+  await page.getByRole("radio", { name: "取代全部，先清空再匯入" }).click()
   await uploadBackup(page, source.buffer)
 
   // 紅警示：將刪除 >0 筆
-  await expect(page.getByText(/將刪除 [1-9]\d* 筆/)).toBeVisible()
+  await expect(page.getByText(/會刪除[1-9]\d*筆現有資料/)).toBeVisible()
 
-  const confirmInput = page.getByPlaceholder("REPLACE")
-  const confirmButton = page.getByRole("button", { name: "確認匯入" })
+  const confirmInput = page.getByLabel("輸入REPLACE確認")
+  const confirmButton = page.getByRole("button", { name: "清空並匯入備份" })
   await expect(confirmButton).toBeDisabled()
   await confirmInput.fill("WRONG")
   await expect(confirmButton).toBeDisabled()

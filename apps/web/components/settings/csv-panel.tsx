@@ -11,6 +11,7 @@ import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { usePreferences } from "@/lib/preferences/use-preferences"
 import { EditableOnly } from "@/components/common/editable-only"
+import { classifyCsvError, type CsvRowError } from "@/components/settings/csv-errors"
 import { SettingsSection } from "@/components/settings/settings-page-shell"
 import { Button } from "@/components/ui/button"
 
@@ -59,6 +60,27 @@ export function CsvPanel() {
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
   const [summary, setSummary] = useState<BulkImportSummary | null>(null)
+  const currency = prefs.data?.currency ?? "TWD"
+
+  /** 逐列錯誤：用分類後的文案，不顯示伺服器原文。 */
+  function errorText(error: CsvRowError) {
+    const view = classifyCsvError(error)
+    const column =
+      view.field && t.has(`columns.${view.field}` as never)
+        ? t(`columns.${view.field}` as never)
+        : (view.field ?? t("columns.integerEither"))
+    let message: string
+    if (view.kind === "currency") {
+      message = view.value && view.expected
+        ? t("errors.currency", { value: view.value, expected: view.expected })
+        : t("errors.currencyUnknown", { expected: currency })
+    } else if (view.kind === "integer") {
+      message = view.value !== undefined ? t("errors.integer", { column, value: view.value }) : t("errors.integerNoValue", { column })
+    } else if (view.kind === "negative") message = t("errors.negative", { column })
+    else if (view.kind === "generic") message = view.field ? t("errors.genericField", { column }) : t("errors.generic")
+    else message = t(`errors.${view.kind}`)
+    return view.fileLevel ? message : t("summary.errorRow", { row: error.row, reason: message })
+  }
 
   async function handleExport() {
     setExporting(true)
@@ -103,7 +125,16 @@ export function CsvPanel() {
 
       {/* 匯入為寫入操作：viewer 不渲染（匯出維持可用） */}
       <EditableOnly>
-        <SettingsSection id="csv-import-title" title={t("importTitle")} description={t("importDescription")}>
+        <SettingsSection id="csv-import-title" title={t("importTitle")}>
+          <div className="max-w-measure space-y-1 text-sm">
+            <p id="csv-requirements-title">{t("requirements.title")}</p>
+            <ul aria-labelledby="csv-requirements-title" className="list-disc space-y-0.5 pl-5 text-muted-foreground">
+              <li>{t("requirements.format")}</li>
+              <li>{t("requirements.name")}</li>
+              <li>{t("requirements.numbers")}</li>
+              <li>{t("requirements.currency", { currency })}</li>
+            </ul>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => fileRef.current?.click()} disabled={importing} aria-busy={importing}>
               {t("selectCsvImport")}
@@ -112,7 +143,7 @@ export function CsvPanel() {
               variant="outline"
               onClick={() =>
                 saveText(
-                  sampleCsv(prefs.data?.currency ?? "TWD", t("sampleRow").split("|")),
+                  sampleCsv(currency, t("sampleRow").split("|")),
                   "items-sample.csv",
                 )
               }
@@ -143,18 +174,21 @@ export function CsvPanel() {
                 })}
               </p>
               {summary.errors.length > 0 ? (
-                <ul className="space-y-0.5 text-destructive">
-                  {summary.errors.slice(0, 10).map((e: { row: number; reason: string }) => (
-                    <li key={`${e.row}-${e.reason}`} className="[overflow-wrap:anywhere]">
-                      {t("summary.errorRow", { row: e.row, reason: e.reason })}
-                    </li>
-                  ))}
-                  {summary.errors.length > 10 ? (
-                    <li className="text-muted-foreground">
-                      {t("summary.moreErrors", { count: summary.errors.length - 10 })}
-                    </li>
-                  ) : null}
-                </ul>
+                <>
+                  <ul aria-label={t("summary.errorsLabel")} className="space-y-0.5 text-destructive">
+                    {(summary.errors as CsvRowError[]).slice(0, 20).map((e, index) => (
+                      <li key={`${e.row}-${index}`} className="[overflow-wrap:anywhere]">
+                        {errorText(e)}
+                      </li>
+                    ))}
+                    {summary.errors.length > 20 ? (
+                      <li className="text-muted-foreground">
+                        {t("summary.moreErrors", { count: summary.errors.length - 20 })}
+                      </li>
+                    ) : null}
+                  </ul>
+                  {summary.created_count > 0 ? <p className="text-muted-foreground">{t("summary.fixHint")}</p> : null}
+                </>
               ) : null}
             </div>
           ) : null}

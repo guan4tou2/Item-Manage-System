@@ -187,12 +187,13 @@ function DeliveryListRow({ delivery, retryPending, onRetry }: DeliveryProps) {
       </p>
       <p>
         {eventLabel(t, delivery.event)}
-        <span className="text-muted-foreground"> · {t('settings.webhooks.attempt', { attempt: delivery.attempt })}</span>
+        <span className="text-muted-foreground"> · </span>
+        <span className="text-muted-foreground">{t('settings.webhooks.attempt', { attempt: delivery.attempt })}</span>
       </p>
       {delivery.next_retry_at ? (
         <p className="text-xs tabular-nums text-muted-foreground">
-          {t('settings.webhooks.retryScheduled')} ·{' '}
-          {t('settings.webhooks.nextRetryAt', { date: formatDateTime(delivery.next_retry_at, locale) })}
+          <span>{t('settings.webhooks.retryScheduled')}</span> ·{' '}
+          <span>{t('settings.webhooks.nextRetryAt', { date: formatDateTime(delivery.next_retry_at, locale) })}</span>
         </p>
       ) : null}
       {open && delivery.response_excerpt ? (

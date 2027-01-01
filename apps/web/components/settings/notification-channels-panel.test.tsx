@@ -131,10 +131,11 @@ describe('NotificationChannelsPanel', () => {
     })
     renderPanel()
 
-    expect(await screen.findByText(/This server has no other notification channels set up/)).toHaveTextContent(
+    expect(await screen.findByText(/This server has no outside notification channels set up/)).toHaveTextContent(
       'Email, Browser push, LINE, Telegram',
     )
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(screen.queryByText(enMessages.settings.channels.intro)).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(api.listWebPushSubscriptions).not.toHaveBeenCalled()

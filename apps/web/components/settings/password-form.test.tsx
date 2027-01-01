@@ -45,13 +45,12 @@ describe("PasswordForm", () => {
     mocks.changeMutateAsync.mockResolvedValue(undefined)
   })
 
-  it("reports a mismatched confirmation on submit and does not send", async () => {
+  it("flags a mismatched confirmation while typing and blocks sending until it matches", async () => {
     renderForm()
 
     fill("oldpass123", "newpass123", "different1")
     const save = screen.getByRole("button", { name: t.save })
-    expect(save).toBeEnabled()
-    fireEvent.click(save)
+    expect(save).toBeDisabled()
 
     expect(await screen.findByText(t.mismatch)).toBeInTheDocument()
     expect(screen.getByLabelText(t.confirm)).toHaveAttribute("aria-invalid", "true")

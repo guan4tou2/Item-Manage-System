@@ -7,6 +7,7 @@ import { CircleAlert, CircleCheck, Clock } from "lucide-react"
 
 import { QueryBlock } from "@/components/common/block-state"
 import { SettingsSection } from "@/components/settings/settings-page-shell"
+import { useServerHasExternalChannels } from "@/components/settings/use-channel-status"
 import { Button } from "@/components/ui/button"
 import { apiFetch } from "@/lib/api/client"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
@@ -55,6 +56,7 @@ export function RemindersPanel() {
   const me = useMe()
   const token = useAccessToken()
   const describe = useApiErrorMessage()
+  const serverHasChannels = useServerHasExternalChannels()
   const [testBusy, setTestBusy] = useState(false)
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -74,7 +76,7 @@ export function RemindersPanel() {
                 .map(([key, ok]) => t(ok ? "testChannelSent" : "testChannelFailed", { channel: name(key) }))
                 .join(t("testChannelSeparator")),
             })
-          : t("testInAppOnly"),
+          : t(serverHasChannels === true ? "testInAppOnly" : "testInAppDone"),
       })
     } catch (error) {
       setTestResult({ ok: false, text: describe(error, t("testFailed")) })
@@ -154,7 +156,7 @@ export function RemindersPanel() {
         }}
       </QueryBlock>
 
-      <SettingsSection id="reminders-test-title" title={t("testTitle")} description={t("testDescription")}>
+      <SettingsSection id="reminders-test-title" title={t("testTitle")} description={t(serverHasChannels === true ? "testDescription" : "testDescriptionInApp")}>
         <Button
           type="button"
           variant="outline"

@@ -21,6 +21,10 @@ vi.mock("@/lib/api/client", async (original) => ({
   apiFetch: mocks.apiFetch,
 }))
 
+const channelStatus = vi.hoisted(() => ({ serverHas: vi.fn<() => boolean | undefined>(() => true) }))
+vi.mock("@/components/settings/use-channel-status", () => ({
+  useServerHasExternalChannels: channelStatus.serverHas,
+}))
 vi.mock("@/lib/hooks/use-job-status", () => ({
   useJobStatus: mocks.useJobStatus,
 }))
@@ -135,6 +139,19 @@ describe("RemindersPanel", () => {
     await waitFor(() =>
       expect(screen.getByText("In-app notification created. Email: sent, Telegram: not sent")).toBeInTheDocument(),
     )
+  })
+
+  it("says nothing about linking channels when the server has none set up", async () => {
+    channelStatus.serverHas.mockReturnValue(false)
+    setStatus({ data: { job_name: "expiry-scan", thresholds, last_run: freshRun, stale: false } })
+    mocks.apiFetch.mockResolvedValue({ json: async () => ({ in_app: true, channels: {} }) })
+    renderPanel()
+
+    expect(screen.getByText(t.testDescriptionInApp)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: t.testSend }))
+    await waitFor(() => expect(screen.getByText(t.testInAppDone)).toBeInTheDocument())
+    expect(screen.queryByText(t.testInAppOnly)).not.toBeInTheDocument()
+    channelStatus.serverHas.mockReturnValue(true)
   })
 
   it("explains the once-a-minute limit", async () => {

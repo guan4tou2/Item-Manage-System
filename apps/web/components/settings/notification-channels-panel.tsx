@@ -205,7 +205,7 @@ export function NotificationChannelsPanel() {
 
         return (
           <div className="max-w-3xl space-y-4">
-            <p className="max-w-measure text-sm text-muted-foreground">{t('intro')}</p>
+            {anyConfigured ? <p className="max-w-measure text-sm text-muted-foreground">{t('intro')}</p> : null}
 
             {anyConfigured ? (
               <ul role="list" className="divide-y border-y">

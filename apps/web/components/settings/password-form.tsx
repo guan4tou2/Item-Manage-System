@@ -31,8 +31,11 @@ export function PasswordForm() {
     })
   }
 
+  // 兩次輸入不一致是邊打邊看得出來的錯：即時標在欄位下，並先擋住送出（不必送出才知道）
+  const mismatch = next !== "" && confirm !== "" && confirm !== next
+
   const submit = async () => {
-    if (change.isPending) return
+    if (change.isPending || mismatch) return
     setFormError(null)
     const local: Errors = {}
     if (!current) local.current = t("errors.field.missing")
@@ -101,7 +104,7 @@ export function PasswordForm() {
         autoComplete="new-password"
         maxLength={128}
         value={confirm}
-        error={errors.confirm}
+        error={mismatch ? t("settings.password.mismatch") : errors.confirm}
         onChange={(event) => {
           setConfirm(event.target.value)
           clear("confirm")
@@ -112,7 +115,7 @@ export function PasswordForm() {
           {formError}
         </p>
       ) : null}
-      <Button type="submit" disabled={change.isPending} aria-busy={change.isPending}>
+      <Button type="submit" disabled={change.isPending || mismatch} aria-busy={change.isPending}>
         {t("settings.password.save")}
       </Button>
     </form>

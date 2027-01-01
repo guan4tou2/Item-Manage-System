@@ -73,10 +73,12 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
     },
   })
   const channelAvailable = schedule.available_channels.includes(channel)
+  // 安靜時段只影響站外通知；沒有任何站外管道時（家用站台的預設情況）不顯示，原設定照樣保留
+  const hasExternal = hasExternalChannel(schedule)
 
   const submit = () => {
     if (save.isPending) return
-    const quietInvalid = quiet && start === end
+    const quietInvalid = hasExternal && quiet && start === end
     const channelInvalid = digest && !channelAvailable
     setQuietError(quietInvalid)
     setChannelError(channelInvalid)
@@ -110,6 +112,7 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
         </select>
       </div>
 
+      {hasExternal ? (
       <div className="space-y-2">
         <div className="flex min-h-11 items-center justify-between gap-4">
           <Label htmlFor="schedule-quiet">{t("quiet")}</Label>
@@ -162,6 +165,7 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
           <p id="schedule-quiet-error" role="alert" className="text-sm text-destructive">{t("differentTimes")}</p>
         ) : null}
       </div>
+      ) : null}
 
       <div className="space-y-2">
         <div className="flex min-h-11 items-center justify-between gap-4">
@@ -228,6 +232,10 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
   )
 }
 
+function hasExternalChannel(schedule: Schedule) {
+  return schedule.available_channels.some((value) => value !== "in_app")
+}
+
 export function NotificationSchedulePanel() {
   const t = useTranslations("notificationSchedule")
   const token = useAccessToken()
@@ -238,7 +246,10 @@ export function NotificationSchedulePanel() {
     enabled: token !== null && !!actor,
   })
   return (
-    <SettingsSection id="notification-schedule-title" title={t("title")}>
+    <SettingsSection
+      id="notification-schedule-title"
+      title={t(query.data && !hasExternalChannel(query.data) ? "digest" : "title")}
+    >
       <QueryBlock query={query} loadingRows={3} errorMessage={t("loadError")}>
         {(schedule) => <ScheduleForm key={actor} schedule={schedule} />}
       </QueryBlock>

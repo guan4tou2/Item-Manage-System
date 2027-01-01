@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   resetMutate: vi.fn(),
 }))
 
+const channelStatus = vi.hoisted(() => ({ serverHas: vi.fn<() => boolean | undefined>(() => true) }))
+vi.mock("@/components/settings/use-channel-status", () => ({
+  useServerHasExternalChannels: channelStatus.serverHas,
+}))
 vi.mock("@/lib/hooks/use-notification-preferences", () => ({
   useNotificationPreferences: () => mocks.query,
   useUpdateNotificationPreferences: () => ({
@@ -128,6 +132,15 @@ describe("NotificationPreferencesPanel", () => {
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute("href", "/settings/channels")
     expect(links[0]).toHaveTextContent(t.moreChannelsLink)
+  })
+
+  it("does not mention other channels when the server has none set up (the default home setup)", () => {
+    channelStatus.serverHas.mockReturnValue(false)
+    renderPanel()
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+    expect(screen.queryByText(t.moreChannels, { exact: false })).not.toBeInTheDocument()
+    channelStatus.serverHas.mockReturnValue(true)
   })
 
   it("omits the channels sentence when every channel is available", () => {
