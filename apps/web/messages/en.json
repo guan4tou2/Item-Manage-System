@@ -270,7 +270,6 @@
   },
   "operations": {
     "ready": "Update available",
-    "intro": "Check pending changes before updating.",
     "review": "Review",
     "check": "Check for a new version",
     "unsupported": "Updates are unavailable in this environment.",
@@ -282,7 +281,6 @@
     "unsaved": "This tab will reload. Save any open edits first.",
     "queued": "This account has {items} item changes and {counts} counts pending on this device.",
     "unknown": "Could not check all offline data. Try updating later.",
-    "syncHint": "Sync and resolve conflicts first.",
     "later": "Later",
     "applying": "Updating…",
     "anyway": "Update anyway",

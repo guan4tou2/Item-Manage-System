@@ -7,6 +7,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { formatDateTime } from "@/lib/format/date"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -39,7 +40,7 @@ export function PendingItems() {
             <li key={row.client_id} className="min-w-0 space-y-2 py-3">
               <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{row.item_name ?? row.values.name}</p>
               <p className="text-xs text-muted-foreground">{t(`action.${row.kind ?? "create"}`)}</p>
-              <p className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString(locale)}</p>
+              <p className="text-xs text-muted-foreground">{formatDateTime(row.created_at, locale)}</p>
               <Badge variant={row.status === "failed" ? "destructive" : "secondary"}>{t(row.status)}</Badge>
               {row.status === "failed" && <p className="break-words text-sm text-destructive">{t(`reason.${["item_gone", "item_modified", "location", "category", "403", "404", "409", "410", "422", "idempotent_item_deleted", "server"].includes(row.error_code ?? "") ? row.error_code : "unknown"}` as never)}</p>}
               {row.status === "conflict" && <p className="break-words text-sm text-destructive">{t("reason.item_modified")}</p>}
@@ -64,7 +65,7 @@ export function PendingItems() {
                     <AlertDialogHeader><AlertDialogTitle>{t("discardTitle")}</AlertDialogTitle><AlertDialogDescription>{t("discardDescription")}</AlertDialogDescription></AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => { void offlineQueue.remove(row.client_id).then(async () => {
+                      <AlertDialogAction variant="destructive" onClick={() => { void offlineQueue.remove(row.client_id).then(async () => {
                         if (row.kind === "update" || row.kind === "delete") {
                           await qc.invalidateQueries({ queryKey: ["items"], refetchType: "all" })
                         }
