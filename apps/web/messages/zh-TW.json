@@ -1745,35 +1745,25 @@
   },
   "reports": {
     "title": "報表",
-    "description": "每月1日與每週一自動彙整物品動態",
-    "loading": "載入中…",
-    "loadError": "無法載入報表",
-    "retry": "重試",
     "empty": {
-      "title": "還沒有報表",
-      "firstMonth": "第一份月報將於次月1日生成",
-      "disabled": "報表已關閉",
-      "disabledHint": "月報與週報的生成與寄送都已關閉",
-      "weeklyOnly": "還沒有週報",
-      "weeklyOnlyHint": "第一份週報將於下週一生成",
-      "openSettings": "前往報表設定"
+      "firstMonth": "還沒有報表。第一份月報會在下個月1日產生。",
+      "disabled": "月報與週報都已關閉，不會產生新的報表。",
+      "weeklyOnly": "還沒有報表。第一份週報會在下週一產生。",
+      "openSettings": "前往報表設定",
+      "none": "還沒有報表。",
+      "both": "還沒有報表。週報在每週一產生，月報在每月1日產生。"
     },
     "noActivity": "本月無動態",
-    "weeklyBadge": "週報",
     "noActivityWeekly": "本週無動態",
     "generatedAt": "產生時間：{time}",
-    "viewDetail": "查看詳情",
     "summary": {
       "created": "新增{count}",
-      "used": "取用{count}",
-      "value": "估值{value}"
+      "used": "取用{count}"
     },
     "detail": {
-      "back": "返回報表列表",
       "heading": "{period}月報",
       "headingWeekly": "{period}週報",
       "notFound": "找不到這份報表",
-      "loadError": "無法載入報表內容",
       "inventory": "庫存現況",
       "items": "物品",
       "quantity": "總數量",
@@ -1802,7 +1792,21 @@
       "uncategorized": "未分類",
       "unassigned": "未指定",
       "itemsUnit": "{count}件",
-      "retry": "重試"
+      "noActivity": "這個月沒有新增、刪除、取用或借還。",
+      "noActivityWeekly": "這一週沒有新增、刪除、取用或借還。"
+    },
+    "kind": {
+      "monthly": "月報",
+      "weekly": "週報"
+    },
+    "columns": {
+      "period": "期間",
+      "kind": "類型",
+      "items": "物品",
+      "created": "新增",
+      "used": "取用",
+      "valueDelta": "估值變化",
+      "generatedAt": "產生時間"
     }
   },
   "settings": {

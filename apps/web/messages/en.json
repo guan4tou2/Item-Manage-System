@@ -1745,35 +1745,25 @@
   },
   "reports": {
     "title": "Reports",
-    "description": "A monthly and weekly digest of your items",
-    "loading": "Loading…",
-    "loadError": "Could not load reports",
-    "retry": "Retry",
     "empty": {
-      "title": "No reports yet",
-      "firstMonth": "Your first monthly report is generated on the 1st of next month",
-      "disabled": "Reports are off",
-      "disabledHint": "Monthly and weekly report generation and delivery are both turned off",
-      "weeklyOnly": "No weekly reports yet",
-      "weeklyOnlyHint": "Your first weekly report is generated next Monday",
-      "openSettings": "Open report settings"
+      "firstMonth": "No reports yet. The first monthly report is generated on the 1st of next month.",
+      "disabled": "Monthly and weekly reports are both off, so no new reports are generated.",
+      "weeklyOnly": "No reports yet. The first weekly report is generated next Monday.",
+      "openSettings": "Open report settings",
+      "none": "No reports yet.",
+      "both": "No reports yet. Weekly reports are generated every Monday and monthly reports on the 1st."
     },
     "noActivity": "No activity this month",
-    "weeklyBadge": "Weekly",
     "noActivityWeekly": "No activity this week",
     "generatedAt": "Generated {time}",
-    "viewDetail": "View details",
     "summary": {
       "created": "{count} added",
-      "used": "{count} used",
-      "value": "value {value}"
+      "used": "{count} used"
     },
     "detail": {
-      "back": "Back to reports",
       "heading": "{period} report",
       "headingWeekly": "Weekly report: {period}",
       "notFound": "Report not found",
-      "loadError": "Could not load this report",
       "inventory": "Current inventory",
       "items": "Items",
       "quantity": "Total quantity",
@@ -1802,7 +1792,21 @@
       "uncategorized": "Uncategorized",
       "unassigned": "Unassigned",
       "itemsUnit": "{count} items",
-      "retry": "Retry"
+      "noActivity": "Nothing was added, removed, used or lent this month.",
+      "noActivityWeekly": "Nothing was added, removed, used or lent this week."
+    },
+    "kind": {
+      "monthly": "Monthly",
+      "weekly": "Weekly"
+    },
+    "columns": {
+      "period": "Period",
+      "kind": "Type",
+      "items": "Items",
+      "created": "Added",
+      "used": "Used",
+      "valueDelta": "Value change",
+      "generatedAt": "Generated"
     }
   },
   "settings": {
