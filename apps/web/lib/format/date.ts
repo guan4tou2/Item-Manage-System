@@ -1,0 +1,71 @@
+/**
+ * 日期與時間的共用格式（稽核 S-16）。全站一種寫法，不顯示秒。
+ *
+ * - `formatDate`：日期。zh-TW「2027/1/31」、en「Jan 31, 2027」。
+ * - `formatDateTime`：日期加時分。zh-TW「2027/1/31 下午11:11」。
+ * - `formatDateRange`：同一種日期格式的起訖，以「–」連接。
+ * - `formatRelativeDay`：7 天內用「今天／昨天／3 天前／2 天後」，其餘退回 `formatDate`。
+ *
+ * 輸入可為 ISO 字串、`Date` 或時間戳；無效值回傳 `—`。純日期字串（`YYYY-MM-DD`）視為當地日期，
+ * 不經 UTC 換算，避免在臺北時區以外的裝置差一天。`timeZone` 只在需要固定時區（報表、排程）時傳入。
+ */
+const EM_DASH = '—'
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+type DateInput = string | number | Date | null | undefined
+
+function toDate(value: DateInput): Date | null {
+  if (value === null || value === undefined || value === '') return null
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
+  if (typeof value === 'string') {
+    const match = DATE_ONLY.exec(value)
+    if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  }
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+function dateOptions(locale: string): Intl.DateTimeFormatOptions {
+  return locale.startsWith('zh')
+    ? { year: 'numeric', month: 'numeric', day: 'numeric' }
+    : { year: 'numeric', month: 'short', day: 'numeric' }
+}
+
+export function formatDate(value: DateInput, locale: string, timeZone?: string): string {
+  const date = toDate(value)
+  if (!date) return EM_DASH
+  return new Intl.DateTimeFormat(locale, { ...dateOptions(locale), timeZone }).format(date)
+}
+
+export function formatDateTime(value: DateInput, locale: string, timeZone?: string): string {
+  const date = toDate(value)
+  if (!date) return EM_DASH
+  return new Intl.DateTimeFormat(locale, {
+    ...dateOptions(locale),
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  }).format(date)
+}
+
+export function formatDateRange(start: DateInput, end: DateInput, locale: string): string {
+  const from = formatDate(start, locale)
+  const to = formatDate(end, locale)
+  if (from === EM_DASH) return to
+  if (to === EM_DASH || to === from) return from
+  return `${from}–${to}`
+}
+
+const DAY_MS = 86_400_000
+
+function startOfDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+}
+
+export function formatRelativeDay(value: DateInput, locale: string, now: Date = new Date()): string {
+  const date = toDate(value)
+  if (!date) return EM_DASH
+  const days = Math.round((startOfDay(date) - startOfDay(now)) / DAY_MS)
+  if (Math.abs(days) > 7) return formatDate(date, locale)
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day')
+}
