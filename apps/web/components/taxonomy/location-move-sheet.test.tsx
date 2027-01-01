@@ -61,7 +61,7 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture = vi.fn()
 })
 
-describe("LocationMoveSheet（行動版搬移）", () => {
+describe("LocationMoveSheet", () => {
   it("searches targets by full path and disables invalid ones", async () => {
     const user = userEvent.setup()
     render(
@@ -77,13 +77,14 @@ describe("LocationMoveSheet（行動版搬移）", () => {
 
     // 自身與其子孫不可選
     expect(
-      await screen.findByRole("button", { name: /1F \/ Kitchen \/ Top shelf/ }),
+      await screen.findByRole("button", { name: /1F › Kitchen › Top shelf/ }),
     ).toBeDisabled()
-    expect(screen.getByRole("button", { name: /1F \/ Kitchen/ })).toBeDisabled()
-    expect(screen.getByRole("button", { name: "Move to top level" })).toBeEnabled()
+    expect(screen.getByRole("heading", { name: "Where should “Kitchen” go?" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Top level" })).toBeEnabled()
 
     await user.type(screen.getByLabelText("Search target location"), "2F")
-    expect(screen.queryByRole("button", { name: /1F \/ Living room/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /1F › Living room/ })).toBeNull()
     expect(screen.getByRole("button", { name: /2F/ })).toBeEnabled()
   })
 
@@ -104,7 +105,7 @@ describe("LocationMoveSheet（行動版搬移）", () => {
     await user.click(await screen.findByRole("button", { name: /2F/ }))
     expect(onConfirm).toHaveBeenCalledWith(5)
 
-    await user.click(screen.getByRole("button", { name: "Move to top level" }))
+    await user.click(screen.getByRole("button", { name: "Top level" }))
     expect(onConfirm).toHaveBeenCalledWith(null)
   })
 

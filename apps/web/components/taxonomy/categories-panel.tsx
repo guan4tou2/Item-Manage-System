@@ -1,102 +1,480 @@
 "use client"
 
-import { Trash2 } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { MoreHorizontal } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
-import type { CategoryTreeNode } from "@/lib/api/categories"
-import { EditableOnly } from "@/components/common/editable-only"
+import { BlockError, BlockLoading } from "@/components/common/block-state"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import type { CategoryTreeNode } from "@/lib/api/categories"
+import { listItems } from "@/lib/api/items"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
+import { useAccessToken } from "@/lib/auth/use-auth"
+import { useReadOnly } from "@/lib/auth/use-readonly"
 import {
-  useCategories, useCreateCategory, useDeleteCategory,
+  useCategories,
+  useCreateCategory,
+  useDeleteCategory,
+  useUpdateCategory,
 } from "@/lib/hooks/use-categories"
+import { useFamilyScope } from "@/lib/hooks/use-family-scope"
 
-function flatten(nodes: CategoryTreeNode[], depth = 0): Array<{ id: number; label: string; node: CategoryTreeNode }> {
-  const out: Array<{ id: number; label: string; node: CategoryTreeNode }> = []
-  for (const n of nodes) {
-    out.push({ id: n.id, label: `${"— ".repeat(depth)}${n.name}`, node: n })
-    out.push(...flatten(n.children ?? [], depth + 1))
-  }
-  return out
+interface Row {
+  id: number
+  name: string
+  depth: number
+  parentId: number | null
+  /** 由最上層到自己的名稱。 */
+  trail: string[]
+  childCount: number
+  /** 自己與所有下層的 id：搬移時不能選。 */
+  subtree: Set<number>
 }
 
+function flatten(nodes: CategoryTreeNode[], depth = 0, trail: string[] = []): Row[] {
+  const rows: Row[] = []
+  for (const node of nodes) {
+    const children = flatten(node.children ?? [], depth + 1, [...trail, node.name])
+    rows.push({
+      id: node.id,
+      name: node.name,
+      depth,
+      parentId: node.parent_id ?? null,
+      trail: [...trail, node.name],
+      childCount: (node.children ?? []).length,
+      subtree: new Set([node.id, ...children.map((child) => child.id)]),
+    })
+    rows.push(...children)
+  }
+  return rows
+}
+
+type Mode =
+  | { kind: "idle" }
+  | { kind: "add"; parentId: number | null; name: string }
+  | { kind: "rename"; id: number; name: string }
+  | { kind: "move"; id: number; parent: string }
+
+const TOP = "top"
+
+/** 分類：巢狀清單，行內新增、改名與搬移；刪除前說明物品與子分類會怎樣。 */
 export function CategoriesPanel() {
   const t = useTranslations()
-  const cats = useCategories()
+  const describe = useApiErrorMessage()
+  const readOnly = useReadOnly()
+  const scope = useFamilyScope()
+  const token = useAccessToken()
+  const categories = useCategories()
   const create = useCreateCategory()
-  const del = useDeleteCategory()
-  const [name, setName] = useState("")
-  const [parent, setParent] = useState<string>("none")
+  const update = useUpdateCategory()
+  const remove = useDeleteCategory()
+  const [mode, setMode] = useState<Mode>({ kind: "idle" })
+  const [error, setError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<Row | null>(null)
+  const afterMenuClose = useRef<(() => void) | null>(null)
 
-  const flat = flatten(cats.data ?? [])
+  const rows = useMemo(() => flatten(categories.data ?? []), [categories.data])
+  const usage = useQuery({
+    queryKey: ["items", "category-usage", deleting?.id],
+    queryFn: () => listItems({ categoryId: deleting!.id, perPage: 1 }, token),
+    enabled: deleting !== null && token !== null,
+  })
 
-  async function handleAdd() {
-    if (!name.trim()) return
+  const begin = (next: Mode) => {
+    setMode(next)
+    setError(null)
+  }
+  const idle = () => begin({ kind: "idle" })
+  /** 伺服器不檢查重複名稱；同一層出現兩個同名分類只會讓人選錯，所以在這裡擋下。 */
+  const taken = (name: string, parentId: number | null, exceptId?: number) =>
+    rows.some(
+      (row) =>
+        row.parentId === parentId && row.id !== exceptId && row.name.toLowerCase() === name.toLowerCase(),
+    )
+
+  async function submitAdd() {
+    if (mode.kind !== "add" || create.isPending) return
+    const name = mode.name.trim()
+    if (!name) return
+    if (taken(name, mode.parentId)) return setError(t("taxonomy.categories.duplicate", { name }))
     try {
-      await create.mutateAsync({
-        name: name.trim(),
-        parent_id: parent === "none" ? null : Number(parent),
-      })
-      setName("")
-      setParent("none")
-    } catch {
-      toast.error(t("items.toast.saveFailed"))
+      await create.mutateAsync({ name, parent_id: mode.parentId })
+      // 留在新增狀態，可以連續輸入同一層的下一個分類。
+      begin({ kind: "add", parentId: mode.parentId, name: "" })
+    } catch (err) {
+      setError(describe(err, t("taxonomy.categories.createFailed")))
     }
   }
 
+  async function submitRename() {
+    if (mode.kind !== "rename" || update.isPending) return
+    const name = mode.name.trim()
+    const row = rows.find((item) => item.id === mode.id)
+    if (!row || !name || name === row.name) return idle()
+    if (taken(name, row.parentId, row.id)) return setError(t("taxonomy.categories.duplicate", { name }))
+    try {
+      await update.mutateAsync({ id: row.id, body: { name } })
+      idle()
+    } catch (err) {
+      setError(describe(err, t("taxonomy.categories.renameFailed")))
+    }
+  }
+
+  async function submitMove() {
+    if (mode.kind !== "move" || update.isPending) return
+    const row = rows.find((item) => item.id === mode.id)
+    if (!row) return idle()
+    const parentId = mode.parent === TOP ? null : Number(mode.parent)
+    if (parentId === row.parentId) return idle()
+    if (taken(row.name, parentId, row.id)) {
+      return setError(t("taxonomy.categories.duplicate", { name: row.name }))
+    }
+    try {
+      await update.mutateAsync({ id: row.id, body: { parent_id: parentId } })
+      const target = rows.find((item) => item.id === parentId)
+      toast.success(
+        target
+          ? t("taxonomy.categories.moved", { name: row.name, target: target.trail.join(" › ") })
+          : t("taxonomy.categories.movedToTop", { name: row.name }),
+      )
+      idle()
+    } catch (err) {
+      setError(describe(err, t("taxonomy.categories.moveFailed")))
+    }
+  }
+
+  function confirmDelete() {
+    if (!deleting) return
+    const target = deleting
+    remove.mutate(target.id, {
+      onSuccess: () => {
+        toast.success(t("taxonomy.categories.deleted", { name: target.name }))
+        setDeleting(null)
+      },
+      onError: (err) => toast.error(describe(err, t("taxonomy.categories.deleteFailed"))),
+    })
+  }
+
+  const scopeNote = scope.memberOf
+    ? t("taxonomy.scope.member", {
+        username: scope.username,
+        group: scope.memberOf.name,
+        owner: scope.memberOf.owner_username,
+      })
+    : scope.owned
+      ? t("taxonomy.scope.owner", { username: scope.username })
+      : null
+
+  const inlineForm = (
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    onSubmit: () => void,
+    submitLabel: string,
+    pending: boolean,
+    depth: number,
+  ) => (
+    <form
+      className="space-y-1 py-1.5"
+      style={{ paddingInlineStart: `min(40%, ${depth * 20}px)` }}
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit()
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          autoFocus
+          className="min-w-40 flex-1"
+          value={value}
+          aria-label={label}
+          placeholder={label}
+          aria-invalid={error ? true : undefined}
+          onChange={(event) => {
+            onChange(event.target.value)
+            setError(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") idle()
+          }}
+        />
+        <Button type="submit" size="sm" disabled={pending || !value.trim()}>
+          {submitLabel}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={idle}>
+          {t("taxonomy.cancel")}
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </form>
+  )
+
+  if (categories.isLoading) return <BlockLoading rows={4} />
+  if (categories.isError) {
+    return (
+      <BlockError
+        error={categories.error}
+        onRetry={() => void categories.refetch()}
+        retrying={categories.isFetching}
+      />
+    )
+  }
+
+  const addingTop = mode.kind === "add" && mode.parentId === null
+
   return (
     <div className="space-y-4">
-      <EditableOnly>
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto]">
-        <Input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t("taxonomy.categories.name")}
-          aria-label={t("taxonomy.categories.name")}
-        />
-        <Select value={parent} onValueChange={setParent}>
-          <SelectTrigger aria-label={t("taxonomy.categories.parent")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">{t("taxonomy.categories.noParent")}</SelectItem>
-            {flat.map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>{c.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button onClick={handleAdd} disabled={create.isPending || !name.trim()}>
-          {t("taxonomy.categories.add")}
-        </Button>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="max-w-measure space-y-1 text-sm text-muted-foreground">
+          {scopeNote ? <p>{scopeNote}</p> : null}
+          {readOnly ? <p>{t("taxonomy.readOnly")}</p> : null}
         </div>
-      </EditableOnly>
+        {readOnly || rows.length === 0 ? null : (
+          <Button type="button" onClick={() => begin({ kind: "add", parentId: null, name: "" })}>
+            {t("taxonomy.categories.add")}
+          </Button>
+        )}
+      </div>
 
-      {flat.length === 0 ? (
-        <p className="text-muted-foreground">{t("taxonomy.categories.empty")}</p>
+      {rows.length === 0 ? (
+        <div className="max-w-measure space-y-2">
+          <p className="text-sm text-muted-foreground">
+            {readOnly ? t("taxonomy.categories.emptyReadOnly") : t("taxonomy.categories.empty")}
+          </p>
+          {readOnly
+            ? null
+            : inlineForm(
+                t("taxonomy.categories.name"),
+                mode.kind === "add" ? mode.name : "",
+                (name) => setMode({ kind: "add", parentId: null, name }),
+                () => void submitAdd(),
+                t("taxonomy.categories.addSubmit"),
+                create.isPending,
+                0,
+              )}
+        </div>
       ) : (
-        <ul className="space-y-1">
-          {flat.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-2 border bg-card rounded-md px-3 py-2">
-              <span>{c.label}</span>
-              <EditableOnly>
-                <Button
-                  variant="ghost" size="sm"
-                  onClick={() => {
-                    if (confirm(t("taxonomy.categories.confirmDelete"))) {
-                      del.mutate(c.id)
-                    }
-                  }}
-                  aria-label={t("taxonomy.categories.delete")}
+        <ul className="divide-y border-y" aria-label={t("taxonomy.tabs.categories")}>
+          {addingTop ? (
+            <li>
+              {inlineForm(
+                t("taxonomy.categories.name"),
+                mode.name,
+                (name) => setMode({ kind: "add", parentId: null, name }),
+                () => void submitAdd(),
+                t("taxonomy.categories.addSubmit"),
+                create.isPending,
+                0,
+              )}
+            </li>
+          ) : null}
+          {rows.map((row) => (
+            <li key={row.id}>
+              {mode.kind === "rename" && mode.id === row.id ? (
+                inlineForm(
+                  t("taxonomy.categories.renameLabel", { name: row.name }),
+                  mode.name,
+                  (name) => setMode({ kind: "rename", id: row.id, name }),
+                  () => void submitRename(),
+                  t("taxonomy.save"),
+                  update.isPending,
+                  row.depth,
+                )
+              ) : (
+                <div
+                  className="flex min-h-11 items-center gap-2"
+                  style={{ paddingInlineStart: `min(40%, ${row.depth * 20}px)` }}
                 >
-                  <Trash2 className="h-4 w-4" />
-                  <span className="sr-only">{t("taxonomy.categories.delete")}</span>
-                </Button>
-              </EditableOnly>
+                  <span className="min-w-0 flex-1 truncate text-sm">{row.name}</span>
+                  {readOnly ? null : (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="hit-area h-8 w-8 shrink-0 [--hit-x:6px] [--hit-y:6px]"
+                          aria-label={t("taxonomy.moreActions", { name: row.name })}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        onCloseAutoFocus={(event) => {
+                          const next = afterMenuClose.current
+                          if (!next) return
+                          event.preventDefault()
+                          afterMenuClose.current = null
+                          next()
+                        }}
+                      >
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            afterMenuClose.current = () => begin({ kind: "add", parentId: row.id, name: "" })
+                          }}
+                        >
+                          {t("taxonomy.categories.addChild")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            afterMenuClose.current = () => begin({ kind: "rename", id: row.id, name: row.name })
+                          }}
+                        >
+                          {t("taxonomy.rename")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            afterMenuClose.current = () =>
+                              begin({
+                                kind: "move",
+                                id: row.id,
+                                parent: row.parentId === null ? TOP : String(row.parentId),
+                              })
+                          }}
+                        >
+                          {t("taxonomy.categories.moveTo")}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onSelect={() => setDeleting(row)}
+                        >
+                          {t("taxonomy.delete")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+              )}
+
+              {mode.kind === "move" && mode.id === row.id ? (
+                <form
+                  className="space-y-1 pb-2"
+                  style={{ paddingInlineStart: `min(40%, ${row.depth * 20}px)` }}
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void submitMove()
+                  }}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      value={mode.parent}
+                      onValueChange={(parent) => {
+                        setMode({ kind: "move", id: row.id, parent })
+                        setError(null)
+                      }}
+                    >
+                      <SelectTrigger
+                        className="min-w-40 flex-1"
+                        aria-label={t("taxonomy.categories.moveLabel", { name: row.name })}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={TOP}>{t("taxonomy.categories.noParent")}</SelectItem>
+                        {rows
+                          .filter((candidate) => !row.subtree.has(candidate.id))
+                          .map((candidate) => (
+                            <SelectItem key={candidate.id} value={String(candidate.id)}>
+                              {candidate.trail.join(" › ")}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <Button type="submit" size="sm" disabled={update.isPending}>
+                      {t("taxonomy.categories.moveSubmit")}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={idle}>
+                      {t("taxonomy.cancel")}
+                    </Button>
+                  </div>
+                  {error ? (
+                    <p role="alert" className="text-xs text-destructive">
+                      {error}
+                    </p>
+                  ) : null}
+                </form>
+              ) : null}
+
+              {mode.kind === "add" && mode.parentId === row.id
+                ? inlineForm(
+                    t("taxonomy.categories.childName", { name: row.name }),
+                    mode.name,
+                    (name) => setMode({ kind: "add", parentId: row.id, name }),
+                    () => void submitAdd(),
+                    t("taxonomy.categories.addSubmit"),
+                    create.isPending,
+                    row.depth + 1,
+                  )
+                : null}
             </li>
           ))}
         </ul>
       )}
+
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("taxonomy.categories.deleteTitle", { name: deleting?.name ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {usage.isSuccess
+                ? usage.data.total > 0
+                  ? t("taxonomy.categories.deleteItems", { count: usage.data.total })
+                  : t("taxonomy.categories.deleteNoItems")
+                : t("taxonomy.categories.deleteItemsUnknown")}
+              {deleting && deleting.childCount > 0
+                ? t("taxonomy.categories.deleteChildren", { count: deleting.childCount })
+                : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("taxonomy.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={(event) => {
+                event.preventDefault()
+                confirmDelete()
+              }}
+            >
+              {t("taxonomy.categories.deleteAction")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

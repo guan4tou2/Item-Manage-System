@@ -1,16 +1,16 @@
 "use client"
 
-import { PageFrame, PageTitle } from "@/components/common/page-frame"
+import { BackLink } from "@/components/common/back-link"
+import { BlockError, BlockLoading, QueryBlock } from "@/components/common/block-state"
+import { PageFrame, PageHeading } from "@/components/common/page-frame"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft, Printer } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Skeleton } from "@/components/ui/skeleton"
 import { getBulkLocationLabelBundles } from "@/lib/api/location-labels"
 import { listLocations } from "@/lib/api/locations"
 import { useAccessToken } from "@/lib/auth/use-auth"
@@ -87,77 +87,113 @@ export default function LocationLabelsPage() {
   const skippedCount = labels.data?.skippedCount ?? 0
   const showPicker = urlIds.length === 0
 
+  const all = locations.data ?? []
+
   return (
     <PageFrame className="print:space-y-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div>
-          <PageTitle>{t("locations.labels.title")}</PageTitle>
-          <p className="text-sm text-muted-foreground">
-            {showPicker
-              ? t("locations.labels.pickerHint")
-              : t("locations.labels.summary", { count: bundles.length })}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href="/locations">
-              <ArrowLeft className="h-4 w-4" />
-              {t("locations.labels.backToLocations")}
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            onClick={() => window.print()}
-            disabled={bundles.length === 0}
-          >
-            <Printer className="h-4 w-4" />
+      <div className="space-y-4 print:hidden">
+        <BackLink href="/locations">{t("nav.locations")}</BackLink>
+        <PageHeading
+          title={t("locations.labels.title")}
+          description={
+            bundles.length > 0 ? t("locations.labels.summary", { count: bundles.length }) : undefined
+          }
+        >
+          <Button type="button" onClick={() => window.print()} disabled={bundles.length === 0}>
             {t("items.detail.print")}
           </Button>
-        </div>
+        </PageHeading>
       </div>
 
       {showPicker ? (
-        <div className="rounded-sm border p-3 print:hidden">
-          <p className="mb-2 text-sm font-medium">{t("locations.labels.pickerTitle")}</p>
-          {locations.isLoading ? (
-            <Skeleton className="h-24 w-full" />
-          ) : (locations.data?.length ?? 0) === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("locations.labels.empty")}</p>
-          ) : (
-            <ul className="space-y-1">
-              {(locations.data ?? []).map((location) => (
-                <li key={location.id} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`location-label-${location.id}`}
-                    checked={picked.includes(location.id)}
-                    onCheckedChange={(checked) =>
-                      toggle(location.id, checked === true)
-                    }
-                    aria-label={location.name}
-                  />
-                  <label
-                    htmlFor={`location-label-${location.id}`}
-                    className="text-sm"
-                  >
-                    {location.name}
-                  </label>
-                  <span className="text-xs text-muted-foreground">
-                    {location.path === location.name ? "" : location.path}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+        <section className="space-y-2 print:hidden" aria-labelledby="label-picker-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="label-picker-title" className="text-sm font-semibold">
+              {t("locations.labels.pickerTitle")}
+            </h2>
+            {all.length > 0 ? (
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={picked.length === all.length}
+                  onClick={() => setPicked(all.map((location) => location.id))}
+                >
+                  {t("locations.labels.selectAll")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={picked.length === 0}
+                  onClick={() => setPicked([])}
+                >
+                  {t("locations.labels.clear")}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          <QueryBlock
+            query={locations}
+            loadingRows={4}
+            isEmpty={(data) => data.length === 0}
+            empty={t("locations.labels.empty")}
+            emptyAction={
+              <Button asChild variant="outline" size="sm">
+                <Link href="/locations">{t("locations.labels.goLocations")}</Link>
+              </Button>
+            }
+          >
+            {(data) => (
+              <ul className="divide-y border-y">
+                {data.map((location) => (
+                  <li key={location.id}>
+                    <label
+                      htmlFor={`location-label-${location.id}`}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-sm hover:bg-muted/60"
+                    >
+                      <Checkbox
+                        id={`location-label-${location.id}`}
+                        checked={picked.includes(location.id)}
+                        onCheckedChange={(checked) => toggle(location.id, checked === true)}
+                      />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {location.path.split(" / ").join(" › ")}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </QueryBlock>
+        </section>
+      ) : null}
+
+      {activeIds.length > 0 && labels.isLoading ? (
+        <div className="print:hidden">
+          <BlockLoading rows={2} />
+        </div>
+      ) : null}
+
+      {labels.isError ? (
+        <div className="print:hidden">
+          <BlockError
+            message={t("locations.labels.loadFailed")}
+            error={labels.error}
+            onRetry={() => void labels.refetch()}
+            retrying={labels.isFetching}
+          />
         </div>
       ) : null}
 
       {skippedCount > 0 ? (
-        <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground print:hidden">
+        <p className="text-sm text-muted-foreground print:hidden">
           {t("locations.labels.skipped", { count: skippedCount })}
         </p>
       ) : null}
 
-      {activeIds.length > 0 && bundles.length === 0 && !labels.isLoading ? (
+      {activeIds.length > 0 && bundles.length === 0 && labels.isSuccess ? (
         <p className="text-sm text-muted-foreground print:hidden">
           {t("locations.labels.notFound")}
         </p>
@@ -178,7 +214,7 @@ export default function LocationLabelsPage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={qrUrl}
-                    alt={`QR code for ${bundle.label.name}`}
+                    alt={t("locations.labels.qrAlt", { name: bundle.label.name })}
                     className="h-[2.65cm] w-[2.65cm]"
                   />
                 ) : (

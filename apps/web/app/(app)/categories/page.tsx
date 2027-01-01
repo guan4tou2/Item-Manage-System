@@ -1,16 +1,6 @@
-"use client"
+import { redirect } from "next/navigation"
 
-import { PageFrame, PageTitle } from "@/components/common/page-frame"
-import { useTranslations } from "next-intl"
-
-import { CategoriesPanel } from "@/components/taxonomy/categories-panel"
-
+/** 分類與標籤只有一個地方：`/settings/taxonomy`。舊網址與書籤導過去。 */
 export default function CategoriesPage() {
-  const t = useTranslations()
-  return (
-    <PageFrame>
-      <PageTitle>{t("nav.categories")}</PageTitle>
-      <CategoriesPanel />
-    </PageFrame>
-  )
+  redirect("/settings/taxonomy")
 }

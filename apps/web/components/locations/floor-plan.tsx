@@ -1,5 +1,7 @@
 "use client"
 
+import { BackLink } from "@/components/common/back-link"
+import { BlockError, BlockLoading } from "@/components/common/block-state"
 import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import Link from "next/link"
 import { useRef, useState, type PointerEvent } from "react"
@@ -43,6 +45,7 @@ const regionStyle = (r: PlanRegion) => ({
 
 export function FloorPlan({ locationId }: { locationId: number }) {
   const t = useTranslations("locations.plan")
+  const nav = useTranslations("nav")
   const tree = useLocationTree()
   const mutation = useUpdateFloorPlan()
   const readOnly = useReadOnly()
@@ -103,29 +106,16 @@ export function FloorPlan({ locationId }: { locationId: number }) {
     setPreview(null)
   }
   const imageError = (
-    <div role="alert" className="space-y-3 rounded-sm border p-4">
-      <p>{t("loadError")}</p>
-      <Button
-        variant="outline"
-        className="min-h-11"
-        onClick={() => {
-          stopDrag()
-          setRetry((n) => n + 1)
-        }}
-      >
-        {t("retry")}
-      </Button>
-    </div>
+    <BlockError
+      message={t("loadError")}
+      onRetry={() => {
+        stopDrag()
+        setRetry((n) => n + 1)
+      }}
+    />
   )
   const skeleton = <Skeleton className="aspect-video w-full" />
-  const back = (
-    <Link
-      className="text-primary inline-flex min-h-11 items-center text-sm underline"
-      href="/locations"
-    >
-      {t("back")}
-    </Link>
-  )
+  const back = <BackLink href={`/locations?at=${locationId}`}>{nav("locations")}</BackLink>
 
   return (
     <PageFrame>
@@ -134,29 +124,27 @@ export function FloorPlan({ locationId }: { locationId: number }) {
         {node ? `${node.name} · ${t("title")}` : t("title")}
       </PageTitle>
       {tree.isLoading || tree.isPending ? (
-        <div role="status" aria-label={t("loading")} className="space-y-4">
-          {skeleton}
-          <Skeleton className="h-11 w-full" />
-          <Skeleton className="h-11 w-full" />
-        </div>
+        <BlockLoading rows={4} label={t("loading")} />
       ) : tree.isError && !node ? (
-        <div role="alert">
-          <p>{t("treeError")}</p>
-          <Button className="min-h-11" onClick={() => void tree.refetch()}>
-            {t("retry")}
-          </Button>
-        </div>
+        <BlockError
+          message={t("treeError")}
+          error={tree.error}
+          onRetry={() => void tree.refetch()}
+          retrying={tree.isFetching}
+        />
       ) : !node ? (
-        <p role="alert">{t("notFound")}</p>
+        <p role="alert" className="text-sm">
+          {t("notFound")}
+        </p>
       ) : (
         <>
           {tree.isError && (
-            <div role="alert">
-              <p>{t("treeError")}</p>
-              <Button variant="outline" className="min-h-11" onClick={() => void tree.refetch()}>
-                {t("retry")}
-              </Button>
-            </div>
+            <BlockError
+              message={t("treeError")}
+              error={tree.error}
+              onRetry={() => void tree.refetch()}
+              retrying={tree.isFetching}
+            />
           )}
           {!readOnly && (
             <div className="flex flex-wrap gap-2">
@@ -209,13 +197,11 @@ export function FloorPlan({ locationId }: { locationId: number }) {
             </div>
           )}
           {!node.floor_plan_image_id ? (
-            <div className="space-y-2 rounded-sm border p-4">
-              <p>{t("noPlan")}</p>
-              {!readOnly && <p className="text-muted-foreground text-sm">{t("uploadHint")}</p>}
-            </div>
+            <p className="text-muted-foreground max-w-measure text-sm">
+              {readOnly ? t("noPlanReadOnly") : t("noPlan")}
+            </p>
           ) : (
             <>
-              {!readOnly && <p className="text-muted-foreground text-sm">{t("replaceHint")}</p>}
               {edit && (
                 <p id="plan-instructions" className="text-muted-foreground text-sm">
                   {t("instructions")}
@@ -360,10 +346,10 @@ export function FloorPlan({ locationId }: { locationId: number }) {
                   })}
               </div>
               {children.length === 0 ? (
-                <p>{t("noChildren")}</p>
+                <p className="text-muted-foreground text-sm">{t("noChildren")}</p>
               ) : !children.some((child) => child.plan_region) && !edit ? (
                 <div className="space-y-2">
-                  <p>{t("noRegions")}</p>
+                  <p className="text-muted-foreground text-sm">{t("noRegions")}</p>
                   {!readOnly && (
                     <Button className="min-h-11" onClick={() => setEditing(true)}>
                       {t("start")}
@@ -373,7 +359,7 @@ export function FloorPlan({ locationId }: { locationId: number }) {
               ) : null}
             </>
           )}
-          <div className="space-y-2">
+          {children.length > 0 && <div className="space-y-2">
             <h2 className="text-sm font-semibold">{t("children")}</h2>
             <ul className="divide-y">
               {children.map((child) => (
@@ -409,17 +395,18 @@ export function FloorPlan({ locationId }: { locationId: number }) {
                 </li>
               ))}
             </ul>
-          </div>
+          </div>}
           {!readOnly && (
             <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>{t("removeTitle")}</AlertDialogTitle>
+                  <AlertDialogTitle>{t("removeTitle", { name: node.name })}</AlertDialogTitle>
                   <AlertDialogDescription>{t("removeDescription")}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel className="min-h-11">{t("cancel")}</AlertDialogCancel>
                   <AlertDialogAction
+                    variant="destructive"
                     className="min-h-11"
                     disabled={busy}
                     onClick={() => {

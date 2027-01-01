@@ -77,6 +77,18 @@ export default function JoinHouseholdPage() {
     },
   })
 
+  // 已經在這一頁時再貼上另一條邀請連結只會改變網址片段，不會重新載入。
+  const resetJoin = join.reset
+  useEffect(() => {
+    const onHashChange = () => {
+      captureHouseholdInvite()
+      resetJoin()
+      setInvite(pendingHouseholdInvite(userId))
+    }
+    window.addEventListener("hashchange", onHashChange)
+    return () => window.removeEventListener("hashchange", onHashChange)
+  }, [userId, resetJoin])
+
   const unavailable = isUnavailable(preview.error) || isUnavailable(join.error)
   const alreadyMember = isApiError(join.error) && join.error.status === 409
   const details = preview.data

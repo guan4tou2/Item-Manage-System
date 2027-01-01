@@ -1,16 +1,17 @@
 "use client"
 
-import { ChevronDown, ChevronRight, Map, MoreHorizontal, Plus, Printer, Trash2 } from "lucide-react"
-import { useRef } from "react"
+import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react"
 import type { Route } from "next"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
+import { useRef } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -20,6 +21,9 @@ import { cn } from "@/lib/utils"
 /** 預設 kind 鍵（其餘視為自由文字，原樣顯示）。 */
 const PRESET_KINDS = ["floor", "room", "shelf", "box", "other"]
 
+/** 拖曳時放開的位置：列的上緣／下緣是排序，中間是放進這個位置。 */
+export type DropPosition = "before" | "inside" | "after"
+
 export interface TreeNodeRowProps {
   node: TreeFlatNode
   depth: number
@@ -27,15 +31,17 @@ export interface TreeNodeRowProps {
   expanded: boolean
   selected: boolean
   dragging: boolean
-  dropTarget: boolean
+  dropPosition: DropPosition | null
   dropInvalid: boolean
+  /** 桌面才能拖曳與雙擊改名；手機點一下列就展開或收合。 */
   isMobile: boolean
-  /** Phase 30：唯讀檢視（不可拖放、無動作選單） */
   readOnly?: boolean
   editing: boolean
   draft: string
+  canMoveUp: boolean
+  canMoveDown: boolean
   onToggle: () => void
-  onFocusRow: () => void
+  onSelect: () => void
   onStartEdit: () => void
   onDraftChange: (value: string) => void
   onCommitEdit: () => void
@@ -43,15 +49,23 @@ export interface TreeNodeRowProps {
   onAddChild: () => void
   onDelete: () => void
   onMoveRequest: () => void
-  /** Phase 36：列印此位置的 QR 標籤 */
-  onPrintLabel: () => void
+  onMoveUp: () => void
+  onMoveDown: () => void
   onDragStart: () => void
-  onDragOver: (event: React.DragEvent) => void
-  onDrop: () => void
+  onDragOver: (event: React.DragEvent, position: DropPosition) => void
+  onDrop: (position: DropPosition) => void
   onDragEnd: () => void
 }
 
-/** 位置樹單列：展開收合／行內改名／⋯ 選單／拖放目標／直接物品數。 */
+function positionOf(event: React.DragEvent): DropPosition {
+  const box = event.currentTarget.getBoundingClientRect()
+  const offset = event.clientY - box.top
+  if (offset < box.height * 0.28) return "before"
+  if (offset > box.height * 0.72) return "after"
+  return "inside"
+}
+
+/** 位置樹的一列：展開收合、行內改名、⋯ 選單（所有寬度都有搬移與排序）、拖放目標。 */
 export function TreeNodeRow({
   node,
   depth,
@@ -59,14 +73,16 @@ export function TreeNodeRow({
   expanded,
   selected,
   dragging,
-  dropTarget,
+  dropPosition,
   dropInvalid,
   isMobile,
   readOnly = false,
   editing,
   draft,
+  canMoveUp,
+  canMoveDown,
   onToggle,
-  onFocusRow,
+  onSelect,
   onStartEdit,
   onDraftChange,
   onCommitEdit,
@@ -74,15 +90,17 @@ export function TreeNodeRow({
   onAddChild,
   onDelete,
   onMoveRequest,
-  onPrintLabel,
+  onMoveUp,
+  onMoveDown,
   onDragStart,
   onDragOver,
   onDrop,
   onDragEnd,
 }: TreeNodeRowProps) {
   const t = useTranslations()
-  // Mount the editor after the menu releases its focus trap.
+  // 行內輸入框要等選單把焦點還回來之後才掛上，否則焦點會被搶走。
   const afterMenuClose = useRef<(() => void) | null>(null)
+  const canDrag = !isMobile && !editing && !readOnly
 
   return (
     <div
@@ -94,110 +112,111 @@ export function TreeNodeRow({
       tabIndex={selected ? 0 : -1}
       data-testid={`location-node-${node.id}`}
       data-drop-invalid={dropInvalid || undefined}
-      draggable={!isMobile && !editing && !readOnly}
-      onDragStart={readOnly ? undefined : onDragStart}
+      data-drop-position={dropPosition ?? undefined}
+      draggable={canDrag}
+      onDragStart={canDrag ? onDragStart : undefined}
       onDragOver={(event) => {
-        // 阻斷冒泡：列 hover 的合法性由本列決定，不讓容器（搬到最上層）介入
+        // 這一列自己決定能不能放，不讓外層容器（移到最上層）介入。
         event.stopPropagation()
-        onDragOver(event)
+        onDragOver(event, positionOf(event))
       }}
       onDrop={(event) => {
         event.preventDefault()
-        // 阻斷冒泡：不讓 drop 同時觸發容器的「搬到最上層」（否則兩次 PATCH 競態）
         event.stopPropagation()
-        onDrop()
+        onDrop(positionOf(event))
       }}
-      onDragEnd={readOnly ? undefined : onDragEnd}
-      onClick={onFocusRow}
-      onFocus={onFocusRow}
+      onDragEnd={canDrag ? onDragEnd : undefined}
+      onClick={() => {
+        onSelect()
+        if (isMobile && hasChildren && !editing) onToggle()
+      }}
+      onFocus={onSelect}
       className={cn(
-        "flex min-h-11 items-center gap-1 rounded-sm px-2",
-        selected && "bg-muted",
-        dropTarget && "ring-2 ring-ring",
+        "relative flex min-h-11 items-center gap-1 rounded-sm px-1.5 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring",
+        canDrag && "cursor-grab active:cursor-grabbing",
+        selected && "bg-muted hover:bg-muted",
+        dropPosition === "inside" && "ring-2 ring-ring",
+        dropPosition === "before" &&
+          "before:absolute before:inset-x-1 before:top-0 before:h-0.5 before:rounded-full before:bg-primary",
+        dropPosition === "after" &&
+          "after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary",
         dropInvalid && "cursor-not-allowed opacity-50",
         dragging && "opacity-60",
       )}
       title={dropInvalid ? t("locations.tree.invalidTarget") : undefined}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8 shrink-0"
-        aria-label={expanded ? t("locations.tree.collapse") : t("locations.tree.expand")}
-        aria-hidden={!hasChildren}
-        tabIndex={-1}
-        disabled={!hasChildren}
-        onClick={(event) => {
-          event.stopPropagation()
-          onToggle()
-        }}
-      >
-        {hasChildren ? (
-          expanded ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
-          )
-        ) : (
-          <span className="h-4 w-4" />
-        )}
-      </Button>
+      {hasChildren ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="hit-area h-8 w-8 shrink-0 [--hit-x:6px] [--hit-y:6px]"
+          aria-label={
+            expanded
+              ? t("locations.tree.collapseNamed", { name: node.name })
+              : t("locations.tree.expandNamed", { name: node.name })
+          }
+          tabIndex={-1}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggle()
+          }}
+        >
+          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </Button>
+      ) : (
+        <span className="h-8 w-8 shrink-0" aria-hidden />
+      )}
 
       {editing ? (
         <Input
           autoFocus
           value={draft}
-          aria-label={t("locations.tree.rename")}
+          aria-label={t("locations.tree.renameLabel", { name: node.name })}
           onChange={(event) => onDraftChange(event.target.value)}
           onBlur={onCommitEdit}
+          onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return
             if (event.key === "Enter") onCommitEdit()
             if (event.key === "Escape") onCancelEdit()
           }}
-          className="h-8 flex-1"
+          className="h-9 flex-1"
         />
       ) : (
         <span
           className="min-w-0 flex-1 truncate text-sm"
           onDoubleClick={
-            isMobile || readOnly
-              ? undefined
-              : (event) => {
+            canDrag
+              ? (event) => {
                   event.stopPropagation()
                   onStartEdit()
                 }
+              : undefined
           }
         >
           {node.name}
           {node.kind ? (
             <span className="ml-2 text-xs text-muted-foreground">
-              {PRESET_KINDS.includes(node.kind)
-                ? t(`locations.kind.${node.kind}`)
-                : node.kind}
+              {PRESET_KINDS.includes(node.kind) ? t(`locations.kind.${node.kind}`) : node.kind}
             </span>
           ) : null}
         </span>
       )}
 
       {node.item_count > 0 ? (
-        <span className="shrink-0 rounded-sm bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+        <span className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground">
           {t("locations.tree.itemCount", { count: node.item_count })}
         </span>
       ) : null}
 
-      {node.floor_plan_image_id && <Button asChild variant="ghost" size="icon" className="h-11 w-11 shrink-0">
-        <Link href={`/locations/${node.id}/plan` as Route} aria-label={t("locations.plan.imageAlt", { name: node.name })} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><Map className="h-4 w-4" /></Link>
-      </Button>}
-      {readOnly ? null : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0"
+            className="hit-area h-8 w-8 shrink-0 [--hit-x:6px] [--hit-y:6px]"
             aria-label={t("locations.tree.moreActions", { name: node.name })}
             onClick={(event) => event.stopPropagation()}
           >
@@ -207,43 +226,65 @@ export function TreeNodeRow({
         <DropdownMenuContent
           align="end"
           onCloseAutoFocus={(event) => {
-            const edit = afterMenuClose.current
-            if (!edit) return
+            const next = afterMenuClose.current
+            if (!next) return
             event.preventDefault()
             afterMenuClose.current = null
-            edit()
+            next()
           }}
         >
+          {readOnly ? null : (
+            <>
+              <DropdownMenuItem onSelect={() => { afterMenuClose.current = onAddChild }}>
+                {t("locations.tree.addChild")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { afterMenuClose.current = onStartEdit }}>
+                {t("locations.tree.rename")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onMoveRequest}>{t("locations.tree.moveTo")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={!canMoveUp} onSelect={onMoveUp}>
+                {t("locations.tree.moveUp")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!canMoveDown} onSelect={onMoveDown}>
+                {t("locations.tree.moveDown")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem asChild>
-            <Link href={`/locations/${node.id}/plan` as Route} onKeyDown={(event) => event.stopPropagation()}>{t("locations.plan.title")}</Link>
+            <Link
+              href={`/items?location=${node.id}` as Route}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              {t("locations.tree.viewItems")}
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => {
-            afterMenuClose.current = onAddChild
-          }}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("locations.tree.addChild")}
+          <DropdownMenuItem asChild>
+            <Link
+              href={`/locations/${node.id}/plan` as Route}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              {t("locations.plan.title")}
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => {
-            afterMenuClose.current = onStartEdit
-          }}>
-            {t("locations.tree.rename")}
+          <DropdownMenuItem asChild>
+            <Link
+              href={`/locations/labels?ids=${node.id}` as Route}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              {t("locations.tree.printLabel")}
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onPrintLabel}>
-            <Printer className="mr-2 h-4 w-4" />
-            {t("locations.tree.printLabel")}
-          </DropdownMenuItem>
-          {isMobile ? (
-            <DropdownMenuItem onSelect={onMoveRequest}>
-              {t("locations.tree.moveTo")}
-            </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem onSelect={onDelete}>
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t("locations.tree.delete")}
-          </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+          {readOnly ? null : (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onDelete}>
+                {t("locations.tree.delete")}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
 
 import { useAuthStore } from "@/lib/auth/auth-store"
@@ -13,7 +13,9 @@ import { LocationsPanel } from "./locations-panel"
 
 const hooks = vi.hoisted(() => ({
   tree: vi.fn(),
-  flat: vi.fn(),
+  reorder: vi.fn(),
+  items: vi.fn(),
+  groups: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   move: vi.fn(),
@@ -23,17 +25,20 @@ const hooks = vi.hoisted(() => ({
 
 vi.mock("@/lib/hooks/use-locations", () => ({
   useLocationTree: () => hooks.tree(),
-  useLocations: () => hooks.flat(),
+  useLocations: () => ({ data: [], isLoading: false }),
   useCreateLocation: () => hooks.create(),
   useUpdateLocation: () => hooks.update(),
   useMoveLocation: () => hooks.move(),
   useDeleteLocation: () => hooks.remove(),
-  useReorderLocations: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReorderLocations: () => hooks.reorder(),
 }))
 
 vi.mock("@/lib/hooks/use-items", () => ({
   useBulkUpdateItems: () => hooks.bulk(),
+  useItems: (filters: unknown) => hooks.items(filters),
 }))
+
+vi.mock("@/lib/hooks/use-groups", () => ({ useGroups: () => hooks.groups() }))
 
 const listItemsMock = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/api/items", () => ({
@@ -42,14 +47,10 @@ vi.mock("@/lib/api/items", () => ({
 
 vi.mock("@/lib/hooks/use-is-mobile", () => ({ useIsMobile: () => false }))
 
-const navMocks = vi.hoisted(() => ({ push: vi.fn() }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: navMocks.push }) }))
-
 vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "jwt" }))
 
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}))
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }))
+vi.mock("sonner", () => ({ toast }))
 
 function node(
   id: number,
@@ -58,6 +59,7 @@ function node(
   children: LocationTreeNode[] = [],
   itemCount = 0,
   kind: string | null = null,
+  path = name,
 ): LocationTreeNode {
   return {
     id,
@@ -66,37 +68,56 @@ function node(
     kind,
     sort_order: 0,
     floor_plan_image_id: null,
-    path: "",
+    path,
     item_count: itemCount,
     children,
   } as LocationTreeNode
 }
 
+// 1F › Kitchen › (Fridge, Top shelf)、1F › Living room、2F
 const treeData: LocationTreeNode[] = [
   node(1, "1F", null, [
-    node(2, "Kitchen", 1, [node(4, "Top shelf", 2, [], 2), node(5, "Fridge", 2)], 1, "room"),
-    node(3, "Living room", 1),
+    node(2, "Kitchen", 1, [
+      node(5, "Fridge", 2, [], 0, null, "1F / Kitchen / Fridge"),
+      node(4, "Top shelf", 2, [], 2, null, "1F / Kitchen / Top shelf"),
+    ], 1, "room", "1F / Kitchen"),
+    node(3, "Living room", 1, [], 0, null, "1F / Living room"),
   ], 0, "floor"),
   node(6, "2F", null, [], 0, "floor"),
 ]
 
-const flatData = [
-  { id: 1, parent_id: null, name: "1F", kind: "floor", sort_order: 0, path: "1F" },
-  { id: 2, parent_id: 1, name: "Kitchen", kind: "room", sort_order: 0, path: "1F / Kitchen" },
-  { id: 4, parent_id: 2, name: "Top shelf", kind: null, sort_order: 0, path: "1F / Kitchen / Top shelf" },
-  { id: 5, parent_id: 2, name: "Fridge", kind: null, sort_order: 1, path: "1F / Kitchen / Fridge" },
-  { id: 3, parent_id: 1, name: "Living room", kind: null, sort_order: 1, path: "1F / Living room" },
-  { id: 6, parent_id: null, name: "2F", kind: "floor", sort_order: 1, path: "2F" },
-]
+const treeQuery = (data: LocationTreeNode[] | undefined, extra: Record<string, unknown> = {}) => ({
+  data,
+  isLoading: false,
+  isError: false,
+  isFetching: false,
+  error: null,
+  refetch: vi.fn(),
+  ...extra,
+})
 
+let nextId = 100
 function stubHooks() {
-  hooks.tree.mockReturnValue({ data: treeData, isLoading: false, isError: false, refetch: vi.fn() })
-  hooks.flat.mockReturnValue({ data: flatData, isLoading: false })
-  hooks.create.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+  nextId = 100
+  hooks.tree.mockReturnValue(treeQuery(treeData))
+  hooks.create.mockReturnValue({
+    mutateAsync: vi.fn(async (body: { name: string; parent_id: number | null; sort_order: number }) => ({
+      id: (nextId += 1),
+      parent_id: body.parent_id,
+      name: body.name,
+      kind: null,
+      sort_order: body.sort_order,
+      path: body.name,
+    })),
+    isPending: false,
+  })
   hooks.update.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
   hooks.move.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+  hooks.reorder.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue([]), isPending: false })
   hooks.remove.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false })
   hooks.bulk.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+  hooks.items.mockReturnValue({ data: { items: [], total: 0 }, isError: false, isFetching: false, refetch: vi.fn() })
+  hooks.groups.mockReturnValue({ data: [] })
   listItemsMock.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 20 })
 }
 
@@ -112,7 +133,26 @@ function renderPanel() {
   return render(<LocationsPanel />, { wrapper })
 }
 
-// Radix Select 在 jsdom 需要 pointer capture／scrollIntoView polyfill
+function setViewport(wide: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("min-width") ? wide : false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  })
+}
+
+const row = (id: number) => screen.getByTestId(`location-node-${id}`)
+const names = () =>
+  screen.getAllByRole("treeitem").map((item) => `${item.getAttribute("aria-level")}:${item.textContent}`)
+async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string, item: string) {
+  await user.click(screen.getByRole("button", { name: `More actions for ${name}` }))
+  await user.click(await screen.findByRole("menuitem", { name: item }))
+}
+
+// Radix 在 jsdom 需要 pointer capture／scrollIntoView polyfill
 beforeAll(() => {
   Element.prototype.hasPointerCapture = vi.fn()
   Element.prototype.setPointerCapture = vi.fn()
@@ -122,338 +162,341 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
+  window.history.replaceState(null, "", "/locations")
+  useAuthStore.setState({ accessToken: "jwt", user: { id: "u1", username: "maya", is_read_only: false } as never })
   stubHooks()
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: vi.fn().mockReturnValue({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }),
-  })
+  setViewport(false)
 })
 
-describe("LocationsPanel（位置標籤入口：Phase 36）", () => {
-  it("節點選單可列印該位置標籤", async () => {
-    const user = userEvent.setup()
+describe("LocationsPanel", () => {
+  it("opens the top two levels on a first visit and shows direct item counts", () => {
     renderPanel()
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }))
-
-    const kitchen = screen.getByTestId("location-node-2")
-    await user.click(within(kitchen).getByRole("button", { name: /More actions for Kitchen/ }))
-    await user.click(await screen.findByRole("menuitem", { name: "Print label" }))
-
-    expect(navMocks.push).toHaveBeenCalledWith("/locations/labels?ids=2")
-  })
-
-  it("頁首有列印位置標籤入口（勾選模式）", async () => {
-    const user = userEvent.setup()
-    renderPanel()
-
-    await user.click(screen.getByRole("button", { name: "Print location labels" }))
-
-    expect(navMocks.push).toHaveBeenCalledWith("/locations/labels")
-  })
-})
-
-describe("LocationsPanel（樹管理）", () => {
-  it("renders roots collapsed and expands on demand", async () => {    const user = userEvent.setup()
-    renderPanel()
-
-    expect(screen.getByText("1F")).toBeInTheDocument()
-    expect(screen.queryByText("Kitchen")).not.toBeInTheDocument()
-
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }))
-    expect(screen.getByText("Kitchen")).toBeInTheDocument()
-
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Collapse" }))
-    expect(screen.queryByText("Kitchen")).not.toBeInTheDocument()
-  })
-
-  it("shows direct item counts and the tree role", async () => {
-    const user = userEvent.setup()
-    renderPanel()
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }))
-    await user.click(within(screen.getByTestId("location-node-2")).getByRole("button", { name: "Expand" }))
-
     expect(screen.getByRole("tree", { name: "Locations" })).toBeInTheDocument()
-    const shelf = screen.getByTestId("location-node-4")
-    expect(within(shelf).getByText("2 item(s)")).toBeInTheDocument()
-    expect(shelf).toHaveAttribute("aria-level", "3")
-    expect(screen.getByTestId("location-node-1")).toHaveAttribute("aria-expanded", "true")
+    expect(names()).toEqual([
+      "1:1FFloor",
+      "2:KitchenRoom1 item",
+      "3:Fridge",
+      "3:Top shelf2 items",
+      "2:Living room",
+      "1:2FFloor",
+    ])
   })
 
-  it("renames a node with F2 and commits on Enter", async () => {
-    const update = vi.fn().mockResolvedValue({})
-    hooks.update.mockReturnValue({ mutateAsync: update, isPending: false })
-    renderPanel()
-
+  it("remembers what was collapsed across visits", async () => {
     const user = userEvent.setup()
-    await user.click(screen.getByTestId("location-node-1"))
-    fireEvent.keyDown(screen.getByRole("tree"), { key: "F2" })
+    const first = renderPanel()
+    await user.click(screen.getByRole("button", { name: "Collapse Kitchen" }))
+    expect(screen.queryByTestId("location-node-5")).not.toBeInTheDocument()
+    first.unmount()
 
-    const input = screen.getByLabelText("Rename")
-    fireEvent.change(input, { target: { value: "Ground floor" } })
-    fireEvent.keyDown(input, { key: "Enter" })
-
-    await waitFor(() =>
-      expect(update).toHaveBeenCalledWith({ id: 1, body: { name: "Ground floor" } }),
-    )
+    renderPanel()
+    expect(row(2)).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByTestId("location-node-5")).not.toBeInTheDocument()
+    expect(row(3)).toBeInTheDocument()
   })
 
-  it("adds a child node from the row menu", async () => {
-    const create = vi.fn().mockResolvedValue({})
-    hooks.create.mockReturnValue({ mutateAsync: create, isPending: false })
-    renderPanel()
-
+  it("has one add button and builds several levels from one entry", async () => {
     const user = userEvent.setup()
-    const floor = screen.getByTestId("location-node-1")
-    await user.click(within(floor).getByRole("button", { name: /More actions for 1F/ }))
-    await user.click(await screen.findByRole("menuitem", { name: "Add child" }))
+    renderPanel()
+    expect(screen.getAllByRole("button", { name: "Add location" })).toHaveLength(1)
+    expect(screen.queryByRole("textbox", { name: "Name of the new location" })).not.toBeInTheDocument()
 
-    const input = screen.getByLabelText("Add child")
-    fireEvent.change(input, { target: { value: "Bathroom" } })
-    fireEvent.keyDown(input, { key: "Enter" })
+    await user.click(screen.getByRole("button", { name: "Add location" }))
+    const field = screen.getByRole("textbox", { name: "Name of the new location" })
+    expect(field).toHaveFocus()
+    await user.type(field, "Garage / Shelf/Box{Enter}")
 
-    await waitFor(() =>
-      expect(create).toHaveBeenCalledWith({ name: "Bathroom", parent_id: 1, sort_order: 0 }),
-    )
+    const create = hooks.create.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(3))
+    expect(create.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      { name: "Garage", parent_id: null, sort_order: 1 },
+      { name: "Shelf", parent_id: 101, sort_order: 0 },
+      { name: "Box", parent_id: 102, sort_order: 0 },
+    ])
+    await waitFor(() => expect(field).toHaveValue(""))
+    expect(field).toBeInTheDocument()
   })
 
-  it("blocks delete for a node with items and offers the move flow", async () => {
+  it("reuses locations that already exist in a typed path", async () => {
     const user = userEvent.setup()
     renderPanel()
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }))
-
-    const kitchen = screen.getByTestId("location-node-2")
-    await user.click(within(kitchen).getByRole("button", { name: /More actions for Kitchen/ }))
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }))
-
-    expect(
-      await screen.findByText(/This location holds 1 item\(s\)/),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/It has 2 child node\(s\)/)).toBeInTheDocument()
-    expect(screen.getByTestId("delete-move-target")).toBeInTheDocument()
-
-    const confirm = screen.getByRole("button", { name: "Delete" })
-    expect(confirm).toBeDisabled()
+    await user.click(screen.getByRole("button", { name: "Add location" }))
+    await user.type(screen.getByRole("textbox", { name: "Name of the new location" }), "1f/kitchen/Drawer{Enter}")
+    const create = hooks.create.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(create).toHaveBeenCalledWith({ name: "Drawer", parent_id: 2, sort_order: 1 })
   })
 
-  it("moves the items of a blocked node to the chosen target", async () => {
-    const bulk = vi.fn().mockResolvedValue({})
-    hooks.bulk.mockReturnValue({ mutateAsync: bulk, isPending: false })
-    listItemsMock.mockResolvedValue({
-      items: [{ id: "item-1" }, { id: "item-2" }],
-      total: 2,
-      page: 1,
-      per_page: 100,
-    })
+  it("explains a duplicate name next to the field without calling the server", async () => {
     const user = userEvent.setup()
     renderPanel()
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }))
-    const kitchen = screen.getByTestId("location-node-2")
-    await user.click(within(kitchen).getByRole("button", { name: /More actions for Kitchen/ }))
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }))
-
-    // 選目標：1F（cascading 第一層）
-    await user.click(screen.getByLabelText("Move target 1"))
-    await user.click(await screen.findByRole("option", { name: "1F" }))
-
-    await user.click(screen.getByRole("button", { name: "Move 1 item(s)" }))
-
-    await waitFor(() => expect(listItemsMock).toHaveBeenCalled())
-    await waitFor(() =>
-      expect(bulk).toHaveBeenCalledWith({
-        item_ids: ["item-1", "item-2"],
-        location_id: 1,
-        tag_mode: "replace",
-      }),
-    )
+    await user.click(screen.getByRole("button", { name: "Add location" }))
+    const field = screen.getByRole("textbox", { name: "Name of the new location" })
+    await user.type(field, "2F{Enter}")
+    expect(await screen.findByRole("alert")).toHaveTextContent("2F")
+    expect(field).toHaveValue("2F")
+    expect(hooks.create.mock.results[0]!.value.mutateAsync).not.toHaveBeenCalled()
   })
 
-  it("deletes a clean node", async () => {
-    const remove = vi.fn().mockResolvedValue(undefined)
-    hooks.remove.mockReturnValue({ mutateAsync: remove, isPending: false })
+  it("keeps the typed name and shows the reason when the server refuses", async () => {
+    const mutateAsync = vi.fn().mockRejectedValue({ body: { detail: { code: "duplicate_name" } } })
+    hooks.create.mockReturnValue({ mutateAsync, isPending: false })
     const user = userEvent.setup()
     renderPanel()
-
-    const second = screen.getByTestId("location-node-6")
-    await user.click(within(second).getByRole("button", { name: /More actions for 2F/ }))
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }))
-
-    const confirm = screen.getByRole("button", { name: "Delete" })
-    expect(confirm).toBeEnabled()
-    await user.click(confirm)
-
-    await waitFor(() => expect(remove).toHaveBeenCalledWith(6))
+    await user.click(screen.getByRole("button", { name: "Add location" }))
+    const field = screen.getByRole("textbox", { name: "Name of the new location" })
+    await user.type(field, "Attic{Enter}")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Attic")
+    expect(field).toHaveValue("Attic")
   })
 
-  it("marks invalid drag targets and only moves on valid drops", async () => {
-    const move = vi.fn().mockResolvedValue({})
-    hooks.move.mockReturnValue({ mutateAsync: move, isPending: false })
+  it("adds a location inside another from the row menu", async () => {
     const user = userEvent.setup()
     renderPanel()
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }))
+    await openMenu(user, "Fridge", "Add a location inside")
+    const field = await screen.findByRole("textbox", { name: "Name of the new location inside “Fridge”" })
+    await user.type(field, "Freezer{Enter}")
+    const create = hooks.create.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "Freezer", parent_id: 5, sort_order: 0 }))
+    await user.keyboard("{Escape}")
+    expect(screen.queryByRole("textbox", { name: /Name of the new location/ })).not.toBeInTheDocument()
+  })
 
-    const floor = screen.getByTestId("location-node-1")
-    const kitchen = screen.getByTestId("location-node-2")
-    const living = screen.getByTestId("location-node-3")
+  it("renames with F2 and commits on Enter", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(row(3))
+    await user.keyboard("{F2}")
+    const field = screen.getByRole("textbox", { name: "New name for “Living room”" })
+    await user.clear(field)
+    await user.type(field, "Lounge{Enter}")
+    const update = hooks.update.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ id: 3, body: { name: "Lounge" } }))
+  })
 
-    fireEvent.dragStart(floor)
-    // 1F → 自己的子節點：非法（灰化＋tooltip）
-    fireEvent.dragOver(kitchen)
-    expect(kitchen).toHaveAttribute("data-drop-invalid", "true")
-    expect(kitchen).toHaveAttribute("title", "Cannot move under itself or its own descendants")
-    fireEvent.drop(kitchen)
+  it("reorders siblings from the menu on every width", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(screen.getByRole("button", { name: "More actions for Kitchen" }))
+    expect(await screen.findByRole("menuitem", { name: "Move up" })).toHaveAttribute("aria-disabled", "true")
+    await user.click(screen.getByRole("menuitem", { name: "Move down" }))
+    const reorder = hooks.reorder.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(reorder).toHaveBeenCalledWith({ parent_id: 1, location_ids: [3, 2] }))
+  })
+
+  it("reorders with Alt+Arrow and walks the tree with the arrow keys", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(row(3))
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}")
+    const reorder = hooks.reorder.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(reorder).toHaveBeenCalledWith({ parent_id: 1, location_ids: [3, 2] }))
+
+    await user.keyboard("{ArrowDown}")
+    await waitFor(() => expect(row(6)).toHaveFocus())
+    await user.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}")
+    await waitFor(() => expect(row(2)).toHaveFocus())
+    await user.keyboard("{ArrowLeft}")
+    expect(row(2)).toHaveAttribute("aria-expanded", "false")
+    await user.keyboard("{Enter}")
+    expect(row(2)).toHaveAttribute("aria-expanded", "true")
+  })
+
+  it("moves a location from the menu without dragging and offers undo", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await openMenu(user, "Living room", "Move to…")
+    const sheet = await screen.findByRole("dialog")
+    expect(within(sheet).getByRole("heading", { name: "Where should “Living room” go?" })).toBeInTheDocument()
+    expect(within(sheet).getByRole("button", { name: "Close" })).toBeInTheDocument()
+    await user.click(within(sheet).getByRole("button", { name: "2F" }))
+
+    const move = hooks.move.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(move).toHaveBeenCalledWith({ id: 3, parentId: 6 }))
+    await waitFor(() => expect(toast).toHaveBeenCalled())
+    const [message, options] = toast.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }]
+    expect(message).toBe("Moved Living room to 2F.")
+    expect(options.action.label).toBe("Undo")
+    await act(async () => options.action.onClick())
+    expect(move).toHaveBeenLastCalledWith({ id: 3, parentId: 1 })
+  })
+
+  it("drops into a location, refuses its own descendants, and drops on the tree for the top level", async () => {
+    renderPanel()
+    const move = hooks.move.mock.results[0]!.value.mutateAsync
+
+    fireEvent.dragStart(row(1))
+    fireEvent.dragOver(row(5))
+    expect(row(5)).toHaveAttribute("data-drop-invalid", "true")
+    fireEvent.drop(row(5))
+    fireEvent.dragEnd(row(1))
     expect(move).not.toHaveBeenCalled()
 
-    // 1F → 2F：合法（同層移動不成；改拖 Kitchen → 2F）
-    fireEvent.dragStart(kitchen)
-    fireEvent.dragOver(screen.getByTestId("location-node-6"))
-    fireEvent.drop(screen.getByTestId("location-node-6"))
+    fireEvent.dragStart(row(3))
+    fireEvent.dragOver(row(6))
+    expect(row(6)).toHaveAttribute("data-drop-position", "inside")
+    fireEvent.drop(row(6))
+    await waitFor(() => expect(move).toHaveBeenCalledWith({ id: 3, parentId: 6 }))
 
-    // 僅一次移動：drop 不得冒泡到容器（否則會多送一次「搬到最上層」）
-    await waitFor(() =>
-      expect(move).toHaveBeenCalledWith({ id: 2, parentId: 6 }),
-    )
-    expect(move).toHaveBeenCalledTimes(1)
-    expect(living).toBeInTheDocument()
-  })
-
-  it("moves a node to the top level when dropped on the tree container", async () => {
-    const move = vi.fn().mockResolvedValue({})
-    hooks.move.mockReturnValue({ mutateAsync: move, isPending: false })
-    const user = userEvent.setup()
-    renderPanel()
-    await user.click(within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }))
-
-    const kitchen = screen.getByTestId("location-node-2")
-
-    // 拖到容器空白（非任何列）＝移到最上層
-    fireEvent.dragStart(kitchen)
+    fireEvent.dragStart(row(5))
     fireEvent.drop(screen.getByRole("tree"))
-
-    await waitFor(() =>
-      expect(move).toHaveBeenCalledWith({ id: 2, parentId: null }),
-    )
-    expect(move).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(move).toHaveBeenCalledWith({ id: 5, parentId: null }))
   })
 
-  it("navigates with arrow keys and toggles with Enter", async () => {
+  it("drops on the edge of a row to change the order", async () => {
+    renderPanel()
+    const target = row(2)
+    target.getBoundingClientRect = () => ({ top: 100, height: 44, left: 0, width: 300, bottom: 144, right: 300, x: 0, y: 100, toJSON: () => ({}) })
+    fireEvent.dragStart(row(3))
+    const at = (event: Event) => {
+      Object.defineProperty(event, "clientY", { value: 103 })
+      return event
+    }
+    fireEvent(target, at(createEvent.dragOver(target)))
+    expect(target).toHaveAttribute("data-drop-position", "before")
+    fireEvent(target, at(createEvent.drop(target)))
+    const reorder = hooks.reorder.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(reorder).toHaveBeenCalledWith({ parent_id: 1, location_ids: [3, 2] }))
+    expect(hooks.move.mock.results[0]!.value.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it("explains why a location with items or locations inside cannot be deleted yet", async () => {
     const user = userEvent.setup()
     renderPanel()
-    const tree = screen.getByRole("tree")
-
-    await user.click(screen.getByTestId("location-node-1"))
-    fireEvent.keyDown(tree, { key: "ArrowDown" })
-    expect(screen.getByTestId("location-node-6")).toHaveAttribute("tabindex", "0")
-
-    fireEvent.keyDown(tree, { key: "ArrowUp" })
-    expect(screen.getByTestId("location-node-1")).toHaveAttribute("tabindex", "0")
-
-    fireEvent.keyDown(tree, { key: "ArrowRight" })
-    expect(screen.getByText("Kitchen")).toBeInTheDocument()
+    await openMenu(user, "Kitchen", "Delete")
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByRole("heading", { name: "“Kitchen” cannot be deleted yet" })).toBeInTheDocument()
+    expect(dialog).toHaveTextContent("1 item is stored here")
+    expect(dialog).toHaveTextContent("It still contains 2 locations")
+    expect(within(dialog).queryByRole("button", { name: "Delete location" })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Move 1 item" })).toBeDisabled()
+    await user.click(within(dialog).getByRole("button", { name: "Show the locations inside" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
+    expect(row(5)).toHaveAttribute("aria-selected", "true")
   })
 
-  it("offers creating a node when the search has no results", async () => {
-    const create = vi.fn().mockResolvedValue({})
-    hooks.create.mockReturnValue({ mutateAsync: create, isPending: false })
+  it("confirms deleting an empty location by name with a destructive action", async () => {
+    const user = userEvent.setup()
     renderPanel()
+    await openMenu(user, "Living room", "Delete")
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByRole("heading", { name: "Delete location “Living room”?" })).toBeInTheDocument()
+    const confirm = within(dialog).getByRole("button", { name: "Delete location" })
+    expect(confirm.className).toContain("bg-destructive")
+    await user.click(confirm)
+    await waitFor(() => expect(hooks.remove.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith(3))
+    expect(toast.success).toHaveBeenCalledWith("Deleted Living room.")
+  })
 
-    fireEvent.change(screen.getByLabelText("Search locations (full paths shown)"), {
-      target: { value: "Attic" },
+  it("links each row to its items, floor plan and label", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    expect(screen.getByRole("link", { name: "Print location labels" })).toHaveAttribute("href", "/locations/labels")
+    await user.click(screen.getByRole("button", { name: "More actions for Fridge" }))
+    expect(await screen.findByRole("menuitem", { name: "View items" })).toHaveAttribute("href", "/items?location=5")
+    expect(screen.getByRole("menuitem", { name: "Floor plan" })).toHaveAttribute("href", "/locations/5/plan")
+    expect(screen.getByRole("menuitem", { name: "Print label" })).toHaveAttribute("href", "/locations/labels?ids=5")
+  })
+
+  it("filters by search, keeps ancestors visible, and offers to add a missing name", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    const search = screen.getByRole("searchbox", { name: "Search locations" })
+    await user.type(search, "shelf")
+    expect(names()).toEqual(["1:1FFloor", "2:KitchenRoom1 item", "3:Top shelf2 items"])
+    await user.clear(search)
+    await user.type(search, "Attic")
+    await user.click(screen.getByRole("button", { name: "Add “Attic”" }))
+    expect(screen.getByRole("textbox", { name: "Name of the new location" })).toHaveValue("Attic")
+  })
+
+  it("shows the selected location's contents beside the tree on a wide screen and keeps it in the URL", async () => {
+    setViewport(true)
+    hooks.items.mockReturnValue({
+      data: { items: [{ id: "i1", name: "Olive oil", quantity: 2 }], total: 3 },
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
     })
-
     const user = userEvent.setup()
-    const button = await screen.findByRole("button", { name: 'Create new node “Attic”' })
-    await user.click(button)
-
-    await waitFor(() =>
-      expect(create).toHaveBeenCalledWith({ name: "Attic", parent_id: null, sort_order: 0 }),
-    )
+    renderPanel()
+    expect(screen.getByText("Select a location to see what is in it.")).toBeInTheDocument()
+    await user.click(row(4))
+    expect(screen.getByRole("heading", { name: "Top shelf" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Olive oil/ })).toHaveAttribute("href", "/items/i1")
+    expect(screen.getByText("2 more")).toBeInTheDocument()
+    expect(hooks.items).toHaveBeenLastCalledWith(expect.objectContaining({ locationId: 4, locationScope: "exact" }))
+    expect(window.location.search).toBe("?at=4")
   })
 
-  it("shows a skeleton while loading, a retry on error, and an empty state", async () => {
-    hooks.tree.mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() })
-    const { unmount } = renderPanel()
-    expect(screen.getByTestId("locations-tree-skeleton")).toBeInTheDocument()
-    unmount()
+  it("does not load the contents pane on a phone", () => {
+    renderPanel()
+    expect(hooks.items).not.toHaveBeenCalled()
+  })
+
+  it("shows loading, then an error with retry", async () => {
+    hooks.tree.mockReturnValue(treeQuery(undefined, { isLoading: true }))
+    const view = renderPanel()
+    expect(screen.getByRole("status")).toBeInTheDocument()
+    view.unmount()
 
     const refetch = vi.fn()
-    hooks.tree.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch })
-    const user = userEvent.setup()
-    const error = renderPanel()
-    await user.click(screen.getByRole("button", { name: "Retry" }))
+    hooks.tree.mockReturnValue(treeQuery(undefined, { isError: true, error: new Error("offline"), refetch }))
+    renderPanel()
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load locations.")
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }))
     expect(refetch).toHaveBeenCalled()
-    error.unmount()
-
-    hooks.tree.mockReturnValue({ data: [], isLoading: false, isError: false, refetch: vi.fn() })
-    hooks.flat.mockReturnValue({ data: [], isLoading: false })
-    renderPanel()
-    expect(screen.getByText("No locations yet")).toBeInTheDocument()
-  })
-})
-
-describe("LocationsPanel read-only viewer (Phase 30)", () => {
-  afterEach(() => {
-    useAuthStore.setState({ accessToken: null, user: null })
   })
 
-  it("renders the tree read-only without any edit entry", async () => {
-    useAuthStore.setState({ accessToken: "jwt", user: { id: "viewer-1", is_read_only: true } as never })
+  it("starts an empty account with the add field already open", async () => {
+    hooks.tree.mockReturnValue(treeQuery([]))
     const user = userEvent.setup()
     renderPanel()
-
-    expect(screen.getByText("1F")).toBeInTheDocument()
-    expect(
-      screen.queryByRole("button", { name: "Add top-level location" }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByLabelText("New location name")).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole("button", { name: "More actions for 1F" }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByTestId("location-node-1")).toHaveAttribute("draggable", "false")
-    expect(screen.queryByText(/Tip: drag a node/)).not.toBeInTheDocument()
-
-    // 展開為讀取操作，維持可用
-    await user.click(
-      within(screen.getByTestId("location-node-1")).getByRole("button", { name: "Expand" }),
-    )
-    expect(screen.getByText("Kitchen")).toBeInTheDocument()
-
-    // F2 不進入改名
-    fireEvent.focus(screen.getByTestId("location-node-1"))
-    fireEvent.keyDown(screen.getByTestId("location-node-1"), { key: "F2" })
-    expect(screen.queryByLabelText("Rename")).not.toBeInTheDocument()
-  })
-
-  it("keeps all edit entries for writers (zero regression)", async () => {
-    useAuthStore.setState({ accessToken: "jwt", user: { id: "writer-1", is_read_only: false } as never })
-    const user = userEvent.setup()
-    renderPanel()
-
-    expect(
-      screen.getByRole("button", { name: "Add top-level location" }),
-    ).toBeInTheDocument()
-    await user.click(
-      within(screen.getByTestId("location-node-1")).getByRole("button", {
-        name: "More actions for 1F",
+    expect(screen.getByText(/No locations yet. Add the first one/)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Print location labels" })).not.toBeInTheDocument()
+    await user.type(screen.getByRole("textbox", { name: "Name of the new location" }), "Kitchen{Enter}")
+    await waitFor(() =>
+      expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith({
+        name: "Kitchen",
+        parent_id: null,
+        sort_order: 0,
       }),
     )
-    expect(await screen.findByText("Add child")).toBeInTheDocument()
   })
-})
 
-describe("平面圖入口", () => {
-  beforeEach(() => { stubHooks() })
-  it("更多操作提供平面圖連結", async () => {
+  it("tells a family member whose locations these are and why the list is empty", () => {
+    hooks.tree.mockReturnValue(treeQuery([]))
+    hooks.groups.mockReturnValue({
+      data: [{ id: "g1", name: "Chen home", is_owner: false, owner_username: "olivia", member_count: 3 }],
+    })
     renderPanel()
-    await userEvent.setup().click(screen.getByRole("button", { name: "More actions for 1F" }))
-    expect(await screen.findByRole("menuitem", { name: "Floor plan" })).toHaveAttribute("href", "/locations/1/plan")
+    expect(screen.getByText(/You are a member of “Chen home”.*the ones olivia created do not appear here/)).toBeInTheDocument()
   })
-  it("有圖的列提供有 aria-label 的直接入口", () => {
-    hooks.tree.mockReturnValue({ data: [{ ...treeData[0], floor_plan_image_id: "image" }], isLoading: false, isError: false })
+
+  it("states whose tree is being edited when the account is in a family group", () => {
+    hooks.groups.mockReturnValue({
+      data: [{ id: "g1", name: "Chen home", is_owner: false, owner_username: "olivia", member_count: 3 }],
+    })
     renderPanel()
-    expect(screen.getByRole("link", { name: "Floor plan for 1F" })).toHaveAttribute("href", "/locations/1/plan")
+    expect(screen.getByText(/These are your own locations \(maya\).*olivia, owner of “Chen home”/)).toBeInTheDocument()
+  })
+
+  it("is honestly read-only for a read-only account", async () => {
+    useAuthStore.setState({ accessToken: "jwt", user: { id: "u1", username: "maya", is_read_only: true } as never })
+    const user = userEvent.setup()
+    renderPanel()
+    expect(screen.getByText("Your account is read-only, so you can only view locations.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Add location" })).not.toBeInTheDocument()
+    expect(row(3)).not.toHaveAttribute("draggable", "true")
+    await user.click(screen.getByRole("button", { name: "More actions for Living room" }))
+    expect(await screen.findByRole("menuitem", { name: "View items" })).toBeInTheDocument()
+    for (const name of ["Rename", "Delete", "Move to…", "Add a location inside", "Move up"]) {
+      expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument()
+    }
+    await user.keyboard("{Escape}")
+    await user.click(row(3))
+    await user.keyboard("{F2}")
+    expect(screen.queryByRole("textbox", { name: /New name/ })).not.toBeInTheDocument()
   })
 })
