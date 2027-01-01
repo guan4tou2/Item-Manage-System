@@ -140,4 +140,25 @@ describe("SettingsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: t.index.retry }))
     expect(mocks.refetch).toHaveBeenCalledTimes(1)
   })
+
+  it("lists sign-in methods for everyone and invites only for admins (Phase 54)", () => {
+    const first = renderPage()
+    expect(
+      screen.getByRole("link", { name: new RegExp(enMessages.oauth.nav.title) }),
+    ).toHaveAttribute("href", "/settings/linked-accounts")
+    expect(screen.queryByText(enMessages.invites.nav.title)).not.toBeInTheDocument()
+    first.unmount()
+
+    setMe({ data: adminUser })
+    renderPage()
+    expect(
+      screen.getByRole("link", { name: new RegExp(enMessages.invites.nav.title) }),
+    ).toHaveAttribute("href", "/settings/invites")
+
+    // 搜尋也涵蓋這兩個入口的說明文字
+    const search = screen.getByRole("searchbox", { name: enMessages.interface.settingsSearch })
+    fireEvent.change(search, { target: { value: "invite links" } })
+    expect(screen.getByText(enMessages.invites.nav.title)).toBeInTheDocument()
+    expect(screen.queryByText(enMessages.oauth.nav.title)).not.toBeInTheDocument()
+  })
 })

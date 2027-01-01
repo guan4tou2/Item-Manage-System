@@ -2937,5 +2937,172 @@
     "page": "Page {page, number} of {pages, number}",
     "previous": "Previous",
     "next": "Next"
+  },
+  "oauth": {
+    "providers": {
+      "line": "LINE",
+      "google": "Google"
+    },
+    "or": "or",
+    "continueWith": "Sign in with {provider}",
+    "signupWith": "Sign up with {provider}",
+    "starting": "Opening {provider}…",
+    "startFailed": "Could not start {provider} sign-in. Please try again.",
+    "errors": {
+      "cancelled": "Sign-in was cancelled.",
+      "invalid_state": "The sign-in timed out or was restarted in another tab. Please try again.",
+      "provider_error": "We could not confirm your identity with the sign-in service. Please try again.",
+      "not_linked": "This account is not linked to an IMS account. Registration is by invitation: open your invite link to create an account, or sign in with your password and link it under Settings → Sign-in methods.",
+      "invite_invalid": "This invite is no longer valid. Ask an administrator for a new one.",
+      "account_inactive": "This account has been deactivated. Contact an administrator.",
+      "throttled": "Too many attempts. Please try again later.",
+      "identity_in_use": "That external account is already linked to a different IMS account.",
+      "already_linked": "You have already linked an account from this service. Unlink it first to switch.",
+      "session_expired": "Your session changed. Sign in again, then retry linking.",
+      "unknown": "Sign-in failed. Please try again."
+    },
+    "callback": {
+      "title": "Finishing sign-in",
+      "working": "Finishing sign-in…",
+      "failed": "We could not finish signing you in. Go back to the sign-in page and try again.",
+      "backToLogin": "Back to sign in"
+    },
+    "complete": {
+      "title": "Finish setting up your account",
+      "loading": "Loading…",
+      "intro": "Your {provider} account is confirmed. Choose an IMS username and email to finish.",
+      "introNamed": "Your {provider} account ({name}) is confirmed. Choose an IMS username and email to finish.",
+      "username": "Username",
+      "usernameHint": "Use 3 to 64 characters.",
+      "email": "Email",
+      "emailHint": "Used for notifications and password resets.",
+      "submit": "Create account",
+      "submitting": "Creating account…",
+      "emailTaken": "That email is already registered. Use a different email.",
+      "usernameTaken": "That username is taken. Choose another one.",
+      "invalidForm": "Check the username and email, then try again.",
+      "inviteInvalid": "The invite is no longer valid, so the account was not created. Ask an administrator for a new invite.",
+      "identityInUse": "That external account is already linked to an IMS account. Sign in instead.",
+      "expired": "This sign-in has expired. Go back to the sign-in page and start again.",
+      "throttled": "Too many attempts. Please try again later.",
+      "error": "We could not create your account. Please try again.",
+      "noPassword": "This account has no password. Sign in with {provider} from now on, or set a password under Settings → Sign-in methods.",
+      "existingHint": "Already have an IMS account? Do not create a new one here. Sign in with your password, then link under Settings → Sign-in methods.",
+      "backToLogin": "Back to sign in"
+    },
+    "nav": {
+      "title": "Sign-in methods",
+      "description": "Password and linked LINE or Google accounts"
+    },
+    "settings": {
+      "loading": "Loading sign-in methods…",
+      "loadError": "Could not load sign-in methods.",
+      "retry": "Retry",
+      "password": "Password",
+      "passwordSet": "Set",
+      "passwordUnset": "Not set",
+      "changePassword": "Change password",
+      "setPasswordIntro": "Set a password to also sign in with your username and password.",
+      "newPassword": "New password",
+      "passwordHint": "Use 8 to 128 characters.",
+      "confirmPassword": "Confirm new password",
+      "mismatch": "The passwords do not match",
+      "savePassword": "Set password",
+      "passwordSaved": "Password set",
+      "passwordSavedOtherDevices": "Other devices were signed out. This device stays signed in.",
+      "passwordFailed": "Could not set the password. Please try again.",
+      "linked": "Linked",
+      "notLinked": "Not linked",
+      "unavailable": "Disabled on this site",
+      "lastLogin": "Last sign-in {date}",
+      "neverLogin": "Never used to sign in",
+      "lastMethod": "This is your only way to sign in. Set a password or link another account before unlinking.",
+      "link": "Link",
+      "linking": "Opening {provider}…",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink {provider}?",
+      "unlinkBody": "You will no longer be able to sign in to IMS with this {provider} account.",
+      "cancel": "Cancel",
+      "confirmUnlink": "Unlink",
+      "linkedToast": "{provider} account linked.",
+      "unlinkedToast": "{provider} unlinked",
+      "linkFailed": "Could not start linking. Please try again.",
+      "unlinkFailed": "Could not unlink. Please try again.",
+      "noProviders": "LINE and Google sign-in are not enabled on this site.",
+      "noPasswordYet": "This account was created with an external sign-in and has no password yet. Set one under Sign-in methods.",
+      "goToLoginMethods": "Go to sign-in methods"
+    }
+  },
+  "invites": {
+    "nav": {
+      "title": "Invites",
+      "description": "Create and revoke sign-up invite links"
+    },
+    "signup": {
+      "checking": "Checking your invite…",
+      "valid": "Your invite is valid. You can create an account.",
+      "validGroup": "Your invite is valid. You will join “{group}” after creating an account.",
+      "invalid": "This invite link has expired or was already used. Ask an administrator for a new one.",
+      "failed": "We could not check your invite. Reload the page and try again.",
+      "throttled": "Too many attempts. Please try again later.",
+      "bootstrap": "This is the first account on this site. It will become the administrator.",
+      "required": "Registration is by invitation. Ask an administrator for an invite link and open this page from it."
+    },
+    "admin": {
+      "modeInvite": "Registration is invite-only: only people with a valid invite link can create an account.",
+      "modeOpen": "Registration is open: anyone can create an account. Invites only choose which household group to join.",
+      "create": {
+        "title": "Create an invite",
+        "note": "Note",
+        "notePlaceholder": "For example: for Mom",
+        "expires": "Valid for (days, 1–30)",
+        "maxUses": "Number of uses (1–50)",
+        "group": "Household group to join",
+        "groupNone": "None",
+        "role": "Group role",
+        "submit": "Create invite",
+        "submitting": "Creating…",
+        "failed": "Could not create the invite. Please try again."
+      },
+      "created": {
+        "title": "Invite link created. Copy it now; it is shown only once:",
+        "copy": "Copy link",
+        "copied": "Copied",
+        "copyFailed": "Could not copy. Select the link manually.",
+        "done": "Done"
+      },
+      "roles": {
+        "editor": "Editor",
+        "viewer": "Viewer",
+        "admin": "Group admin"
+      },
+      "list": {
+        "title": "Invites",
+        "loading": "Loading invites…",
+        "loadError": "Could not load invites.",
+        "retry": "Retry",
+        "empty": "No invites yet."
+      },
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "used_up": "Used up",
+        "revoked": "Revoked"
+      },
+      "noNote": "(no note)",
+      "prefix": "Code starts with",
+      "uses": "{used} of {max} uses",
+      "expires": "Expires {date}",
+      "group": "Joins “{group}” ({role})",
+      "createdBy": "Created by {user} on {date}",
+      "createdAt": "Created on {date}",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this invite?",
+      "revokeBody": "The link can no longer be used to create an account. Accounts already created are not affected.",
+      "cancel": "Cancel",
+      "confirmRevoke": "Revoke",
+      "revoked": "Invite revoked",
+      "revokeFailed": "Could not revoke the invite. Please try again."
+    }
   }
 }

@@ -10,7 +10,14 @@ import { LoginForm } from "./login-form"
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   push: vi.fn(),
+  options: vi.fn(),
+  startOAuth: vi.fn(),
+  leaveTo: vi.fn(),
 }))
+
+vi.mock("./use-auth-options", () => ({ useAuthOptions: mocks.options }))
+vi.mock("@/lib/api/oauth", () => ({ startOAuth: mocks.startOAuth }))
+vi.mock("@/lib/auth/navigate", () => ({ leaveTo: mocks.leaveTo }))
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push }),
@@ -46,6 +53,8 @@ function submit(username: string, password: string) {
 describe("LoginForm error copy", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.options.mockReturnValue(null)
+    window.history.replaceState(null, "", "/login")
   })
 
   it("links to account registration", () => {
@@ -88,5 +97,45 @@ describe("LoginForm error copy", () => {
     await vi.waitFor(() => {
       expect(mocks.push).toHaveBeenCalledWith("/dashboard")
     })
+  })
+
+  it("shows no provider buttons unless the site enables them", () => {
+    renderForm()
+    expect(screen.queryByRole("button", { name: /LINE|Google/ })).not.toBeInTheDocument()
+  })
+
+  it("starts provider sign-in with a top-level navigation", async () => {
+    mocks.options.mockReturnValue({
+      providers: ["line", "google"],
+      registration_mode: "invite",
+      invite_required: true,
+    })
+    mocks.startOAuth.mockResolvedValue("https://access.line.me/oauth2/v2.1/authorize?state=s")
+
+    renderForm()
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with LINE" }))
+
+    await vi.waitFor(() => {
+      expect(mocks.leaveTo).toHaveBeenCalledWith(
+        "https://access.line.me/oauth2/v2.1/authorize?state=s",
+      )
+    })
+    expect(mocks.startOAuth).toHaveBeenCalledWith("line", {})
+  })
+
+  it("explains a failed provider sign-in and clears the code from the address bar", async () => {
+    window.history.replaceState(null, "", "/login?oauth_error=not_linked")
+    renderForm()
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.oauth.errors.not_linked)
+    expect(window.location.search).toBe("")
+  })
+
+  it("falls back to a generic message for an unknown provider error code", async () => {
+    window.history.replaceState(null, "", "/login?oauth_error=%3Cscript%3E")
+    renderForm()
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.oauth.errors.unknown)
   })
 })

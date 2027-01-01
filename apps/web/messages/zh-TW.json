@@ -2937,5 +2937,172 @@
     "page": "第 {page, number} 頁，共 {pages, number} 頁",
     "previous": "上一頁",
     "next": "下一頁"
+  },
+  "oauth": {
+    "providers": {
+      "line": "LINE",
+      "google": "Google"
+    },
+    "or": "或",
+    "continueWith": "使用 {provider} 登入",
+    "signupWith": "使用 {provider} 建立帳號",
+    "starting": "正在前往 {provider}…",
+    "startFailed": "無法開始 {provider} 登入，請再試一次。",
+    "errors": {
+      "cancelled": "已取消登入。",
+      "invalid_state": "登入逾時，或是在別的分頁重新開始了。請再試一次。",
+      "provider_error": "無法向登入服務確認你的身分，請再試一次。",
+      "not_linked": "這個帳號還沒有連結到任何 IMS 帳號。本站採邀請制：請從邀請連結建立帳號；已經有帳號的話，請先用密碼登入，再到「設定 → 登入方式」連結。",
+      "invite_invalid": "邀請連結已失效，請向管理員索取新的邀請。",
+      "account_inactive": "這個帳號已被停用，請聯絡管理員。",
+      "throttled": "嘗試次數過多，請稍後再試。",
+      "identity_in_use": "這個外部帳號已經連結到另一個 IMS 帳號。",
+      "already_linked": "你已經連結了這個服務的帳號；要更換請先解除連結。",
+      "session_expired": "登入狀態已變更，請重新登入後再連結。",
+      "unknown": "登入失敗，請再試一次。"
+    },
+    "callback": {
+      "title": "正在完成登入",
+      "working": "正在完成登入…",
+      "failed": "無法完成登入，請回到登入頁再試一次。",
+      "backToLogin": "返回登入"
+    },
+    "complete": {
+      "title": "完成帳號設定",
+      "loading": "載入中…",
+      "intro": "已確認你的 {provider} 帳號。再設定 IMS 的帳號與電子郵件就完成了。",
+      "introNamed": "已確認你的 {provider} 帳號（{name}）。再設定 IMS 的帳號與電子郵件就完成了。",
+      "username": "帳號",
+      "usernameHint": "請輸入 3 至 64 個字元。",
+      "email": "電子郵件",
+      "emailHint": "用來接收通知與重設密碼。",
+      "submit": "建立帳號",
+      "submitting": "正在建立帳號…",
+      "emailTaken": "這個電子郵件已註冊，請改用其他電子郵件。",
+      "usernameTaken": "這個帳號已被使用，請換一個帳號。",
+      "invalidForm": "請確認帳號和電子郵件後再試一次。",
+      "inviteInvalid": "邀請已失效，無法建立帳號。請向管理員索取新的邀請。",
+      "identityInUse": "這個外部帳號已經連結到一個 IMS 帳號，請直接登入。",
+      "expired": "這次登入已逾時，請回到登入頁重新開始。",
+      "throttled": "嘗試次數過多，請稍後再試。",
+      "error": "無法建立帳號，請再試一次。",
+      "noPassword": "這個帳號沒有密碼，之後請用 {provider} 登入；也可以到「設定 → 登入方式」設定密碼。",
+      "existingHint": "已經有 IMS 帳號了嗎？請不要在這裡建立新帳號：先用密碼登入，再到「設定 → 登入方式」連結。",
+      "backToLogin": "返回登入"
+    },
+    "nav": {
+      "title": "登入方式",
+      "description": "密碼與 LINE、Google 帳號連結"
+    },
+    "settings": {
+      "loading": "載入登入方式…",
+      "loadError": "無法載入登入方式。",
+      "retry": "重試",
+      "password": "密碼",
+      "passwordSet": "已設定",
+      "passwordUnset": "尚未設定",
+      "changePassword": "變更密碼",
+      "setPasswordIntro": "設定密碼後，也可以用帳號和密碼登入。",
+      "newPassword": "新密碼",
+      "passwordHint": "請輸入 8 至 128 個字元。",
+      "confirmPassword": "再次輸入新密碼",
+      "mismatch": "兩次輸入的密碼不一致",
+      "savePassword": "設定密碼",
+      "passwordSaved": "密碼已設定",
+      "passwordSavedOtherDevices": "其他裝置已登出，目前這台裝置仍保持登入。",
+      "passwordFailed": "無法設定密碼，請再試一次。",
+      "linked": "已連結",
+      "notLinked": "尚未連結",
+      "unavailable": "站台未啟用",
+      "lastLogin": "上次登入 {date}",
+      "neverLogin": "尚未用它登入過",
+      "lastMethod": "這是你唯一的登入方式。請先設定密碼或連結另一個帳號，才能解除連結。",
+      "link": "連結",
+      "linking": "正在前往 {provider}…",
+      "unlink": "解除連結",
+      "unlinkTitle": "要解除 {provider} 連結嗎？",
+      "unlinkBody": "解除後就不能再用這個 {provider} 帳號登入 IMS。",
+      "cancel": "取消",
+      "confirmUnlink": "解除連結",
+      "linkedToast": "已連結 {provider} 帳號。",
+      "unlinkedToast": "已解除 {provider} 連結",
+      "linkFailed": "無法開始連結，請再試一次。",
+      "unlinkFailed": "無法解除連結，請再試一次。",
+      "noProviders": "站台尚未啟用 LINE 或 Google 登入。",
+      "noPasswordYet": "這個帳號是用外部登入建立的，還沒有密碼。請到「登入方式」設定。",
+      "goToLoginMethods": "前往登入方式"
+    }
+  },
+  "invites": {
+    "nav": {
+      "title": "邀請",
+      "description": "建立與撤銷註冊邀請連結"
+    },
+    "signup": {
+      "checking": "正在確認邀請…",
+      "valid": "邀請有效，可以建立帳號。",
+      "validGroup": "邀請有效。建立帳號後會加入「{group}」。",
+      "invalid": "這個邀請連結已失效或已被使用，請向管理員索取新的邀請。",
+      "failed": "無法確認邀請，請重新整理後再試一次。",
+      "throttled": "嘗試次數過多，請稍後再試。",
+      "bootstrap": "這是本站的第一個帳號，建立後會成為管理員。",
+      "required": "本站採邀請制。請向管理員索取邀請連結，再從那個連結開啟本頁。"
+    },
+    "admin": {
+      "modeInvite": "目前為邀請制：只有持有效邀請連結的人可以建立帳號。",
+      "modeOpen": "目前為開放註冊：任何人都可以建立帳號，邀請只用來指定要加入的家庭群組。",
+      "create": {
+        "title": "建立邀請",
+        "note": "備註",
+        "notePlaceholder": "例如：給媽媽",
+        "expires": "有效天數（1–30）",
+        "maxUses": "可使用次數（1–50）",
+        "group": "加入的家庭群組",
+        "groupNone": "不指定",
+        "role": "群組角色",
+        "submit": "建立邀請",
+        "submitting": "建立中…",
+        "failed": "無法建立邀請，請再試一次。"
+      },
+      "created": {
+        "title": "邀請連結已建立，請立即複製（只會顯示這一次）：",
+        "copy": "複製連結",
+        "copied": "已複製",
+        "copyFailed": "無法複製，請手動選取連結。",
+        "done": "我已複製"
+      },
+      "roles": {
+        "editor": "可編輯",
+        "viewer": "僅檢視",
+        "admin": "群組管理員"
+      },
+      "list": {
+        "title": "邀請紀錄",
+        "loading": "載入邀請…",
+        "loadError": "無法載入邀請。",
+        "retry": "重試",
+        "empty": "尚未建立任何邀請。"
+      },
+      "status": {
+        "active": "可使用",
+        "expired": "已過期",
+        "used_up": "已用完",
+        "revoked": "已撤銷"
+      },
+      "noNote": "（無備註）",
+      "prefix": "代碼開頭",
+      "uses": "已用 {used}／{max} 次",
+      "expires": "{date} 到期",
+      "group": "加入「{group}」（{role}）",
+      "createdBy": "{user} 建立於 {date}",
+      "createdAt": "建立於 {date}",
+      "revoke": "撤銷",
+      "revokeTitle": "要撤銷這個邀請嗎？",
+      "revokeBody": "撤銷後，這個邀請連結就不能再用來建立帳號。已經建立的帳號不受影響。",
+      "cancel": "取消",
+      "confirmRevoke": "撤銷",
+      "revoked": "邀請已撤銷",
+      "revokeFailed": "無法撤銷邀請，請再試一次。"
+    }
   }
 }

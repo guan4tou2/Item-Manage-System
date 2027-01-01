@@ -15,6 +15,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
 }))
 
+// Phase 54：公開設定讀不到時（null）表單照舊；邀請相關行為在 signup-invite.test.tsx。
+vi.mock("./use-auth-options", () => ({ useAuthOptions: () => null }))
+
 const account = { email: "alice@example.com", username: "alice", password: "secret1234" }
 
 function renderForm(locale: "en" | "zh-TW" = "en") {

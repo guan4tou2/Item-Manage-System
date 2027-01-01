@@ -5,6 +5,13 @@ export interface SettingsPageDef {
   id: string
   href: Route
   adminOnly?: boolean
+  /** 標題／說明不放在 `settings.index.pages` 時，改從這個 i18n 路徑讀 `title`／`description`。 */
+  messageKey?: string
+}
+
+/** 設定頁入口的 i18n 路徑（其下有 `title` 與 `description`）。 */
+export function settingsPageMessageKey(page: SettingsPageDef): string {
+  return page.messageKey ?? `settings.index.pages.${page.id}`
 }
 
 export interface SettingsGroupDef {
@@ -20,6 +27,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
     pages: [
       { id: "profile", href: "/settings/profile" as Route },
       { id: "password", href: "/settings/password" as Route },
+      { id: "linked-accounts", href: "/settings/linked-accounts" as Route, messageKey: "oauth.nav" },
       { id: "preferences", href: "/settings/preferences" as Route },
     ],
   },
@@ -48,6 +56,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
     pages: [
       { id: "operations", href: "/settings/operations" as Route, adminOnly: true },
       { id: "members", href: "/settings/members" as Route, adminOnly: true },
+      { id: "invites", href: "/settings/invites" as Route, adminOnly: true, messageKey: "invites.nav" },
       { id: "audit", href: "/settings/audit" as Route, adminOnly: true },
     ],
   },
