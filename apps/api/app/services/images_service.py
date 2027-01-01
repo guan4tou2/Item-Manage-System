@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.models.image import Image
 from app.models.item import Item
-from app.services.household_service import visible_item
+from app.models.location import Location
+from app.services.household_service import visible_item, visible_taxonomy
 
 
 _ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -71,7 +72,14 @@ async def get_visible(
         Item.owner_id == image.owner_id, Item.image_id == image_id,
         Item.is_deleted.is_(False), visible_item(viewer_id),
     ).limit(1))
-    return image if shared is not None else None
+    if shared is not None:
+        return image
+    # 家庭共用位置的平面圖：看得到位置的人也看得到圖。
+    plan = await session.scalar(select(Location.id).where(
+        Location.floor_plan_image_id == image_id, Location.owner_id == image.owner_id,
+        visible_taxonomy(Location, viewer_id),
+    ).limit(1))
+    return image if plan is not None else None
 
 
 async def delete(session: AsyncSession, owner_id: UUID, image_id: UUID) -> bool:

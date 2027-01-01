@@ -189,7 +189,7 @@ async def relocate_private(
     opened = sum(row.remaining_quantity or 0 for row in await food_service.active_openings(session, [source.id]))
     if amount > source.quantity - opened:
         raise HTTPException(409, "relocation_requires_unopened")
-    location = await locations_repository.get_owned(session, actor_id, location_id)
+    location = await locations_repository.get_visible(session, actor_id, location_id)
     if location is None:
         raise HTTPException(404, "location_not_found")
 

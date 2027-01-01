@@ -11,7 +11,7 @@ from app.clock import EXPIRING_SOON_DAYS, today_taipei
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.loan import ItemLoan
-from app.models.tag import item_tags
+from app.models.tag import Tag, item_tags
 from app.repositories.item_aliases_repository import alias_match
 from app.services.household_service import visible_item
 
@@ -101,7 +101,7 @@ async def count_items_in_locations(
     if not location_ids:
         return 0
     stmt = select(func.count(Item.id)).where(
-        Item.owner_id == owner_id,
+        visible_item(owner_id),
         Item.is_deleted.is_(False),
         Item.location_id.in_(location_ids),
     )
@@ -163,9 +163,14 @@ async def list_paginated(
     if warehouse_id is not None:
         base = base.where(Item.warehouse_id == warehouse_id)
     if tag_ids:
+        # 標籤各人各有一份；家人以同名標籤標記的共享物品也要篩得到，所以以名稱比對。
+        # 外層已限制在可見物品，這裡只決定「哪些標籤算同一個」。
+        names = select(Tag.name).where(Tag.id.in_(tag_ids))
         base = base.where(
             Item.id.in_(
-                select(item_tags.c.item_id).where(item_tags.c.tag_id.in_(tag_ids))
+                select(item_tags.c.item_id)
+                .join(Tag, Tag.id == item_tags.c.tag_id)
+                .where(Tag.name.in_(names))
             )
         )
     if favorite is not None:

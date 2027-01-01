@@ -1,0 +1,315 @@
+"""RO-01：同一個家庭的成員看得到（並依角色可修改）家庭共用的位置、分類與標籤。"""
+from tests.test_household_access import _user
+
+
+async def _family(client, prefix="tax"):
+    owner, owner_id = await _user(client, f"{prefix}_owner")
+    editor, editor_id = await _user(client, f"{prefix}_editor")
+    viewer, _ = await _user(client, f"{prefix}_viewer")
+    outsider, _ = await _user(client, f"{prefix}_outsider")
+    group = (await client.post("/api/groups", headers=owner, json={"name": "我們家"})).json()["id"]
+    for name, role in ((f"{prefix}_editor", "editor"), (f"{prefix}_viewer", "viewer")):
+        added = await client.post(
+            f"/api/groups/{group}/members", headers=owner, json={"username": name, "role": role},
+        )
+        assert added.status_code == 201, added.text
+    return owner, editor, viewer, outsider, group, owner_id, editor_id
+
+
+async def _kitchen(client, owner, group=None):
+    body = {"name": "廚房"} | ({"household_id": group} if group else {})
+    kitchen = await client.post("/api/locations", headers=owner, json=body)
+    assert kitchen.status_code == 201, kitchen.text
+    fridge = await client.post(
+        "/api/locations", headers=owner, json={"name": "冰箱", "parent_id": kitchen.json()["id"]},
+    )
+    assert fridge.status_code == 201, fridge.text
+    return kitchen.json(), fridge.json()
+
+
+def _names(rows):
+    return [row["path"] for row in rows]
+
+
+async def test_private_tree_stays_private(client):
+    owner, editor, viewer, outsider, _group, *_ = await _family(client)
+    kitchen, _fridge = await _kitchen(client, owner)
+    assert kitchen["household_id"] is None
+    for other in (editor, viewer, outsider):
+        assert (await client.get("/api/locations", headers=other)).json() == []
+        assert (await client.get(f"/api/locations/{kitchen['id']}/path", headers=other)).status_code == 404
+        assert (await client.post("/api/items", headers=editor, json={
+            "name": "x", "location_id": kitchen["id"],
+        })).status_code == 422
+
+
+async def test_shared_tree_is_visible_to_members_only(client):
+    owner, editor, viewer, outsider, group, owner_id, _ = await _family(client)
+    kitchen, fridge = await _kitchen(client, owner, group)
+    assert kitchen["household_id"] == group and fridge["household_id"] == group
+
+    for member in (owner, editor, viewer):
+        rows = (await client.get("/api/locations", headers=member)).json()
+        assert _names(rows) == ["廚房", "廚房 / 冰箱"]
+        assert {row["owner_id"] for row in rows} == {owner_id}
+        tree = (await client.get("/api/locations/tree", headers=member)).json()
+        assert [node["name"] for node in tree] == ["廚房"]
+        assert [child["name"] for child in tree[0]["children"]] == ["冰箱"]
+    editable = {
+        "owner": (await client.get("/api/locations", headers=owner)).json()[0]["can_edit"],
+        "editor": (await client.get("/api/locations", headers=editor)).json()[0]["can_edit"],
+        "viewer": (await client.get("/api/locations", headers=viewer)).json()[0]["can_edit"],
+    }
+    assert editable == {"owner": True, "editor": True, "viewer": False}
+    assert (await client.get("/api/locations", headers=outsider)).json() == []
+    assert (await client.get(f"/api/locations/{fridge['id']}/path", headers=outsider)).status_code == 404
+    assert (await client.patch(
+        f"/api/locations/{fridge['id']}", headers=outsider, json={"name": "x"},
+    )).status_code == 404
+
+
+async def test_editor_extends_the_family_tree_instead_of_a_parallel_one(client):
+    owner, editor, _viewer, _outsider, group, owner_id, _ = await _family(client)
+    kitchen, fridge = await _kitchen(client, owner, group)
+
+    chill = await client.post(
+        "/api/locations", headers=editor, json={"name": "冷藏室", "parent_id": fridge["id"]},
+    )
+    assert chill.status_code == 201, chill.text
+    # 子位置屬於這棵樹：擁有者與共用範圍跟著父位置，不是建立者的私人位置。
+    assert chill.json()["owner_id"] == owner_id and chill.json()["household_id"] == group
+    assert chill.json()["path"] == "廚房 / 冰箱 / 冷藏室"
+
+    renamed = await client.patch(
+        f"/api/locations/{chill.json()['id']}", headers=editor, json={"name": "冷藏"},
+    )
+    assert renamed.status_code == 200 and renamed.json()["name"] == "冷藏"
+    assert _names((await client.get("/api/locations", headers=owner)).json()) == [
+        "廚房", "廚房 / 冰箱", "廚房 / 冰箱 / 冷藏",
+    ]
+
+    # 家裡已經有「廚房」：同一個家庭不能再有一個同名的根位置。
+    duplicate = await client.post(
+        "/api/locations", headers=editor, json={"name": "廚房", "household_id": group},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"]["code"] == "duplicate_name"
+
+    # 編輯者不能改變共用範圍，也不能把家庭的樹搬到自己的樹下。
+    assert (await client.patch(
+        f"/api/locations/{kitchen['id']}", headers=editor, json={"household_id": None},
+    )).status_code == 403
+    mine = (await client.post("/api/locations", headers=editor, json={"name": "我的房間"})).json()
+    moved = await client.patch(
+        f"/api/locations/{fridge['id']}", headers=editor, json={"parent_id": mine["id"]},
+    )
+    assert moved.status_code == 422 and moved.json()["detail"]["code"] == "cross_tree_move"
+
+    gone = await client.delete(f"/api/locations/{chill.json()['id']}", headers=editor)
+    assert gone.status_code == 204
+
+
+async def test_member_items_use_family_locations_and_filters_see_them(client):
+    owner, editor, viewer, _outsider, group, *_ = await _family(client)
+    kitchen, fridge = await _kitchen(client, owner, group)
+
+    rice = await client.post("/api/items", headers=owner, json={
+        "name": "白米", "household_id": group, "location_id": kitchen["id"],
+    })
+    milk = await client.post("/api/items", headers=editor, json={
+        "name": "鮮奶", "household_id": group, "location_id": fridge["id"], "tag_names": ["冷藏"],
+    })
+    assert rice.status_code == 201 and milk.status_code == 201, milk.text
+    assert milk.json()["location"]["path"] == "廚房 / 冰箱"
+
+    # 「位置＝廚房」對每個成員都包含另一位家人放在冰箱裡的物品。
+    for member in (owner, editor, viewer):
+        listed = await client.get("/api/items", headers=member, params={"location_id": kitchen["id"]})
+        assert sorted(row["name"] for row in listed.json()["items"]) == ["白米", "鮮奶"]
+        exact = await client.get("/api/items", headers=member, params={
+            "location_id": fridge["id"], "location_scope": "exact",
+        })
+        assert [row["name"] for row in exact.json()["items"]] == ["鮮奶"]
+        tree = (await client.get("/api/locations/tree", headers=member)).json()
+        assert (tree[0]["item_count"], tree[0]["children"][0]["item_count"]) == (1, 1)
+
+    # 位置裡還有家人的物品時不能刪除，也不能收回共用。
+    blocked = await client.delete(f"/api/locations/{fridge['id']}", headers=owner)
+    assert blocked.status_code == 409 and blocked.json()["detail"]["code"] == "has_items"
+    unshare = await client.patch(
+        f"/api/locations/{kitchen['id']}", headers=owner, json={"household_id": None},
+    )
+    assert unshare.status_code == 409
+    assert unshare.json()["detail"] == {"code": "in_use_by_members", "items": 1}
+
+
+async def test_owner_shares_an_existing_tree_and_takes_it_back(client):
+    owner, editor, _viewer, _outsider, group, *_ = await _family(client)
+    kitchen, fridge = await _kitchen(client, owner)
+    assert (await client.get("/api/locations", headers=editor)).json() == []
+
+    # 只能在根位置改、套用到整棵樹。
+    not_root = await client.patch(
+        f"/api/locations/{fridge['id']}", headers=owner, json={"household_id": group},
+    )
+    assert not_root.status_code == 422 and not_root.json()["detail"]["code"] == "not_root"
+    shared = await client.patch(
+        f"/api/locations/{kitchen['id']}", headers=owner, json={"household_id": group},
+    )
+    assert shared.status_code == 200 and shared.json()["household_id"] == group
+    rows = (await client.get("/api/locations", headers=editor)).json()
+    assert _names(rows) == ["廚房", "廚房 / 冰箱"]
+    assert {row["household_id"] for row in rows} == {group}
+
+    back = await client.patch(
+        f"/api/locations/{kitchen['id']}", headers=owner, json={"household_id": None},
+    )
+    assert back.status_code == 200
+    assert (await client.get("/api/locations", headers=editor)).json() == []
+
+
+async def test_cannot_share_with_a_household_one_does_not_belong_to(client):
+    owner, _editor, viewer, outsider, group, *_ = await _family(client)
+    denied = await client.post(
+        "/api/locations", headers=outsider, json={"name": "倉庫", "household_id": group},
+    )
+    assert denied.status_code == 404
+    denied = await client.post(
+        "/api/categories", headers=outsider, json={"name": "雜物", "household_id": group},
+    )
+    assert denied.status_code == 404
+    # 檢視者是全站唯讀。
+    assert (await client.post(
+        "/api/locations", headers=viewer, json={"name": "倉庫", "household_id": group},
+    )).status_code == 403
+    kitchen, _ = await _kitchen(client, owner, group)
+    assert (await client.post(
+        "/api/locations", headers=viewer, json={"name": "櫃子", "parent_id": kitchen["id"]},
+    )).status_code == 403
+
+
+async def test_shared_categories_follow_the_same_rules(client):
+    owner, editor, viewer, outsider, group, owner_id, _ = await _family(client)
+    food = (await client.post(
+        "/api/categories", headers=owner, json={"name": "食品", "household_id": group},
+    )).json()
+    private = (await client.post("/api/categories", headers=owner, json={"name": "私人收藏"})).json()
+    assert food["household_id"] == group and private["household_id"] is None
+
+    for member in (editor, viewer):
+        tree = (await client.get("/api/categories", headers=member)).json()
+        assert [node["name"] for node in tree] == ["食品"]
+    assert (await client.get("/api/categories", headers=outsider)).json() == []
+    assert (await client.get("/api/categories", headers=viewer)).json()[0]["can_edit"] is False
+
+    dairy = await client.post(
+        "/api/categories", headers=editor, json={"name": "乳製品", "parent_id": food["id"]},
+    )
+    assert dairy.status_code == 201, dairy.text
+    assert dairy.json()["owner_id"] == owner_id and dairy.json()["household_id"] == group
+    renamed = await client.patch(
+        f"/api/categories/{dairy.json()['id']}", headers=editor, json={"name": "乳品"},
+    )
+    assert renamed.status_code == 200 and renamed.json()["name"] == "乳品"
+    assert (await client.patch(
+        f"/api/categories/{food['id']}", headers=editor, json={"household_id": None},
+    )).status_code == 403
+    assert (await client.patch(
+        f"/api/categories/{private['id']}", headers=editor, json={"name": "x"},
+    )).status_code == 404
+
+    item = await client.post("/api/items", headers=editor, json={
+        "name": "優格", "household_id": group, "category_id": dairy.json()["id"],
+    })
+    assert item.status_code == 201, item.text
+    listed = await client.get("/api/items", headers=owner, params={"category_id": dairy.json()["id"]})
+    assert [row["name"] for row in listed.json()["items"]] == ["優格"]
+    assert (await client.post("/api/items", headers=editor, json={
+        "name": "郵票", "category_id": private["id"],
+    })).status_code == 422
+    duplicate = await client.post(
+        "/api/categories", headers=editor, json={"name": "食品", "household_id": group},
+    )
+    assert duplicate.status_code == 409
+
+
+async def test_family_tags_appear_in_pickers_and_filter_by_name(client):
+    owner, editor, viewer, outsider, group, *_ = await _family(client)
+    await client.post("/api/items", headers=owner, json={
+        "name": "鮮奶", "household_id": group, "tag_names": ["冷藏"],
+    })
+    await client.post("/api/items", headers=owner, json={"name": "日記", "tag_names": ["私人"]})
+    await client.post("/api/items", headers=editor, json={
+        "name": "優格", "household_id": group, "tag_names": ["冷藏"],
+    })
+
+    editor_tags = (await client.get("/api/tags", headers=editor)).json()
+    assert [tag["name"] for tag in editor_tags] == ["冷藏"]
+    viewer_tags = (await client.get("/api/tags", headers=viewer)).json()
+    assert [tag["name"] for tag in viewer_tags] == ["冷藏"]
+    assert (await client.get("/api/tags", headers=outsider)).json() == []
+    assert [tag["name"] for tag in (await client.get("/api/tags", headers=owner)).json()] == ["冷藏", "私人"]
+
+    # 各人的「冷藏」是不同的列；以任何一個 id 篩選都會找到兩件共享物品。
+    for member, tags in ((editor, editor_tags), (viewer, viewer_tags)):
+        listed = await client.get("/api/items", headers=member, params={"tag_ids": tags[0]["id"]})
+        assert sorted(row["name"] for row in listed.json()["items"]) == ["優格", "鮮奶"]
+
+
+async def test_leaving_or_dissolving_the_household_returns_trees_to_private(client):
+    owner, editor, _viewer, _outsider, group, _owner_id, editor_id = await _family(client)
+    await _kitchen(client, owner, group)
+    garage = await client.post(
+        "/api/locations", headers=editor, json={"name": "車庫", "household_id": group},
+    )
+    assert garage.status_code == 201
+    assert "車庫" in _names((await client.get("/api/locations", headers=owner)).json())
+
+    left = await client.delete(f"/api/groups/{group}/members/{editor_id}", headers=editor)
+    assert left.status_code == 204
+    assert _names((await client.get("/api/locations", headers=editor)).json()) == ["車庫"]
+    assert "車庫" not in _names((await client.get("/api/locations", headers=owner)).json())
+
+    assert (await client.delete(f"/api/groups/{group}", headers=owner)).status_code == 204
+    rows = (await client.get("/api/locations", headers=owner)).json()
+    assert _names(rows) == ["廚房", "廚房 / 冰箱"]
+    assert {row["household_id"] for row in rows} == {None}
+
+
+async def test_setup_wizard_reuses_the_family_tree_for_an_invited_member(client):
+    owner, editor, _viewer, _outsider, _group, *_ = await _family(client, "wiz")
+    body = {"template": "compact", "language": "zh-TW", "locations": True, "categories": True,
+            "household_name": "新家"}
+    applied = await client.post("/api/welcome/setup", headers=owner, json={**body, "confirm": True})
+    assert applied.status_code == 200, applied.text
+    household = applied.json()["household_id"]
+    rows = (await client.get("/api/locations", headers=owner)).json()
+    assert rows and {row["household_id"] for row in rows} == {household}
+    cats = (await client.get("/api/categories", headers=owner)).json()
+    assert cats and {node["household_id"] for node in cats} == {household}
+
+    added = await client.post(
+        f"/api/groups/{household}/members", headers=owner,
+        json={"username": "wiz_editor", "role": "editor"},
+    )
+    assert added.status_code == 201
+    before = len((await client.get("/api/locations", headers=editor)).json())
+    assert before == len(rows)
+    member_body = {k: v for k, v in body.items() if k != "household_name"}
+    preview = await client.post("/api/welcome/setup/preview", headers=editor, json=member_body)
+    assert preview.status_code == 200, preview.text
+    assert all(line["exists"] for line in preview.json()["lines"])
+    again = await client.post("/api/welcome/setup", headers=editor, json={**member_body, "confirm": True})
+    assert again.status_code == 200 and again.json()["created"] == 0
+    assert len((await client.get("/api/locations", headers=editor)).json()) == before
+
+
+async def test_single_user_setup_is_unchanged(client):
+    solo, solo_id = await _user(client, "solo_user")
+    kitchen, fridge = await _kitchen(client, solo)
+    assert kitchen["household_id"] is None and kitchen["owner_id"] == solo_id and kitchen["can_edit"]
+    item = await client.post("/api/items", headers=solo, json={"name": "鹽", "location_id": fridge["id"]})
+    assert item.status_code == 201
+    listed = await client.get("/api/items", headers=solo, params={"location_id": kitchen["id"]})
+    assert listed.json()["total"] == 1
+    assert (await client.delete(f"/api/locations/{kitchen['id']}", headers=solo)).status_code == 409

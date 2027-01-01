@@ -18,7 +18,7 @@ from app.models.location import Location
 from app.models.tag import Tag, item_tags
 from app.models.warehouse import Warehouse
 from app.repositories.valuation import item_unpriced, item_value
-from app.services.household_service import visible_item
+from app.services.household_service import visible_item, visible_taxonomy
 
 
 def _scope(user_id: UUID):
@@ -39,10 +39,10 @@ async def overview(session: AsyncSession, owner_id: UUID) -> dict[str, int]:
     total_items, total_quantity = (await session.execute(item_stmt)).one()
 
     total_categories = (await session.execute(
-        select(func.count(Category.id)).where(Category.owner_id == owner_id)
+        select(func.count(Category.id)).where(visible_taxonomy(Category, owner_id))
     )).scalar_one()
     total_locations = (await session.execute(
-        select(func.count(Location.id)).where(Location.owner_id == owner_id)
+        select(func.count(Location.id)).where(visible_taxonomy(Location, owner_id))
     )).scalar_one()
     total_tags = (await session.execute(
         select(func.count(Tag.id)).where(Tag.owner_id == owner_id)

@@ -35,6 +35,14 @@ def visible_item(user_id: UUID, *, write: bool = False):
     return or_(Item.owner_id == user_id, Item.household_id.in_(group_id_query(user_id, write=write)))
 
 
+def visible_taxonomy(model, user_id: UUID, *, write: bool = False):
+    """位置／分類的可見範圍：本人的，加上所屬家庭共用的（`write` 時限管理員與編輯者）。
+
+    `model` 為 `Location` 或 `Category`；兩者都有 `owner_id` 與 `household_id`。
+    """
+    return or_(model.owner_id == user_id, model.household_id.in_(group_id_query(user_id, write=write)))
+
+
 def can_read_cost(item: Item, user_id: UUID) -> bool:
     return item.owner_id == user_id or not item.hide_cost
 

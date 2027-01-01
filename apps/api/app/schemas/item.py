@@ -128,6 +128,8 @@ class ItemRead(BaseModel):
     warehouse_id: Optional[int]
     owner_id: UUID
     owner_username: str
+    #: 目前使用者能不能修改這件物品（擁有者，或所屬家庭的擁有者／管理員／編輯者）。
+    can_edit: bool = True
     created_at: datetime
     updated_at: datetime
     category: Optional[CategoryRead]

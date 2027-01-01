@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +19,29 @@ async def list_for_owner(session: AsyncSession, owner_id: UUID, q: str | None = 
         needle = normalize(q)
         stmt = stmt.where(Tag.name.ilike(f"{needle}%"))
     return list((await session.execute(stmt)).scalars().all())
+
+
+async def list_visible(session: AsyncSession, user_id: UUID, q: str | None = None) -> list[Tag]:
+    """選擇器與篩選用：本人的標籤，加上家人共享物品上出現的標籤。
+
+    標籤各人各有一份；同名只回一個，優先回本人的那一份（id 穩定可用於篩選，
+    物品列表的標籤篩選以名稱比對，所以用哪一份 id 結果都相同）。
+    """
+    from app.models.item import Item
+    from app.services.household_service import visible_item
+
+    on_visible_items = select(item_tags.c.tag_id).join(Item, Item.id == item_tags.c.item_id).where(
+        Item.is_deleted.is_(False), visible_item(user_id),
+    )
+    stmt = select(Tag).where(or_(Tag.owner_id == user_id, Tag.id.in_(on_visible_items)))
+    if q:
+        stmt = stmt.where(Tag.name.ilike(f"{normalize(q)}%"))
+    by_name: dict[str, Tag] = {}
+    for tag in (await session.execute(stmt.order_by(Tag.name, Tag.id))).scalars():
+        current = by_name.get(tag.name)
+        if current is None or (tag.owner_id == user_id and current.owner_id != user_id):
+            by_name[tag.name] = tag
+    return sorted(by_name.values(), key=lambda tag: tag.name)
 
 
 async def list_with_counts(

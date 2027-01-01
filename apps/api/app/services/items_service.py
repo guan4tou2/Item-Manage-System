@@ -53,6 +53,8 @@ def _location_view(loc, *, path: str | None) -> dict:
         "sort_order": loc.sort_order,
         "floor_plan_image_id": loc.floor_plan_image_id,
         "path": path or loc.name,
+        "owner_id": loc.owner_id,
+        "household_id": loc.household_id,
     }
 
 
@@ -69,6 +71,7 @@ def _to_read(
     viewer_id: UUID | None = None,
     soonest_expiry: date | None = None,
     location_path: str | None = None,
+    write_groups: set[UUID] | None = None,
 ) -> ItemRead:
     household_view = viewer_id not in (None, item.owner_id)
     cost, notes = household_service.visible_cost_and_notes(
@@ -96,6 +99,8 @@ def _to_read(
         "hide_notes": item.hide_notes,
         "owner_id": item.owner_id,
         "owner_username": item.owner.username,
+        # 擁有者，或物品所屬家庭的擁有者／管理員／編輯者。
+        "can_edit": not household_view or item.household_id in (write_groups or ()),
         "created_at": item.created_at,
         "updated_at": item.updated_at,
         "category": item.category,
@@ -113,7 +118,13 @@ async def _read_with_location(
 ) -> ItemRead:
     paths = await paths_for_items(session, [item])
     path = paths.get(item.location_id) if item.location_id is not None else None
-    return _to_read(item, viewer_id=viewer_id, soonest_expiry=soonest_expiry, location_path=path)
+    write_groups = None
+    if viewer_id is not None and viewer_id != item.owner_id:
+        write_groups = await household_service.group_ids(session, viewer_id, write=True)
+    return _to_read(
+        item, viewer_id=viewer_id, soonest_expiry=soonest_expiry, location_path=path,
+        write_groups=write_groups,
+    )
 
 
 async def toggle_favorite(
@@ -129,16 +140,25 @@ async def toggle_favorite(
 
 async def _validate_refs(
     session: AsyncSession,
-    owner_id: UUID,
+    actor_id: UUID,
     category_id: int | None,
     location_id: int | None,
+    *,
+    owner_id: UUID | None = None,
 ) -> None:
-    if category_id is not None:
-        if await categories_repository.get_owned(session, owner_id, category_id) is None:
-            raise HTTPException(status_code=422, detail="category_id not found")
-    if location_id is not None:
-        if await locations_repository.get_owned(session, owner_id, location_id) is None:
-            raise HTTPException(status_code=422, detail="location_id not found")
+    """分類與位置必須是操作者看得到的（本人的或家庭共用的）。
+
+    代家人修改共享物品時（`owner_id` 為物品擁有者），物品擁有者也必須看得到，
+    否則物品會落在擁有者自己選不到的位置。
+    """
+    users = {actor_id, owner_id or actor_id}
+    for user_id in users:
+        if category_id is not None:
+            if await categories_repository.get_visible(session, user_id, category_id) is None:
+                raise HTTPException(status_code=422, detail="category_id not found")
+        if location_id is not None:
+            if await locations_repository.get_visible(session, user_id, location_id) is None:
+                raise HTTPException(status_code=422, detail="location_id not found")
 
 
 async def list_items(
@@ -204,11 +224,13 @@ async def list_items(
         per_page=per_page,
     )
     paths = await paths_for_items(session, [row[0] for row in rows])
+    write_groups = await household_service.group_ids(session, owner_id, write=True)
     return ItemListResponse(
         items=[
             _to_read(
                 row[0],
                 viewer_id=owner_id,
+                write_groups=write_groups,
                 soonest_expiry=row[1],
                 location_path=(
                     paths.get(row[0].location_id)
@@ -401,7 +423,9 @@ def _advance_version(item: Item) -> None:
     item.updated_at = max(_utcnow(), _as_utc(item.updated_at) + timedelta(microseconds=1))
 
 
-async def _check_if_match(session: AsyncSession, item: Item, if_match: str | None) -> None:
+async def _check_if_match(
+    session: AsyncSession, item: Item, if_match: str | None, *, viewer_id: UUID | None = None,
+) -> None:
     if if_match is None:
         return
     value = if_match.strip()
@@ -414,22 +438,39 @@ async def _check_if_match(session: AsyncSession, item: Item, if_match: str | Non
     except ValueError:
         raise HTTPException(status_code=422, detail="invalid If-Match timestamp") from None
     if expected != _as_utc(item.updated_at):
-        current = await _read_with_location(session, item)
+        current = await _read_with_location(session, item, viewer_id=viewer_id)
         raise HTTPException(
             status_code=412,
             detail={"code": "item_modified", "current": current.model_dump(mode="json")},
         )
 
 
+#: 只有物品擁有者可以改的欄位：分享範圍與隱藏設定是擁有者的決定；倉庫與圖片屬於個人。
+OWNER_ONLY_FIELDS = ("household_id", "hide_cost", "hide_notes", "warehouse_id", "image_id")
+
+
 async def update_item(
-    session: AsyncSession, owner_id: UUID, item_id: UUID, body: ItemUpdate,
+    session: AsyncSession, actor_id: UUID, item_id: UUID, body: ItemUpdate,
     *, if_match: str | None = None,
 ) -> ItemRead:
-    item = await items_repository.get_owned(session, owner_id, item_id, for_update=True)
-    if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
-    await _check_if_match(session, item, if_match)
+    """修改物品。擁有者可改全部欄位；物品分享到家庭後，該家庭的擁有者、管理員與
+    編輯者可以改內容（名稱、位置、分類、數量、門檻、標籤…），但不能改分享設定。"""
+    item = await household_service.get_item(session, actor_id, item_id, write=True, for_update=True)
+    owner_id = item.owner_id
+    is_owner = owner_id == actor_id
+    await _check_if_match(session, item, if_match, viewer_id=actor_id)
     fields = body.model_dump(exclude_unset=True)
+    if not is_owner:
+        # 對此人隱藏的欄位：他看到的是空值，整張表單送回來時不得把真正的值蓋掉。
+        if item.hide_cost:
+            fields.pop("cost", None)
+        if item.hide_notes:
+            fields.pop("notes", None)
+        changed = [name for name in OWNER_ONLY_FIELDS if name in fields and fields[name] != getattr(item, name)]
+        if changed:
+            raise HTTPException(status_code=403, detail={"code": "owner_only_fields", "fields": changed})
+        for name in OWNER_ONLY_FIELDS:
+            fields.pop(name, None)
     if "household_id" in fields:
         await _validate_household(session, owner_id, fields["household_id"])
     if "image_id" in fields:
@@ -460,13 +501,11 @@ async def update_item(
         "image_id": str(item.image_id) if item.image_id else None,
     }
     quantity_changing = "quantity" in fields
-    if "category_id" in fields or "location_id" in fields:
-        await _validate_refs(
-            session,
-            owner_id,
-            fields.get("category_id", item.category_id),
-            fields.get("location_id", item.location_id),
-        )
+    # 只驗證真的改變的參照：沒動到的位置／分類即使已不再共用，也不該擋住其他欄位的儲存。
+    new_category = fields["category_id"] if fields.get("category_id", item.category_id) != item.category_id else None
+    new_location = fields["location_id"] if fields.get("location_id", item.location_id) != item.location_id else None
+    if new_category is not None or new_location is not None:
+        await _validate_refs(session, actor_id, new_category, new_location, owner_id=owner_id)
     if "tag_names" in fields:
         new_names = fields.pop("tag_names")
         item.tags = await tags_repository.get_or_create_many(session, owner_id, new_names or [])
@@ -480,13 +519,13 @@ async def update_item(
         setattr(item, k, v)
     _advance_version(item)
     item_history_service.record_version(
-        session, item_id=item.id, user_id=owner_id, snapshot=pre_snapshot,
+        session, item_id=item.id, user_id=actor_id, snapshot=pre_snapshot,
     )
     if quantity_changing:
         item_history_service.record_quantity_change(
             session,
             item_id=item.id,
-            user_id=owner_id,
+            user_id=actor_id,
             old_quantity=old_quantity,
             new_quantity=item.quantity,
         )
@@ -509,7 +548,7 @@ async def update_item(
         await webhooks_service.dispatch(session, owner_id, "inventory.low", {
             "id": str(saved.id), "quantity": saved.quantity, "minimum": saved.min_quantity,
         })
-    result = await _read_with_location(session, saved)
+    result = await _read_with_location(session, saved, viewer_id=actor_id)
     await webhooks_service.dispatch(
         session, owner_id, "item.updated",
         {"id": str(saved.id), "name": saved.name},

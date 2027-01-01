@@ -37,6 +37,10 @@ class Category(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     owner_id: Mapped[UUID] = mapped_column(GUID(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    #: 與哪個家庭共用；NULL＝私人。整棵樹共用同一個 owner_id 與 household_id。
+    household_id: Mapped[Optional[UUID]] = mapped_column(
+        GUID(), ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     parent_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
 

@@ -18,8 +18,8 @@ from app.services.household_service import get_item, visible_item
 async def _get_owned_location(
     session: AsyncSession, owner_id: UUID, location_id: int
 ) -> Location:
-    """本人位置；他人／不存在一律 404（不洩漏存在性）。"""
-    location = await locations_repository.get_owned(session, owner_id, location_id)
+    """本人或家庭共用的位置；看不到／不存在一律 404（不洩漏存在性）。"""
+    location = await locations_repository.get_visible(session, owner_id, location_id)
     if location is None:
         raise HTTPException(status_code=404, detail="location not found")
     return location

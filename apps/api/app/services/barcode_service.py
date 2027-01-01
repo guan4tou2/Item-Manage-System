@@ -20,6 +20,8 @@ from uuid import UUID
 
 import httpx
 from sqlalchemy import select
+
+from app.services.household_service import visible_taxonomy
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -443,7 +445,7 @@ async def suggest_category_id(
     rows = (
         await session.execute(
             select(Category.id, Category.name, Category.parent_id).where(
-                Category.owner_id == owner_id
+                visible_taxonomy(Category, owner_id)
             )
         )
     ).all()

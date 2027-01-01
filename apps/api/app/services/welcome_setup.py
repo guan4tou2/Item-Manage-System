@@ -11,6 +11,7 @@ from app.models.category import Category
 from app.models.group import Group, GroupMember
 from app.models.location import Location
 from app.schemas.welcome import SetupLine, SetupPreview, SetupResult, SetupSelection
+from app.services.household_service import visible_taxonomy
 
 
 @dataclass(frozen=True)
@@ -43,19 +44,29 @@ TEMPLATES = {
 
 
 async def _same_node(session: AsyncSession, model, user_id: UUID, parent_id: int | None, node: Node, language: str):
+    # 家庭已共用的樹也算「已存在」：受邀的家人再跑一次設定時沿用家裡的位置，不另建一棵同名的樹。
     rows = list(await session.scalars(select(model).where(
-        model.owner_id == user_id, model.parent_id == parent_id, model.name.in_((node.zh, node.en)),
-    )))
-    return next((row for row in rows if row.name == node.label(language)), rows[0] if rows else None)
+        visible_taxonomy(model, user_id, write=True),
+        model.parent_id == parent_id, model.name.in_((node.zh, node.en)),
+    ).order_by(model.id)))
+    rows.sort(key=lambda row: (row.owner_id != user_id, row.name != node.label(language)))
+    return rows[0] if rows else None
 
 
 async def _node(
-    session: AsyncSession, model, user_id: UUID, parent_id: int | None, node: Node, language: str, create: bool,
+    session: AsyncSession, model, user_id: UUID, parent, node: Node, language: str, create: bool,
+    household_id: UUID | None,
 ) -> tuple[Category | Location | None, bool]:
+    parent_id = parent.id if parent is not None else None
     existing = await _same_node(session, model, user_id, parent_id, node, language)
     if existing is not None or not create:
         return existing, existing is not None
-    values = {"owner_id": user_id, "parent_id": parent_id, "name": node.label(language)}
+    # 子節點屬於父節點所在的樹；新的根節點屬於本人，並與這次建立的家庭共用。
+    values = {
+        "owner_id": parent.owner_id if parent is not None else user_id,
+        "household_id": parent.household_id if parent is not None else household_id,
+        "parent_id": parent_id, "name": node.label(language),
+    }
     if model is Location:
         values["kind"] = node.kind
     row = model(**values)
@@ -74,12 +85,13 @@ async def _node(
 
 async def _tree(
     session: AsyncSession, model, user_id: UUID, nodes: tuple[Node, ...], language: str, create: bool,
-    parent_id: int | None = None, parent_path: tuple[str, ...] = (), missing_parent: bool = False,
+    parent=None, parent_path: tuple[str, ...] = (), missing_parent: bool = False,
+    household_id: UUID | None = None,
 ) -> list[SetupLine]:
     lines = []
     for node in nodes:
         row, exists = (None, False) if missing_parent else await _node(
-            session, model, user_id, parent_id, node, language, create,
+            session, model, user_id, parent, node, language, create, household_id,
         )
         name = row.name if row is not None else node.label(language)
         path = (*parent_path, name)
@@ -89,7 +101,7 @@ async def _tree(
         if node.children:
             lines.extend(await _tree(
                 session, model, user_id, node.children, language, create,
-                row.id if row is not None else None, path, missing_parent=row is None,
+                row, path, missing_parent=row is None, household_id=household_id,
             ))
     return lines
 
@@ -129,7 +141,9 @@ async def _run(
         (Category, selection.categories, categories),
     ):
         if selected:
-            lines.extend(await _tree(session, model, user_id, nodes, selection.language, create))
+            lines.extend(await _tree(
+                session, model, user_id, nodes, selection.language, create, household_id=household_id,
+            ))
     return lines, household_id
 
 
