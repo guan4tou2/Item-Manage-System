@@ -3338,5 +3338,50 @@
     "form": {
       "prefilledHistory": "Prefilled from household history. You can change it before saving."
     }
+  },
+  "assetExport": {
+    "title": "Property inventory",
+    "description": "Put items, photos, model and serial numbers, purchase details and estimated value into one inventory for insurance claims or moving.",
+    "open": "Export property inventory",
+    "dialogTitle": "Export property inventory",
+    "dialogDescription": "Choose which items to include, then download a PDF or CSV.",
+    "scope": {
+      "label": "Scope",
+      "mine": "Only my items",
+      "mineHint": "Includes your asset files: brand, model, serial number and purchase details.",
+      "visible": "My items and items shared with my household",
+      "visibleHint": "Shared items list only name, location, quantity, warranty and the cost their owner shares. Their asset files are not included."
+    },
+    "category": "Category",
+    "allCategories": "All categories",
+    "location": "Location",
+    "allLocations": "All locations",
+    "locationHint": "Includes every level below the selected location.",
+    "minValue": "Minimum estimated value",
+    "minValueHint": "Lists only items worth at least this amount. Leave empty for no limit.",
+    "minValueInvalid": "Enter an amount of 0 or more, with up to two decimals.",
+    "withAssetFile": "Only items with an asset file",
+    "preview": {
+      "heading": "Matching items",
+      "loading": "Counting matching items…",
+      "count": "{count, plural, one {# item} other {# items}}",
+      "total": "Total estimated value {value}",
+      "empty": "No items match. Adjust the filters.",
+      "unpriced": "{count, plural, one {# item has no cost recorded and is} other {# items have no cost recorded and are}} not in the total.",
+      "hidden": "{count, plural, one {# shared item keeps its cost private and is} other {# shared items keep their cost private and are}} not in the total.",
+      "overLimit": "The PDF lists up to {limit, number} items with the highest estimated value, the CSV up to {csvLimit, number}. Narrow the filters to export in parts.",
+      "photoLimit": "The PDF includes up to {limit, number} photos. Other items are listed as text only.",
+      "error": "Could not count matching items.",
+      "retry": "Retry"
+    },
+    "downloadPdf": "Download PDF",
+    "downloadCsv": "Download CSV",
+    "preparingPdf": "Preparing PDF…",
+    "preparingCsv": "Preparing CSV…",
+    "done": "Downloaded {filename}",
+    "partial": "Downloaded {filename} with {listed, number} of {total, number} items",
+    "failed": "Export failed. Your filters are kept, so try again.",
+    "busy": "Another inventory is being generated. Try again shortly.",
+    "auditNote": "Each export is recorded in the audit log."
   }
 }

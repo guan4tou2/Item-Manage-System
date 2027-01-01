@@ -3338,5 +3338,50 @@
     "form": {
       "prefilledHistory": "已依家中紀錄帶入欄位，儲存前可以修改。"
     }
+  },
+  "assetExport": {
+    "title": "財產清冊",
+    "description": "把物品、照片、型號序號、購買資訊與估計價值整理成一份清冊，供保險理賠或搬家時使用。",
+    "open": "匯出財產清冊",
+    "dialogTitle": "匯出財產清冊",
+    "dialogDescription": "選擇要列入的物品，再下載 PDF 或 CSV。",
+    "scope": {
+      "label": "範圍",
+      "mine": "只有我的物品",
+      "mineHint": "包含你的資產檔案：品牌、型號、序號與購買資訊。",
+      "visible": "我的物品與家庭共享物品",
+      "visibleHint": "家人共享的物品只列出名稱、位置、數量、保固與對方公開的成本，不含對方的資產檔案。"
+    },
+    "category": "分類",
+    "allCategories": "所有分類",
+    "location": "位置",
+    "allLocations": "所有位置",
+    "locationHint": "包含所選位置底下的所有層級。",
+    "minValue": "最低估計價值",
+    "minValueHint": "只列出估計價值達到這個金額的物品；留空代表不限制。",
+    "minValueInvalid": "請輸入 0 以上的金額，最多兩位小數。",
+    "withAssetFile": "只列出已建立資產檔案的物品",
+    "preview": {
+      "heading": "符合條件",
+      "loading": "正在計算符合的物品…",
+      "count": "{count, number} 件物品",
+      "total": "估計價值合計 {value}",
+      "empty": "沒有符合條件的物品，請調整篩選條件。",
+      "unpriced": "{count, number} 件沒有登錄成本，不計入合計。",
+      "hidden": "{count, number} 件共享物品未公開成本，不計入合計。",
+      "overLimit": "PDF 最多列出估計價值最高的 {limit, number} 件，CSV 最多 {csvLimit, number} 件。請縮小範圍分批匯出。",
+      "photoLimit": "PDF 最多附 {limit, number} 張照片，其餘物品只列文字。",
+      "error": "無法計算符合的物品。",
+      "retry": "重試"
+    },
+    "downloadPdf": "下載 PDF",
+    "downloadCsv": "下載 CSV",
+    "preparingPdf": "正在產生 PDF…",
+    "preparingCsv": "正在產生 CSV…",
+    "done": "已下載 {filename}",
+    "partial": "已下載 {filename}，列出 {listed, number} 件（共 {total, number} 件）",
+    "failed": "匯出失敗，篩選條件已保留，請再試一次。",
+    "busy": "目前有其他清冊正在產生，請稍後再試。",
+    "auditNote": "每次匯出都會留下稽核紀錄。"
   }
 }
