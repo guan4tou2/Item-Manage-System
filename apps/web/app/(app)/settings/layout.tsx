@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { SettingsSidebar } from '@/components/settings/settings-sidebar'
+import { SettingsSectionLayout } from '@/components/settings/settings-section-layout'
 
 /**
  * 設定的版面（Phase 59）。
@@ -8,10 +8,5 @@ import { SettingsSidebar } from '@/components/settings/settings-sidebar'
  * - 手機與平板：`/settings` 是分組清單，點進子頁後以 `BackLink` 返回。
  */
 export default function SettingsLayout({ children }: { children: ReactNode }) {
-  return (
-    <div className="mx-auto w-full max-w-7xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <SettingsSidebar />
-      <div className="min-w-0">{children}</div>
-    </div>
-  )
+  return <SettingsSectionLayout>{children}</SettingsSectionLayout>
 }

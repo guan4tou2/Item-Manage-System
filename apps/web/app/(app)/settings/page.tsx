@@ -11,7 +11,7 @@ import { SettingsNavList } from '@/components/settings/settings-nav-list'
 
 /**
  * 設定索引：手機與平板的分組清單。
- * 桌面的分區清單常駐在側欄（見 `layout.tsx`），所以在寬視窗直接進入第一個子頁，不停在索引。
+ * 桌面的分區清單常駐在側欄（見 `SettingsSectionLayout`），所以在寬視窗直接進入第一個子頁，不停在索引。
  */
 export default function SettingsPage() {
   const t = useTranslations()
@@ -32,7 +32,7 @@ export default function SettingsPage() {
     <PageFrame width="form" className="lg:hidden">
       <PageTitle>{t('settings.title')}</PageTitle>
       <BootstrapAdminNotice className="rounded-md border border-input p-3" />
-      <SettingsNavList variant="index" />
+      <SettingsNavList />
     </PageFrame>
   )
 }

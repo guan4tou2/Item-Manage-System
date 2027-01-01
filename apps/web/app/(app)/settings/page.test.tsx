@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { SettingsSidebar } from "@/components/settings/settings-sidebar"
+import { SettingsSectionLayout } from "@/components/settings/settings-section-layout"
 import enMessages from "@/messages/en.json"
 import zhMessages from "@/messages/zh-TW.json"
 
@@ -154,7 +154,7 @@ describe("SettingsPage", () => {
   })
 })
 
-describe("SettingsSidebar", () => {
+describe("SettingsSectionLayout", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setMe({ data: adminUser })
@@ -163,11 +163,25 @@ describe("SettingsSidebar", () => {
 
   it("marks the current page and keeps every section reachable", () => {
     mocks.pathname.mockReturnValue("/settings/invites")
-    renderPage(<SettingsSidebar />)
+    renderPage(
+      <SettingsSectionLayout>
+        <p>content</p>
+      </SettingsSectionLayout>,
+    )
+    expect(screen.getByText("content")).toBeInTheDocument()
     const nav = screen.getByRole("navigation", { name: t.title })
     expect(within(nav).getByRole("link", { name: enMessages.invites.nav.title })).toHaveAttribute("aria-current", "page")
     expect(within(nav).getByRole("link", { name: pages.profile.title })).not.toHaveAttribute("aria-current")
     expect(within(nav).queryByRole("heading")).not.toBeInTheDocument()
     expect(within(nav).getAllByRole("link")).toHaveLength(18)
+  })
+
+  it("leaves admin pages out of the desktop list for members", () => {
+    setMe()
+    mocks.pathname.mockReturnValue("/settings/profile")
+    renderPage(<SettingsSectionLayout>{null}</SettingsSectionLayout>)
+    const nav = screen.getByRole("navigation", { name: t.title })
+    expect(within(nav).getAllByRole("link")).toHaveLength(14)
+    expect(within(nav).queryByText(groups.family.title)).not.toBeInTheDocument()
   })
 })

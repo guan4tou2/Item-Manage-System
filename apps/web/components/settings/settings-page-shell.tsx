@@ -9,7 +9,7 @@ import { PageFrame, PageHeading } from '@/components/common/page-frame'
 /**
  * 設定子頁的外框。
  * - 手機與平板：標題上方是回到「設定」的 `BackLink`（兩層以上頁面，DESIGN.md §7.1）。
- * - 桌面：分區清單常駐在左側（`app/(app)/settings/layout.tsx`），這裡不再顯示返回連結。
+ * - 桌面：分區清單常駐在左側（`SettingsSectionLayout`），這裡不再顯示返回連結。
  *
  * `width="form"`（預設）給單欄表單，行長不超過 48rem；`width="wide"` 給表格頁。
  * `description` 只在說明範圍、限制或後果時才傳（S-15）。

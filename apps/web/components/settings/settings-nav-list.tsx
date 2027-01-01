@@ -1,8 +1,6 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
 
@@ -12,9 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/lib/auth/auth-store'
 import { useMe } from '@/lib/hooks/use-profile'
-import { cn } from '@/lib/utils'
 
-import { SETTINGS_GROUPS, settingsPageMessageKey, type SettingsPageDef } from './settings-nav'
+import { SETTINGS_GROUPS, settingsPageMessageKey } from './settings-nav'
 
 /** 搜尋比對忽略全半形與英文大小寫（DESIGN.md §7.1、I18N-04）。 */
 function normalize(value: string) {
@@ -49,25 +46,15 @@ export function useSettingsNav(query: string) {
   return { groups, me, isAdmin }
 }
 
-function isCurrent(pathname: string | null, page: SettingsPageDef) {
-  return pathname === page.href || pathname?.startsWith(`${page.href}/`) === true
-}
-
-/**
- * 設定的分區清單。
- * - `sidebar`：桌面常駐在內容左側，標示目前頁面，換頁不必回到索引。
- * - `index`：手機與平板的 `/settings`，分組清單逐層進入。
- */
-export function SettingsNavList({ variant }: { variant: 'sidebar' | 'index' }) {
+/** 手機與平板的設定索引：可搜尋的分組清單，逐層進入。桌面的常駐清單見 `SettingsSectionLayout`。 */
+export function SettingsNavList() {
   const t = useTranslations()
-  const pathname = usePathname()
   const searchId = useId()
   const [query, setQuery] = useState('')
   const { groups, me } = useSettingsNav(query)
-  const sidebar = variant === 'sidebar'
 
   return (
-    <div className={sidebar ? 'space-y-4' : 'space-y-6'}>
+    <div className="space-y-6">
       <div className="flex min-w-0 items-center gap-2">
         <label htmlFor={searchId} className="sr-only">
           {t('interface.settingsSearch')}
@@ -75,12 +62,12 @@ export function SettingsNavList({ variant }: { variant: 'sidebar' | 'index' }) {
         <Input
           id={searchId}
           type="search"
-          className={cn('min-w-0 flex-1', sidebar && 'lg:h-9 lg:min-h-9')}
+          className="min-w-0 flex-1"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('interface.settingsSearch')}
         />
-        {query && !sidebar ? (
+        {query ? (
           <Button variant="ghost" onClick={() => setQuery('')}>
             {t('interface.clearQuery')}
           </Button>
@@ -88,65 +75,28 @@ export function SettingsNavList({ variant }: { variant: 'sidebar' | 'index' }) {
       </div>
 
       {groups.length === 0 ? (
-        <div className="space-y-2">
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('interface.settingsEmpty')}
-          </p>
-          {sidebar ? (
-            <Button variant="outline" size="sm" onClick={() => setQuery('')}>
-              {t('interface.clearQuery')}
-            </Button>
-          ) : null}
-        </div>
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('interface.settingsEmpty')}
+        </p>
       ) : null}
 
       {groups.map((group) => {
         const headingId = `${searchId}-${group.id}`
-        // 側欄在 DOM 裡排在頁面 h1 之前，群組名稱不用標題元素，避免標題層級倒置（A11Y-06）。
-        const Heading = sidebar ? 'p' : 'h2'
         return (
           <section key={group.id} aria-labelledby={headingId} className="space-y-1">
-            <Heading
-              id={headingId}
-              className={cn(
-                'font-semibold',
-                sidebar ? 'px-2 text-xs text-muted-foreground' : 'text-sm text-muted-foreground',
-              )}
-            >
+            <h2 id={headingId} className="text-sm font-semibold text-muted-foreground">
               {group.title}
-            </Heading>
-            {sidebar ? (
-              <ul>
-                {group.pages.map((page) => {
-                  const current = isCurrent(pathname, page)
-                  return (
-                    <li key={page.id}>
-                      <Link
-                        href={page.href}
-                        aria-current={current ? 'page' : undefined}
-                        className={cn(
-                          'flex min-h-9 items-center rounded-md px-2 py-1.5 text-sm hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                          current ? 'bg-accent font-semibold text-foreground' : 'text-foreground',
-                        )}
-                      >
-                        {page.title}
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <RowList>
-                {group.pages.map((page) => (
-                  <ListRow
-                    key={page.id}
-                    href={page.href}
-                    title={page.title}
-                    value={<ChevronRight aria-hidden className="size-4 text-muted-foreground" />}
-                  />
-                ))}
-              </RowList>
-            )}
+            </h2>
+            <RowList>
+              {group.pages.map((page) => (
+                <ListRow
+                  key={page.id}
+                  href={page.href}
+                  title={page.title}
+                  value={<ChevronRight aria-hidden className="size-4 text-muted-foreground" />}
+                />
+              ))}
+            </RowList>
           </section>
         )
       })}
