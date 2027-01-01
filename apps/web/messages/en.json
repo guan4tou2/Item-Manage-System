@@ -1496,7 +1496,8 @@
       "notFoundReason": "This item does not exist, was deleted, or its owner has not shared it with you. If you scanned a label, ask the owner to share it with the household.",
       "notFoundBack": "Back to items",
       "copy": "Copy to a new item",
-      "sharedLimited": "{username} shared this item. You can take and restock it; other changes such as name, location or lending are up to {username}."
+      "sharedLimited": "{username} shared this item. You can take and restock it; other changes such as name, location or lending are up to {username}.",
+      "loanOverdue": "Loan overdue"
     },
     "batches": {
       "title": "Batches",
@@ -2939,7 +2940,6 @@
   "sharePreview": {
     "title": "What household members will see",
     "open": "Preview sharing",
-    "description": "Review the item details for the selected household.",
     "audience": "Members of {household} will be able to see these item details.",
     "sharedBy": "Shared by {name}",
     "hidden": "Hidden from household members",

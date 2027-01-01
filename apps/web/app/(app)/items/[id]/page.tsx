@@ -48,6 +48,7 @@ import { useReadOnly } from "@/lib/auth/use-readonly"
 import { formatCurrency } from "@/lib/format/currency"
 import { useGroups } from "@/lib/hooks/use-groups"
 import { useBatches } from "@/lib/hooks/use-batches"
+import { useLoans } from "@/lib/hooks/use-loans"
 import { useDeleteItem, useItem } from "@/lib/hooks/use-items"
 import { truncatePath } from "@/lib/locations/tree"
 import { shouldQueue } from "@/lib/offline/queue"
@@ -103,6 +104,24 @@ function Disclosure({ title, anchor, children }: { title: string; anchor?: strin
       <div className="pb-5 pt-1">{opened ? children : null}</div>
     </details>
   )
+}
+
+function localToday() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+}
+
+/** 借出過了預計歸還日還沒還：在名稱旁標出來，用語跟首頁、通知一致（RO-13）。 */
+function LoanOverdueMark({ itemId }: { itemId: string }) {
+  const t = useTranslations()
+  const loans = useLoans(itemId)
+  const [today] = useState(localToday)
+  const overdue = (loans.data ?? []).some(
+    (loan) => loan.returned_at === null && Boolean(loan.expected_return) && String(loan.expected_return).slice(0, 10) < today,
+  )
+  return overdue ? (
+    <span data-testid="loan-overdue" className="font-medium text-destructive">{t("items.detail.loanOverdue")}</span>
+  ) : null
 }
 
 export default function ItemDetailPage() {
@@ -271,6 +290,7 @@ export default function ItemDetailPage() {
             {/* 狀態放在名稱旁：過期或快到期不必捲到批次區才看得到 */}
             {soonestExpiry ? <ExpiryBadge date={soonestExpiry} fallback="none" /> : null}
             {lowStock ? <span className="font-medium text-warning">{t("items.list.lowStock")}</span> : null}
+            {isOwner ? <LoanOverdueMark itemId={i.id} /> : null}
             {i.location ? (
               <span title={i.location.path} data-testid="item-location-path">{truncatePath(i.location.path)}</span>
             ) : (

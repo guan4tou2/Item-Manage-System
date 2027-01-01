@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import * as customizationApi from "@/lib/api/customization"
 import * as itemsApi from "@/lib/api/items"
+import * as loansApi from "@/lib/api/loans"
 import enMessages from "@/messages/en.json"
 
 import ItemDetailPage from "./page"
@@ -260,6 +261,34 @@ describe("ItemDetailPage read-only viewer (Phase 30)", () => {
   })
 })
 
+
+describe("ItemDetailPage loans (RO-13)", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it("marks an overdue loan beside the item name", async () => {
+    vi.spyOn(loansApi, "listLoans").mockResolvedValue([
+      { id: "loan-1", item_id: "item-1", quantity: 1, returned_quantity: 0, returned_at: null, expected_return: "2020-01-01", borrower_label: "Neighbour" },
+    ] as never)
+
+    renderPage()
+
+    expect(await screen.findByTestId("loan-overdue")).toHaveTextContent("Loan overdue")
+  })
+
+  it("does not mark loans that are returned or not yet due", async () => {
+    const list = vi.spyOn(loansApi, "listLoans").mockResolvedValue([
+      { id: "loan-1", item_id: "item-1", quantity: 1, returned_at: "2020-01-05T00:00:00Z", expected_return: "2020-01-01" },
+      { id: "loan-2", item_id: "item-1", quantity: 1, returned_at: null, expected_return: "2999-01-01" },
+      { id: "loan-3", item_id: "item-1", quantity: 1, returned_at: null, expected_return: null },
+    ] as never)
+
+    renderPage()
+
+    await waitFor(() => expect(list).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId("loan-overdue")).not.toBeInTheDocument()
+  })
+})
 
 describe("Phase 52 offline delete", () => {
   beforeEach(() => {

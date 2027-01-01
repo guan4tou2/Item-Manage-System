@@ -1496,7 +1496,8 @@
       "notFoundReason": "這件物品不存在、已被刪除，或擁有者沒有與你分享。如果是掃描標籤進來的，請擁有者把它分享給家庭。",
       "notFoundBack": "回到物品清單",
       "copy": "複製成新物品",
-      "sharedLimited": "這件物品由{username}分享。你可以取用和補貨；名稱、位置、借出等其他修改要由{username}處理。"
+      "sharedLimited": "這件物品由{username}分享。你可以取用和補貨；名稱、位置、借出等其他修改要由{username}處理。",
+      "loanOverdue": "借出逾期未還"
     },
     "batches": {
       "title": "批次",
@@ -2939,7 +2940,6 @@
   "sharePreview": {
     "title": "家人可見的物品資料",
     "open": "預覽分享內容",
-    "description": "確認選定家庭成員會看到的內容。",
     "audience": "分享後，「{household}」的成員會看到以下物品資料。",
     "sharedBy": "由{name}分享",
     "hidden": "已對家庭成員隱藏",

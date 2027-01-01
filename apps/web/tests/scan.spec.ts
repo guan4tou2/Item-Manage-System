@@ -139,6 +139,8 @@ test("建立物品帶入條碼、詳情顯示並可用條碼搜尋", async ({ pa
 
   await page.goto("/items/new")
   await page.getByLabel("名稱").fill("手輸條碼物品")
+  // 條碼收在「條碼與圖片」裡（從掃描帶入條碼時會自動展開）
+  await page.getByRole("button", { name: "條碼與圖片" }).click()
   await page.getByLabel("條碼", { exact: true }).fill(EAN_B)
   await page.getByRole("button", { name: "儲存" }).click()
 
