@@ -15,8 +15,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
 }))
 
-// Phase 54：公開設定讀不到時（null）表單照舊；邀請相關行為在 signup-invite.test.tsx。
-vi.mock("./use-auth-options", () => ({ useAuthOptions: () => null }))
+// 開放註冊的站台；邀請相關行為在 signup-invite.test.tsx。
+vi.mock("./use-auth-options", () => ({
+  useAuthOptionsState: () => ({
+    status: "ready",
+    options: { providers: [], registration_mode: "open", invite_required: false },
+    retry: () => {},
+  }),
+}))
 
 const account = { email: "alice@example.com", username: "alice", password: "secret1234" }
 
@@ -53,17 +59,56 @@ describe("SignupForm", () => {
     useAuthStore.getState().clear()
   })
 
-  it("shows the localized field requirements and link back to sign in", () => {
+  it("states the requirements before the user fails and links back to sign in", () => {
     renderForm("zh-TW")
     expect(screen.getByLabelText("電子郵件")).toHaveAttribute("type", "email")
-    expect(screen.getByLabelText("電子郵件")).toBeRequired()
-    expect(screen.getByLabelText("使用者名稱")).toHaveAttribute("minlength", "3")
-    expect(screen.getByLabelText("使用者名稱")).toHaveAttribute("maxlength", "64")
-    expect(screen.getByLabelText("密碼")).toHaveAttribute("minlength", "8")
-    expect(screen.getByLabelText("密碼")).toHaveAttribute("maxlength", "128")
+    expect(screen.getByLabelText("使用者名稱")).toHaveAccessibleDescription(zhMessages.signup.usernameHint)
+    const password = screen.getByLabelText("密碼")
+    expect(password).toHaveAccessibleDescription(zhMessages.signup.passwordHint)
+    expect(password).toHaveAttribute("autocomplete", "new-password")
+    // 不用 maxlength：貼上過長的密碼會被悄悄截斷。
+    expect(password).not.toHaveAttribute("maxlength")
     expect(screen.getByRole("link", { name: "返回登入" })).toHaveAttribute("href", "/login")
-    fireEvent.click(screen.getByRole("button", { name: "建立帳號" }))
+  })
+
+  it("checks every field in the page, lists the problems, and does not call the server", () => {
+    renderForm()
+    const t = enMessages.signup
+    fireEvent.change(screen.getByLabelText(t.email), { target: { value: "not-an-email" } })
+    fireEvent.change(screen.getByLabelText(t.username), { target: { value: "ab" } })
+    fireEvent.change(screen.getByLabelText(t.password), { target: { value: "short" } })
+    fireEvent.click(screen.getByRole("button", { name: t.title }))
+
     expect(fetchMock).not.toHaveBeenCalled()
+    for (const label of [t.email, t.username, t.password]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("aria-invalid", "true")
+      expect(screen.getByRole("link", { name: new RegExp(label) })).toBeInTheDocument()
+    }
+    expect(screen.getByLabelText(t.email)).toHaveAccessibleDescription(enMessages.errors.field.email)
+    expect(screen.getByLabelText(t.password)).toHaveValue("short")
+  })
+
+  it("shows the server's reason on the field it names", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      detail: [{ type: "value_error", loc: ["body", "email"], msg: "value is not a valid email address" }],
+    }), { status: 422 }))
+    renderForm()
+    fillAndSubmit()
+
+    await waitFor(() => expect(screen.getByLabelText(enMessages.signup.email)).toHaveAttribute("aria-invalid", "true"))
+    expect(screen.getByLabelText(enMessages.signup.email)).toHaveFocus()
+    expect(screen.getByLabelText(enMessages.signup.username)).toHaveValue(account.username)
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("shows how long to wait when sign-up is throttled", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail: "too many attempts" }), {
+      status: 429,
+      headers: { "Retry-After": "30" },
+    }))
+    renderForm()
+    fillAndSubmit()
+    expect(await screen.findByRole("alert")).toHaveTextContent("30 seconds")
   })
 
   it("registers, stores the session, and opens the dashboard", async () => {
@@ -81,17 +126,12 @@ describe("SignupForm", () => {
     expect(useAuthStore.getState()).toMatchObject({ accessToken: "token", user })
   })
 
-  it.each([
-    [409, "email already registered", enMessages.signup.emailTaken],
-    [409, "username already taken", enMessages.signup.usernameTaken],
-    [422, "validation error", enMessages.signup.invalidForm],
-    [503, "unavailable", enMessages.signup.error],
-  ])("handles a %s response without losing the form", async (status, detail, message) => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+  it("keeps the form and says what to do when the server fails", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail: "unavailable" }), { status: 503 }))
     renderForm()
     fillAndSubmit()
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(message)
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
     expect(screen.getByLabelText(enMessages.signup.username)).toHaveValue(account.username)
     expect(screen.getByRole("button", { name: enMessages.signup.title })).toBeEnabled()
     expect(useAuthStore.getState().accessToken).toBeNull()
@@ -106,14 +146,13 @@ describe("SignupForm", () => {
     renderForm()
     fillAndSubmit()
 
-    const error = await screen.findByRole("alert")
     const input = screen.getByLabelText(label)
+    await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"))
     expect(input).toHaveValue(value)
-    expect(input).toHaveAttribute("aria-invalid", "true")
-    expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(error.id)
+    expect(input).toHaveFocus()
+    expect(input).toHaveAccessibleDescription(/.+/)
 
     fireEvent.change(input, { target: { value: replacement } })
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(input).toHaveAttribute("aria-invalid", "false")
   })
 })

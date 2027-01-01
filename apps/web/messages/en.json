@@ -1016,29 +1016,27 @@
     "username": "Username",
     "password": "Password",
     "submit": "Sign in",
-    "submitting": "Signing in…",
-    "error": "Wrong username or password",
-    "tooManyAttempts": "Too many sign-in attempts. Try again later.",
-    "backToHome": "Back to home"
+    "error": "Wrong username or password.",
+    "noAccounts": "This site has no accounts yet.",
+    "createFirstAccount": "Create the first account",
+    "inviteOnly": "No account? Ask an administrator for an invite link."
   },
   "passwordRecovery": {
     "requestTitle": "Forgot password?",
     "email": "Account email",
     "send": "Send reset link",
-    "sending": "Sending…",
     "requested": "If this address matches an account, we’ll email a reset link. Check your inbox and spam folder.",
     "unavailable": "Password recovery is unavailable on this installation. Contact your site administrator.",
     "requestError": "Could not request a reset link. Check your email address and try again.",
     "backToLogin": "Back to sign in",
     "resetTitle": "Reset password",
     "password": "New password",
-    "passwordHint": "Use 8 to 128 characters.",
+    "passwordHint": "8 to 128 characters.",
     "confirm": "Confirm new password",
     "mismatch": "The passwords do not match.",
     "invalidLink": "This reset link is invalid or has expired.",
     "requestAgain": "Request a new reset link",
     "save": "Set new password",
-    "saving": "Saving…",
     "resetError": "Could not reset your password. Try again.",
     "resetSuccess": "Your password has been reset. Sign in with the new password."
   },
@@ -1046,20 +1044,15 @@
     "title": "Create account",
     "email": "Email",
     "username": "Username",
-    "usernameHint": "Use 3 to 64 characters.",
+    "usernameHint": "3 to 64 characters.",
     "password": "Password",
-    "passwordHint": "Use 8 to 128 characters.",
-    "submitting": "Creating account…",
+    "passwordHint": "8 to 128 characters.",
     "backToLogin": "Back to sign in",
-    "emailTaken": "An account already uses this email. Sign in or use another email.",
-    "usernameTaken": "This username is taken. Choose another username.",
-    "invalidForm": "Check your email, username, and password, then try again.",
-    "error": "Could not create your account. Try again."
+    "error": "Could not create your account. Try again.",
+    "optionsFailed": "Could not reach the server to check how sign-up works on this site."
   },
   "landing": {
-    "tagline": "Home item management",
-    "ctaLogin": "Sign in",
-    "ctaDocs": "API docs"
+    "tagline": "Home item management"
   },
   "interface": {
     "filterItems": "Category, location and tags",
@@ -2420,15 +2413,11 @@
   },
   "pwa": {
     "install": "Install to home screen",
-    "update": {
-      "ready": "New version ready",
-      "description": "Reload to apply update",
-      "reload": "Reload"
-    },
     "offline": {
-      "title": "You are offline",
-      "body": "Cannot reach the server. Check your connection.",
-      "home": "Back to home"
+      "title": "Cannot reach the server",
+      "body": "Check your connection, then reload to return to the page you were opening.",
+      "home": "Go to home",
+      "reload": "Reload"
     }
   },
   "listShare": {
@@ -2995,7 +2984,6 @@
     "or": "or",
     "continueWith": "Sign in with {provider}",
     "signupWith": "Sign up with {provider}",
-    "starting": "Opening {provider}…",
     "startFailed": "Could not start {provider} sign-in. Try again.",
     "errors": {
       "cancelled": "Sign-in was cancelled.",
@@ -3013,30 +3001,24 @@
     "callback": {
       "title": "Finishing sign-in",
       "working": "Finishing sign-in…",
-      "failed": "We could not finish signing you in. Go back to the sign-in page and try again.",
-      "backToLogin": "Back to sign in"
+      "failed": "Go back to the sign-in page and try again.",
+      "backToLogin": "Back to sign in",
+      "failedTitle": "Could not finish sign-in"
     },
     "complete": {
       "title": "Finish setting up your account",
-      "loading": "Loading…",
-      "intro": "Your {provider} account is confirmed. Choose an IMS username and email to finish.",
-      "introNamed": "Your {provider} account ({name}) is confirmed. Choose an IMS username and email to finish.",
+      "intro": "Your {provider} account is confirmed.",
+      "introNamed": "Your {provider} account ({name}) is confirmed.",
       "username": "Username",
-      "usernameHint": "Use 3 to 64 characters.",
+      "usernameHint": "3 to 64 characters.",
       "email": "Email",
-      "emailHint": "Used for notifications and password resets.",
       "submit": "Create account",
-      "submitting": "Creating account…",
-      "emailTaken": "That email is already registered. Use a different email.",
-      "usernameTaken": "That username is taken. Choose another one.",
-      "invalidForm": "Check the username and email, then try again.",
       "inviteInvalid": "The invite is no longer valid, so the account was not created. Ask an administrator for a new invite.",
       "identityInUse": "That external account is already linked to an IMS account. Sign in instead.",
       "expired": "This sign-in has expired. Go back to the sign-in page and start again.",
-      "throttled": "Too many attempts. Try again later.",
       "error": "We could not create your account. Try again.",
-      "noPassword": "This account has no password. Sign in with {provider} from now on, or set a password under Settings → Sign-in methods.",
-      "existingHint": "Already have an IMS account? Do not create a new one here. Sign in with your password, then link under Settings → Sign-in methods.",
+      "noPassword": "This account has no password. Sign in with {provider} from now on. You can add a password in Settings.",
+      "existingHint": "Already have an account? Do not create another one here. Sign in with your password, then link {provider} in Settings.",
       "backToLogin": "Back to sign in"
     },
     "nav": {
@@ -3092,8 +3074,7 @@
       "valid": "Your invite is valid. You can create an account.",
       "validGroup": "Your invite is valid. You will join “{group}” after creating an account.",
       "invalid": "This invite link has expired or was already used. Ask an administrator for a new one.",
-      "failed": "We could not check your invite. Reload the page and try again.",
-      "throttled": "Too many attempts. Try again later.",
+      "failed": "Could not reach the server to check your invite.",
       "bootstrap": "This is the first account on this site. It will become the administrator.",
       "required": "Registration is by invitation. Ask an administrator for an invite link and open this page from it."
     },
@@ -3458,5 +3439,11 @@
       "quota_exhausted": "Today’s AI quota is used up. Try again tomorrow.",
       "upstream_error": "The AI service is unavailable right now. Try again shortly."
     }
+  },
+  "auth": {
+    "showPassword": "Show password",
+    "throttled": "Too many attempts. Try again later.",
+    "throttledSeconds": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "throttledMinutes": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}."
   }
 }
