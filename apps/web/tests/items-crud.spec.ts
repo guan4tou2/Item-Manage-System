@@ -33,7 +33,7 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await page.getByLabel("描述").fill("臥室用")
   await page.getByLabel("數量").fill("3")
 
-  const tagInput = page.getByPlaceholder("輸入後按 Enter 新增")
+  const tagInput = page.getByPlaceholder("輸入後按Enter新增")
   await tagInput.fill("家電")
   await tagInput.press("Enter")
   await tagInput.fill("備品")
@@ -59,11 +59,11 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await page.waitForURL("**/items")
   await expect(page.getByText("還沒有任何物品")).toBeVisible()
 
-  await page.getByRole("link", { name: "回收站", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "回收站" })).toBeVisible()
-  await expect(page.getByText("數量 3", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "還原 LED 燈泡", exact: true }).click()
-  await expect(page.getByText("回收站沒有物品。")).toBeVisible()
+  await page.getByRole("link", { name: "垃圾桶", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "垃圾桶" })).toBeVisible()
+  await expect(page.getByText("數量3", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "還原LED 燈泡", exact: true }).click()
+  await expect(page.getByText("垃圾桶沒有物品。")).toBeVisible()
 
   await page.getByRole("link", { name: "返回物品", exact: true }).click()
   await page.getByRole("link", { name: "LED 燈泡", exact: true }).click()
@@ -79,7 +79,7 @@ test("filtering by tag narrows results", async ({ page, request }) => {
   for (const [name, tag] of [["筆記本", "文具"], ["筆", "文具"], ["杯子", "廚具"]] as const) {
     await page.goto("/items/new")
     await page.getByLabel("名稱").fill(name)
-    const tagInput = page.getByPlaceholder("輸入後按 Enter 新增")
+    const tagInput = page.getByPlaceholder("輸入後按Enter新增")
     await tagInput.fill(tag)
     await tagInput.press("Enter")
     await page.getByRole("button", { name: /^儲存$/ }).click()

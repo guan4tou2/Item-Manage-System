@@ -23,8 +23,8 @@ describe("AiMark", () => {
   it("labels the mark in zh-TW with role=img and a tap target", () => {
     renderMark("zh-TW")
 
-    const mark = screen.getByRole("img", { name: "由 AI 產生，可編輯" })
-    expect(mark).toHaveAttribute("aria-label", "由 AI 產生，可編輯")
+    const mark = screen.getByRole("img", { name: "由AI產生，可編輯" })
+    expect(mark).toHaveAttribute("aria-label", "由AI產生，可編輯")
     // tap／鍵盤可及：可聚焦
     expect(mark.tabIndex).toBe(0)
   })
@@ -38,7 +38,7 @@ describe("AiMark", () => {
   it("renders the sparkles glyph without adding container styles", () => {
     renderMark("zh-TW")
 
-    const mark = screen.getByRole("img", { name: "由 AI 產生，可編輯" })
+    const mark = screen.getByRole("img", { name: "由AI產生，可編輯" })
     expect(mark.className).toContain("text-muted-foreground")
     expect(mark.className).not.toContain("bg-gradient")
     expect(mark.className).not.toContain("animate-")
@@ -53,9 +53,9 @@ describe("AiMark", () => {
     const user = userEvent.setup()
     renderMark("zh-TW")
 
-    await user.hover(screen.getByRole("img", { name: "由 AI 產生，可編輯" }))
+    await user.hover(screen.getByRole("img", { name: "由AI產生，可編輯" }))
 
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("由 AI 產生，可編輯")
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("由AI產生，可編輯")
   })
 
   it("explains itself on keyboard focus", async () => {

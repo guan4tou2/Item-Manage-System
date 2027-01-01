@@ -89,13 +89,13 @@ test("建立三層樹並可展開收合", async ({ page, request }) => {
   await page.getByLabel("新位置名稱").fill("1F")
   await page.getByRole("button", { name: "新增位置" }).click()
 
-  await row(page, "1F").getByRole("button", { name: "1F 的更多操作" }).click()
+  await row(page, "1F").getByRole("button", { name: "1F的更多操作" }).click()
   await page.getByRole("menuitem", { name: "新增子節點" }).click()
   await expect(page.getByLabel("新增子節點")).toBeFocused()
   await page.getByLabel("新增子節點").fill("廚房")
   await page.getByLabel("新增子節點").press("Enter")
 
-  await row(page, "廚房").getByRole("button", { name: "廚房 的更多操作" }).click()
+  await row(page, "廚房").getByRole("button", { name: "廚房的更多操作" }).click()
   await page.getByRole("menuitem", { name: "新增子節點" }).click()
   await page.getByLabel("新增子節點").fill("上櫃")
   await page.getByLabel("新增子節點").press("Enter")
@@ -181,19 +181,19 @@ test("刪除受限節點：先搬移物品再刪除", async ({ page, request }) 
 
   await page.goto("/locations")
   await expandAll(page)
-  await row(page, "上櫃").getByRole("button", { name: "上櫃 的更多操作" }).click()
+  await row(page, "上櫃").getByRole("button", { name: "上櫃的更多操作" }).click()
   await page.getByRole("menuitem", { name: "刪除" }).click()
 
-  await expect(page.getByText("此位置有 2 件物品。")).toBeVisible()
+  await expect(page.getByText("此位置有2件物品。")).toBeVisible()
   await expect(page.getByRole("button", { name: "刪除" })).toBeDisabled()
 
   // 先搬移物品 → 2F
   await page.getByLabel("搬移目標 1").click()
   await page.getByRole("option", { name: "2F" }).click()
-  await page.getByRole("button", { name: "搬移 2 件物品" }).click()
+  await page.getByRole("button", { name: "搬移2件物品" }).click()
 
   // 對話框關閉；再次開啟即可刪除
-  await row(page, "上櫃").getByRole("button", { name: "上櫃 的更多操作" }).click()
+  await row(page, "上櫃").getByRole("button", { name: "上櫃的更多操作" }).click()
   await page.getByRole("menuitem", { name: "刪除" }).click()
   await expect(page.getByRole("button", { name: "刪除" })).toBeEnabled()
   await page.getByRole("button", { name: "刪除" }).click()
@@ -265,7 +265,7 @@ test.describe("行動版搬移（390 寬）", () => {
 
     await page.goto("/locations")
     await expandAll(page)
-    await row(page, "上櫃").getByRole("button", { name: "上櫃 的更多操作" }).click()
+    await row(page, "上櫃").getByRole("button", { name: "上櫃的更多操作" }).click()
     await page.getByRole("menuitem", { name: "搬移至…" }).click()
 
     await page.getByLabel("搜尋目標位置").fill("2F")
@@ -293,5 +293,5 @@ test("真實遷移後的位置樹在 UI 正確呈現（唯讀）", async ({ page
   await expect(row(page, "上櫃")).toBeVisible()
   await expect(row(page, "冰箱")).toBeVisible()
   await expect(row(page, "書房")).toBeVisible()
-  await expect(row(page, "上櫃").getByText("2 件")).toBeVisible()
+  await expect(row(page, "上櫃").getByText("2件")).toBeVisible()
 })

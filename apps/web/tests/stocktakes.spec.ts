@@ -51,7 +51,7 @@ test("records an item beyond the first 100 and preserves a restock when completi
 
   for (let targetPage = 2; targetPage <= 5; targetPage++) {
     await page.getByRole("button", { name: "下一頁", exact: true }).click()
-    await expect(page.getByText(`第 ${targetPage} 頁，共 5 頁`, { exact: true })).toBeVisible()
+    await expect(page.getByText(`第${targetPage}頁，共5頁`, { exact: true })).toBeVisible()
   }
   await item.selectOption(itemId)
   await actual.fill("8")
@@ -67,7 +67,7 @@ test("records an item beyond the first 100 and preserves a restock when completi
 
   await page.getByRole("button", { name: "完成盤點", exact: true }).click()
   const confirmation = page.getByRole("alertdialog")
-  await expect(confirmation.getByText("符合 0 · 短少 2 · 超收 0 · 總差異 -3")).toBeVisible()
+  await expect(confirmation.getByText("符合0 · 短少2 · 超收0 · 總差異-3")).toBeVisible()
   await confirmation.getByRole("button", { name: "仍要完成" }).click()
   await expect(page.getByRole("button", { name: /層架盤點.*已完成/ })).toBeVisible()
 

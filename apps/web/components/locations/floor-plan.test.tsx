@@ -136,7 +136,7 @@ describe("平面圖旅程與狀態", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
     expect(mocks.retry).toHaveBeenCalled()
   })
-  it("不存在的位置有 404 說明", () => {
+  it("不存在的位置有404 說明", () => {
     mocks.tree.mockReturnValue({ data: [] })
     renderPlan()
     expect(screen.getByText("Location not found (404)")).toBeInTheDocument()

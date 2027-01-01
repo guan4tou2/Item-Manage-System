@@ -99,7 +99,7 @@ test("批量標籤：下載伺服器端 PDF（Phase 41）", async ({ page, reque
   await expect(page.getByText("PDF 標籤物品")).toBeVisible()
 
   const downloadPromise = page.waitForEvent("download")
-  await page.getByRole("button", { name: "下載 PDF" }).click()
+  await page.getByRole("button", { name: "下載PDF" }).click()
   const download = await downloadPromise
 
   expect(download.suggestedFilename()).toMatch(/^item-labels-\d{8}\.pdf$/)

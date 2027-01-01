@@ -204,8 +204,8 @@ describe("AssetExportDialog", () => {
   it("renders the Traditional Chinese copy", async () => {
     const dialog = openDialog("zh-TW")
 
-    expect(await within(dialog).findByText("12 件物品")).toBeInTheDocument()
-    expect(within(dialog).getByRole("button", { name: "下載 PDF" })).toBeEnabled()
+    expect(await within(dialog).findByText("12件物品")).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "下載PDF" })).toBeEnabled()
     expect(within(dialog).getByRole("radio", { name: "只有我的物品" })).toBeChecked()
   })
 })

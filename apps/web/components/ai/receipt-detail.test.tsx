@@ -90,7 +90,7 @@ describe("整張收據", () => {
   it("缺快照與空行提供說明及返回入口", () => {
     state.query.data = { receipt_id: "r1", lines: [] }
     mount()
-    expect(screen.getByText("No snapshot is available for this receipt")).toBeInTheDocument()
+    expect(screen.getByText("No details were saved for this receipt")).toBeInTheDocument()
     expect(screen.getByText("No receipt lines. Return to the draft queue.")).toBeInTheDocument()
   })
 })

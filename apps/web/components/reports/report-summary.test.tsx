@@ -198,7 +198,7 @@ describe("ReportSummary", () => {
     renderSummary(
       makeWeeklyPayload(),
       "zh-TW",
-      "2026 年 10 月 12–18 日 週報",
+      "2026 年 10 月 12–18 日週報",
     )
 
     expect(screen.getByTestId("report-activity")).toHaveTextContent("本週動態")

@@ -91,7 +91,7 @@ describe("ai-receipts api client", () => {
     expect(requestOf(fetchMock)).toEqual({ url: "/api/ai/receipts/r1/review", method: "PUT", body: { note: "已查" } })
   })
 
-  it("取消核對接受沒有 JSON body 的 204", async () => {
+  it("取消核對接受沒有 JSON body 的204", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
     global.fetch = fetchMock
     await expect(deleteReceiptReview("r1", "jwt")).resolves.toBeUndefined()

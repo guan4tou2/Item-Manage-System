@@ -60,7 +60,7 @@ export function formatPeriod(period: string, locale: string): string {
 /**
  * 週報日期範圍：同月省略重複年月，跨月／跨年完整標示。
  *
- * zh-TW → `2026 年 10 月 12–18 日`
+ * zh-TW → `2026年10月12–18日`
  * en     → `Oct 12–18, 2026`
  */
 export function formatPeriodRange(
@@ -75,16 +75,16 @@ export function formatPeriodRange(
   if (isZh(locale)) {
     if (first.year === last.year) {
       if (first.month === last.month) {
-        return `${first.year} 年 ${first.month} 月 ${first.day}–${last.day} 日`
+        return `${first.year}年${first.month}月${first.day}–${last.day}日`
       }
       return (
-        `${first.year} 年 ${first.month} 月 ${first.day} 日–` +
-        `${last.month} 月 ${last.day} 日`
+        `${first.year}年${first.month}月${first.day}日–` +
+        `${last.month}月${last.day}日`
       )
     }
     return (
-      `${first.year} 年 ${first.month} 月 ${first.day} 日–` +
-      `${last.year} 年 ${last.month} 月 ${last.day} 日`
+      `${first.year}年${first.month}月${first.day}日–` +
+      `${last.year}年${last.month}月${last.day}日`
     )
   }
 

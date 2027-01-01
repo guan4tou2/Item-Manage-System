@@ -114,7 +114,7 @@ test("viewer 旅程：一次性 banner、入口不渲染、後端 403、離開�
   // 詳情：唯讀徽章＋底部固定句；列印標籤（讀取性）保留
   await page.getByText("擁有者的帳篷").click()
   await page.waitForURL(`**/items/${itemId}`)
-  await expect(page.getByText(/由 .+ 分享（唯讀）/)).toBeVisible()
+  await expect(page.getByText(/由.+分享（唯讀）/)).toBeVisible()
   await expect(
     page.getByText("你是檢視者，如需修改請聯絡群組管理員", { exact: true }),
   ).toBeVisible()
@@ -164,9 +164,9 @@ test("角色管理：owner 升 editor 為 admin、降回後入口消失、owner 
   await ownerPage.goto(`/collaboration/groups/${groupId}`)
 
   // owner 列永遠是「擁有者」徽章，不提供角色 Select
-  await expect(ownerPage.getByRole("combobox", { name: `${owner} 的角色` })).toHaveCount(0)
+  await expect(ownerPage.getByRole("combobox", { name: `${owner}的角色` })).toHaveCount(0)
 
-  await ownerPage.getByRole("combobox", { name: `${editor} 的角色` }).click()
+  await ownerPage.getByRole("combobox", { name: `${editor}的角色` }).click()
   await ownerPage.getByRole("option", { name: "管理員" }).click()
   await expect
     .poll(() => memberRole(request, ownerToken, groupId, editor))
@@ -177,10 +177,10 @@ test("角色管理：owner 升 editor 為 admin、降回後入口消失、owner 
   await loginUi(editorPage, editor)
   await editorPage.goto(`/collaboration/groups/${groupId}`)
   await expect(editorPage.getByRole("button", { name: "加入成員" })).toBeVisible()
-  await expect(editorPage.getByRole("combobox", { name: `${editor} 的角色` })).toBeVisible()
+  await expect(editorPage.getByRole("combobox", { name: `${editor}的角色` })).toBeVisible()
 
   // 降回 editor → 管理入口消失、角色為唯讀徽章
-  await ownerPage.getByRole("combobox", { name: `${editor} 的角色` }).click()
+  await ownerPage.getByRole("combobox", { name: `${editor}的角色` }).click()
   await ownerPage.getByRole("option", { name: "編輯者" }).click()
   await expect
     .poll(() => memberRole(request, ownerToken, groupId, editor))

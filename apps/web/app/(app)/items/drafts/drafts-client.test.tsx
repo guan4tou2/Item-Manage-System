@@ -200,7 +200,7 @@ describe("DraftsClient 上傳區", () => {
     )
 
     // 僅前 10 張進列，其餘以提示說明
-    expect(screen.getByText("Up to 10 photos at a time — 2 ignored")).toBeInTheDocument()
+    expect(screen.getByText("Up to 10 photos at a time. 2 ignored")).toBeInTheDocument()
     expect(screen.getByTestId("upload-file-9")).toBeInTheDocument()
     expect(screen.queryByTestId("upload-file-10")).not.toBeInTheDocument()
 
@@ -255,13 +255,13 @@ describe("DraftsClient 上傳區", () => {
     renderClient()
     await user.upload(screen.getByLabelText("Choose photos to intake"), [photo("a.png")])
 
-    expect(await screen.findByText("Could not create drafts, please retry")).toBeInTheDocument()
+    expect(await screen.findByText("Could not create drafts. Try again")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Retry" }))
 
     await waitFor(() => expect(aiApi.createDrafts).toHaveBeenCalledTimes(2))
     await waitFor(() =>
-      expect(screen.queryByText("Could not create drafts, please retry")).not.toBeInTheDocument(),
+      expect(screen.queryByText("Could not create drafts. Try again")).not.toBeInTheDocument(),
     )
   })
 
@@ -519,7 +519,7 @@ describe("DraftsClient 收據模式（Phase 33）", () => {
     await user.click(screen.getByRole("tab", { name: "Receipt" }))
 
     expect(screen.getByLabelText("Choose receipt pages")).toBeInTheDocument()
-    expect(screen.getByText("Choose all pages of one purchase — up to 10 pages")).toBeInTheDocument()
+    expect(screen.getByText("Choose all pages of one purchase. Up to 10 pages")).toBeInTheDocument()
     expect(screen.queryByLabelText("Choose photos to intake")).not.toBeInTheDocument()
   })
 

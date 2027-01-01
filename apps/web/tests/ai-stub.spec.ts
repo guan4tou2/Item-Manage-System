@@ -105,11 +105,11 @@ test("收據成功路徑：抽取品項 → 對帳相符 → 接受入庫", asyn
   const header = page.getByTestId("receipt-group-header")
   await expect(header).toBeVisible()
   await expect(header).toContainText("測試商店")
-  await expect(header).toContainText("1 頁")
-  await expect(header).toContainText("2 個品項")
+  await expect(header).toContainText("1頁")
+  await expect(header).toContainText("2個品項")
   await expect(header).toContainText("與收據總額相符")
   // Phase 38：算術拆解（品項合計 140 − 折扣 10 + 稅 5 + 運費 0 = 應付 135）
-  await expect(header).toContainText("算術：品項合計 NT$140 − 折扣 NT$10 + 稅 NT$5 + 運費 NT$0 = 應付 NT$135")
+  await expect(header).toContainText("算術：品項合計NT$140 − 折扣NT$10 + 稅NT$5 + 運費NT$0 = 應付NT$135")
 
   // 每個品項一列 ready 草稿，且帶入名稱／數量／成本
   await expect(cards(page)).toHaveCount(2)
@@ -126,14 +126,14 @@ test("收據成功路徑：抽取品項 → 對帳相符 → 接受入庫", asyn
   await expect(page.getByRole("link", { name: "測試品項甲" })).toBeVisible()
 })
 
-test("AI 搜尋成功路徑：顯示「理解為」chip 與結果", async ({ page, request }) => {
+test("AI搜尋成功路徑：顯示「理解為」chip 與結果", async ({ page, request }) => {
   const { token } = await signIn(request, page)
   await requireStubMode(request, token)
   await optIn(request, token)
   await seedExpiringItem(request, token)
 
   await page.goto("/items")
-  await page.getByRole("button", { name: "AI 搜尋" }).click()
+  await page.getByRole("button", { name: "AI搜尋" }).click()
   await page.getByLabel("用一句話描述你要找的東西").fill("廚房裡快過期的感冒藥")
   await page.getByRole("button", { name: "搜尋", exact: true }).click()
 
@@ -141,15 +141,15 @@ test("AI 搜尋成功路徑：顯示「理解為」chip 與結果", async ({ pag
   const chips = page.getByTestId("ai-search-chips")
   await expect(chips).toBeVisible()
   await expect(chips).toContainText("位置：廚房")
-  await expect(chips).toContainText("到期：7 天內")
+  await expect(chips).toContainText("到期：7天內")
   await expect(chips).toContainText("關鍵字：感冒藥")
 
   // 結果與筆數
-  await expect(page.getByText("1 筆結果")).toBeVisible()
+  await expect(page.getByText("1筆結果")).toBeVisible()
   await expect(page.getByRole("link", { name: "感冒藥" })).toBeVisible()
 
   // 非 fallback（stub 模式 AI 可用）
-  await expect(page.getByText("AI 未設定；已改用關鍵字搜尋")).toHaveCount(0)
+  await expect(page.getByText("AI未設定；已改用關鍵字搜尋")).toHaveCount(0)
 })
 
 test("物品問答成功路徑：回答附引用連結", async ({ page, request }) => {
@@ -159,7 +159,7 @@ test("物品問答成功路徑：回答附引用連結", async ({ page, request 
   const { itemId } = await seedExpiringItem(request, token)
 
   await page.goto("/items")
-  await page.getByRole("button", { name: "AI 搜尋" }).click()
+  await page.getByRole("button", { name: "AI搜尋" }).click()
   await page.getByLabel("用一句話描述你要找的東西").fill("廚房裡快過期的感冒藥")
   await page.getByRole("button", { name: "搜尋", exact: true }).click()
   await expect(page.getByTestId("ai-ask-panel")).toBeVisible()
@@ -223,7 +223,7 @@ test("收據人工核對：標記 → 整張收據 → 入庫去向 → 取消�
   const receiptUrl = page.url()
   await expect(page.getByRole("table")).toContainText("測試品項甲")
   await expect(page.getByRole("table")).toContainText("測試品項乙")
-  await expect(page.getByText("共 1 頁，僅保留第一頁")).toBeVisible()
+  await expect(page.getByText("共1頁，僅保留第一頁")).toBeVisible()
   await page.getByRole("link", { name: "回到草稿佇列" }).click()
   const first = cards(page).first()
   await first.getByRole("button", { name: "接受", exact: true }).click()

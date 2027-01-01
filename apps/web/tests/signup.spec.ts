@@ -10,7 +10,7 @@ test("creates an account from the sign-in page and redirects signed-in visitors 
   await expect(page.getByRole("heading", { name: "建立帳號", exact: true })).toBeVisible()
 
   await page.getByLabel("電子郵件", { exact: true }).fill(`${username}@example.com`)
-  await page.getByLabel("帳號", { exact: true }).fill(username)
+  await page.getByLabel("使用者名稱", { exact: true }).fill(username)
   await page.getByLabel("密碼", { exact: true }).fill(randomUUID())
   const registration = page.waitForResponse(
     response => new URL(response.url()).pathname === "/api/auth/register" && response.request().method() === "POST",
@@ -18,11 +18,11 @@ test("creates an account from the sign-in page and redirects signed-in visitors 
   await page.getByRole("button", { name: "建立帳號", exact: true }).click()
   expect((await registration).status()).toBe(201)
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByRole("heading", { name: "儀表板", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "首頁", exact: true })).toBeVisible()
 
   await page.goto("/signup")
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByRole("heading", { name: "儀表板", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "首頁", exact: true })).toBeVisible()
 })
 
 test("identifies duplicate email and username without clearing the signup form", async ({ page, request }) => {
@@ -36,7 +36,7 @@ test("identifies duplicate email and username without clearing the signup form",
 
   await page.goto("/signup")
   const emailInput = page.getByLabel("電子郵件", { exact: true })
-  const usernameInput = page.getByLabel("帳號", { exact: true })
+  const usernameInput = page.getByLabel("使用者名稱", { exact: true })
   const passwordInput = page.getByLabel("密碼", { exact: true })
   const submit = page.getByRole("button", { name: "建立帳號", exact: true })
 

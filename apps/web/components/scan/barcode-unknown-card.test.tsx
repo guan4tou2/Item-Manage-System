@@ -271,7 +271,7 @@ describe("BarcodeUnknownCard: no suggestion", () => {
       </NextIntlClientProvider>,
     )
 
-    expect(screen.getByText(/Open Food Facts 對台灣商品的收錄還不完整/)).toBeInTheDocument()
+    expect(screen.getByText(/Open Food Facts對台灣商品的收錄還不完整/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "建立新物品" })).toBeInTheDocument()
   })
 })

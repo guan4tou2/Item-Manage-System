@@ -32,7 +32,7 @@ async function prepareCount({
   await page.getByLabel('盤點名稱').fill('廚房盤點')
   await page.getByRole('button', { name: '開始盤點', exact: true }).click()
   await page.getByRole('button', { name: '準備離線盤點' }).click()
-  await expect(page.getByText('已準備 1 件物品供離線盤點。')).toBeVisible()
+  await expect(page.getByText('已準備1件物品供離線盤點。')).toBeVisible()
 
   await context.setOffline(true)
   await expect(page.getByText('離線中', { exact: true })).toBeVisible()
@@ -54,7 +54,7 @@ test('reviews unsent counts before a worker update, preserves other tabs and pen
   await prepareCount({ page, request, context })
   const settings = await context.newPage()
   await settings.goto('/settings')
-  await expect(settings.getByRole('button', { name: '檢查更新' })).toBeVisible()
+  await expect(settings.getByRole('button', { name: '檢查新版本' })).toBeVisible()
   await settings.evaluate(async () => {
     await navigator.serviceWorker.ready
     // Change the script URL to exercise the browser's actual waiting/activation lifecycle.
@@ -63,10 +63,10 @@ test('reviews unsent counts before a worker update, preserves other tabs and pen
   const marker = await page.evaluate(() => performance.timeOrigin)
   await settings.getByRole('button', { name: '查看更新' }).click()
   const dialog = settings.getByRole('alertdialog')
-  await expect(dialog).toContainText('1 筆盤點待同步')
+  await expect(dialog).toContainText('1筆盤點待同步')
   await dialog.getByRole('button', { name: '稍後再說' }).click()
-  await settings.getByRole('button', { name: '檢查更新' }).click()
-  await expect(dialog).toContainText('1 筆盤點待同步')
+  await settings.getByRole('button', { name: '檢查新版本' }).click()
+  await expect(dialog).toContainText('1筆盤點待同步')
   const reload = settings.waitForEvent('load')
   await dialog.getByRole('button', { name: '仍要更新' }).click()
   await reload

@@ -426,7 +426,7 @@ describe("QrScannerView（條碼內查／外查分流）", () => {
 
     act(() => onDecode(BARCODE))
 
-    expect(await screen.findByText(`✓ Barcode detected: ${BARCODE}`)).toBeInTheDocument()
+    expect(await screen.findByText(`Barcode detected: ${BARCODE}`)).toBeInTheDocument()
     expect(screen.queryByText(/Could not identify an item ID/)).toBeNull()
   })
 })

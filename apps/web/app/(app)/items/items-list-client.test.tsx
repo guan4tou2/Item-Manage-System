@@ -288,7 +288,7 @@ describe("ItemsListClient bulk actions", () => {
 
     renderClient()
 
-    fireEvent.click(await screen.findByRole("button", { name: "Consume 1: Milk" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use 1: Milk" }))
 
     await waitFor(() =>
       expect(batchesApi.consumeFefo).toHaveBeenCalledWith("item-1", { quantity: 1 }, "jwt"),

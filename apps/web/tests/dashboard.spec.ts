@@ -22,7 +22,7 @@ test('landing redirects to dashboard when logged in', async ({ page, request }) 
   await loginUi(page, u)
   await page.goto('/')
   await page.waitForURL('**/dashboard')
-  await expect(page.getByRole('heading', { name: '儀表板' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '首頁' })).toBeVisible()
 })
 
 test('dashboard shows stat cards and recent items', async ({ page, request }) => {

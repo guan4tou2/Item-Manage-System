@@ -26,7 +26,7 @@ test("偏好矩陣：預設摘要、切換持久化與重置流程", async ({ pa
   await page.goto("/settings/notifications")
   await expect(page.getByRole("heading", { name: "通知偏好" })).toBeVisible()
   await expect(page.getByText("物品提醒", { exact: true })).toBeVisible()
-  await expect(page.getByText("借還與協作", { exact: true })).toBeVisible()
+  await expect(page.getByText("借還與共用", { exact: true })).toBeVisible()
   await expect(page.getByText("系統與報表", { exact: true })).toBeVisible()
   await expect(page.getByTestId("preferences-defaults-banner")).toBeVisible()
 

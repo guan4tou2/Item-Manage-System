@@ -383,3 +383,59 @@ describe("i18n messages", () => {
     expect({ en: emptyEn, zhTW: emptyZh }).toEqual({ en: [], zhTW: [] })
   })
 })
+
+/**
+ * 用語與標點守門（docs/design/glossary.md）。新增文案時若踩到這裡，請改用用語表的說法，
+ * 不要放寬這份清單。
+ */
+describe("catalogue wording", () => {
+  const zhLeaves = leafValues(zhTW as Messages) as Array<[string, string]>
+  const enLeaves = leafValues(en as Messages) as Array<[string, string]>
+  const offenders = (leaves: Array<[string, string]>, pattern: RegExp) =>
+    leaves.filter(([, value]) => pattern.test(value)).map(([key]) => key)
+
+  it.each([
+    ["掃碼", "掃描"],
+    ["儀表板", "首頁"],
+    ["回收站", "垃圾桶"],
+    ["您", "你"],
+    ["實盤|清點", "盤點"],
+    ["進貨", "補貨"],
+    ["消耗|領用", "取用"],
+    ["快照", "寫出實際內容，例如「離線資料」"],
+    ["——", "句號或逗號"],
+    ["即可", "直接寫結果"],
+    ["歡迎", "（刪除）"],
+    ["[✓✔✗✕]", "文字或具名圖示"],
+    ["[!！]", "句號"],
+  ])("zh-TW 不使用「%s」（改用：%s）", (pattern) => {
+    expect(offenders(zhLeaves, new RegExp(pattern))).toEqual([])
+  })
+
+  it("zh-TW 不在中文與英數之間手打空白", () => {
+    const cjk = "\\u3400-\\u9fff\\u3000-\\u303f\\uff00-\\uffef"
+    const pattern = new RegExp(`[${cjk}] +[A-Za-z0-9{#]|[A-Za-z0-9}%] +[${cjk}]`)
+    expect(offenders(zhLeaves, pattern)).toEqual([])
+  })
+
+  it("zh-TW 的中文句子用全形標點", () => {
+    expect(offenders(zhLeaves, /[\u3400-\u9fff][?!,;]|[?!,;(][\u3400-\u9fff]|[\u3400-\u9fff]\)/)).toEqual([])
+  })
+
+  it.each([
+    ["\\bDashboard\\b", "Home"],
+    ["\\bCollaboration\\b", "Family sharing"],
+    ["\\bplease\\b", "the plain instruction"],
+    ["\\bsnapshot\\b", "what it actually is"],
+    [" — ", "a full stop"],
+    ["!", "a full stop"],
+    ["\\bWelcome\\b", "(delete)"],
+  ])("en does not use %s (use %s)", (pattern) => {
+    expect(offenders(enLeaves, new RegExp(pattern, "i"))).toEqual([])
+  })
+
+  it("errors.code 的鍵都是 API detail 字串正規化後的形式", () => {
+    const codes = Object.keys((zhTW as { errors: { code: Record<string, string> } }).errors.code)
+    expect(codes.filter((code) => !/^[a-z0-9]+(_[a-z0-9]+)*$/.test(code))).toEqual([])
+  })
+})

@@ -54,14 +54,14 @@ test("統計頁顯示估值摘要與兩張分布圖（含未填比例）", async
 
   const summary = page.getByTestId("value-summary")
   await expect(summary).toHaveText("NT$2,401") // 1200.50 × 2，整數無小數
-  await expect(page.getByText("已填成本 1／2 件", { exact: true })).toBeVisible()
-  await expect(page.getByText("未填成本 1 件（50%）", { exact: true })).toBeVisible()
+  await expect(page.getByText("已填成本1／2件", { exact: true })).toBeVisible()
+  await expect(page.getByText("未填成本1件（50%）", { exact: true })).toBeVisible()
   await expect(page.getByText("依分類估值", { exact: true })).toBeVisible()
   await expect(page.getByText("依位置估值", { exact: true })).toBeVisible()
 
   // 估值區塊置頂：value-summary 在趨勢圖之前
   const summaryEl = await summary.elementHandle()
-  const trendEl = await page.getByText("新增趨勢 (近 30 天)", { exact: true }).elementHandle()
+  const trendEl = await page.getByText("新增趨勢（近30天）", { exact: true }).elementHandle()
   expect(await isBefore(summaryEl!, trendEl!)).toBe(true)
 })
 
@@ -102,7 +102,7 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
   await page.getByLabel("成本").fill("1.234")
   await page.getByRole("button", { name: /^儲存$/ }).click()
   await expect(
-    page.getByText("成本需為數字，最多 2 位小數（例：12.30）", { exact: true }),
+    page.getByText("成本需為數字，最多2位小數（例：12.30）", { exact: true }),
   ).toBeVisible()
   await expect(page).toHaveURL(/\/items\/new$/)
 
@@ -113,7 +113,7 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
   await expect(page.getByTestId("item-cost")).toHaveText("NT$99.50")
 })
 
-test("儀表板估值卡：行動卡之後、連結至統計頁", async ({ page, request }) => {
+test("首頁估值卡：行動卡之後、連結至統計頁", async ({ page, request }) => {
   const u = `val4_${unique()}`
   await register(request, u)
   const token = await apiToken(request, u)

@@ -107,7 +107,7 @@ test("admin filters, searches, and exports audit logs", async ({ page, request }
   // 匯出當前篩選（CSV 需含 BOM 與表頭）
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "匯出 CSV" }).click(),
+    page.getByRole("button", { name: "匯出CSV" }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/^audit-logs-\d{8}\.csv$/)
   const filePath = await download.path()

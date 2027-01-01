@@ -115,6 +115,6 @@ describe("CategorySelect", () => {
     )
 
     await user.click(screen.getByLabelText("分類"))
-    expect(await screen.findByRole("option", { name: "(未分類)" })).toBeInTheDocument()
+    expect(await screen.findByRole("option", { name: "（未分類）" })).toBeInTheDocument()
   })
 })

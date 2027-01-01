@@ -86,7 +86,7 @@ describe("ViewerBanner", () => {
     const options = mutate.mock.calls[0]?.[1] as { onError: () => void } | undefined
     options?.onError()
     expect(toastError).toHaveBeenCalledWith(
-      "Could not dismiss the notice; please try again",
+      "Could not dismiss the notice. Try again",
     )
   })
 })

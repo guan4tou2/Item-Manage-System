@@ -226,7 +226,7 @@ describe("ItemForm templates", () => {
         id: 10,
         name: "Restock pack",
         payload: {
-          name: "AA Battery",
+          name: "AA battery",
           quantity: 12,
           notes: "Top shelf",
           custom_values: { "1": "SN-TEMPLATE" },
@@ -237,7 +237,7 @@ describe("ItemForm templates", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Restock pack" }))
 
-    expect(screen.getByLabelText("Name")).toHaveValue("AA Battery")
+    expect(screen.getByLabelText("Name")).toHaveValue("AA battery")
     expect(screen.getByLabelText("Quantity")).toHaveValue(12)
     expect(screen.getByLabelText("Notes")).toHaveValue("Top shelf")
     expect(screen.getByLabelText("Serial number")).toHaveValue("SN-TEMPLATE")
@@ -247,7 +247,7 @@ describe("ItemForm templates", () => {
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith(
         expect.objectContaining({
-          name: "AA Battery",
+          name: "AA battery",
           quantity: 12,
           notes: "Top shelf",
           custom_values: expect.objectContaining({
@@ -268,7 +268,7 @@ describe("ItemForm templates", () => {
           id: 10,
           name: "Restock pack",
           payload: {
-            name: "AA Battery",
+            name: "AA battery",
             quantity: 12,
             notes: "Top shelf",
             custom_values: { "1": "SN-TEMPLATE" },
@@ -303,7 +303,7 @@ describe("ItemForm templates", () => {
       {
         id: 10,
         name: "Restock pack with a very long name that should truncate",
-        payload: { name: "AA Battery" },
+        payload: { name: "AA battery" },
         created_at: "2026-06-19T00:00:00Z",
       },
     ])
