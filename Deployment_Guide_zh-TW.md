@@ -10,6 +10,8 @@
 | `backup` | 每日線上備份到主機目錄（見[自動備份](#自動備份)） |
 | `cloudflared` | 選用，`tunnel` profile：以 Cloudflare Tunnel 對外提供 HTTPS（見[對外開放](#對外開放cloudflare-tunnel)） |
 
+只在家中區域網路試用時，照[建置與啟動](#建置與啟動)做完即可。要讓家人從外面連線，請依[第一次對外上線的順序](#第一次對外上線的順序)逐步進行。本文最後列出[尚未實機驗證的部分](#尚未實機驗證的部分)與[疑難排解](#疑難排解)。
+
 ## 建置與啟動
 
 部署主機只需要 Docker（含 Compose v2）。TypeScript 型別 `packages/api-types` 已隨版本庫提交，建置時不需要本機的 Python 或 Node.js。
@@ -48,7 +50,30 @@ Copy-Item .env.example .env
 
 **升級家庭版前請先做完整備份。** 遷移 `0035` 將既有物品的家庭欄位留空。升級後，家人看不到先前依群組自動顯示的物品，擁有者須在物品詳情的「分享範圍」逐件指定家庭。後續遷移加入庫存異動、採買和家庭提醒。降版會移除新欄位及紀錄，請用升級前的完整備份復原。
 
-`up` 執行 `docker compose up -d --build`；修改過 API schema 的開發者需先執行 `gen-types` 並提交（見[開發指南](docs/DEVELOPMENT.md)）。API 容器會先執行 `alembic upgrade head`（目前到 `0047`），成功後才啟動 uvicorn。首次使用從登入頁建立帳號，或直接開啟 `/signup`。註冊成功後進入儀表板。系統尚無管理員時，可在「設定」選「成為首位管理員」。
+`up` 執行 `docker compose up -d --build`；修改過 API schema 的開發者需先執行 `gen-types` 並提交（見[開發指南](docs/DEVELOPMENT.md)）。API 容器會先執行 `alembic upgrade head`（目前到 `0049`），成功後才啟動 uvicorn。
+
+### 建立第一個帳號
+
+註冊預設為邀請制（`REGISTRATION_MODE=invite`）。資料庫還沒有任何帳號時，第一個註冊的人不需要邀請，**並自動成為管理員**。
+
+1. 服務啟動後，立刻在部署主機或家中區域網路開啟 `http://localhost/signup`（或主機的區域網路位址），頁面會顯示「這是本站的第一個帳號，建立後會成為管理員」。
+2. 建立你自己的帳號。登入後「設定」會出現「邀請」「成員管理」等管理頁面。
+3. 之後的家人一律用「設定 › 邀請」產生的連結加入。
+
+**在完成這一步之前不要啟用通道或對外開放**：第一個連到註冊頁的人會取得管理員權限。
+
+## 第一次對外上線的順序
+
+順序有意義：先有管理員帳號，再開對外入口；先有 HTTPS 網址，才能設定 LINE 與 Google。
+
+1. **啟動前**：複製 `.env.example` 為 `.env`，換掉 `POSTGRES_PASSWORD`（`DATABASE_URL` 裡的密碼要一致）與 `JWT_SECRET`。資料庫密碼只在第一次建立 volume 時生效，之後改 `.env` 不會改變資料庫裡的密碼。
+2. **在區域網路啟動並建立自己的帳號**：`make up`（Windows：`./scripts/ims.ps1 up`），依[建立第一個帳號](#建立第一個帳號)完成，確認自己是管理員。此時 `ENVIRONMENT` 維持 `dev`，才能從區域網路的 HTTP 網址登入。
+3. **切換為正式設定**：在 `.env` 設定 `ENVIRONMENT=production`、`PUBLIC_WEB_URL=https://你的網域`、`CORS_ORIGINS=["https://你的網域"]`，並確認 `REGISTRATION_MODE=invite`。
+4. **建立 Cloudflare Tunnel**：依[對外開放](#對外開放cloudflare-tunnel)取得 token，Public Hostname 的服務指向 `http://nginx:8080`；在 `.env` 填入 `TUNNEL_TOKEN`、`COMPOSE_PROFILES=tunnel`、`HTTP_BIND=127.0.0.1`，再執行一次 `up`。
+5. **用 HTTPS 網址登入**，確認步驟 2 的帳號可以登入。之後家人在家裡也用這個網址。
+6. **（選用）LINE**：在同一個 Provider 底下建立 LINE Login channel 與 Messaging API channel，依[LINE 登入](#line-登入line-login)與[LINE 官方帳號](#line-官方帳號messaging-api)填入 `.env` 並登記回呼與 webhook 網址，再 `up`。
+7. **（選用）Google 登入**：依[Google 登入](#google-登入)建立 OAuth 用戶端並登記重新導向 URI，再 `up`。
+8. **驗證**：依[上線後檢查](#上線後檢查)逐項確認，然後才把邀請連結傳給家人。
 
 ## 環境設定
 
@@ -56,14 +81,21 @@ Copy-Item .env.example .env
 |------|--------------|
 | `POSTGRES_DB`、`POSTGRES_USER`、`POSTGRES_PASSWORD` | PostgreSQL 建庫設定；請替換範例密碼 |
 | `DATABASE_URL` | `postgresql+asyncpg://帳號:密碼@postgres:5432/資料庫`；與上述設定一致 |
-| `JWT_SECRET` | 以 `openssl rand -hex 32` 產生並保密，勿使用範例值 |
+| `JWT_SECRET`、`JWT_ALGORITHM` | secret 以 `openssl rand -hex 32` 產生並保密，勿使用範例值；演算法維持 `HS256` |
 | `ENVIRONMENT` | 正式部署設為 `production`。此時 refresh cookie 帶 `Secure`，只能從 HTTPS 網址或主機本機的 `http://localhost` 登入 |
 | `LOG_FORMAT`、`LOG_LEVEL` | 格式為 `json`／`text`；dev 預設 text，其餘 json；層級預設 INFO |
 | `API_DOCS_ENABLED` | 留空依環境決定：僅 dev 開啟；true／false 明確覆寫文件頁與 schema 路由 |
 | `CORS_ORIGINS` | JSON 陣列，例如 `["https://ims.example.com"]` |
-| `PUBLIC_WEB_URL` | 實際對外網址，用於 QR 與通知信連結 |
+| `PUBLIC_WEB_URL` | 實際對外網址，用於 QR、通知信連結、邀請連結與第三方登入回呼；必須是 https 才能啟用 LINE／Google 登入 |
+| `REGISTRATION_MODE` | `invite`（預設，未設定也是）或 `open`。家用部署維持 `invite` |
+| `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET` | 選填；兩者都有值才出現「使用 LINE 登入」（見[LINE 登入](#line-登入line-login)） |
+| `GOOGLE_OAUTH_CLIENT_ID`、`GOOGLE_OAUTH_CLIENT_SECRET` | 選填；兩者都有值才出現「使用 Google 登入」（見[Google 登入](#google-登入)） |
+| `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_BOT_BASIC_ID` | 選填；LINE 官方帳號的 webhook 簽章、回覆與推播、加好友連結（見[LINE 官方帳號](#line-官方帳號messaging-api)） |
+| `BARCODE_EXTERNAL_LOOKUP_ENABLED`、`BARCODE_LOOKUP_CONTACT` | 預設 `false`。設為 `true` 後，家中查不到的條碼會送到 `world.openfoodfacts.org`／`openlibrary.org` 查詢，主機需能連出這兩個網站的 443 port。聯絡方式（網址或信箱）會附在請求的 User-Agent，留空使用專案網址 |
+| `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM` | 選填；寄送密碼重設信與 Email 通知。主機與寄件地址都有值才會寄信 |
 | `AI_MODE` | 正式環境使用 `live`；`stub` 僅允許 dev，非 dev 會拒絕啟動 |
-| `GEMINI_API_KEY` | 選填；live AI 辨識需要此 key |
+| `GEMINI_API_KEY`、`GEMINI_MODEL` | 選填；live AI 辨識需要 key。模型預設 `gemini-3.6-flash`，被 Google 停用時改這裡 |
+| `NEXT_PUBLIC_API_BASE` | Web 呼叫 API 的路徑，Compose 部署維持 `/api` |
 | `WEBHOOK_ALLOW_PRIVATE_HOSTS` | 預設 `false`；只有需要 LAN webhook 時才設為 `true`，仍限制 http／https 且不跟隨 redirect |
 | `HTTP_BIND`、`HTTP_PORT` | 主機上的 HTTP 入口，預設 `0.0.0.0`、`80`。以通道對外時設 `HTTP_BIND=127.0.0.1` |
 | `TUNNEL_TOKEN`、`COMPOSE_PROFILES` | Cloudflare Tunnel 的 token；`COMPOSE_PROFILES=tunnel` 讓 `up` 固定啟動通道 |
@@ -72,11 +104,9 @@ Copy-Item .env.example .env
 
 API 的 `MEDIA_DIR` 由 Compose 設為 `/app/media` 並掛載 `media` volume。Web 在 Compose 使用相對 API base `/api`；開發展示路由預設關閉，正式部署不要啟用 `ENABLE_DEV_ROUTES`。
 
-選用通知整合另需設定 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`；LINE 使用 `LINE_CHANNEL_ACCESS_TOKEN`，Telegram 使用 `TELEGRAM_BOT_TOKEN`，Web Push 使用 `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_EMAIL`。使用者仍需在設定頁綁定通道與啟用通知偏好。設定的權威來源是 `apps/api/app/config.py`；[環境範例](.env.example) 並未列出所有選用設定。
+上表涵蓋 [`.env.example`](.env.example) 的全部變數。另有未列在範例檔的選用設定：Telegram 使用 `TELEGRAM_BOT_TOKEN`，Web Push 使用 `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_EMAIL`，AI 每日配額為 `AI_DAILY_QUOTA`。使用者仍需在設定頁綁定通道與啟用通知偏好。設定的權威來源是 `apps/api/app/config.py`。
 
-## 家庭版升級與每日通知
-
-升級至 `0047` 前先做[完整備份](docs/operations/service-backup.md)。個人 JSON 只涵蓋可移轉的個人資料。確認遷移及服務健康後，若要啟用個人每日摘要，請另外依[排程指南](docs/scheduling.md)設定 `notification-digest`。建議每 15 分鐘執行，實際到達時間視排程及使用者時區而定。
+改完 `.env` 後重新執行 `up`，Compose 會以新設定重建受影響的容器。機密（secret、token、密碼）只寫在 `.env`，不要貼到聊天、issue 或截圖裡。
 
 ## 沒有 SMTP 時復原帳號
 
@@ -100,7 +130,7 @@ docker compose exec api python scripts/reset_password.py ACCOUNT_USERNAME
 2. 在安裝頁選 **Docker**。頁面會顯示一行 `docker run cloudflare/cloudflared:latest tunnel --no-autoupdate run --token eyJ...`。**不要執行它**，只複製 `--token` 後面那一長串。
 3. 在 **Public Hostname** 新增一筆：
    - Subdomain／Domain：例如 `ims`＋`example.com`
-   - Service：Type 選 **HTTP**，URL 填 **`nginx:8080`**
+   - Service：Type 選 **HTTP**，URL 填 **`nginx:8080`**（也就是 `http://nginx:8080`）
 4. 建議在該網域的 **SSL/TLS → Edge Certificates** 開啟 **Always Use HTTPS**。保持 **Rocket Loader** 關閉（站台的 CSP 不允許載入外部 script）。
 
 服務位址必須是 `nginx:8080`，不是 `nginx:80`；原因見下方[信任邊界](#tls-與-proxy)。
@@ -130,7 +160,81 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 
 瀏覽 `https://ims.example.com` 並登入；回應應帶有 `Strict-Transport-Security`。沒有填 `TUNNEL_TOKEN` 就啟用 `tunnel` profile 時，`cloudflared` 會不斷重啟並在日誌顯示 token 無效，其餘服務不受影響。若通道要停用，移除 `COMPOSE_PROFILES=tunnel` 後 `make down && make up`。
 
-對整個網域套用 Cloudflare Access 之類的額外登入牆之前，先確認站台需要被外部服務直接呼叫的路徑（例如 LINE webhook、第三方登入回呼）已設為例外。
+對整個網域套用 Cloudflare Access 之類的額外登入牆之前，先確認站台需要被外部服務直接呼叫的路徑已設為例外：`/api/line/webhook`（LINE 平台呼叫）以及 `/api/auth/oauth/line/callback`、`/api/auth/oauth/google/callback`（使用者的瀏覽器從 LINE／Google 導回）。
+
+## LINE 登入（LINE Login）
+
+以下主控台步驟依 LINE 的公開文件撰寫，介面名稱可能隨改版不同；本專案尚未以真實 channel 走過一遍。
+
+1. 在 [LINE Developers Console](https://developers.line.biz/console/) 選擇（或建立）一個 **Provider**。**LINE Login 與下一節的 Messaging API 兩個 channel 必須建在同一個 Provider 底下**：LINE 對不同 Provider 給同一個人不同的 user ID，分開建立的話，用 LINE 登入的家人不會自動完成通知綁定。
+2. 在該 Provider 建立 **LINE Login** channel，應用類型選 Web app。
+3. 在 channel 的 LINE Login 設定頁，**Callback URL** 填：
+
+   ```text
+   https://你的網域/api/auth/oauth/line/callback
+   ```
+
+   必須與 `PUBLIC_WEB_URL` 加上 `/api/auth/oauth/line/callback` 完全相同（含 https、不含結尾斜線）。
+4. 把 Basic settings 的 **Channel ID** 與 **Channel secret** 填入 `.env` 的 `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`。
+5. channel 狀態為 Developing 時只有該 channel 的管理者與測試者能登入；要給家人使用請改為 Published。
+6. 重新 `up`。登入頁應出現「使用 LINE 登入」。
+
+系統向 LINE 要求的範圍是 `openid profile`，不取得電子郵件；新帳號的電子郵件由使用者在完成註冊的頁面自行填寫。
+
+## Google 登入
+
+同樣依 Google 的公開文件撰寫，尚未以真實用戶端驗證。
+
+1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立或選擇專案，設定 OAuth 同意畫面（使用者類型選「外部」）。
+2. 建立 **OAuth 2.0 用戶端 ID**，應用程式類型選「網頁應用程式」。
+3. 在「已授權的重新導向 URI」加入：
+
+   ```text
+   https://你的網域/api/auth/oauth/google/callback
+   ```
+
+4. 把用戶端 ID 與用戶端密鑰填入 `.env` 的 `GOOGLE_OAUTH_CLIENT_ID`、`GOOGLE_OAUTH_CLIENT_SECRET`。
+5. 同意畫面的發布狀態為「測試中」時，只有列在測試使用者名單的 Google 帳號能登入；請把家人的帳號加入名單，或將應用程式發布。
+6. 重新 `up`。登入頁應出現「使用 Google 登入」。
+
+系統要求的範圍是 `openid email profile`。不論 LINE 或 Google，系統都不會因電子郵件相同而自動接到既有帳號；既有帳號請先用密碼登入，再到「設定 › 登入方式」連結。
+
+兩種登入都只在 `PUBLIC_WEB_URL` 為 https 時啟用（`ENVIRONMENT=dev` 的 `http://localhost` 例外）。填了 ID 與 secret 卻看不到按鈕時，先檢查這一點。
+
+## LINE 官方帳號（Messaging API）
+
+用途：以綁定碼連結個人 LINE 通知、把官方帳號加入家庭 LINE 群組推播摘要並回應查詢指令。步驟依 LINE 的公開文件撰寫，尚未以真實 channel 驗證。
+
+1. 在與 LINE Login **同一個 Provider** 底下建立 LINE 官方帳號並啟用 **Messaging API**（會得到一個 Messaging API channel）。
+2. 在 Messaging API 設定頁：
+   - **Webhook URL** 填：
+
+     ```text
+     https://你的網域/api/line/webhook
+     ```
+
+   - 開啟 **Use webhook**。
+   - 發行長期的 **Channel access token**。
+3. 在 LINE 官方帳號管理後台的回應設定：
+   - 開啟「允許加入群組或多人聊天室」（Allow bot to join group chats），否則無法把官方帳號邀進家庭群組。
+   - 關閉自動回應訊息與加入好友的歡迎訊息，避免和系統的回覆重複。
+4. 在 `.env` 填入：
+   - `LINE_CHANNEL_SECRET`：Basic settings 的 Channel secret，用來驗證 webhook 簽章。
+   - `LINE_CHANNEL_ACCESS_TOKEN`：上一步發行的長期 token，用於回覆與推播。
+   - `LINE_BOT_BASIC_ID`：官方帳號的 Basic ID（`@` 開頭），只用來在設定頁顯示加好友連結，可留空。
+5. 重新 `up`，回到 Messaging API 設定頁按 Webhook 的 **Verify**，應顯示成功。
+
+狀態對照：
+
+| `POST /api/line/webhook` 回應 | 意義 |
+|------|------|
+| `503` | 沒有設定 `LINE_CHANNEL_SECRET` |
+| `401` | 簽章缺少或不符：secret 填錯，或填成 LINE Login channel 的 secret |
+| `200` | 簽章正確，事件已接收 |
+
+- 個人綁定與群組綁定的操作見[使用手冊](User_Manual_zh-TW.md#line-通知與家庭群組)。
+- 群組摘要由內建排程的 `line-group-digest` 送出（見[排程](#排程)）。推播會消耗官方帳號的每月訊息額度，以收到訊息的人數計算；回覆查詢指令不計。各方案的額度請以 LINE 官方帳號管理後台顯示為準。送出前系統會查詢剩餘額度，不足時略過並記錄。
+- 主機需要能連出 `api.line.me` 的 443 port。
 
 ## TLS 與 proxy
 
@@ -157,7 +261,7 @@ API image 依 `uv.lock` 以 `uv sync --frozen --no-dev` 多階段建置；runtim
 
 `GET /api/health` 為不碰 DB 的 liveness；`GET /api/health/ready` 執行 `SELECT 1`，成功回 200 `{"status":"ready"}`，失敗回 503 `{"status":"unavailable"}`。Compose API healthcheck 使用 Python 標準函式庫，Web 與 nginx 等待 API healthy。
 
-API 日誌寫至 stderr；JSON 包含 `ts`、`level`、`logger`、`msg`、`request_id`，例外加 `exc`。純 ASGI middleware 為每個請求附加 `X-Request-ID`；合法的傳入值（`[A-Za-z0-9._-]{1,64}`）會沿用，其餘重新產生。Access log 另含 `method`、`path`、`status`、`duration_ms`；不記 query string、body、Authorization 或 cookie，`/api/health*` 不記 access log。uvicorn access log 已關閉，nginx 自身的 access log 設定維持既有行為；營運時亦需管理 nginx 日誌的存取權限與保存期限。
+API 日誌寫至 stderr；JSON 包含 `ts`、`level`、`logger`、`msg`、`request_id`，例外加 `exc`。純 ASGI middleware 為每個請求附加 `X-Request-ID`；合法的傳入值（`[A-Za-z0-9._-]{1,64}`）會沿用，其餘重新產生。Access log 另含 `method`、`path`、`status`、`duration_ms`；不記 query string、body、Authorization 或 cookie，`/api/health*` 不記 access log。uvicorn access log 已關閉。nginx 的 access log 使用自訂格式 `ims`，只記來源位址、時間、method、路徑（不含 query string）、狀態、大小、耗時與 User-Agent，不記 Referer；OAuth 回呼帶的授權碼與 `state` 因此不會留在日誌裡。營運時仍需管理 nginx 日誌的存取權限與保存期限。
 
 ## 排程
 
@@ -169,6 +273,7 @@ API 日誌寫至 stderr；JSON 包含 `ts`、`level`、`logger`、`msg`、`reque
 | `report.weekly` | 每週一 09:00 |
 | `report.monthly` | 每月 1 日 09:00 |
 | `notification-digest`（個人每日摘要） | 每 15 分鐘檢查一次 |
+| `line-group-digest`（家庭 LINE 群組摘要） | 每 15 分鐘檢查一次；實際推播時間由各群組在頁面上設定 |
 | webhook 失敗重送 | 每 5 分鐘 |
 
 它與 `POST /api/jobs/{job_name}/run` 執行同一段程式，結果寫入 `job_runs`，設定頁的「提醒排程」照常顯示上次執行。是否已執行以 `job_runs` 判斷，所以重啟容器或主機關機後開機，會補跑最近一個錯過的時段，而且同一時段不會重複執行。
@@ -192,9 +297,24 @@ make backup-verify   # 驗證最新一份
 
 備份放在同一台主機上，防不了硬碟故障；請定期把 `BACKUP_DIR` 複製到另一台裝置或雲端，並加密保存（內含帳號、圖片與 `.env` 的機密）。還原步驟、保留規則與升級前的停機備份見[家庭服務完整備份與還原](docs/operations/service-backup.md)。
 
+## 上線後檢查
+
+依序確認；任何一項不符先看[疑難排解](#疑難排解)。
+
+1. `make ps`（Windows：`./scripts/ims.ps1 ps`）：`nginx`、`web`、`api`、`postgres`、`scheduler`、`backup` 都在執行，啟用通道時另有 `cloudflared`。
+2. 以 HTTPS 網址開啟站台並登入；瀏覽器開發者工具中，回應帶有 `Strict-Transport-Security`。
+3. 用無痕視窗開啟 `https://你的網域/signup`：應顯示本站採邀請制，無法直接建立帳號。
+4. 在「設定 › 邀請」建立一個邀請，用無痕視窗開啟連結，確認顯示邀請有效；測試完撤銷。
+5. 從區域網路的另一台裝置開啟 `http://主機位址/`：設定 `HTTP_BIND=127.0.0.1` 後應該連不上。
+6. 有設定 LINE／Google 登入時：登入頁出現對應按鈕，並以自己的帳號在「設定 › 登入方式」連結後實際登入一次。
+7. 有設定 LINE 官方帳號時：Webhook 的 Verify 成功；在「設定 › 通知管道」產生綁定碼並完成綁定；「設定 › 提醒排程」按「傳送測試通知」後 LINE 收到訊息。
+8. `docker compose exec scheduler python scripts/scheduler.py --list` 列出各工作與上次執行時間。
+9. `make backup` 後 `make backup-verify` 通過，主機的 `BACKUP_DIR` 有新的資料夾。
+10. 管理員在「設定 › 系統健康」看到備份與排程的最近紀錄。
+
 ## 驗證與資料保存
 
-- 透過站台註冊／登入並完成物品操作，確認 API 與圖片讀寫；開發環境 API 規格為 `/api/docs`，schema 為 `/api/openapi.json`；非 dev 預設關閉（含 `/api/redoc`）。離線匯出 `app.openapi()` 不受開關影響。
+- 透過站台登入並完成物品操作，確認 API 與圖片讀寫；開發環境 API 規格為 `/api/docs`，schema 為 `/api/openapi.json`；非 dev 預設關閉（含 `/api/redoc`）。離線匯出 `app.openapi()` 不受開關影響。
 - 以 `make logs` 檢查服務日誌；`make down` 停止服務並保留 volumes。
 - `pgdata` 保存資料庫、`media` 保存圖片。自動備份、停機完整備份與空白環境還原演練見 [家庭服務完整備份與還原](docs/operations/service-backup.md)；不要使用 `docker compose down -v`，除非確定要刪除資料。
 
@@ -207,7 +327,7 @@ make backup-verify   # 驗證最新一份
 ## 升級注意（Phase 46）
 
 - **API 改以非 root（uid 10001）執行**。Compose 的一次性 `media-init` 服務會在每次啟動時把 `media` volume 的擁有者修正為 10001，舊版建立的 volume 不需手動處理。若改用 bind mount 或其他編排工具，請自行確保 `/app/media` 對 uid 10001 可寫。
-- **來源 IP**：nginx 以實際連線位址覆寫 `X-Forwarded-For`。若 nginx 前方還有反向代理（例如負責 TLS），請依 `nginx/default.conf` 內的說明加上 `set_real_ip_from`／`real_ip_header`，否則登入節流看到的會是該代理的位址。
+- **來源 IP**：nginx 以實際連線位址覆寫 `X-Forwarded-For`。若 nginx 前方還有反向代理（例如負責 TLS），做法自 Phase 53 起改為接到受信任入口 `nginx:8080`，見[TLS 與 proxy](#tls-與-proxy)；否則登入節流看到的會是該代理的位址。
 - **Redis 已移除**（程式從未使用）；舊的 `redisdata` volume 可自行刪除。
 
 ## 升級注意（Phase 53）
@@ -218,3 +338,89 @@ make backup-verify   # 驗證最新一份
 - **新增掛載** `./nginx/snippets`、`./scripts/backup.sh`、`./.env`（唯讀，供備份）與 `BACKUP_DIR`。
 - **`make up` 不再自動執行 `gen-types`**，部署主機不需要 Python／Node.js。
 - **Windows checkout**：新增 `.gitattributes` 後行尾一律為 LF。既有的工作目錄請在沒有未提交變更時執行 `./scripts/ims.ps1 fix-eol` 重新取出檔案；否則以 bind mount 進容器的 `scripts/backup.sh` 仍是 CRLF，`backup` 服務會無法啟動。
+
+## 升級與回復（Phase 54–58）
+
+### 升級
+
+1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`）。重大升級前建議另做一次[停機完整備份](docs/operations/service-backup.md)，並把備份複製到另一台裝置。
+2. 取得新版程式碼（`git pull` 或 checkout 指定的 tag）。
+3. 對照新的 [`.env.example`](.env.example)，把需要的新變數加進 `.env`。沒有加也能啟動：註冊會是邀請制、條碼外查關閉、LINE 與 Google 登入不啟用。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0048`、`0049`。
+5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
+
+這次升級會改變的行為：
+
+- **註冊變成邀請制**，即使 `ENVIRONMENT=dev` 也一樣。既有帳號不受影響；要維持任何人都能註冊，明確設定 `REGISTRATION_MODE=open`。
+- **條碼外部查詢預設關閉**。之前掃到不認識的條碼會查 Open Food Facts／Open Library，現在要設定 `BARCODE_EXTERNAL_LOOKUP_ENABLED=true`。
+- **nginx 存取紀錄不再包含 query string 與 Referer**。依賴這些欄位的日誌分析需要調整。
+- **個人存取權杖不能再變更帳號的電子郵件**（回 `403`）；請改用瀏覽器登入後修改。
+- 內建排程多執行一個 `line-group-digest`；沒有設定 LINE 或沒有綁定群組時它不做事。
+
+### 回復到升級前
+
+建議的做法是**還原升級前的備份**：Migration 降版會刪除資料，而舊版程式遇到較新的資料庫版本會無法啟動。
+
+- 還原備份：依[完整服務備份與還原](docs/operations/service-backup.md)把升級前的備份還原到一個空白的 Compose 專案，確認無誤後再切換。
+- 只降資料庫版本（未在本輪實際演練；會失去下列資料）：
+
+  ```bash
+  docker compose stop web api scheduler
+  docker compose run --rm api alembic downgrade 0047   # 必須用新版映像執行
+  # 接著 checkout 舊版程式碼，再 make up
+  ```
+
+  降到 `0048` 會刪除 LINE 綁定碼、家庭 LINE 群組綁定、webhook 去重紀錄與 `line_user_links.verified_at`；降到 `0047` 會再刪除所有第三方登入連結與邀請。只用 LINE／Google 登入、沒有設定密碼的帳號之後無法登入，需由維護者以[互動式帳號復原](#沒有-smtp-時復原帳號)設定密碼。
+
+## 疑難排解
+
+以下是本專案在 Windows 11 主機安裝與測試過程中實際遇到的問題，以及對外上線時常見的設定錯誤。
+
+### Windows 與 Docker Desktop
+
+| 現象 | 原因與處理 |
+|------|------------|
+| 重新安裝 Docker Desktop 失敗，訊息指向 `C:\ProgramData\DockerDesktop` | 先前安裝留下的資料夾擁有者不是系統管理員群組。以**系統管理員身分**開啟終端執行 `icacls "C:\ProgramData\DockerDesktop" /setowner "*S-1-5-32-544" /T /C`，再重新安裝 |
+| Docker Desktop 啟動後引擎隨即停止，日誌出現 Secrets Engine 初始化與 `engine.sock` 相關錯誤 | 上次異常結束留下的 socket 檔。結束 Docker Desktop，刪除 `%LOCALAPPDATA%\docker-secrets-engine\engine.sock`，再啟動 |
+| `backup` 服務不斷重啟，或測試 `engine-artifact.test.ts` 失敗 | 工作目錄是 `.gitattributes` 加入前取出的，檔案行尾是 CRLF；bind mount 進容器的 `scripts/backup.sh` 因此無法執行。在沒有未提交變更時執行 `./scripts/ims.ps1 fix-eol` |
+| 在 Windows 直接執行 API 或測試時出現 `ZoneInfoNotFoundError: 'No time zone found with key Asia/Taipei'` | Windows 沒有系統時區資料庫。`apps/api` 已把 `tzdata` 列為 Windows 依賴，重新執行 `./scripts/ims.ps1 install`。容器內不受影響 |
+| 在 Windows 跑 pytest 出現 `UnicodeDecodeError: 'cp950'` | 終端的預設編碼不是 UTF-8。透過 `./scripts/ims.ps1 test-api` 執行（會設定 `PYTHONUTF8=1`），或自行設定該環境變數 |
+| `./scripts/ims.ps1` 找不到 `docker` | Docker Desktop 安裝後只會加進新開啟終端的 PATH；開一個新的終端。腳本也會嘗試預設安裝路徑 |
+
+### 登入與網址
+
+| 現象 | 原因與處理 |
+|------|------------|
+| 用區域網路的 `http://主機位址/` 登入後馬上又回到登入頁 | `ENVIRONMENT` 不是 `dev` 時 refresh cookie 帶 `Secure`，瀏覽器不會在一般 HTTP 連線儲存它。改用 HTTPS 網址；只在區域網路試用時維持 `ENVIRONMENT=dev` |
+| 掃碼頁無法開啟相機、無法安裝到主畫面、Web Push 無法訂閱 | 瀏覽器只在 HTTPS（或 `localhost`）提供相機、Service Worker 與推播。手機請用 HTTPS 網址 |
+| 註冊頁顯示本站採邀請制 | 預設行為。第一個帳號以外都需要邀請連結；管理員到「設定 › 邀請」建立 |
+| 沒有人是管理員，或管理員是不認識的人 | 第一個註冊的帳號會成為管理員。若對外開放前沒有先建立自己的帳號，請停止通道、從備份還原或重建資料庫後重來 |
+| 登入頁沒有「使用 LINE／Google 登入」 | ID 與 secret 要成對填寫；`PUBLIC_WEB_URL` 必須是 https；改完 `.env` 要重新 `up` |
+| LINE／Google 顯示 redirect URI 不符 | 主控台登記的網址要與 `PUBLIC_WEB_URL` 加上回呼路徑逐字相同 |
+| 第三方登入後顯示帳號尚未連結 | 該外部帳號沒有連結到任何 IMS 帳號。新成員從邀請連結進入；既有成員先用密碼登入再連結 |
+
+### Cloudflare Tunnel 與 LINE
+
+| 現象 | 原因與處理 |
+|------|------------|
+| `cloudflared` 不斷重啟 | `TUNNEL_TOKEN` 空白或錯誤；`docker compose logs cloudflared` 會顯示原因 |
+| 對外網址回 502 或 Bad Gateway | Public Hostname 的服務不是 `http://nginx:8080`，或 `nginx` 尚未 healthy |
+| 經通道登入時被判定為同一個來源而過早鎖定，或沒有 HSTS | 服務指到了 `nginx:80`。改為 `nginx:8080` |
+| LINE Webhook Verify 失敗 | `503`：沒填 `LINE_CHANNEL_SECRET`；`401`：secret 不符。若 `docker compose logs nginx` 沒有對應的請求，檢查網址、Cloudflare 的存取或安全規則是否擋下 LINE 的呼叫 |
+| 用 LINE 登入的家人沒有自動連結通知 | LINE Login 與 Messaging API 兩個 channel 不在同一個 Provider，或帳號已經有以綁定碼驗證的連結。改用綁定碼 |
+| 家庭 LINE 群組沒有收到摘要 | 在群組頁查看最近一次的結果（沒有項目、內容相同、額度不足或失敗）；`docker compose logs scheduler` 查看 `line-group-digest` |
+| 官方帳號無法被邀進群組 | 後台未開啟允許加入群組 |
+
+## 尚未實機驗證的部分
+
+下列項目在這一輪只以測試替身或模擬方式驗證。第一次上線時請當作需要自己確認的步驟，遇到與本文不符之處以實際行為為準。
+
+- **真實的 Cloudflare Tunnel**：沒有以真實 token 建立通道。`nginx:8080` 的信任鏈（`CF-Connecting-IP`、`X-Forwarded-Proto`、HSTS）是以自行送出的標頭模擬。
+- **`ENVIRONMENT=production` 經通道的完整登入**（Secure cookie）。
+- **LINE Login 與 Google 登入**：沒有真實憑證；授權、換發 token 與 ID token 驗證以模擬的授權伺服器測試。主控台步驟未實際操作。
+- **LINE 官方帳號**：webhook 簽章、回覆、推播、群組加入事件與額度查詢皆未對真實 LINE 平台測試。
+- **LINE 登入自動連結通知**：依賴兩個 channel 同屬一個 Provider 時 user ID 相同，未以真實帳號確認。
+- **電子發票**：解析依財政部規格文件與自製範例，沒有掃描真實發票。
+- **條碼外部查詢**：只以文件中的範例條碼對 Open Food Facts 送過一次請求；台灣商品的命中率未量測。
+- **Linux／macOS 主機**：Makefile 與 `BACKUP_CHOWN` 未在 Linux／macOS 實際執行；開發與驗證都在 Windows＋Docker Desktop。
+- **排程的實際時刻**：每日 09:00 與 03:00 以調整紀錄時間模擬，沒有等到實際時刻。
