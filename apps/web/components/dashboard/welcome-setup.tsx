@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { ClipboardList } from "lucide-react"
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
@@ -12,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { applySetup, previewSetup, type SetupPreview, type SetupResult, type SetupSelection } from "@/lib/api/welcome"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
 const TEMPLATE_KEYS = ["apartment", "compact"] as const
@@ -20,6 +20,7 @@ function SetupWizard() {
   const t = useTranslations("welcome")
   const locale = useLocale()
   const token = useAccessToken()
+  const describe = useApiErrorMessage()
   const qc = useQueryClient()
   const [fields, setFields] = useState<SetupSelection>({
     template: "apartment",
@@ -51,7 +52,7 @@ function SetupWizard() {
     return (
       <div className="space-y-3">
         <p role="status" className="text-sm">{t("setupDone", { created: result.created, reused: result.reused })}</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {result.household_id ? <Button variant="outline" asChild><Link href="/collaboration">{t("openHouseholds")}</Link></Button> : null}
           <Button asChild><Link href="/items/new">{t("nextAddItem")}</Link></Button>
         </div>
@@ -65,22 +66,22 @@ function SetupWizard() {
     return (
       <div className="space-y-4">
         <p className="text-sm">{t("setupReview", { created: lines.length - reused, reused })}</p>
-        <ul className="max-h-[42dvh] divide-y overflow-y-auto rounded-md border px-3">
+        <ul className="max-h-[42dvh] divide-y overflow-y-auto border-y">
           {lines.map((line) => (
             <li key={`${line.kind}:${line.path}`} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
               <span className="min-w-0 break-words">{line.path}</span>
-              <span className="text-muted-foreground">{t(`kind.${line.kind}`)} · {t(line.exists ? "reuse" : "create")}</span>
+              <span className="shrink-0 text-muted-foreground">{t(`kind.${line.kind}`)} · {t(line.exists ? "reuse" : "create")}</span>
             </li>
           ))}
         </ul>
-        {apply.isError ? <p role="alert" className="text-sm text-destructive">{t("setupError")}</p> : null}
+        {apply.isError ? <p role="alert" className="text-sm text-destructive">{describe(apply.error, t("setupError"))}</p> : null}
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" disabled={apply.isPending} onClick={() => {
             apply.reset()
             setReview(null)
           }}>{t("back")}</Button>
-          <Button type="button" disabled={apply.isPending} onClick={() => apply.mutate(review.fields)}>
-            {t(apply.isPending ? "applying" : "confirmSetup")}
+          <Button type="button" disabled={apply.isPending} aria-busy={apply.isPending} onClick={() => apply.mutate(review.fields)}>
+            {t("confirmSetup")}
           </Button>
         </DialogFooter>
       </div>
@@ -121,10 +122,10 @@ function SetupWizard() {
           </Label>
         ) : null}
       </fieldset>
-      {preview.isError ? <p className="text-sm text-destructive" role="alert">{t("setupError")}</p> : null}
+      {preview.isError ? <p className="text-sm text-destructive" role="alert">{describe(preview.error, t("setupError"))}</p> : null}
       <DialogFooter>
-        <Button type="submit" disabled={preview.isPending || (!fields.locations && !fields.categories && !household) || (household && !name.trim())}>
-          {t(preview.isPending ? "loading" : "preview")}
+        <Button type="submit" disabled={preview.isPending || (!fields.locations && !fields.categories && !household) || (household && !name.trim())} aria-busy={preview.isPending}>
+          {t("preview")}
         </Button>
       </DialogFooter>
     </form>
@@ -137,9 +138,7 @@ export function WelcomeSetupButton() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button">
-          <ClipboardList aria-hidden />{t("setup")}
-        </Button>
+        <Button type="button">{t("setup")}</Button>
       </DialogTrigger>
       {open ? (
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">

@@ -2,19 +2,31 @@
 
 import type { components } from '@ims/api-types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, CalendarPlus } from 'lucide-react'
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { BlockError, BlockLoading } from '@/components/common/block-state'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ApiError, apiFetch } from '@/lib/api/client'
+import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import { useAuthStore } from '@/lib/auth/auth-store'
 import { useAccessToken } from '@/lib/auth/use-auth'
 import { listHouseholdAssignees, listItemFood, type FoodStock } from '@/lib/api/food'
-import {UseSupply} from './use-supply'
+import { formatDate } from '@/lib/format/date'
+import { UseSupply } from './use-supply'
 import { FoodPartList } from './food-panel'
 
 type Row = components['schemas']['Record']
@@ -97,12 +109,11 @@ function NewReminder({ itemId, food }: { itemId: string; food: FoodStock[] }) {
         onClick={() => setOpen(!open)}
         disabled={create.isPending}
       >
-        <CalendarPlus aria-hidden />
         {t('add')}
       </Button>
       {open && (
         <form
-          className="space-y-3 rounded-lg bg-muted/40 p-3 text-sm"
+          className="space-y-3 border-t pt-3 text-sm"
           onSubmit={(event) => {
             event.preventDefault()
             create.mutate(new FormData(event.currentTarget))
@@ -197,10 +208,9 @@ function NewReminder({ itemId, food }: { itemId: string; food: FoodStock[] }) {
             )}
             <label className="space-y-1 sm:col-span-2">
               {t('note')}
-              <Input name="note" maxLength={240} placeholder={t('noteHint')} />
+              <Input name="note" maxLength={240} />
             </label>
           </div>
-          <p className="text-muted-foreground">{t('hint')}</p>
           <Button type="submit" disabled={create.isPending || (batchStock && tracked && batchChoices.size === 0)}>
             {t('save')}
           </Button>
@@ -210,6 +220,11 @@ function NewReminder({ itemId, food }: { itemId: string; food: FoodStock[] }) {
   )
 }
 
+/** 提醒日期只有年月日；固定以當地中午解析，避免跨時區差一天。 */
+function day(value: string, locale: string) {
+  return formatDate(value + 'T12:00:00', locale)
+}
+
 export function Reminders({
   itemId,
   editable,
@@ -217,30 +232,38 @@ export function Reminders({
 }: {
   itemId?: string
   editable?: boolean
+  /** 首頁用：只列七天內到期與待歸位、找不到的提醒，沒有時整個區塊不出現。 */
   compact?: boolean
 }) {
   const t = useTranslations('home')
   const tf = useTranslations('foodPlus')
+  const living = useTranslations('living')
+  const locale = useLocale()
+  const describe = useApiErrorMessage()
   const token = useAccessToken()
   const user = useAuthStore((s) => s.user?.id)
   const qc = useQueryClient()
   const [filter, setFilter] = useState('')
   const [reportId, setReportId] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<Row | null>(null)
   const itemFood = useQuery({
     queryKey: ['home', 'item-food', user, itemId],
     enabled: !!token && !!itemId,
     queryFn: () => listItemFood(itemId!, token),
   })
   const report = useMutation({
-    mutationFn: ({ id, note }: { id: string; note: string }) => apiFetch(`/home/records/${id}/report`, {
-      accessToken: token, method: 'POST', body: JSON.stringify({ note }),
-    }),
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      apiFetch(`/home/records/${id}/report`, {
+        accessToken: token,
+        method: 'POST',
+        body: JSON.stringify({ note }),
+      }),
     onSuccess: () => {
       setReportId(null)
       toast.success(tf('reported'))
       return qc.invalidateQueries({ queryKey: ['home'] })
     },
-    onError: () => toast.error(t('failed')),
+    onError: (error) => toast.error(describe(error, t('failed'))),
   })
   const query = useQuery<Row[]>({
     queryKey: ['home', user, itemId],
@@ -257,31 +280,38 @@ export function Reminders({
     mutationFn: (path: string) =>
       apiFetch('/home/records/' + path, { accessToken: token, method: 'POST' }),
     onSuccess: () => toast.success(t('done')),
-    onError: () => toast.error(t('failed')),
+    onError: (error) => toast.error(describe(error, t('failed'))),
     onSettled: () => qc.invalidateQueries({ queryKey: ['home'] }),
   })
-  const living=useTranslations('living')
   const active = (query.data ?? []).filter((row) => !row.completed_at)
   const past = (query.data ?? []).filter((row) => row.completed_at)
   const rows = compact
     ? active.filter((r) => r.days_left <= 7 || ['away', 'missing'].includes(r.kind)).slice(0, 4)
     : active.filter((r) => !filter || r.kind === filter)
+  const kindLabel = (row: Row) => (row.kind === 'storage' ? tf('storageMove') : t(row.kind))
+
+  if (compact && query.data && rows.length === 0) return null
+
   return (
-    <section className={compact ? 'min-w-0 space-y-1 px-4 pt-1 pb-4 text-card-foreground' : 'min-w-0 space-y-3 rounded-lg border bg-card p-4 text-card-foreground'}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-semibold">
-          {!compact && <Bell className="size-4 text-primary" aria-hidden />}
-          {t('reminders')}
-        </h2>
+    <section
+      aria-label={t('reminders')}
+      className={
+        itemId
+          ? 'min-w-0 space-y-3 rounded-lg border bg-card p-4 text-card-foreground'
+          : 'min-w-0 space-y-2'
+      }
+    >
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="text-base font-semibold">{t('reminders')}</h2>
         {compact && (
           <Link
-            className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline"
             href="/home"
           >
-            {t('all')} →
+            {t('all')}
           </Link>
         )}
-        {!compact && !itemId && (
+        {!compact && !itemId && active.length > 0 && (
           <select
             className={selectStyle + ' max-w-44'}
             aria-label={t('filter')}
@@ -289,104 +319,137 @@ export function Reminders({
             onChange={(e) => setFilter(e.target.value)}
           >
             <option value="">{t('allKinds')}</option>
-            {kinds.filter((k) => k !== 'storage').map((k) => (
-              <option key={k} value={k}>
-                {t(k)}
-              </option>
-            ))}
+            {kinds
+              .filter((k) => k !== 'storage')
+              .map((k) => (
+                <option key={k} value={k}>
+                  {t(k)}
+                </option>
+              ))}
           </select>
         )}
       </div>
-      {query.isLoading ? (
-        <p role="status">{t('loading')}</p>
-      ) : query.isError ? (
-        <p role="alert">
-          {t('error')}{' '}
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            {t('retry')}
-          </Button>
-        </p>
+      {query.data === undefined ? (
+        query.isError ? (
+          <BlockError
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <BlockLoading rows={2} />
+        )
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {compact ? t('noDue') : itemId ? t('hint') : t(filter ? 'noRecords' : active.length ? 'noDue' : 'empty')}
+        <p className="py-2 text-sm text-muted-foreground">
+          {itemId ? t('itemEmpty') : t(filter ? 'noRecords' : active.length ? 'noDue' : 'empty')}
         </p>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-y border-y">
           {rows.map((row) => (
-            <li key={row.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                {!itemId && (
-                  <Link
-                    className="inline-flex min-h-11 items-center font-medium [overflow-wrap:anywhere] hover:underline"
-                    href={`/items/${row.item_id}`}
-                  >
-                    {row.item_name}
-                  </Link>
-                )}
-                <span className="text-sm">{row.kind === 'storage' ? tf('storageMove') : t(row.kind)}</span>
-                <span
+            <li key={row.id} className="space-y-1 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <p className="min-w-0 text-sm">
+                  {!itemId && (
+                    <Link
+                      className="inline-flex min-h-11 items-center font-medium [overflow-wrap:anywhere] underline-offset-4 hover:underline"
+                      href={`/items/${row.item_id}`}
+                    >
+                      {row.item_name}
+                    </Link>
+                  )}
+                  <span className={itemId ? 'font-medium' : 'ml-2 text-muted-foreground'}>
+                    {kindLabel(row)}
+                  </span>
+                </p>
+                <p
                   className={
                     row.days_left < 0
-                      ? 'text-sm font-medium text-destructive'
-                      : 'text-sm text-muted-foreground'
+                      ? 'text-sm font-medium text-destructive tabular-nums'
+                      : 'text-sm text-muted-foreground tabular-nums'
                   }
                 >
-                  {row.due_on} ·{' '}
+                  {day(row.due_on, locale)} ·{' '}
                   {row.days_left === 0
                     ? t('today')
                     : t(row.days_left < 0 ? 'overdue' : 'soon', { days: Math.abs(row.days_left) })}
-                </span>
+                </p>
               </div>
               {!compact && row.opened_on && (
                 <p className="text-sm">
-                  {t('openedOn')} · {row.opened_on}{row.remaining_quantity != null && ` · ${tf('openedRemaining', { quantity: row.remaining_quantity })}`}
+                  {t('openedOn')} · {day(row.opened_on, locale)}
+                  {row.remaining_quantity != null &&
+                    ` · ${tf('openedRemaining', { quantity: row.remaining_quantity })}`}
                 </p>
               )}
               {!compact && row.interval_days && (
                 <p className="text-sm">{t('every', { days: row.interval_days })}</p>
               )}
-              {row.assignee_name && <p className="text-sm">{tf('assignedTo', { name: row.assignee_name })}</p>}
-              {row.last_user_name && <p className="text-sm text-muted-foreground">{tf('lastUsedBy', { name: row.last_user_name })}</p>}
+              {row.assignee_name && (
+                <p className="text-sm">{tf('assignedTo', { name: row.assignee_name })}</p>
+              )}
+              {!compact && row.last_user_name && (
+                <p className="text-sm text-muted-foreground">
+                  {tf('lastUsedBy', { name: row.last_user_name })}
+                </p>
+              )}
+              {!compact && row.note && (
+                <p className="text-sm [overflow-wrap:anywhere] text-muted-foreground">{row.note}</p>
+              )}
               {!compact && row.can_report && (
                 <div>
-                  <Button variant="secondary" disabled={report.isPending}
-                    onClick={() => setReportId(reportId === row.id ? null : row.id)}>{tf('report')}</Button>
+                  <Button
+                    variant="outline"
+                    disabled={report.isPending}
+                    aria-expanded={reportId === row.id}
+                    onClick={() => setReportId(reportId === row.id ? null : row.id)}
+                  >
+                    {tf('report')}
+                  </Button>
                   {reportId === row.id && (
-                    <form className="flex flex-wrap items-end gap-2 py-2" onSubmit={(event) => {
-                      event.preventDefault()
-                      report.mutate({ id: row.id, note: String(new FormData(event.currentTarget).get('note') ?? '') })
-                    }}>
+                    <form
+                      className="flex flex-wrap items-end gap-2 py-2"
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        report.mutate({
+                          id: row.id,
+                          note: String(new FormData(event.currentTarget).get('note') ?? ''),
+                        })
+                      }}
+                    >
                       <label className="grow space-y-1 text-sm">
                         {tf('reportNote')}
                         <Input name="note" maxLength={240} />
                       </label>
-                      <Button type="submit" disabled={report.isPending}>{tf('submitReport')}</Button>
+                      <Button type="submit" disabled={report.isPending}>
+                        {tf('submitReport')}
+                      </Button>
                     </form>
                   )}
                 </div>
               )}
-              {row.note && (
-                <p className="text-sm [overflow-wrap:anywhere] text-muted-foreground">{row.note}</p>
-              )}
               {!compact && row.can_edit && editable !== false && (
-                <div className="flex flex-wrap gap-1 pt-1">
-                  {row.can_use_supply&&<UseSupply record={row}/>}
-                  {!(row.kind === 'opened' && row.remaining_quantity != null) && <Button
-                    variant="secondary"
-                    disabled={resolve.isPending}
-                    onClick={() => resolve.mutate(row.id + '/complete')}
-                  >
-                    {row.can_use_supply?living('normalDone'):t(
-                      row.kind === 'away'
-                        ? 'returned'
-                        : row.kind === 'missing'
-                          ? 'found'
-                          : 'complete',
-                    )}
-                  </Button>}
-                  {!['opened', 'warranty', 'storage'].includes(row.kind) && (
+                <div className="flex flex-wrap gap-2 pt-1 pb-1">
+                  {row.can_use_supply && <UseSupply record={row} />}
+                  {!(row.kind === 'opened' && row.remaining_quantity != null) && (
                     <Button
                       variant="outline"
+                      disabled={resolve.isPending}
+                      onClick={() => resolve.mutate(row.id + '/complete')}
+                    >
+                      {row.can_use_supply
+                        ? living('normalDone')
+                        : t(
+                            row.kind === 'away'
+                              ? 'returned'
+                              : row.kind === 'missing'
+                                ? 'found'
+                                : 'complete',
+                          )}
+                    </Button>
+                  )}
+                  {!['opened', 'warranty', 'storage'].includes(row.kind) && (
+                    <Button
+                      variant="ghost"
                       disabled={resolve.isPending}
                       onClick={() => resolve.mutate(row.id + '/later')}
                     >
@@ -395,10 +458,9 @@ export function Reminders({
                   )}
                   <Button
                     variant="ghost"
+                    className="ml-auto text-muted-foreground"
                     disabled={resolve.isPending}
-                    onClick={() => {
-                      if (window.confirm(t('confirm'))) resolve.mutate(row.id + '/cancel')
-                    }}
+                    onClick={() => setRemoving(row)}
                   >
                     {t('cancel')}
                   </Button>
@@ -408,26 +470,58 @@ export function Reminders({
           ))}
         </ul>
       )}
-      {!!itemFood.data?.length && itemFood.data.some((row) => row.batch_id || row.opening_id || row.storage_zone) && (
-        <section className="space-y-1 border-t pt-3">
-          <h3 className="text-sm font-medium">{tf('itemStock')}</h3>
-          <FoodPartList rows={itemFood.data} />
-        </section>
-      )}
+      {!!itemFood.data?.length &&
+        itemFood.data.some((row) => row.batch_id || row.opening_id || row.storage_zone) && (
+          <section className="space-y-1 pt-1">
+            <h3 className="text-sm font-medium">{tf('itemStock')}</h3>
+            <FoodPartList rows={itemFood.data} />
+          </section>
+        )}
       {itemId && editable && <NewReminder itemId={itemId} food={itemFood.data ?? []} />}
-      {past.length > 0 && (
+      {!compact && past.length > 0 && (
         <details>
-          <summary className="cursor-pointer py-3 text-sm">
-            {t('history')} ({past.length})
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm">
+            {t('history')}（{past.length}）
           </summary>
-          {past.map((r) => (
-            <div key={r.id} className="py-1 text-sm [overflow-wrap:anywhere] text-muted-foreground">
-              <p>{r.completed_at && new Date(r.completed_at).toLocaleDateString()} · {r.storage_zone ? tf(`zones.${r.storage_zone}`) : r.kind === 'storage' ? tf('storageMove') : t(r.kind)} {r.note}</p>
-              {r.completed_by_name && <p>{tf('reportedBy', { name: r.completed_by_name })} {r.completion_note}</p>}
-            </div>
-          ))}
+          <ul className="divide-y border-y text-sm text-muted-foreground">
+            {past.map((r) => (
+              <li key={r.id} className="py-2 [overflow-wrap:anywhere]">
+                <p>
+                  {r.completed_at && formatDate(r.completed_at, locale, 'Asia/Taipei')} ·{' '}
+                  {r.storage_zone ? tf(`zones.${r.storage_zone}`) : kindLabel(r)}
+                  {!itemId && ` · ${r.item_name}`}
+                  {r.note && ` · ${r.note}`}
+                </p>
+                {r.completed_by_name && (
+                  <p>
+                    {tf('reportedBy', { name: r.completed_by_name })} {r.completion_note}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
         </details>
       )}
+      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('confirm')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removing &&
+                t('confirmBody', { item: removing.item_name, kind: kindLabel(removing) })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('keep')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => removing && resolve.mutate(removing.id + '/cancel')}
+            >
+              {t('cancel')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

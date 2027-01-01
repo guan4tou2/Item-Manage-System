@@ -54,14 +54,16 @@ test("統計頁顯示估值摘要與兩張分布圖（含未填比例）", async
 
   const summary = page.getByTestId("value-summary")
   await expect(summary).toHaveText("NT$2,401") // 1200.50 × 2，整數無小數
-  await expect(page.getByText("已填成本1／2件", { exact: true })).toBeVisible()
-  await expect(page.getByText("未填成本1件（50%）", { exact: true })).toBeVisible()
-  await expect(page.getByText("依分類估值", { exact: true })).toBeVisible()
-  await expect(page.getByText("依位置估值", { exact: true })).toBeVisible()
+  await expect(page.getByText("已填成本1／2件。其餘1件未填成本，不計入估值。", { exact: true })).toBeVisible()
+  // 估值併入「依分類」「依位置」兩張表的估值欄
+  const byCategory = page.getByRole("table", { name: "依分類" })
+  await expect(byCategory.getByRole("columnheader", { name: "估值" })).toBeVisible()
+  await expect(byCategory.getByRole("row").nth(1)).toContainText("NT$2,401")
+  await expect(page.getByRole("table", { name: "依位置" }).getByRole("columnheader", { name: "估值" })).toBeVisible()
 
   // 估值區塊置頂：value-summary 在趨勢圖之前
   const summaryEl = await summary.elementHandle()
-  const trendEl = await page.getByText("新增趨勢（近30天）", { exact: true }).elementHandle()
+  const trendEl = await page.getByRole("heading", { name: "近30天新增", exact: true }).elementHandle()
   expect(await isBefore(summaryEl!, trendEl!)).toBe(true)
 })
 
@@ -113,7 +115,7 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
   await expect(page.getByTestId("item-cost")).toHaveText("NT$99.50")
 })
 
-test("首頁估值卡：行動卡之後、連結至統計頁", async ({ page, request }) => {
+test("估值只在統計頁：首頁不顯示估值卡", async ({ page, request }) => {
   const u = `val4_${unique()}`
   await register(request, u)
   const token = await apiToken(request, u)
@@ -124,17 +126,11 @@ test("首頁估值卡：行動卡之後、連結至統計頁", async ({ page, re
 
   await loginUi(page, u)
 
-  const card = page.getByTestId("value-card")
-  await expect(card).toBeVisible()
-  await expect(page.getByTestId("value-card-amount")).toHaveText("NT$3,500")
+  await expect(page.getByTestId("expiry-card")).toBeVisible()
+  await expect(page.getByTestId("value-card")).toHaveCount(0)
+  await expect(page.getByText("NT$3,500")).toHaveCount(0)
 
-  // DOM 序：在到期卡與借出卡（皆為行動卡）之後
-  const cardEl = await card.elementHandle()
-  const expiryEl = await page.getByTestId("expiry-card").elementHandle()
-  const loansEl = await page.getByText("目前沒有未歸還的借出", { exact: true }).elementHandle()
-  expect(await isBefore(expiryEl!, cardEl!)).toBe(true)
-  expect(await isBefore(loansEl!, cardEl!)).toBe(true)
-
-  await page.getByTestId("value-card-link").click()
-  await page.waitForURL("**/statistics")
+  await page.goto("/statistics")
+  await expect(page.getByRole("heading", { name: "庫存估值" })).toBeVisible()
+  await expect(page.getByText("NT$3,500").first()).toBeVisible()
 })

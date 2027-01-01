@@ -94,7 +94,8 @@ describe("ReportDetailPage", () => {
 
     renderPage()
 
-    expect(screen.getByLabelText(enMessages.reports.loading)).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent(enMessages.state.loading)
+    expect(screen.getByRole("link", { name: enMessages.reports.title })).toHaveAttribute("href", "/reports")
   })
 
   it("renders the heading and summary on success", () => {
@@ -107,7 +108,7 @@ describe("ReportDetailPage", () => {
     expect(screen.getByTestId("report-valuation")).toHaveTextContent("+NT$100")
   })
 
-  it("links the breadcrumb back to the list", () => {
+  it("links back to the list", () => {
     renderPage()
 
     expect(
@@ -125,7 +126,6 @@ describe("ReportDetailPage", () => {
         name: "Weekly report: Oct 12–18, 2026",
       }),
     ).toBeInTheDocument()
-    expect(screen.getByText("Oct 12–18, 2026")).toBeInTheDocument()
     expect(screen.getByTestId("report-activity")).toHaveTextContent("This week")
     expect(screen.getByTestId("report-expiry")).toHaveTextContent(
       "Expiry at week end",
@@ -144,8 +144,9 @@ describe("ReportDetailPage", () => {
 
     expect(screen.getByText(enMessages.reports.detail.notFound)).toBeInTheDocument()
     expect(
-      screen.getByRole("link", { name: enMessages.reports.detail.back }),
+      screen.getByRole("link", { name: enMessages.reports.title }),
     ).toHaveAttribute("href", "/reports")
+    expect(screen.queryByRole("button", { name: enMessages.state.retry })).not.toBeInTheDocument()
   })
 
   it("offers retry and back on a generic error", async () => {
@@ -159,17 +160,17 @@ describe("ReportDetailPage", () => {
 
     renderPage()
 
-    expect(screen.getByText(enMessages.reports.detail.loadError)).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toBeInTheDocument()
     await user.click(
-      screen.getByRole("button", { name: enMessages.reports.detail.retry }),
+      screen.getByRole("button", { name: enMessages.state.retry }),
     )
     expect(mocks.refetch).toHaveBeenCalledTimes(1)
     expect(
-      screen.getByRole("link", { name: enMessages.reports.detail.back }),
+      screen.getByRole("link", { name: enMessages.reports.title }),
     ).toHaveAttribute("href", "/reports")
   })
 
-  it("badges a month without activity", () => {
+  it("describes a month without activity", () => {
     mocks.report = {
       isLoading: false,
       isError: false,
@@ -179,10 +180,10 @@ describe("ReportDetailPage", () => {
 
     renderPage()
 
-    expect(screen.getByText(enMessages.reports.noActivity)).toBeInTheDocument()
+    expect(screen.getByText(enMessages.reports.detail.noActivity)).toBeInTheDocument()
   })
 
-  it("badges a week without activity with weekly copy", () => {
+  it("describes a week without activity with weekly copy", () => {
     mocks.report = {
       isLoading: false,
       isError: false,
@@ -193,7 +194,7 @@ describe("ReportDetailPage", () => {
     renderPage()
 
     expect(
-      screen.getByText(enMessages.reports.noActivityWeekly),
+      screen.getByText(enMessages.reports.detail.noActivityWeekly),
     ).toBeInTheDocument()
   })
 })

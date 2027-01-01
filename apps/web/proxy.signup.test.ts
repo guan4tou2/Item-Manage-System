@@ -16,3 +16,11 @@ it("redirects signed-in visitors from registration to the dashboard", () => {
   })
   expect(proxy(request).headers.get("location")).toBe("http://localhost/dashboard")
 })
+
+it("sends signed-out visitors away from every signed-in area, reports included", () => {
+  for (const path of ["/reports", "/reports/42", "/statistics", "/items"]) {
+    const response = proxy(new NextRequest(`http://localhost${path}`))
+    expect(response.headers.get("location"), path).toContain("/login")
+  }
+  expect(config.matcher).toContain("/reports/:path*")
+})
