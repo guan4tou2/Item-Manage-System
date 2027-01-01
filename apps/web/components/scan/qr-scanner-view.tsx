@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useBarcodeLookup } from "@/lib/hooks/use-barcode-lookup"
+import { useEinvoiceCapture } from "@/lib/hooks/use-einvoice"
 import { canonicalizeBarcode, isBarcodeLike } from "@/lib/scan/barcode"
 import { createBarcodeEngine, type BarcodeEngine } from "@/lib/scan/barcode-engine"
 import {
@@ -18,6 +19,7 @@ import {
 
 import { BarcodeCandidates } from "./barcode-candidates"
 import { BarcodeExternalCard } from "./barcode-external-card"
+import { EinvoicePanel } from "./einvoice-panel"
 
 interface DecodedResult {
   payload: string
@@ -64,6 +66,8 @@ export function QrScannerView() {
   const quickRef = useRef(false)
   const [selected, setSelected] = useState<string | null>(null)
   const lookup = useBarcodeLookup(lookupCode)
+  const einvoice = useEinvoiceCapture()
+  const offerEinvoice = einvoice.offer
 
   const stopEngine = useCallback(() => {
     engineRef.current?.stop()
@@ -82,6 +86,14 @@ export function QrScannerView() {
 
   const handleDecoded = useCallback(
     (payload: string) => {
+      // Phase 56：電子發票證明聯的左／右 QR Code → 交給 EinvoicePanel 引導匯入
+      if (offerEinvoice(payload)) {
+        stopEngine()
+        setStatus("idle")
+        setLookupCode(null)
+        setLastResult(null)
+        return
+      }
       setLastResult({ payload, at: Date.now() })
       const id = extractItemIdFromPayload(payload)
       if (id) {
@@ -104,7 +116,7 @@ export function QrScannerView() {
         startLookup(payload)
       }
     },
-    [router, startLookup, stopEngine],
+    [offerEinvoice, router, startLookup, stopEngine],
   )
 
   // 內查單筆命中 → 直接跳物品頁（§5.4）
@@ -185,6 +197,7 @@ export function QrScannerView() {
     setLookupCode(null)
     setLastResult(null)
     setManualValue("")
+    einvoice.reset()
     void start()
   }
 
@@ -219,6 +232,10 @@ export function QrScannerView() {
           </div>
         ) : null}
       </div>
+
+      {einvoice.active ? (
+        <EinvoicePanel capture={einvoice} onScanMore={() => void start()} onClose={reset} />
+      ) : null}
 
       {lookupCode && lookup.isFetching ? (
         <div data-testid="barcode-lookup-loading" className="rounded-sm border p-3 text-sm">

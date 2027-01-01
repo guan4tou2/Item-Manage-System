@@ -114,6 +114,13 @@ class ReceiptSnapshot(BaseModel):
     missing_price_count: Optional[int] = None
     #: AI 自述讀不確定的欄位路徑（舊快照缺此鍵 → 視為空）
     uncertain_fields: Optional[list[str]] = None
+    # --- Phase 56：電子發票 QR 匯入（純新增；AI 收據缺此三鍵 → None）---
+    #: 資料來源；`einvoice`＝由電子發票二維條碼解析，未經 AI
+    origin: Optional[Literal["einvoice"]] = None
+    #: 發票字軌號碼（10 碼）
+    invoice_number: Optional[str] = None
+    #: 賣方統一編號（條碼不含店名）
+    seller_tax_id: Optional[str] = None
 
 
 class ReceiptItemSnapshot(BaseModel):

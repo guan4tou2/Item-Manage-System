@@ -105,6 +105,8 @@ export function DraftCard({
   }, [draft.id, values])
 
   const ai = draft.payload.ai
+  // Phase 56：電子發票匯入的品名不是 AI 產生 → 改用文字來源標籤
+  const fromEinvoice = draft.payload.receipt?.origin === "einvoice"
   const receiptItem = draft.payload.receipt_item ?? null
   const displayName = ai?.name?.trim() || t("ai.drafts.card.untitled")
   const nameFilled = values.name.trim() !== ""
@@ -160,7 +162,10 @@ export function DraftCard({
               setValues((prev) => ({ ...prev, name: event.target.value }))
             }
           />
-          {ai ? <AiMark /> : null}
+          {ai && !fromEinvoice ? <AiMark /> : null}
+          {fromEinvoice ? (
+            <span className="shrink-0 text-xs text-muted-foreground">{t("einvoice.source")}</span>
+          ) : null}
         </div>
       </div>
 
@@ -177,7 +182,7 @@ export function DraftCard({
               setValues((prev) => ({ ...prev, description: event.target.value }))
             }
           />
-          {ai ? <AiMark /> : null}
+          {ai && !fromEinvoice ? <AiMark /> : null}
         </div>
       </div>
 

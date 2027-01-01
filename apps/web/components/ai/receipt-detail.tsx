@@ -118,10 +118,12 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
     </section>
     <section className="space-y-3" aria-labelledby="receipt-image">
       <h2 id="receipt-image" className="font-semibold">{t("ai.receipts.detail.image")}</h2>
+      {snapshot?.origin === "einvoice" ? <p className="text-muted-foreground">{t("einvoice.noImage")}</p> : <>
       <p className="text-muted-foreground">{t("ai.receipts.detail.firstPage", { count: snapshot?.page_count ?? 1 })}</p>
       {data.image_id ? <AuthImage imageId={data.image_id} alt={t("ai.receipts.detail.image")}
         className="h-auto max-w-full rounded-md border" fallback={<p className="text-muted-foreground">{t("ai.receipts.detail.imageError")}</p>} /> :
         <p className="text-muted-foreground">{t("ai.receipts.detail.imageError")}</p>}
+      </>}
     </section>
   </PageFrame>
 }

@@ -51,6 +51,7 @@ from app.routes import (
     webhooks,
 )
 from app.routes import invites as invite_routes, oauth as oauth_routes  # Phase 54
+from app.routes import einvoice
 
 
 def create_app() -> FastAPI:
@@ -108,6 +109,7 @@ def create_app() -> FastAPI:
     app.include_router(ai.router)
     app.include_router(ai_drafts.router)
     app.include_router(ai_receipts.router)
+    app.include_router(einvoice.router)
     app.include_router(ai_search.router)
     app.include_router(customization.router)
     app.include_router(item_history.router)
