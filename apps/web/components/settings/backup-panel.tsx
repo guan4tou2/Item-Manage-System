@@ -9,10 +9,11 @@ import { toast } from "sonner"
 import type { BackupImportMode, BackupImportResult } from "@/lib/api/backup"
 import { downloadBackup, importBackup } from "@/lib/api/backup"
 import { getApiErrorDetail } from "@/lib/api/client"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { EditableOnly } from "@/components/common/editable-only"
+import { SettingsSection } from "@/components/settings/settings-page-shell"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -31,6 +32,7 @@ export function BackupPanel() {
   const t = useTranslations()
   const token = useAccessToken()
   const queryClient = useQueryClient()
+  const describe = useApiErrorMessage()
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [exporting, setExporting] = useState(false)
@@ -49,8 +51,8 @@ export function BackupPanel() {
     try {
       await downloadBackup(token)
       toast.success(t("settings.backup.export.toast.done"))
-    } catch {
-      toast.error(t("settings.backup.export.toast.failed"))
+    } catch (error) {
+      toast.error(describe(error, t("settings.backup.export.toast.failed")))
     } finally {
       setExporting(false)
     }
@@ -60,8 +62,8 @@ export function BackupPanel() {
     try {
       await downloadBackup(token)
       toast.success(t("settings.backup.export.toast.done"))
-    } catch {
-      toast.error(t("settings.backup.export.toast.failed"))
+    } catch (error) {
+      toast.error(describe(error, t("settings.backup.export.toast.failed")))
     }
   }
 
@@ -158,7 +160,7 @@ export function BackupPanel() {
         </p>
         <ul className="space-y-0.5">
           {errors.slice(0, MAX_ERRORS_SHOWN).map((row, i) => (
-            <li key={`${row.entity}-${row.index}-${i}`} className="font-mono text-xs">
+            <li key={`${row.entity}-${row.index}-${i}`} className="text-xs [overflow-wrap:anywhere]">
               {t("settings.backup.import.errorRow", {
                 entity: entityLabel(row.entity),
                 index: row.index,
@@ -183,39 +185,30 @@ export function BackupPanel() {
     : 0
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("settings.backup.export.title")}</CardTitle>
-          <CardDescription>{t("settings.backup.export.description")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            onClick={handleExport}
-            disabled={exporting}
-            className="max-sm:min-h-11"
-          >
-            {exporting
-              ? t("settings.backup.export.preparing")
-              : t("settings.backup.export.download")}
-          </Button>
-        </CardContent>
-      </Card>
+    <div className="space-y-6">
+      <SettingsSection
+        id="backup-export-title"
+        title={t("settings.backup.export.title")}
+        description={t("settings.backup.export.description")}
+      >
+        <Button onClick={handleExport} disabled={exporting} aria-busy={exporting}>
+          {t("settings.backup.export.download")}
+        </Button>
+      </SettingsSection>
 
       {/* 匯入為寫入操作：viewer 僅渲染匯出卡 */}
       <EditableOnly>
-        <Card aria-busy={busy}>
-        <CardHeader>
-          <CardTitle>{t("settings.backup.import.title")}</CardTitle>
-          <CardDescription>{t("settings.backup.import.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        <SettingsSection
+          id="backup-import-title"
+          title={t("settings.backup.import.title")}
+          description={t("settings.backup.import.description")}
+        >
+        <div aria-busy={busy} className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="max-sm:min-h-11"
             >
               {t("settings.backup.import.selectFile")}
             </Button>
@@ -235,21 +228,22 @@ export function BackupPanel() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">{t("settings.backup.import.modeLabel")}</p>
+            <p id="backup-mode-label" className="text-sm font-medium">{t("settings.backup.import.modeLabel")}</p>
             <RadioGroup
+              aria-labelledby="backup-mode-label"
               value={mode}
               onValueChange={(value) => {
                 void handleModeChange(value)
               }}
-              className="flex flex-wrap gap-4"
+              className="gap-0"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex min-h-11 items-center gap-3">
                 <RadioGroupItem value="create_only" id="backup-mode-create-only" />
                 <Label htmlFor="backup-mode-create-only">
                   {t("settings.backup.import.modeCreateOnly")}
                 </Label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex min-h-11 items-center gap-3">
                 <RadioGroupItem value="replace" id="backup-mode-replace" />
                 <Label htmlFor="backup-mode-replace">
                   {t("settings.backup.import.modeReplace")}
@@ -270,11 +264,6 @@ export function BackupPanel() {
             </p>
           ) : null}
 
-          {!file && !busy ? (
-            <p className="text-sm text-muted-foreground">
-              {t("settings.backup.import.empty")}
-            </p>
-          ) : null}
 
           {dryRunResult ? (
             <div className="space-y-4">
@@ -340,9 +329,9 @@ export function BackupPanel() {
               )}
 
               {dryRunResult.entities.length > 0 ? (
-                <ul data-testid="backup-summary-cards" className="space-y-2 md:hidden">
+                <ul data-testid="backup-summary-cards" className="divide-y border-y md:hidden">
                   {dryRunResult.entities.map((row) => (
-                    <li key={row.entity} className="rounded-sm border p-3 text-sm">
+                    <li key={row.entity} className="py-3 text-sm">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium">{entityLabel(row.entity)}</span>
                         <span className="text-muted-foreground">
@@ -407,8 +396,8 @@ export function BackupPanel() {
               ) : null}
 
               {dryRunResult.reconciliation.length > 0 ? (
-                <div className="space-y-1 rounded-sm border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
-                  <p className="font-medium text-amber-700 dark:text-amber-400">
+                <div className="space-y-1 text-sm">
+                  <p className="font-medium text-warning">
                     {t("settings.backup.import.reconciliationTitle")}
                   </p>
                   <ul className="space-y-0.5">
@@ -428,7 +417,7 @@ export function BackupPanel() {
               {renderRowErrors(dryRunResult.errors, dryRunResult.errors_total)}
 
               {mode === "replace" ? (
-                <div className="space-y-2 rounded-sm border border-destructive/50 bg-destructive/10 p-3">
+                <div className="space-y-2">
                   <p className="text-sm font-medium text-destructive">
                     {t("settings.backup.replace.warning", {
                       count: dryRunResult.deleted_total,
@@ -439,7 +428,6 @@ export function BackupPanel() {
                     onClick={() => {
                       void handleDownloadFirst()
                     }}
-                    className="max-sm:min-h-11"
                   >
                     {t("settings.backup.replace.downloadFirst")}
                   </Button>
@@ -455,21 +443,20 @@ export function BackupPanel() {
                     <Input
                       id="backup-confirm"
                       value={confirmText}
-                      placeholder="REPLACE"
-                      autoComplete="off"
+                                            autoComplete="off"
                       onChange={(e) => setConfirmText(e.target.value)}
                       className="max-w-xs"
                     />
                   </div>
                 ) : null}
                 <Button
+                  variant={mode === "replace" ? "destructive" : "default"}
                   disabled={busy || !replaceReady}
                   onClick={() => {
                     void handleConfirm()
                   }}
-                  className="max-sm:min-h-11"
                 >
-                  {t("settings.backup.import.confirm")}
+                  {t(mode === "replace" ? "settings.backup.import.confirmReplace" : "settings.backup.import.confirm")}
                 </Button>
               </div>
 
@@ -483,12 +470,12 @@ export function BackupPanel() {
                 <div
                   role="status"
                   data-status={result.status}
-                  className={`space-y-2 rounded-sm border p-3 ${
+                  className={`space-y-2 ${
                     result.status === "ok"
-                      ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                      ? "text-success"
                       : result.status === "partial"
-                        ? "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                        : "border-destructive/50 bg-destructive/10 text-destructive"
+                        ? "text-warning"
+                        : "text-destructive"
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -521,7 +508,6 @@ export function BackupPanel() {
                       onClick={() => {
                         void handleRecheck()
                       }}
-                      className="max-sm:min-h-11"
                     >
                       {t("settings.backup.result.recheck")}
                     </Button>
@@ -531,8 +517,8 @@ export function BackupPanel() {
               ) : null}
             </div>
           ) : null}
-        </CardContent>
-        </Card>
+        </div>
+        </SettingsSection>
       </EditableOnly>
     </div>
   )

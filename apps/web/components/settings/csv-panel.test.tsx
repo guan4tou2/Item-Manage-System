@@ -8,7 +8,11 @@ import * as api from "@/lib/api/items-bulk"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import enMessages from "@/messages/en.json"
 
-import { CsvPanel } from "./csv-panel"
+import { CsvPanel, IMPORT_COLUMNS, sampleCsv } from "./csv-panel"
+
+vi.mock("@/lib/preferences/use-preferences", () => ({
+  usePreferences: () => ({ data: { currency: "TWD" } }),
+}))
 
 vi.mock("@/lib/auth/use-auth", () => ({
   useAccessToken: () => "jwt",
@@ -77,22 +81,38 @@ describe("CsvPanel", () => {
     await waitFor(() => {
       expect(vi.mocked(api.importItemsCsv)).toHaveBeenCalledWith(file, "jwt")
     })
-    // 匯入摘要：total_rows=2、created_count=2 以 strong 節點呈現（直文本節點為標籤）。
-    expect(await screen.findAllByText("2", { selector: "strong" })).toHaveLength(2)
+    expect(await screen.findByText("2 rows, 2 created, 0 failed.")).toBeInTheDocument()
     // toast 由 next-intl 內插 count 後以單一引數呼叫。
     expect(vi.mocked(toast.success)).toHaveBeenCalledTimes(1)
   })
 
-  it("documents the cost and currency columns (matches EXPORT_COLUMNS)", () => {
+  it("offers a sample file instead of printing the column list", () => {
     renderPanel()
 
-    // 欄位清單：min_quantity 後緊接 cost、currency
-    expect(screen.getByText(/id, name, description, barcode/)).toHaveTextContent(
-      "quantity, min_quantity, cost, currency, category_name",
-    )
-    // 匯入說明需提及 cost（最多 2 位小數）與 currency（帳號幣別）
-    expect(screen.getByText(/cost \(up to 2 decimals\)/)).toBeInTheDocument()
-    expect(screen.getByText(/currency \(must match your account currency\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/location_floor/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: t.downloadSample })).toBeInTheDocument()
+    const lines = sampleCsv("JPY", t.sampleRow.split("|")).replace("\uFEFF", "").trim().split("\r\n")
+    expect(lines[0]).toBe(IMPORT_COLUMNS.join(","))
+    const cells = lines[1]!.split(",")
+    expect(cells).toHaveLength(IMPORT_COLUMNS.length)
+    expect(cells[IMPORT_COLUMNS.indexOf("currency")]).toBe("JPY")
+  })
+
+  it("lists the rows that failed", async () => {
+    vi.mocked(api.importItemsCsv).mockResolvedValue({
+      total_rows: 1,
+      created_count: 0,
+      errors: [{ row: 2, reason: "name is required" }],
+    } as never)
+    const { container } = renderPanel()
+
+    const file = new File(["name\n"], "items.csv", { type: "text/csv" })
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [file] },
+    })
+
+    expect(await screen.findByText("Row 2: name is required")).toBeInTheDocument()
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t.toast.importFailedWithErrors)
   })
 })
 

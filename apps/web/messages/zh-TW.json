@@ -1843,7 +1843,7 @@
           "keywords": "物品類型、自訂欄位、模板"
         },
         "data": {
-          "title": "資料匯出入",
+          "title": "匯入與匯出",
           "keywords": "CSV、匯入、匯出、財產清冊、保險、理賠、搬家、PDF"
         },
         "operations": {
@@ -2281,81 +2281,79 @@
       "retry": "重試"
     },
     "csv": {
-      "title": "批次匯入與匯出",
-      "exportDescription": "匯出CSV包含所有未刪除的物品；欄位：",
-      "importDescription": "欄位：name（必填）、quantity、min_quantity、cost（最多2位小數）、currency（須與帳號幣別相同）、description、notes、category_name、location_floor、location_room、location_zone、warehouse_name。沒有的分類、位置或倉庫會自動建立。",
-      "exporting": "匯出中…",
-      "downloadCsv": "下載CSV",
-      "importing": "匯入中…",
-      "selectCsvImport": "選擇CSV匯入",
+      "exportDescription": "下載一份CSV，包含所有未刪除的物品。",
+      "importDescription": "第一列是欄位名稱，只有name必填；currency要和帳號幣別相同。沒有的分類、位置或倉庫會自動建立。範例檔列出所有欄位。",
+      "downloadCsv": "匯出CSV",
+      "selectCsvImport": "選擇CSV檔案",
       "toast": {
-        "exportDone": "匯出完成",
-        "exportFailed": "匯出失敗",
+        "exportDone": "已匯出CSV",
+        "exportFailed": "無法匯出CSV，請再試一次。",
         "imported": "已匯入{count}筆",
-        "importFailedWithErrors": "匯入失敗，請檢查錯誤列表",
-        "importFailed": "匯入失敗"
+        "importFailedWithErrors": "沒有匯入任何物品，請查看下方的錯誤。",
+        "importFailed": "無法匯入CSV，請再試一次。"
       },
       "summary": {
-        "totalRows": "總列數：",
-        "created": "成功建立：",
-        "failed": "失敗：",
         "errorRow": "第{row}列：{reason}",
-        "moreErrors": "…還有{count}筆錯誤"
-      }
+        "moreErrors": "還有{count}筆錯誤沒有列出。",
+        "line": "共{total}列，建立{created}筆，失敗{failed}筆。"
+      },
+      "exportTitle": "匯出物品",
+      "importTitle": "匯入物品",
+      "downloadSample": "下載範例檔",
+      "sampleRow": "衛生紙|12|2|199|TWD|三層，一串12包||日用品|1F|浴室|置物櫃|"
     },
     "backup": {
       "export": {
         "title": "匯出備份",
-        "description": "下載完整備份（JSON），包含物品、分類／位置／標籤／倉庫、自訂結構、清單、盤點、Webhook與偏好設定；不含稽核記錄與API權杖。",
+        "description": "下載一份JSON，包含你的物品、分類、位置、標籤、倉庫、自訂結構、清單、盤點、Webhook與偏好。不含稽核記錄與API權杖。",
         "download": "下載備份",
-        "preparing": "準備中…",
         "toast": {
           "done": "備份已開始下載",
-          "failed": "匯出失敗"
+          "failed": "無法下載備份，請再試一次。"
         }
       },
       "import": {
         "title": "匯入備份",
-        "description": "上傳先前匯出的JSON備份。",
+        "description": "選擇備份檔後先顯示預覽，確認後才會寫入。",
         "selectFile": "選擇備份檔",
-        "empty": "選擇備份檔後會先顯示預覽，確認後才會寫入。",
-        "analyzing": "解析與比對中…",
+        "analyzing": "正在比對備份檔…",
         "modeLabel": "匯入模式",
-        "modeCreateOnly": "只新增（保留現有資料）",
-        "modeReplace": "取代全部（先清空再匯入）",
-        "confirm": "確認匯入",
+        "modeCreateOnly": "只新增，保留現有資料",
+        "modeReplace": "取代全部，先清空再匯入",
+        "confirm": "匯入備份",
         "emptySummary": "備份中沒有可匯入的資料。",
-        "hardError": "無法讀取備份檔",
+        "hardError": "無法讀取備份檔。",
         "importFailed": "匯入失敗，請再試一次。",
-        "errorsTitle": "列級錯誤",
+        "errorsTitle": "無法匯入的資料",
         "errorRow": "{entity} #{index}：{message}",
-        "moreErrors": "…還有{count}筆",
-        "warningsTitle": "提醒",
-        "reconciliationTitle": "批次對帳不一致",
-        "reconciliationRow": "「{name}」數量{quantity}，未耗盡批次合計{batch_total}"
+        "moreErrors": "還有{count}筆沒有列出。",
+        "warningsTitle": "注意",
+        "reconciliationTitle": "數量與批次合計不一致",
+        "reconciliationRow": "「{name}」數量{quantity}，未耗盡批次合計{batch_total}",
+        "confirmReplace": "清空並匯入備份"
       },
       "summary": {
         "title": "匯入預覽",
-        "entity": "實體",
+        "entity": "資料類型",
         "existing": "現有",
         "after": "匯入後",
         "created": "建立",
         "reused": "沿用",
-        "renamed": "加後綴",
+        "renamed": "改名建立",
         "skipped": "略過",
         "errors": "錯誤",
         "replaceNote": "「匯入後」為取代後的預期筆數。",
         "mobileFlow": "現有{existing} → 匯入後{after}"
       },
       "replace": {
-        "warning": "將刪除{count}筆現有資料，且無法復原。",
+        "warning": "會刪除{count}筆現有資料，無法復原。",
         "downloadFirst": "先下載備份",
-        "confirmLabel": "輸入REPLACE以確認"
+        "confirmLabel": "輸入REPLACE確認"
       },
       "result": {
         "ok": "匯入完成：建立{created}筆、刪除{deleted}筆。",
-        "partial": "匯入完成：建立{created}筆、刪除{deleted}筆，另有{errors}筆列級錯誤。",
-        "error": "匯入失敗，未變更任何資料。",
+        "partial": "匯入完成：建立{created}筆、刪除{deleted}筆，另有{errors}筆無法匯入。",
+        "error": "匯入失敗，沒有變更任何資料。",
         "recheck": "重新比對"
       },
       "entities": {
@@ -3315,7 +3313,7 @@
   },
   "assetExport": {
     "title": "財產清冊",
-    "description": "把物品、照片、型號序號、購買資訊與估計價值整理成一份清冊，供保險理賠或搬家時使用。",
+    "description": "把物品、照片、型號序號、購買資訊與估計價值整理成PDF或CSV，保險理賠或搬家時使用。",
     "open": "匯出財產清冊",
     "dialogTitle": "匯出財產清冊",
     "dialogDescription": "選擇要列入的物品，再下載PDF或CSV。",

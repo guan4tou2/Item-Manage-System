@@ -2281,81 +2281,79 @@
       "retry": "Retry"
     },
     "csv": {
-      "title": "Bulk import and export",
-      "exportDescription": "Exported CSV contains all non-deleted items; columns: ",
-      "importDescription": "Columns: name (required), quantity, min_quantity, cost (up to 2 decimals), currency (must match your account currency), description, notes, category_name, location_floor, location_room, location_zone, warehouse_name. Missing categories, locations and warehouses are created.",
-      "exporting": "Exporting…",
-      "downloadCsv": "Download CSV",
-      "importing": "Importing…",
-      "selectCsvImport": "Select CSV to import",
+      "exportDescription": "Downloads a CSV of every item that is not deleted.",
+      "importDescription": "The first row holds the column names. Only name is required, and currency must match your account currency. Missing categories, locations and warehouses are created. The sample file lists every column.",
+      "downloadCsv": "Export CSV",
+      "selectCsvImport": "Choose a CSV file",
       "toast": {
-        "exportDone": "Export complete",
-        "exportFailed": "Export failed",
+        "exportDone": "CSV exported",
+        "exportFailed": "Could not export the CSV. Try again.",
         "imported": "Imported {count} items",
-        "importFailedWithErrors": "Import failed. Check the error list",
-        "importFailed": "Import failed"
+        "importFailedWithErrors": "Nothing was imported. See the errors below.",
+        "importFailed": "Could not import the CSV. Try again."
       },
       "summary": {
-        "totalRows": "Total rows: ",
-        "created": "Created: ",
-        "failed": "Failed: ",
         "errorRow": "Row {row}: {reason}",
-        "moreErrors": "…and {count} more errors"
-      }
+        "moreErrors": "{count} more errors are not listed.",
+        "line": "{total} rows, {created} created, {failed} failed."
+      },
+      "exportTitle": "Export items",
+      "importTitle": "Import items",
+      "downloadSample": "Download sample file",
+      "sampleRow": "Toilet paper|12|2|199|TWD|3-ply pack of 12||Household|1F|Bathroom|Cabinet|"
     },
     "backup": {
       "export": {
         "title": "Export backup",
-        "description": "Download a complete backup (JSON) covering items, categories/locations/tags/warehouses, customization, lists, stocktakes, webhooks, and preferences. Audit logs and API tokens are never included.",
+        "description": "Downloads a JSON file with your items, categories, locations, tags, warehouses, customization, lists, stocktakes, webhooks and preferences. Audit logs and API tokens are not included.",
         "download": "Download backup",
-        "preparing": "Preparing…",
         "toast": {
           "done": "Backup download started",
-          "failed": "Export failed"
+          "failed": "Could not download the backup. Try again."
         }
       },
       "import": {
         "title": "Import backup",
-        "description": "Upload a previously exported JSON backup.",
+        "description": "After you choose a file you see a preview first. Nothing is written until you confirm.",
         "selectFile": "Select backup file",
-        "empty": "Nothing is written until you pick a backup file and confirm the preview.",
-        "analyzing": "Parsing and comparing…",
+        "analyzing": "Comparing the backup file…",
         "modeLabel": "Import mode",
-        "modeCreateOnly": "Add only (keep existing data)",
-        "modeReplace": "Replace all (wipe first)",
-        "confirm": "Confirm import",
+        "modeCreateOnly": "Add only, keep existing data",
+        "modeReplace": "Replace everything, clear first and then import",
+        "confirm": "Import backup",
         "emptySummary": "Nothing to import from this backup.",
-        "hardError": "Could not read the backup file",
+        "hardError": "Could not read the backup file.",
         "importFailed": "Import failed. Try again.",
-        "errorsTitle": "Row errors",
+        "errorsTitle": "Rows that cannot be imported",
         "errorRow": "{entity} #{index}: {message}",
-        "moreErrors": "…and {count} more",
-        "warningsTitle": "Warnings",
-        "reconciliationTitle": "Batch reconciliation mismatch",
-        "reconciliationRow": "\"{name}\" quantity {quantity} vs. {batch_total} in open batches"
+        "moreErrors": "{count} more are not listed.",
+        "warningsTitle": "Note",
+        "reconciliationTitle": "Quantity differs from the batch total",
+        "reconciliationRow": "\"{name}\" quantity {quantity} vs. {batch_total} in open batches",
+        "confirmReplace": "Clear and import backup"
       },
       "summary": {
         "title": "Import preview",
-        "entity": "Entity",
+        "entity": "Data type",
         "existing": "Existing",
         "after": "After import",
         "created": "Created",
         "reused": "Reused",
-        "renamed": "Renamed",
+        "renamed": "Created renamed",
         "skipped": "Skipped",
         "errors": "Errors",
         "replaceNote": "\"After import\" is the expected count after replacement.",
         "mobileFlow": "Existing {existing} → after {after}"
       },
       "replace": {
-        "warning": "This will delete {count} existing rows and cannot be undone.",
+        "warning": "This deletes {count} existing records and cannot be undone.",
         "downloadFirst": "Download backup first",
         "confirmLabel": "Type REPLACE to confirm"
       },
       "result": {
         "ok": "Import complete: {created} created, {deleted} deleted.",
-        "partial": "Import complete: {created} created, {deleted} deleted, with {errors} row errors.",
-        "error": "Import failed. Nothing was changed.",
+        "partial": "Import finished: {created} created, {deleted} deleted, and {errors} could not be imported.",
+        "error": "Import failed. No data was changed.",
         "recheck": "Re-check"
       },
       "entities": {
@@ -3315,7 +3313,7 @@
   },
   "assetExport": {
     "title": "Property inventory",
-    "description": "Put items, photos, model and serial numbers, purchase details and estimated value into one inventory for insurance claims or moving.",
+    "description": "Collects items, photos, model and serial numbers, purchase details and estimated value into a PDF or CSV for insurance claims or moving.",
     "open": "Export property inventory",
     "dialogTitle": "Export property inventory",
     "dialogDescription": "Choose which items to include, then download a PDF or CSV.",
