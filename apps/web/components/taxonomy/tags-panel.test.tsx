@@ -53,7 +53,7 @@ describe("TagsPanel read-only viewer (Phase 30)", () => {
     expect(screen.getByText("home")).toBeInTheDocument()
     expect(screen.getByText("travel")).toBeInTheDocument()
     expect(
-      screen.queryByRole("button", { name: "Prune orphan tags" }),
+      screen.queryByRole("button", { name: "Remove unused tags" }),
     ).not.toBeInTheDocument()
     expect(screen.queryAllByRole("button", { name: "Rename" })).toHaveLength(0)
     expect(
@@ -69,7 +69,7 @@ describe("TagsPanel read-only viewer (Phase 30)", () => {
     })
     renderPanel()
 
-    expect(screen.getByRole("button", { name: "Prune orphan tags" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Remove unused tags" })).toBeInTheDocument()
     expect(screen.getAllByRole("button", { name: "Rename" })).toHaveLength(2)
     expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(2)
   })

@@ -93,7 +93,7 @@ vi.mock("@/lib/api/customization", () => ({
     {
       id: 10,
       name: "Restock pack",
-      payload: { name: "AA Battery", quantity: 12 },
+      payload: { name: "AA battery", quantity: 12 },
       created_at: "2026-06-19T00:00:00Z",
     },
   ]),

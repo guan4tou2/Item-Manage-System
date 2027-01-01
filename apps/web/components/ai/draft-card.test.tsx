@@ -188,7 +188,7 @@ describe("DraftCard 四態", () => {
       zhProvider,
     )
 
-    expect(screen.getByRole("alert")).toHaveTextContent("AI 未設定")
+    expect(screen.getByRole("alert")).toHaveTextContent("AI未設定")
     expect(screen.getByText("辨識失敗")).toBeInTheDocument()
   })
 })

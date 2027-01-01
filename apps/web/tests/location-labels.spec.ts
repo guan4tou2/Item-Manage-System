@@ -92,7 +92,7 @@ test("位置標籤列印頁：節點選單 → 列印頁顯示 QR 與名稱", as
   await expect(card).toBeVisible()
   await expect(card.getByText("藥箱", { exact: true })).toBeVisible()
   await expect(card.getByText("1F / 藥箱")).toBeVisible()
-  await expect(card.getByText("1 件")).toBeVisible()
+  await expect(card.getByText("1件")).toBeVisible()
   // QR 影像實際載入（非破圖）
   const img = card.locator("img")
   await expect(img).toBeVisible()
@@ -114,7 +114,7 @@ test("位置標籤列印頁：頁首入口 → 勾選模式", async ({ page, req
   await expect(page.locator('[data-testid^="location-label-"]')).toHaveCount(1)
 })
 
-test("掃碼頁：位置深連結 → 該位置的物品清單", async ({ page, request }) => {
+test("掃描頁：位置深連結 → 該位置的物品清單", async ({ page, request }) => {
   const token = await signIn(request, page)
   const floor = await seedLocation(request, token, { name: "1F" })
   const shelf = await seedLocation(request, token, { name: "藥箱", parent_id: floor })
@@ -122,7 +122,7 @@ test("掃碼頁：位置深連結 → 該位置的物品清單", async ({ page, 
 
   await page.goto("/scan")
   await page.getByRole("textbox").fill(`http://localhost/items?location=${shelf}`)
-  await page.getByRole("button", { name: "前往" }).click()
+  await page.getByRole("button", { name: "查詢", exact: true }).click()
 
   await expect(page).toHaveURL(new RegExp(`/items\\?location=${shelf}`))
   await expect(page.getByRole("link", { name: "感冒藥" })).toBeVisible()

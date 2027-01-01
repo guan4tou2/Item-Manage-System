@@ -5,7 +5,10 @@ import { Providers } from "./providers"
 
 const { path, sync } = vi.hoisted(() => ({ path: { value: "/share" }, sync: vi.fn() }))
 vi.mock("next/navigation", () => ({ usePathname: () => path.value }))
-vi.mock("next-themes", () => ({ ThemeProvider: ({ children }: { children: React.ReactNode }) => children }))
+vi.mock("next-themes", () => ({
+  ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
+  useTheme: () => ({ resolvedTheme: "light" }),
+}))
 vi.mock("@/lib/auth/cookie-sync", () => ({ useTokenCookieSync: sync }))
 vi.mock("@/lib/theme/theme-sync", () => ({ ThemeSync: () => { sync("theme"); return null } }))
 vi.mock("@/lib/locale/locale-sync", () => ({ LocaleSync: () => { sync("locale"); return null } }))

@@ -46,7 +46,7 @@ it("外框在載入、登入與 online 事件同步，離線提示有 live regio
 })
 it("徽章與待同步資料只顯示目前使用者", () => {
   const view = render(wrapper(<><PendingBadge /><PendingItems /></>))
-  expect(screen.getByRole("region", { name: "1 筆待同步" })).toBeInTheDocument()
+  expect(screen.getByRole("region", { name: "1筆待同步" })).toBeInTheDocument()
   act(() => useAuthStore.setState({ user: { id: "other" } as never }))
   expect(screen.queryByRole("region")).not.toBeInTheDocument()
   expect(view.container.textContent).toBe("")

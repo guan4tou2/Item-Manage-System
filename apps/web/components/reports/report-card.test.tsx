@@ -84,7 +84,7 @@ describe("ReportCard", () => {
     renderCard(makeReport(), "zh-TW")
 
     expect(screen.getByText("2026年9月")).toBeInTheDocument()
-    expect(screen.getByTestId("report-summary")).toHaveTextContent("42 件")
+    expect(screen.getByTestId("report-summary")).toHaveTextContent("42件")
   })
 
   it("badges a month without activity", () => {
@@ -118,7 +118,7 @@ describe("ReportCard", () => {
   it("renders the weekly range in zh-TW", () => {
     renderCard(makeWeeklyReport(), "zh-TW")
 
-    expect(screen.getByText("2026 年 10 月 12–18 日")).toBeInTheDocument()
+    expect(screen.getByText("2026年10月12–18日")).toBeInTheDocument()
     expect(screen.getByText(zhMessages.reports.weeklyBadge)).toBeInTheDocument()
   })
 

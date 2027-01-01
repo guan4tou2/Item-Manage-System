@@ -122,7 +122,7 @@ describe("BulkItemLabelsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" }))
 
     expect(
-      await screen.findByText("Failed to download the PDF. Please try again."),
+      await screen.findByText("Failed to download the PDF. Try again."),
     ).toBeInTheDocument()
   })
 })

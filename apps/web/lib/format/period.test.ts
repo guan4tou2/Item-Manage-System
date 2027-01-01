@@ -25,7 +25,7 @@ describe("formatPeriod", () => {
 describe("formatPeriodRange", () => {
   it("formats a same-month range in zh-TW and en", () => {
     expect(formatPeriodRange("2026-10-12", "2026-10-18", "zh-TW")).toBe(
-      "2026 年 10 月 12–18 日",
+      "2026年10月12–18日",
     )
     expect(formatPeriodRange("2026-10-12", "2026-10-18", "en")).toBe(
       "Oct 12–18, 2026",
@@ -34,7 +34,7 @@ describe("formatPeriodRange", () => {
 
   it("formats a cross-month range in the same year", () => {
     expect(formatPeriodRange("2025-09-29", "2025-10-05", "zh-TW")).toBe(
-      "2025 年 9 月 29 日–10 月 5 日",
+      "2025年9月29日–10月5日",
     )
     expect(formatPeriodRange("2025-09-29", "2025-10-05", "en")).toBe(
       "Sep 29–Oct 5, 2025",
@@ -43,7 +43,7 @@ describe("formatPeriodRange", () => {
 
   it("formats a cross-year range", () => {
     expect(formatPeriodRange("2025-12-29", "2026-01-04", "zh-TW")).toBe(
-      "2025 年 12 月 29 日–2026 年 1 月 4 日",
+      "2025年12月29日–2026年1月4日",
     )
     expect(formatPeriodRange("2025-12-29", "2026-01-04", "en")).toBe(
       "Dec 29, 2025–Jan 4, 2026",

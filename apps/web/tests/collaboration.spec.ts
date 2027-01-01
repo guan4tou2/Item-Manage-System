@@ -51,7 +51,7 @@ test("group + loan + transfer end-to-end", async ({ browser, request }) => {
   await bobPage.reload()
   await expect(bobPage.getByText("Alice 的傘")).toBeVisible()
   await bobPage.getByText("Alice 的傘").click()
-  await expect(bobPage.getByText(/由 .+ 分享/)).toBeVisible()
+  await expect(bobPage.getByText(/由.+分享/)).toBeVisible()
 
   await alicePage.goto(`/items/${itemId}`)
   await alicePage.getByRole("button", { name: "轉移所有權" }).click()
@@ -65,5 +65,5 @@ test("group + loan + transfer end-to-end", async ({ browser, request }) => {
   await expect(bobPage.getByText(/已接受/)).toBeVisible()
 
   await bobPage.goto(`/items/${itemId}`)
-  await expect(bobPage.getByText(/由 .+ 分享/)).toHaveCount(0)
+  await expect(bobPage.getByText(/由.+分享/)).toHaveCount(0)
 })

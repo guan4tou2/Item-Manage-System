@@ -80,7 +80,7 @@ test("無 API key：上傳→失敗→依歷史建議→手動接受入庫", asy
   await expect(page.getByTestId("batch-entry-card")).toBeVisible()
   await page.getByRole("link", { name: "開啟草稿佇列" }).click()
   await page.waitForURL("**/items/drafts")
-  await expect(page.getByRole("heading", { name: "AI 批次入庫" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "AI批次入庫" })).toBeVisible()
   await expect(page.getByText("改為手動新增")).toBeVisible()
 
   // 上傳 2 張 → 兩張卡自動辨識 → 皆失敗（無 key）
@@ -94,7 +94,7 @@ test("無 API key：上傳→失敗→依歷史建議→手動接受入庫", asy
   await expect(cards(page).nth(1).getByTestId("draft-status")).toContainText("辨識失敗", {
     timeout: 15_000,
   })
-  await expect(cards(page).nth(0).getByRole("alert")).toContainText("AI 未設定")
+  await expect(cards(page).nth(0).getByRole("alert")).toContainText("AI未設定")
 
   // 縮圖須帶 Bearer（AuthImage）：naturalWidth > 0 證明不是破圖
   const thumb = cards(page).nth(0).locator("img")
@@ -134,10 +134,10 @@ test("批量丟棄：勾選後全部丟棄，回到空狀態引導", async ({ pa
   })
 
   await page.getByRole("checkbox", { name: /選取草稿/ }).check()
-  await expect(page.getByText("已選 1 筆")).toBeVisible()
+  await expect(page.getByText("已選1筆")).toBeVisible()
   await page.getByRole("button", { name: "全部丟棄" }).click()
 
-  await expect(page.getByText("已丟棄 1 筆草稿")).toBeVisible()
+  await expect(page.getByText("已丟棄1筆草稿")).toBeVisible()
   await expect(page.getByText("尚無草稿")).toBeVisible()
   await expect(page.getByText("從上方上傳照片開始辨識")).toBeVisible()
   await expect(cards(page)).toHaveCount(0)
@@ -158,5 +158,5 @@ test("入口卡徽章顯示待審核數量", async ({ page, request }) => {
   })
 
   await page.goto("/items/new")
-  await expect(page.getByTestId("batch-entry-badge")).toContainText("1 筆待審核")
+  await expect(page.getByTestId("batch-entry-badge")).toContainText("1筆待審核")
 })

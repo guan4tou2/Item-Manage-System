@@ -108,7 +108,7 @@ test("匯出下載＋create_only round-trip：B 匯入 A 的備份", async ({ br
 
   await pageB.getByRole("button", { name: "確認匯入" }).click()
   await expect(pageB.getByRole("status")).toContainText(
-    /匯入完成：建立 \d+ 筆、刪除 0 筆/,
+    /匯入完成：建立\d+筆、刪除0筆/,
   )
 
   // 物品與標籤都還原
@@ -152,7 +152,7 @@ test("replace：確認字串把關，清空後僅剩備份內容", async ({ brow
   await confirmButton.click()
 
   await expect(page.getByRole("status")).toContainText(
-    /匯入完成：建立 \d+ 筆、刪除 [1-9]\d* 筆/,
+    /匯入完成：建立\d+筆、刪除[1-9]\d*筆/,
   )
 
   // C 的舊資料消失、A 的備份完整還原

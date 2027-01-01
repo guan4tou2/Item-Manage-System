@@ -31,16 +31,16 @@ test("create list, add entries, toggle, delete entry", async ({ page, request })
   await page.waitForURL(/\/lists\/[^/]+/)
   await expect(page.getByRole("heading", { name: "週末露營" })).toBeVisible()
 
-  await page.getByPlaceholder("輸入項目名稱，按 Enter 新增").fill("帳篷")
+  await page.getByPlaceholder("輸入項目名稱，按Enter新增").fill("帳篷")
   await page.getByRole("button", { name: "建立" }).click()
-  await page.getByPlaceholder("輸入項目名稱，按 Enter 新增").fill("睡袋")
+  await page.getByPlaceholder("輸入項目名稱，按Enter新增").fill("睡袋")
   await page.getByRole("button", { name: "建立" }).click()
 
   await expect(page.getByText("帳篷")).toBeVisible()
   await expect(page.getByText("睡袋")).toBeVisible()
 
   await page.getByRole("checkbox", { name: "帳篷" }).click()
-  await expect(page.getByText(/2 項 · 1 已完成/)).toBeVisible()
+  await expect(page.getByText(/2項 · 1已完成/)).toBeVisible()
 
   const row = page.getByRole("listitem").filter({ hasText: "睡袋" })
   await row.getByRole("button", { name: "刪除" }).click()

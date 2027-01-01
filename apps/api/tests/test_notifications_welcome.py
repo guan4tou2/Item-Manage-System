@@ -15,6 +15,6 @@ async def test_register_creates_welcome_notification(client):
     assert lst["unread_count"] == 1
     item = lst["items"][0]
     assert item["type"] == "system.welcome"
-    assert item["title"] == "歡迎使用 IMS"
+    assert item["title"] == "帳號已建立"
     assert item["link"] == "/dashboard"
     assert item["read_at"] is None

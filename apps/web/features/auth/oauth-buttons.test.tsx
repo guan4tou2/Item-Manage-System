@@ -58,7 +58,7 @@ describe("OAuthButtons", () => {
   it.each([
     [429, "too many attempts", enMessages.oauth.errors.throttled],
     [403, "invite_invalid", enMessages.oauth.errors.invite_invalid],
-    [404, "provider not enabled", "Could not start LINE sign-in. Please try again."],
+    [404, "provider not enabled", "Could not start LINE sign-in. Try again."],
   ])("reports a %s start failure and lets the user retry", async (status, detail, message) => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
     renderButtons()

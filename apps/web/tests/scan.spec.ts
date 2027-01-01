@@ -66,7 +66,7 @@ async function submitManual(
   value: string,
 ) {
   await page.getByRole("textbox").fill(value)
-  await page.getByRole("button", { name: "前往" }).click()
+  await page.getByRole("button", { name: "查詢", exact: true }).click()
 }
 
 test("內查單筆命中直接跳轉物品頁", async ({ page, request }) => {
@@ -94,7 +94,7 @@ test("內查多筆顯示候選列表並可點選", async ({ page, request }) => 
   await page.goto("/scan")
   await submitManual(page, EAN_B)
 
-  await expect(page.getByText("找到 2 件")).toBeVisible()
+  await expect(page.getByText("找到2件")).toBeVisible()
   await expect(page.getByRole("link", { name: /候選 A 牌/ })).toBeVisible()
   await expect(page.getByRole("link", { name: /候選 B 牌/ })).toBeVisible()
 
@@ -128,7 +128,7 @@ test("表單以 ?barcode= 帶入並提示既有同條碼物品", async ({ page, 
 
   await expect(page.getByLabel("條碼", { exact: true })).toHaveValue(EAN_A)
   await expect(
-    page.getByText("系統已有 1 件同條碼的物品。"),
+    page.getByText("系統已有1件同條碼的物品。"),
   ).toBeVisible()
 })
 
@@ -150,10 +150,10 @@ test("建立物品帶入條碼、詳情顯示並可用條碼搜尋", async ({ pa
   await expect(page.getByText("手輸條碼物品")).toBeVisible()
 })
 
-test.describe("行動版底部掃碼入口", () => {
+test.describe("行動版底部掃描入口", () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test("底部掃碼連結可見並導向掃描頁", async ({ page, request }) => {
+  test("底部掃描連結可見並導向掃描頁", async ({ page, request }) => {
     const username = `scan_fab_${unique()}`
     await register(request, username)
     await loginUi(page, username)
@@ -165,12 +165,12 @@ test.describe("行動版底部掃碼入口", () => {
   })
 })
 
-test("桌面版使用頁首掃碼入口", async ({ page, request }) => {
+test("桌面版使用頁首掃描入口", async ({ page, request }) => {
   const username = `scan_desktop_${unique()}`
   await register(request, username)
   await loginUi(page, username)
 
   await expect(page.getByRole("link", { name: "掃描條碼" })).toBeHidden()
-  await page.getByRole("link", { name: "掃碼" }).first().click()
+  await page.getByRole("link", { name: "掃描" }).first().click()
   await page.waitForURL("**/scan")
 })

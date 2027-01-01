@@ -87,7 +87,7 @@ async function ensureAdminToken(
   return token
 }
 
-test("到期掃描：級別補發 → 彙總通知 → deep link → 儀表板註記 → 同日不重發", async ({
+test("到期掃描：級別補發 → 彙總通知 → deep link → 首頁註記 → 同日不重發", async ({
   page,
   request,
 }) => {
@@ -151,7 +151,7 @@ test("到期掃描：級別補發 → 彙總通知 → deep link → 儀表板�
   await page.waitForURL(/\/items\?sort=expiry_asc/)
   await expect(
     page.getByRole("row", { name: new RegExp(itemName) }),
-  ).toContainText("剩 3 天")
+  ).toContainText("剩3天")
 
   // 儀表板到期卡註記
   await page.goto("/dashboard")
@@ -221,12 +221,12 @@ test("設定頁提醒排程：IA 入口、門檻與上次執行（唯讀）", as
   await page.waitForURL("**/settings/reminders")
 
   await expect(page.getByRole("heading", { name: "提醒排程" })).toBeVisible()
-  await expect(page.getByText("到期前 30 天提醒")).toBeVisible()
-  await expect(page.getByText("到期前 7 天提醒")).toBeVisible()
+  await expect(page.getByText("到期前30天提醒")).toBeVisible()
+  await expect(page.getByText("到期前7天提醒")).toBeVisible()
   await expect(page.getByText("到期當天提醒")).toBeVisible()
-  await expect(page.getByText("過期後每日提醒，至過期 14 天止")).toBeVisible()
+  await expect(page.getByText("過期後每日提醒，至過期14天止")).toBeVisible()
   await expect(page.getByText("成功")).toBeVisible()
   await expect(
-    page.getByText("提醒排程尚未執行過——請設定外部 cron 每日呼叫。"),
+    page.getByText("提醒排程還沒有執行過。請設定外部cron每天呼叫一次。"),
   ).toHaveCount(0)
 })

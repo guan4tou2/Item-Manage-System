@@ -39,7 +39,11 @@ export async function generateMetadata() {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#2563eb',
+  // 與 --canvas 一致；手動切換主題時由 Providers 的 ThemeColorSync 更新。
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f6f8fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#080c16' },
+  ],
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -50,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const messages = await getMessages()
 
   return (
-    <html lang={locale === 'zh-TW' ? 'zh-Hant' : 'en'} suppressHydrationWarning>
+    <html lang={locale === 'zh-TW' ? 'zh-Hant-TW' : 'en'} suppressHydrationWarning>
       <body className={`${inter.variable} bg-background min-h-screen font-sans antialiased`}>
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Providers>

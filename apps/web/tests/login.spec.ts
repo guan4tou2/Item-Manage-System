@@ -19,7 +19,7 @@ test("register via API then login via UI lands on /dashboard", async ({ page, re
   await page.getByRole("button", { name: /登入/ }).click()
 
   await page.waitForURL("**/dashboard")
-  await expect(page.getByRole("heading", { name: "儀表板" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "首頁" })).toBeVisible()
 })
 
 test("wrong password shows error", async ({ page }) => {
@@ -28,7 +28,7 @@ test("wrong password shows error", async ({ page }) => {
   await page.getByLabel("密碼").fill("wrong-pass")
   await page.getByRole("button", { name: /登入/ }).click()
 
-  await expect(page.getByRole("alert").filter({ hasText: "帳號或密碼錯誤" })).toBeVisible()
+  await expect(page.getByRole("alert").filter({ hasText: "使用者名稱或密碼錯誤" })).toBeVisible()
 })
 
 test("five wrong passwords lock the account even for the right password", async ({
@@ -55,7 +55,7 @@ test("five wrong passwords lock the account even for the right password", async 
     await page.getByLabel("密碼").fill("wrong-pass")
     await page.getByRole("button", { name: /登入/ }).click()
     await expect(
-      page.getByRole("alert").filter({ hasText: "帳號或密碼錯誤" }),
+      page.getByRole("alert").filter({ hasText: "使用者名稱或密碼錯誤" }),
     ).toBeVisible()
   }
 

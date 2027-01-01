@@ -52,7 +52,7 @@ test("改密碼後仍保持登入，可繼續操作，且舊 token 失效", asyn
   expect(fresh.status()).toBe(200)
 })
 
-test("登出所有裝置：導回登入頁，舊 token 打 API 回 401", async ({ page, request }) => {
+test("登出所有裝置：導回登入頁，舊 token 打 API 回401", async ({ page, request }) => {
   const u = `lo_${unique()}`
   await register(request, u)
   await loginUi(page, u)

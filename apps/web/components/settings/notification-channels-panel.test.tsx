@@ -106,7 +106,7 @@ describe('NotificationChannelsPanel', () => {
     expect(await screen.findByText('Email')).toBeInTheDocument()
     expect(screen.getByText('LINE')).toBeInTheDocument()
     expect(screen.getByText('Telegram')).toBeInTheDocument()
-    expect(screen.getByText('Web Push')).toBeInTheDocument()
+    expect(screen.getByText('Browser push')).toBeInTheDocument()
     // 狀態來自查詢；等它出現，不假設在標題渲染時就已經回來
     expect(await screen.findAllByText('Server ready')).toHaveLength(3)
     expect(screen.getByText('Server missing')).toBeInTheDocument()

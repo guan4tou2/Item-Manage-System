@@ -47,7 +47,7 @@ test("收據模式：無 API key → 顯示錯誤且不產生草稿", async ({ p
   await page.getByRole("tab", { name: "收據" }).click()
   await expect(page.getByTestId("draft-upload-zone").getByText("收據辨識")).toBeVisible()
   await expect(
-    page.getByText("選擇同一次採購的所有頁面；一次最多 10 頁"),
+    page.getByText("選擇同一次採購的所有頁面；一次最多10頁"),
   ).toBeVisible()
 
   // 選 2 頁 → 上傳 → 抽取失敗（無 key）
@@ -60,7 +60,7 @@ test("收據模式：無 API key → 顯示錯誤且不產生草稿", async ({ p
   )
 
   await expect(page.getByTestId("draft-upload-zone").getByRole("alert")).toContainText(
-    "AI 未設定（缺少 API 金鑰）；無法辨識收據",
+    "AI未設定（缺少API金鑰）；無法辨識收據",
     { timeout: 15_000 },
   )
   // 失敗不產生任何草稿

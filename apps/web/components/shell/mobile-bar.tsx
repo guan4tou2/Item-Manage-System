@@ -33,7 +33,7 @@ export function MobileBar() {
             aria-current={active ? 'page' : undefined}
             aria-label={key === 'scan' ? t('scan.fabAria') : undefined}
             className={cn(
-              'ims-nav-label relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-accent',
+              'ims-nav-label relative flex min-h-16 min-w-12 flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-accent',
               active ? 'font-semibold text-primary before:absolute before:inset-x-1/4 before:top-0 before:h-[3px] before:rounded-b-full before:bg-primary' : 'text-muted-foreground',
             )}
           >

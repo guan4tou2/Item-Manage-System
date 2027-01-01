@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 
 import { DeviceGuard } from '@/components/home/device'
+import { ConnectionBanner } from '@/components/common/connection-banner'
 import { AppHeader } from './app-header'
 import { MobileBar } from './mobile-bar'
 import { ViewerBanner } from './viewer-banner'
@@ -19,6 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <AppHeader />
       <ViewerBanner />
+      <ConnectionBanner />
       <main
         id="main-content"
         tabIndex={-1}

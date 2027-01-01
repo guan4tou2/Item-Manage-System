@@ -98,7 +98,7 @@ describe('WebhookPanel', () => {
 
     expect(await screen.findByText('No webhooks yet')).toBeInTheDocument()
     expect(
-      screen.getByText('Create an endpoint to receive item lifecycle events.'),
+      screen.getByText('Add a receiving URL and it is notified when items are created, updated or deleted.'),
     ).toBeInTheDocument()
   })
 
@@ -110,7 +110,7 @@ describe('WebhookPanel', () => {
     fireEvent.change(screen.getByLabelText('Webhook name'), {
       target: { value: 'Inventory sync' },
     })
-    fireEvent.change(screen.getByLabelText('Endpoint URL'), {
+    fireEvent.change(screen.getByLabelText('Receiving URL'), {
       target: { value: 'https://example.com/hook' },
     })
     fireEvent.click(screen.getByLabelText('Item deleted'))
@@ -138,7 +138,7 @@ describe('WebhookPanel', () => {
     renderPanel()
 
     fireEvent.change(screen.getByLabelText('Webhook name'), { target: { value: 'Bad' } })
-    fireEvent.change(screen.getByLabelText('Endpoint URL'), { target: { value: 'http://127.0.0.1/hook' } })
+    fireEvent.change(screen.getByLabelText('Receiving URL'), { target: { value: 'http://127.0.0.1/hook' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create webhook' }))
 
     expect(await screen.findByText(enMessages.settings.webhooks.urlNotAllowed)).toBeInTheDocument()
@@ -151,7 +151,7 @@ describe('WebhookPanel', () => {
     renderPanel()
 
     fireEvent.change(screen.getByLabelText('Webhook name'), { target: { value: 'Bad' } })
-    fireEvent.change(screen.getByLabelText('Endpoint URL'), { target: { value: 'https://example.com/hook' } })
+    fireEvent.change(screen.getByLabelText('Receiving URL'), { target: { value: 'https://example.com/hook' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create webhook' }))
 
     expect(await screen.findByText(enMessages.settings.webhooks.tryAgain)).toBeInTheDocument()
@@ -343,7 +343,7 @@ describe('WebhookPanel', () => {
   it('processes due retries and reports aggregate results', async () => {
     renderPanel()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Process due retries' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Resend failed notifications' }))
 
     expect(
       await screen.findByText('Processed 3 retries, 2 succeeded, 1 remaining.'),

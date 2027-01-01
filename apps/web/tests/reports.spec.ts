@@ -176,6 +176,9 @@ function zhWeekLabel(start: string, end: string): string {
   return `${sy} 年 ${sm} 月 ${sd} 日–${ey} 年 ${em} 月 ${ed} 日`
 }
 
+/** 網頁端 `formatPeriodRange` 的寫法：數字與年月日之間不手打空白。 */
+const pageWeekLabel = (start: string, end: string) => zhWeekLabel(start, end).replace(/ /g, "")
+
 /** 以台北時區推得「上一個完整月」（與 `report.monthly` 一致）。 */
 function previousPeriodTaipei(): string {
   const current = new Intl.DateTimeFormat("en-CA", {
@@ -274,7 +277,7 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
   // 尚未建立任何物品 → 首月空狀態（無設定連結）
   await page.goto("/reports")
   await expect(page.getByText("還沒有報表")).toBeVisible()
-  await expect(page.getByText("第一份月報將於次月 1 日生成")).toBeVisible()
+  await expect(page.getByText("第一份月報將於次月1日生成")).toBeVisible()
 
   // 建立物品後關閉月報總開關
   const created = await request.post("/api/items", {
@@ -376,7 +379,7 @@ test("週報：開關、job 生成、通知 deep link 與冪等重跑", async ({
   // 清單頁：週報徽章＋日期範圍
   await page.goto("/reports")
   await expect(page.getByText("週報")).toBeVisible()
-  await expect(page.getByText(range)).toBeVisible()
+  await expect(page.getByText(pageWeekLabel(week.start, week.end))).toBeVisible()
   await expect(page.getByTestId("report-summary").first()).toContainText("新增")
 
   // 站內通知：deep link 落點為週報詳情

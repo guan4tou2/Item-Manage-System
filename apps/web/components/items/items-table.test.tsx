@@ -202,9 +202,9 @@ describe("ItemsTable", () => {
       { wrapper: BatchProvider },
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "Consume 1: Router" }))
+    fireEvent.click(screen.getByRole("button", { name: "Use 1: Router" }))
     expect(onConsumeOne).toHaveBeenCalledWith(expect.objectContaining({ id: "item-1" }))
-    expect(screen.getByRole("button", { name: "Consume 1: Empty" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Use 1: Empty" })).toBeDisabled()
     expect(screen.getByText("2d left")).toBeInTheDocument()
 
     fireEvent.click(screen.getAllByRole("button", { name: "Expand batches" })[0]!)

@@ -24,7 +24,7 @@ function renderPanel(props: Partial<React.ComponentProps<typeof AiAskPanel>> = {
 }
 
 const grounded: AskResponse = {
-  answer: "有 1 件感冒藥[#1]。",
+  answer: "有1 件感冒藥[#1]。",
   citations: [{ item_id: "item-1", name: "感冒藥", path: "1F / 廚房 / 藥箱" }],
   grounded: true,
 }
@@ -52,7 +52,7 @@ describe("AiAskPanel", () => {
         itemIds: ["item-1"],
       }),
     )
-    expect(await screen.findByText("有 1 件感冒藥[#1]。")).toBeInTheDocument()
+    expect(await screen.findByText("有1 件感冒藥[#1]。")).toBeInTheDocument()
     // 引用連結＋路徑
     const link = screen.getByRole("link", { name: /感冒藥/ })
     expect(link).toHaveAttribute("href", "/items/item-1")
@@ -69,7 +69,7 @@ describe("AiAskPanel", () => {
     await user.type(screen.getByLabelText("Ask a question about these items"), "？")
     await user.click(screen.getByRole("button", { name: "Ask" }))
 
-    await screen.findByText("有 1 件感冒藥[#1]。")
+    await screen.findByText("有1 件感冒藥[#1]。")
     expect(screen.getByLabelText("AI-generated, editable")).toBeInTheDocument()
   })
 

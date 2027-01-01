@@ -52,11 +52,11 @@ test("webhook deliveries：列表、概覽、篩選、展開與重試", async ({
   await expect(table).toBeVisible()
   await expect(table.getByText("物品建立", { exact: true })).toBeVisible()
   await expect(table.getByText("網路錯誤", { exact: true })).toBeVisible()
-  await expect(table.getByText("第 1 次", { exact: true })).toBeVisible()
+  await expect(table.getByText("第1次", { exact: true })).toBeVisible()
 
   // 概覽：成功率、最近成功（尚未成功 → —）
   const stats = page.getByTestId("deliveries-stats")
-  await expect(stats).toContainText("成功率 0%（成功 0／總 1）")
+  await expect(stats).toContainText("成功率0%（成功0／總1）")
   await expect(stats).toContainText("最近成功：—")
 
   // response excerpt 展開／收合
@@ -67,14 +67,14 @@ test("webhook deliveries：列表、概覽、篩選、展開與重試", async ({
 
   // 狀態篩選：成功 → 無符合；清除篩選 → 回到全部
   await page.getByRole("button", { name: "成功", exact: true }).click()
-  await expect(page.getByText("沒有符合的 delivery", { exact: true })).toBeVisible()
+  await expect(page.getByText("沒有符合的傳送紀錄", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "清除篩選", exact: true }).click()
-  await expect(table.getByText("第 1 次", { exact: true })).toBeVisible()
+  await expect(table.getByText("第1次", { exact: true })).toBeVisible()
 
   // 立即重試：新增第 2 次嘗試列，概覽總數即時 +1
   await table.getByRole("button", { name: "立即重試" }).click()
-  await expect(table.getByText("第 2 次", { exact: true })).toBeVisible()
-  await expect(stats).toContainText("成功率 0%（成功 0／總 2）")
+  await expect(table.getByText("第2次", { exact: true })).toBeVisible()
+  await expect(stats).toContainText("成功率0%（成功0／總2）")
 })
 
 test("webhooks 行動版：表格隱藏改卡片；新用戶空態", async ({ page, request }) => {
@@ -84,7 +84,7 @@ test("webhooks 行動版：表格隱藏改卡片；新用戶空態", async ({ pa
   // 新用戶：空態引導
   await loginUi(page, u)
   await page.goto("/settings/webhooks")
-  await expect(page.getByText("尚無 webhook", { exact: true })).toBeVisible()
+  await expect(page.getByText("尚無webhook", { exact: true })).toBeVisible()
 
   // 建資料後以 390 寬檢視：卡片可見、表格隱藏
   const token = await apiToken(request, u)
@@ -95,7 +95,7 @@ test("webhooks 行動版：表格隱藏改卡片；新用戶空態", async ({ pa
 
   const cards = page.getByTestId("deliveries-cards")
   await expect(cards).toBeVisible()
-  await expect(cards.getByText("第 1 次", { exact: true })).toBeVisible()
+  await expect(cards.getByText("第1次", { exact: true })).toBeVisible()
   await expect(cards.getByText("已排程重試", { exact: true })).toBeVisible()
   await expect(page.getByTestId("deliveries-table")).toBeHidden()
 })
