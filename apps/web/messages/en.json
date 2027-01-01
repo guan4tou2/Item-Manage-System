@@ -813,25 +813,36 @@
       "unassigned": "Unassigned"
     },
     "trend": {
-      "title": "New items trend (last 30 days)"
+      "title": "Added in the last 30 days",
+      "summary": "{total, plural, one {# item} other {# items}} added. The busiest day was {date} ({count}).",
+      "none": "No items were added in the last 30 days.",
+      "tooltip": "{date}: {count} added",
+      "tableToggle": "View daily counts as a table",
+      "columns": {
+        "date": "Date",
+        "count": "Added"
+      }
     },
     "value": {
       "sectionTitle": "Inventory value",
-      "pricedLine": "Priced {priced}/{total} items",
-      "unpricedLine": "Unpriced {unpriced} ({pct}%)",
-      "unpricedNote": "Unpriced items are counted as {symbol}0",
-      "zeroTotal": "No costs recorded yet. Add a cost to an item and the valuation shows here.",
-      "byCategory": "Value by category",
-      "byLocation": "Value by location",
-      "noLocation": "Unplaced",
-      "tooltip": "{amount} · {count} items",
-      "error": "Could not load the inventory value.",
-      "retry": "Retry"
+      "pricedLine": "{priced} of {total} items have a cost.",
+      "unpricedLine": "The other {unpriced} have no cost and are not counted.",
+      "zeroTotal": "No item has a cost yet. Add a cost to your items to see their value here."
     },
     "empty": {
-      "title": "No data yet",
-      "cta": "Create some items first"
-    }
+      "body": "No items yet. After you add some, this page shows their value and the counts by category and location.",
+      "action": "Add item"
+    },
+    "columns": {
+      "category": "Category",
+      "location": "Location",
+      "tag": "Tag",
+      "warehouse": "Warehouse",
+      "count": "Items",
+      "value": "Value"
+    },
+    "showAll": "Show all {count}",
+    "showFewer": "Show the top {count}"
   },
   "scan": {
     "instruction": "Point your camera at an item label. QR codes from this system jump straight to the item page; barcodes first look up your items, then a public database.",

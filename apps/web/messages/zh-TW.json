@@ -813,25 +813,36 @@
       "unassigned": "未指定倉庫"
     },
     "trend": {
-      "title": "新增趨勢（近30天）"
+      "title": "近30天新增",
+      "summary": "共新增{total}件，最多的一天是{date}（{count}件）。",
+      "none": "這30天沒有新增物品。",
+      "tooltip": "{date}新增{count}件",
+      "tableToggle": "以表格檢視每日數量",
+      "columns": {
+        "date": "日期",
+        "count": "新增"
+      }
     },
     "value": {
       "sectionTitle": "庫存估值",
-      "pricedLine": "已填成本{priced}／{total}件",
-      "unpricedLine": "未填成本{unpriced}件（{pct}%）",
-      "unpricedNote": "未填成本以{symbol}0計入",
-      "zeroTotal": "還沒有任何成本。為物品填上成本後，這裡會顯示估值。",
-      "byCategory": "依分類估值",
-      "byLocation": "依位置估值",
-      "noLocation": "未定位",
-      "tooltip": "{amount}・{count}件",
-      "error": "無法載入庫存估值。",
-      "retry": "重試"
+      "pricedLine": "已填成本{priced}／{total}件。",
+      "unpricedLine": "其餘{unpriced}件未填成本，不計入估值。",
+      "zeroTotal": "還沒有物品填寫成本。在物品上填寫成本後，這裡會顯示估值。"
     },
     "empty": {
-      "title": "尚無資料",
-      "cta": "先新增一些物品"
-    }
+      "body": "還沒有物品。新增物品後，這裡會顯示估值，以及各分類與位置的數量。",
+      "action": "新增物品"
+    },
+    "columns": {
+      "category": "分類",
+      "location": "位置",
+      "tag": "標籤",
+      "warehouse": "倉庫",
+      "count": "物品",
+      "value": "估值"
+    },
+    "showAll": "顯示全部{count}項",
+    "showFewer": "只顯示前{count}項"
   },
   "scan": {
     "instruction": "將物品標籤對準相機。掃到由本系統產生的QR會自動跳轉到該物品頁面；掃到條碼會先查詢系統內的物品，查無再查公開資料庫。",
