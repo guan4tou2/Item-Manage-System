@@ -16,3 +16,12 @@ def verify_password(plain: str, hashed: str) -> bool:
         return _hasher.verify(hashed, plain)
     except (Argon2Error, InvalidHashError):
         return False
+
+
+#: Phase 54：以外部身分建立、尚未設定密碼的帳號。不是合法的 Argon2 雜湊，
+#: `verify_password` 對它永遠回 False，所有既有的密碼路徑因此自動失敗。
+UNUSABLE_PASSWORD = "!unusable"
+
+
+def has_usable_password(hashed: str) -> bool:
+    return hashed.startswith("$argon2")

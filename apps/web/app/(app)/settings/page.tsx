@@ -9,7 +9,7 @@ import { ChevronRight } from 'lucide-react'
 
 import { CheckForUpdate } from '@/components/pwa/service-worker-provider'
 import { BootstrapAdminButton } from '@/components/settings/bootstrap-admin-button'
-import { SETTINGS_GROUPS } from '@/components/settings/settings-nav'
+import { SETTINGS_GROUPS, settingsPageMessageKey } from '@/components/settings/settings-nav'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useMe } from '@/lib/hooks/use-profile'
@@ -28,8 +28,8 @@ export default function SettingsPage() {
         !term ||
         [
           t(`settings.index.groups.${group.id}.title`),
-          t(`settings.index.pages.${page.id}.title`),
-          t(`settings.index.pages.${page.id}.description`),
+          t(`${settingsPageMessageKey(page)}.title`),
+          t(`${settingsPageMessageKey(page)}.description`),
         ].some((label) => label.normalize('NFKC').toLowerCase().includes(term))
       )
     }),
@@ -104,10 +104,10 @@ export default function SettingsPage() {
                     >
                       <span className="space-y-1 min-w-0 flex-1">
                         <span className="block font-medium">
-                          {t(`settings.index.pages.${page.id}.title`)}
+                          {t(`${settingsPageMessageKey(page)}.title`)}
                         </span>
                         <span className="block text-muted-foreground">
-                          {t(`settings.index.pages.${page.id}.description`)}
+                          {t(`${settingsPageMessageKey(page)}.description`)}
                         </span>
                       </span>
                       <ChevronRight

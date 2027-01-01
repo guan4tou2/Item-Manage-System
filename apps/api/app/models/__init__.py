@@ -29,6 +29,7 @@ from app.models.login_attempt import LoginAttempt
 from app.models.location import Location
 from app.models.notification import Notification
 from app.models.notification_preference import NotificationPreference
+from app.models.oauth import Invite, UserIdentity
 from app.models.report import Report
 from app.models.shopping import ShoppingEntry, ShoppingEvent
 from app.models.stocktake import Stocktake, StocktakeItem
@@ -94,4 +95,6 @@ __all__ = [
     "AiDraftItem",
     "AiUsage",
     "AiReceiptReview",
+    "Invite",
+    "UserIdentity",
 ]
