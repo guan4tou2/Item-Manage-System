@@ -210,7 +210,7 @@ describe("QrScannerView（QR 零回歸＋相機狀態）", () => {
 
     render(<QrScannerView />, { wrapper: Provider })
 
-    expect(await screen.findByText(/Camera permission was denied/i)).toBeInTheDocument()
+    expect(await screen.findByText(/has not allowed this site to use the camera/i)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Restart camera" })).toBeInTheDocument()
     // 取景框收起來，輸入框成為最明顯的路徑
     expect(document.querySelector("video")?.parentElement).toHaveClass("hidden")

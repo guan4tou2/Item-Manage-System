@@ -166,7 +166,18 @@ export function QrScannerView() {
     } catch (err: unknown) {
       const name = (err as Error)?.name ?? ""
       const msg = (err as Error)?.message ?? ""
-      if (name === "NotAllowedError" || /permission|denied|notallowed/i.test(msg)) {
+      // 有些瀏覽器被拒後丟的不是 NotAllowedError：再問一次權限狀態，才能說對原因（RO-27）
+      let permission = ""
+      try {
+        permission = (await navigator.permissions.query({ name: "camera" as PermissionName })).state
+      } catch {
+        // 不支援查詢相機權限的瀏覽器：照錯誤名稱判斷
+      }
+      if (
+        permission === "denied" ||
+        name === "NotAllowedError" ||
+        /permission|denied|notallowed/i.test(msg)
+      ) {
         setStatus("denied")
       } else if (name === "NotFoundError" || name === "NotReadableError") {
         setStatus("unsupported")

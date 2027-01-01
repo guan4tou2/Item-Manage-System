@@ -836,9 +836,9 @@
   "scan": {
     "camera": {
       "starting": "Starting camera…",
-      "denied": "Camera permission was denied. Allow the camera in the browser's site settings, then restart the camera.",
+      "denied": "The browser has not allowed this site to use the camera. Set Camera to Allow in the site settings next to the address bar, then restart the camera. You can also type the code.",
       "unsupported": "This device has no camera. Type the code or connect a barcode scanner.",
-      "error": "The camera could not start. Type the code or restart the camera.",
+      "error": "The camera could not start. Check that the site settings allow the camera, then restart it. You can also type the code.",
       "restart": "Restart camera",
       "resume": "Keep scanning"
     },
@@ -3311,7 +3311,8 @@
     "create": "Create new item",
     "form": {
       "prefilledHistory": "Prefilled from household history. You can change it before saving."
-    }
+    },
+    "checkDigit": "The check digit does not match. One digit may be mistyped."
   },
   "assetExport": {
     "title": "Property inventory",

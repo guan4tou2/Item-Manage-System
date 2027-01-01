@@ -227,6 +227,20 @@ describe("BarcodeUnknownCard: no suggestion", () => {
     expect(screen.getByRole("link", { name: "Create new item" })).toBeInTheDocument()
   })
 
+  it("points out a wrong check digit instead of blaming the database (RO-37)", () => {
+    render(
+      <BarcodeUnknownCard
+        result={{ ...result({ external_status: "unsupported" }), code: "4710018000103" }}
+        onRetry={vi.fn()}
+      />,
+      { wrapper: Provider },
+    )
+
+    expect(screen.getByTestId("barcode-check-digit")).toHaveTextContent(
+      "The check digit does not match. One digit may be mistyped.",
+    )
+  })
+
   it("says in one plain line that external lookup is turned off", () => {
     render(
       <BarcodeUnknownCard result={result({ external_status: "disabled" })} onRetry={vi.fn()} />,

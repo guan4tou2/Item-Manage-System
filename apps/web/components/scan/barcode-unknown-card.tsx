@@ -12,6 +12,7 @@ import {
   unknownBarcodeState,
 } from "@/lib/scan/barcode-suggestion"
 
+import { checkDigitValid } from "./barcode-check"
 import { BarcodeSourceNote } from "./barcode-source-note"
 
 interface Props {
@@ -35,9 +36,16 @@ export function BarcodeUnknownCard({ result, onRetry }: Props) {
   const createHref = newItemHref(result.code) as never
   const nameMatches = result.name_matches ?? []
   const code = (
-    <p className="font-mono text-sm [overflow-wrap:anywhere]" data-testid="barcode-unknown-code">
-      {result.code}
-    </p>
+    <>
+      <p className="font-mono text-sm [overflow-wrap:anywhere]" data-testid="barcode-unknown-code">
+        {result.code}
+      </p>
+      {checkDigitValid(result.code) === false ? (
+        <p role="status" data-testid="barcode-check-digit" className="text-sm text-warning">
+          {t("barcodeLookup.checkDigit")}
+        </p>
+      ) : null}
+    </>
   )
 
   if (suggestion && (state === "history" || state === "ok")) {
