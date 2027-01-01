@@ -25,6 +25,11 @@ class PasswordResetRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class BootstrapAdminStatus(BaseModel):
+    #: 站台目前沒有任何管理員，登入者可以呼叫 POST /api/auth/bootstrap-admin。
+    available: bool
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
