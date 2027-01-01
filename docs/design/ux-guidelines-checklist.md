@@ -1,6 +1,6 @@
 # UI／UX 準則檢核表
 
-逐頁稽核用，共 122 條：第 1–13 節 90 條是通用準則，第 14 節 32 條（SLOP）專門清除 AI 罐頭感。每列是一條可驗證的準則，附門檻與來源。規範本體仍是根目錄 [DESIGN.md](../../DESIGN.md)；本表把它與外部準則合併成可以打勾的項目。採納理由與未採納項目見 [ux-guidelines-review-2027-01.md](ux-guidelines-review-2027-01.md)。
+逐頁稽核用，共 159 條：第 1–13 節 90 條是通用準則，第 14 節 32 條（SLOP）專門清除 AI 罐頭感，第 15 節 37 條（HIG、M3）來自 Apple 與 Google 的平台準則。每列是一條可驗證的準則，附門檻與來源。規範本體仍是根目錄 [DESIGN.md](../../DESIGN.md)；本表把它與外部準則合併成可以打勾的項目。採納理由與未採納項目見 [ux-guidelines-review-2027-01.md](ux-guidelines-review-2027-01.md)。
 
 ## 使用方式
 
@@ -22,8 +22,8 @@
 | CWV | [Core Web Vitals](https://web.dev/articles/vitals)（LCP、INP、CLS 皆為 Stable） |
 | OFF | [web.dev Offline UX design guidelines](https://web.dev/articles/offline-ux-design-guidelines) |
 | SIGN | [web.dev Sign-in form best practices](https://web.dev/articles/sign-in-form-best-practices) |
-| M3 | [Material Design 3](https://m3.material.io/)、[Android 觸控目標說明](https://support.google.com/accessibility/android/answer/7101858)。M3 站為動態載入，數值未逐頁機器核對 |
-| HIG | [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)。同上，數值未逐頁機器核對 |
+| M3 | Google 的 Material Design 3。[m3.material.io](https://m3.material.io/) 由前端渲染，這次沒能開啟（Chrome 擴充需要使用者核准），改讀 Google 的其他一手來源，皆於 2027-01-01 擷取：[Android 設計指南](https://developer.android.com/design/ui/mobile)與 [Compose Material 3 元件文件](https://developer.android.com/develop/ui/compose/components)（各頁更新日期列在條目內）、[material-components-android 文件](https://github.com/material-components/material-components-android/tree/master/docs)、[Material UX 寫作 codelab](https://codelabs.developers.google.com/codelabs/material-communication-guidance)（2021-05-13）、[Android 觸控目標說明](https://support.google.com/accessibility/android/answer/7101858) |
+| HIG | [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)。2027-01-01 讀取 37 個主題頁背後的 DocC 資料，各頁更新日期列在條目內 |
 | NNG | [Nielsen 十項可用性啟發式](https://www.nngroup.com/articles/ten-usability-heuristics/)（數字為啟發式編號）、反應時間三門檻（0.1／1／10 秒） |
 | LUX | [Laws of UX](https://lawsofux.com/)（Fitts、Hick、Postel、Doherty） |
 | DS | 本專案 [DESIGN.md](../../DESIGN.md) 與 [CLAUDE.md](../../CLAUDE.md) 前端護欄 |
@@ -71,7 +71,7 @@
 | FORM-01 | 必 | 每個欄位有常駐可見標籤且以程式關聯 | `label for` 或包覆；placeholder 不充當標籤；格式提示常駐並以 `aria-describedby` 關聯 | WCAG 3.3.2、1.3.1 (A)、SIGN |
 | FORM-02 | 必 | 錯誤以文字顯示在欄位旁，說明原因與修正方式 | `aria-invalid` 加 `aria-describedby`；寫出需要什麼（例：「數量請輸入 0 以上的整數」）；不用只下判斷的「無效」；不顯示狀態碼 | WCAG 3.3.1 (A)、3.3.3 (AA)、GOVUK |
 | FORM-03 | 應 | 送出失敗時把焦點帶到錯誤 | 短表單聚焦第一個錯誤欄位；超過一屏的長表單在頂端列出可點的錯誤摘要並聚焦摘要 | VWIG、GOVUK |
-| FORM-04 | 應 | 不在輸入途中或剛離開欄位時就報錯 | 首次驗證在送出時；已報錯的欄位修正後即時消除錯誤 | GOVUK、VWIG |
+| FORM-04 | 應 | 不在輸入途中報錯 | 打字中不顯示錯誤。短表單首次驗證在送出時；超過一屏的長表單可在離開欄位時檢查已填內容的格式與範圍，空白欄位留到送出再報。已報錯的欄位修正後即時消除錯誤 | GOVUK、VWIG、HIG Entering data |
 | FORM-05 | 必 | 送出鈕在請求開始前可按，開始後停用並顯示進度；失敗保留已填內容 | 送出中保留原標籤文字；不可重複送出；驗證、網路、逾時錯誤後欄位值都在 | VWIG、GOVUK、DS §7.2 |
 | FORM-06 | 必 | 欄位宣告用途並叫出合適鍵盤 | `autocomplete`：`username`／`email`、`current-password`、`new-password`、`one-time-code`、`name`、`tel`；數量、金額、條碼用 `inputmode="numeric"`／`decimal` | WCAG 1.3.5 (AA)、SIGN、VWIG |
 | FORM-07 | 應 | 手機輸入框字級不致觸發 iOS 自動放大 | 輸入框、下拉、文字區字級 ≥ 16px（桌面可回到 `text-sm`） | VWIG |
@@ -101,7 +101,7 @@
 | STATE-02 | 必 | 空白、查無結果、讀取失敗、尚未載入分開呈現 | 各有不同文字與下一步；讀取失敗不顯示成 0 或空清單 | DS §7.4、VWIG |
 | STATE-03 | 必 | 區塊失敗不拖垮整頁 | 失敗區塊有行內錯誤與重試；其餘區塊照常 | DS §7.4、NNG 9 |
 | STATE-04 | 應 | 樂觀更新失敗會回復並說明 | 斷網後操作：畫面回到原值，有原因與下一步 | VWIG、DS §6 |
-| STATE-05 | 必 | 刪除資料、金錢相關與不可逆的動作先確認或可復原 | 確認框寫出對象名稱與影響數量，或提供限時復原；適用刪除、清空、備份取代、分帳結清 | WCAG 3.3.4 (AA)、VWIG、NNG 5 |
+| STATE-05 | 必 | 刪除資料、金錢相關與不可逆的動作先確認或可復原 | 確認框寫出對象名稱與影響數量，或提供限時復原；適用刪除、清空、備份取代、分帳結清。能復原的優先給復原，確認框留給真的無法復原的情況（見 HIG-05） | WCAG 3.3.4 (AA)、VWIG、NNG 5、HIG Alerts |
 | STATE-06 | 應 | toast 不是重要訊息的唯一載體 | 需使用者處理的錯誤留在頁面上；toast 不搶焦點、可關閉 | WCAG 4.1.3、2.2.1 |
 | STATE-07 | 必 | 部分成功如實呈現 | 顯示成功與失敗筆數，只對失敗項提供重試 | DS §7.4 |
 | STATE-08 | 應 | 系統狀態可見，不可用的控制項交代原因 | 同步中、離線、唯讀、簡易模式、目前家庭有常駐文字；停用鈕旁有說明或改為隱藏 | NNG 1、OFF、DS §7.3 |
@@ -258,6 +258,84 @@ SLOP-22 用語表（只列軟體介面常見者；右欄為本專案用詞）：
 | SLOP-30 | 必 | 頁面是不相關卡片的堆疊，沒有主要任務 | 無法用一句話說出這頁的主要任務；或手機首屏（375×812）看不到完成該任務的控制項；或首屏是三張以上主題不同、視覺份量相同的卡片 | 主要任務放最前面；其餘收合、降級或搬到各自的頁面 | DS §7.1、§1 |
 | SLOP-31 | 應 | 空殼區塊 | 分頁籤或區塊只有一個項目或永遠是空的；出現「即將推出」；同一資訊在同頁出現兩次 | 刪除或併入上層 | NNG 8 |
 | SLOP-32 | 應 | 不請自來的導覽與歡迎視窗 | 首次載入跳出不需要使用者決定任何事的對話框、逐步導覽或功能介紹 | 改成可關閉的行內提示，或刪除 | DS §7.3、NNG 3 |
+
+## 15. 平台準則（HIG／M3）
+
+Apple 與 Google 的設計準則用來決定行為、尺寸與樣式的選用，不用來決定外觀。這是一個在瀏覽器或安裝後以 PWA 執行的網頁應用，iPhone 與 Android 都要用得順，所以取兩邊都成立的做法，不模仿任何一方的系統外觀（不做 Liquid Glass，也不做 Material 的膠囊指示器與動態色彩）。兩邊不一致時的取捨見[對照檢視](ux-guidelines-review-2027-01.md#apple-與-google-不一致之處)。
+
+來源欄括號內是該頁最後更新日期。HIG 皆於 2027-01-01 讀取各頁的 DocC 資料；M3 的讀取方式與限制見來源代號表。
+
+### 15.1 Apple Human Interface Guidelines
+
+| ID | 級 | 準則 | 門檻／檢查方式 | 來源 |
+|---|---|---|---|---|
+| HIG-01 | 必 | 控制項命中區夠大 | 手機上每個控制項命中區 ≥ 44×44px；任何情況不小於 28×28px | Accessibility（2025-06-09）、Buttons（2025-12-16） |
+| HIG-02 | 應 | 控制項之間留白與尺寸同等重要 | 有邊框或底色的控制項彼此間隔約 12px；只有圖示或文字的控制項，可見邊緣之間約 24px（等同 44px 命中區不重疊） | Accessibility |
+| HIG-03 | 必 | 底欄只做導覽 | 底欄項目全部是目的地，沒有直接執行動作的項目；除全螢幕流程外各頁都看得到；項目不因狀態停用或消失；每項有文字標籤；徽章只給需要處理的事 | Tab bars（2026-06-08） |
+| HIG-04 | 應 | 面板只承載單一、短的工作 | 同時只開一個面板；多步驟或耗時的流程改用整頁；一定有「取消」或「關閉」，有「完成」就一定配「取消」；有未儲存變更時關閉前確認 | Sheets（2026-03-24） |
+| HIG-05 | 應 | 警示框要省著用 | 只在需要使用者決定時出現；不用來單純告知；不在開啟應用時出現；可復原的例行刪除不跳確認，改以復原處理（是否套用到現有刪除流程待負責人決定）；標題直接寫出狀況，不另外解釋按鈕 | Alerts（2024-02-02）、Feedback |
+| HIG-06 | 必 | 按鈕角色分明 | 每個操作區（DS §7.1）只有一個強調樣式的按鈕，給最可能的動作；破壞性動作不用強調樣式當預設；取消鍵一律寫「取消」；並排按鈕同尺寸，以樣式區分主次；自製按鈕有按下狀態 | Buttons、Alerts |
+| HIG-07 | 應 | 選單項目好找好懂 | 標籤是動詞；常用的排前面；相關項目分組；同一組的圖示全有或全無；還需要輸入才會執行的項目以「…」結尾；暫時不可用的項目變淡而不是消失；子選單最多一層 | Menus（2026-06-08） |
+| HIG-08 | 應 | 能選就不要打字，能帶入就不要問 | 有限選項用選擇控制項；已知資料預先帶入；密碼欄不預填；輸入框寬度與預期長度相稱；搜尋框與長文字欄有清除鍵 | Entering data（2023-06-21）、Text fields（2023-06-05） |
+| HIG-09 | 應 | 數量加減鈕旁看得到目前數值，且可直接輸入 | 加減鈕緊鄰數值；數值本身是可編輯的數字欄，大幅調整不必連按 | Steppers |
+| HIG-10 | 應 | 依選項數選控制項 | 二選一用開關或核取方塊；五個以內直接列出（單選或分段）；更多用選單，就地展開、順序可預期，不為了選一個值換頁 | Pickers（2023-06-05）、Toggles（2024-03-29） |
+| HIG-11 | 應 | 搜尋邊打邊出結果，範圍清楚 | 輸入時即時更新結果；placeholder 說明搜尋範圍；全站一個搜尋入口；最近搜尋可清除，共用裝置模式下不顯示 | Searching、Search fields（2026-06-08） |
+| HIG-12 | 應 | 進度指示誠實且具體 | 知道總量（匯入、備份、批次）就用可量化進度；指示器持續在動、位置固定；文字寫出在做什麼而不是只寫「載入中」；可安全中止時提供取消 | Progress indicators（2023-09-12）、Loading（2025-06-09） |
+| HIG-13 | 必 | 權限在用到時才要，先說明用途 | 相機、麥克風、通知只在使用者點了需要它的功能後才請求，不在載入時；請求前有一句話說明用途；說明畫面只有一個繼續按鈕；被拒後有手動輸入等替代路徑 | Privacy（2023-06-21） |
+| HIG-14 | 應 | 邊用邊學，不做前置導覽 | 沒有開場導覽頁；提示出現在相關功能旁且可關閉；非必要的設定延後，先給合理預設 | Onboarding（2024-06-10） |
+| HIG-15 | 應 | 文字可放大且層級不亂 | 字級用 rem；瀏覽器文字放大到 200% 時重要內容不被截斷；最小字級 12px；不用 400 以下的字重 | Typography（2025-12-16）、Accessibility |
+| HIG-16 | 參 | 支援提高對比 | `prefers-contrast: more` 下邊框與次要文字加深 | Color（2025-12-16）、Dark Mode（2024-08-06） |
+| HIG-17 | 應 | 暗色不是反相 | 暗色用較暗的底與較亮的字，各自調過；白底的物品照片在暗色下不刺眼（加邊框或略為壓暗） | Dark Mode |
+| HIG-18 | 應 | 手勢不搶系統手勢，且都有按鈕可替代 | 螢幕左右邊緣不設自訂滑動手勢（系統返回）；每個滑動動作都有看得到的按鈕；標準手勢維持標準意義 | Gestures（2026-10-28）、Accessibility |
+| HIG-19 | 應 | 開啟即用 | 重新開啟已安裝的應用時回到上次位置或首頁，不顯示品牌開場畫面；首屏與載入骨架一致 | Launching（2024-06-10） |
+| HIG-20 | 應 | 指到設定時給連結，不描述位置 | 提到某個設定或頁面時直接提供連結或按鈕，不寫「請到設定 > 通知」 | Writing（2025-12-16） |
+
+### 15.2 Material Design 3
+
+| ID | 級 | 準則 | 門檻／檢查方式 | 來源 |
+|---|---|---|---|---|
+| M3-01 | 應 | 最常按的目標達到 Android 的建議尺寸 | 底欄項目與浮動按鈕的命中區 ≥ 48×48px（可超出可見範圍）；其餘依 HIG-01。主要按鈕是否一併提高到 48px 待負責人決定 | Android 設計指南：Accessibility（2026-11-30） |
+| M3-02 | 應 | 導覽樣式隨視窗寬度切換 | 底欄只用在窄視窗（Material 的界線是寬度 600px）；更寬時改用側邊或頂部導覽，不把底欄拉寬沿用；側邊導覽 3–7 項。現行底欄顯示到 1024px（`lg:hidden`），是否下修待負責人決定，未定前記錄 600–1023px 下的實際觀感 | Layout and navigation patterns、Window size classes（2026-12-09）、Navigation rail（2026-12-24） |
+| M3-03 | 必 | 浮動按鈕每個畫面最多一個 | 只給該畫面最重要的一個動作；同畫面不再重複同一動作；不常用的動作收進「⋯」選單 | Layout and navigation patterns、FAB（2026-12-24） |
+| M3-04 | 應 | 按鈕強調分三級 | 實心（主要）、外框（次要）、純文字（低）。每個操作區一個實心按鈕 | Button（2026-12-24） |
+| M3-05 | 應 | 短暫通知放底部，自動消失，最多一個動作 | toast 出現在底部、幾秒後消失、不打斷操作；動作只有「復原」或「重試」這類單一選項；用於操作確認、連線狀態、儲存結果 | Snackbar（2026-12-24） |
+| M3-06 | 應 | 對話框只用於三種情況 | 確認有後果的動作、必須先取得的輸入、從清單選一項。其餘用行內或面板 | Dialog（2026-12-24） |
+| M3-07 | 應 | 面板分兩種 | 暫時性工作用有遮罩的面板；要與主畫面同時操作才用無遮罩的常駐面板 | material-components-android：BottomSheet |
+| M3-08 | 應 | 返回先關最上層的浮層 | Android 返回手勢與 Esc 依序關閉選單、對話框、面板、搜尋，然後才離開頁面；系統手勢區內不放可點按或可拖曳的目標 | Predictive back（2024-10-24）、Edge-to-edge（2026-12-09） |
+| M3-09 | 應 | 鍵盤出現時輸入中的欄位仍可見 | 聚焦欄位捲到鍵盤上方；內容不被鍵盤蓋住 | Layout basics（2026-12-09） |
+| M3-10 | 應 | 版面用 4／8 的倍數，窄視窗邊距 16px | 間距為 4px 倍數；手機頁面左右邊距 16px；內容與動作對齊邊距 | Content structure、Grids and units（2026-12-09） |
+| M3-11 | 參 | 字級對照 | Material 的內文 16／14／12、標籤 14／12／11、標題 22／16／14。本專案 `text-base`／`text-sm`／`text-xs` 與之對應；內文不小於 12 | material-components-android：Typography、Accessibility |
+| M3-12 | 參 | 動態時長對照 | Material 的短時長 50–200ms、中 250–400ms；進場用減速曲線、離場用加速曲線且較短。專案現行 100–200ms | material-components-android：Motion |
+| M3-13 | 應 | 暗色以色調分層 | 層級越高表面越亮，不只靠陰影 | Compose Material 3（2026-12-24）、Themes（2026-12-14） |
+| M3-14 | 應 | 設定只放不常改的偏好 | 常用動作放在功能旁而不是設定裡；不重複系統已有的設定；預設值是多數人會選、風險低的那個 | Settings（2025-12-10） |
+| M3-15 | 應 | 先讓人用，再要帳號與權限 | 註冊只收必要資料；提供第三方登入；有帳號復原途徑；多步驟流程顯示進度 | Onboarding（2026-05-19） |
+| M3-16 | 應 | 震動強度與事件重要性相稱 | 頻繁事件不震動；重要事件才震動；震動只是 Android 上的加強（iOS 的瀏覽器不支援震動 API） | Haptics design principles（2026-10-26） |
+| M3-17 | 應 | 稱呼一致 | 同一畫面不混用「我的」與「你的」；數量寫阿拉伯數字 | Material UX 寫作 codelab（2021-05-13） |
+
+### 15.3 既有條目新增的平台來源
+
+| 既有條目 | 平台依據 |
+|---|---|
+| A11Y-01、A11Y-02、THEME-01 | HIG Accessibility（17pt 以下 4.5:1、18pt 以上或粗體 3:1）；Android Accessibility（文字 4.5:1、非文字 3:1） |
+| A11Y-11 | HIG Accessibility（文字可放大至少 200%） |
+| TOUCH-02、TOUCH-03 | HIG-01、HIG-02、M3-01；Android 說明文件的 8dp 間距 |
+| TOUCH-04 | HIG Accessibility（手勢要有螢幕上的替代操作） |
+| TOUCH-07 | HIG Layout（2026-09-09）；Android System bars（2026-12-21） |
+| NAV-01 | HIG Tab bars；Android Navigation bar（3–5 個同等重要的目的地） |
+| NAV-05 | iOS 上安裝後的 PWA 沒有瀏覽器返回鍵，頁內返回連結是唯一途徑 |
+| NAV-07 | HIG Sheets；M3-07 |
+| FORM-06、FORM-09 | HIG Text fields（鍵盤類型）、Entering data |
+| STATE-01、STATE-08 | HIG Loading、Feedback（狀態顯示在所描述的項目旁） |
+| STATE-05 | HIG Alerts（只對意外且不可逆的資料損失警告） |
+| STATE-06、SLOP-20 | M3-05；HIG Feedback |
+| TYPO-01 | HIG Typography（iOS 預設 17pt、最小 11pt）；Android（內文不小於 12sp） |
+| MOTION-01、MOTION-02、SLOP-09 | HIG Motion（2025-09-09：動態要有目的、可取消、頻繁互動不加動畫） |
+| MOTION-04 | HIG Playing haptics（2024-05-07）；M3-16 |
+| THEME-03、THEME-04 | HIG Dark Mode；M3-13；Android Themes（跟隨系統的亮暗與對比設定） |
+| COPY-01、COPY-02、SLOP-15、SLOP-16、SLOP-18、SLOP-19、SLOP-24 | HIG Writing（用字少、主動語態、用語一致、少用所有格代名詞、錯誤訊息貼近問題並說明解法）；HIG Alerts（按鈕用一兩個字的動詞，避免 OK）；Material UX 寫作 codelab |
+| SLOP-11 | HIG Menus（圖示少用且要有目的） |
+| SLOP-29 | M3-14 |
+| SLOP-32 | HIG-14；M3-15 |
 
 ## 附錄：現行 token 對比量測
 
