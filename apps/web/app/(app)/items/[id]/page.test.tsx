@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import * as customizationApi from "@/lib/api/customization"
+import * as itemsApi from "@/lib/api/items"
 import enMessages from "@/messages/en.json"
 
 import ItemDetailPage from "./page"
@@ -18,6 +19,8 @@ vi.mock("@/components/inventory/inventory-actions", () => ({ InventoryActions: (
 vi.mock("@/components/inventory/inventory-insights", () => ({ InventoryInsights: () => null }))
 vi.mock("@/components/home/reminders", () => ({ Reminders: () => null }))
 vi.mock("@/components/shopping/add-to-shopping-button", () => ({ ItemShoppingAction: () => null }))
+const undoToast = vi.hoisted(() => ({ show: vi.fn() }))
+vi.mock("@/components/common/undo-toast", () => ({ showUndoToast: undoToast.show }))
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "item-1" }),
   useRouter: () => ({ push }),
@@ -266,19 +269,15 @@ describe("Phase 52 offline delete", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
   })
   afterEach(() => { vi.restoreAllMocks(); useOfflineState.setState({ rows: [], error: null }) })
-  async function confirmDelete() {
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }))
-    const dialog = screen.getByRole("alertdialog")
-    fireEvent.click(dialog.querySelector("button:last-child")!)
+  // 移到垃圾桶可以復原（線上有「復原」toast，離線可在待同步捨棄），所以不再跳確認框
+  async function moveToTrash() {
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Trash" }))
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   }
-  it("queues deletion only after confirmation and stays on the page while offline", async () => {
+  it("queues deletion and stays on the page while offline", async () => {
     const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
     renderPage()
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }))
-    expect(save).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
-    expect(save).not.toHaveBeenCalled()
-    await confirmDelete()
+    await moveToTrash()
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: "delete", item_id: "item-1", item_name: "Network switch", base_updated_at: "2026-06-19T00:00:00Z", owner_user_id: "owner-1" })))
     expect(deleteMock).not.toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledWith(enMessages.offline.saved)
@@ -289,8 +288,21 @@ describe("Phase 52 offline delete", () => {
     deleteMock.mockRejectedValueOnce(kind === "network" ? new NetworkError("offline") : new ApiError(403, null))
     const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
     renderPage()
-    await confirmDelete()
+    await moveToTrash()
     if (kind === "network") await waitFor(() => expect(save).toHaveBeenCalled())
-    else { await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.items.toast.saveFailed)); expect(save).not.toHaveBeenCalled() }
+    else { await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.errors.forbidden)); expect(save).not.toHaveBeenCalled() }
+    expect(undoToast.show).not.toHaveBeenCalled()
+  })
+  it("moves the item to Trash, returns to the list and offers undo", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+    deleteMock.mockResolvedValueOnce(undefined)
+    const restore = vi.spyOn(itemsApi, "restoreItem").mockResolvedValue(undefined)
+    renderPage()
+    await moveToTrash()
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/items"))
+    expect(undoToast.show).toHaveBeenCalledWith("Moved Network switch to Trash", expect.objectContaining({ undoLabel: "Undo" }))
+    await act(async () => { await undoToast.show.mock.calls[0]![1].onUndo() })
+    expect(restore).toHaveBeenCalledWith("item-1", "jwt")
   })
 })

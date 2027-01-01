@@ -34,7 +34,8 @@ describe("ExpiryBadge", () => {
     expect(screen.getByText("Expires today")).toHaveAttribute("data-status", "expiring")
 
     rerender(<ExpiryBadge date={iso(30)} />)
-    const ok = screen.getByText(iso(30))
+    // 超過 7 天只顯示日期，格式跟著介面語言，不印原始的 ISO 字串
+    const ok = screen.getByText(new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" }).format(new Date(`${iso(30)}T00:00:00`)))
     expect(ok).toHaveAttribute("data-status", "ok")
     expect(ok.className).toContain("text-muted-foreground")
   })

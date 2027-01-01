@@ -81,7 +81,7 @@ export default function EditItemPage() {
         {missing ? (
           <p className="text-sm text-muted-foreground">{t("items.detail.notFound")}</p>
         ) : (
-          <BlockError error={item.error} onRetry={() => void item.refetch()} retrying={item.isFetching} />
+          <BlockError message={t("items.detail.loadFailed")} error={item.error} onRetry={() => void item.refetch()} retrying={item.isFetching} />
         )}
       </PageFrame>
     )
