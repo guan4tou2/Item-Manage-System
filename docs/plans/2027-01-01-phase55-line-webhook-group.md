@@ -3,6 +3,7 @@
 - **狀態**：✅ 實作完成（`swarm/line`，待主代理整合）
 - **日期**：2027-01-01
 - **基線**：`chore/deps-audit-windows-build`；Alembic head `0047`，本期新增 **`0049`**（`down_revision = "0047"`，由主代理重新串接）
+- **整合後更新（2027-01-02）**：Migration `0049` 的 `down_revision` 已改為 `0048`。`line-group-digest` 由 Phase 53 的內建排程每 15 分鐘執行（`SCHEDULER_DIGEST_MINUTES`），不需要另外設定 cron；外部 cron 仍可使用。用 LINE 登入（Phase 54）成功後，若已設定 Messaging API channel 且帳號沒有經綁定碼驗證的連結，會自動建立通知連結，前提是 LINE Login 與 Messaging API 兩個 channel 同屬一個 Provider。`LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_BOT_BASIC_ID` 已寫入 `.env.example`。本文其餘內容保留實作當時的紀錄；「文件待補」已整合進 README、FEATURES、CHANGELOG、使用手冊與部署指南，現行行為以那些文件為準。
 - **來源**：家庭自架需求——把 LINE 官方帳號加入家人的 LINE 群組，在群組收推播並下指令查詢
 
 ---

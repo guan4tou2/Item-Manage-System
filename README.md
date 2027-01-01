@@ -2,18 +2,16 @@
 
 > **v2 全面重寫已完成**：Next.js 16 + FastAPI + PostgreSQL 16。v1（Flask + Jinja2）已下線，歷史快照保留於 `v1-final` tag。
 
-家庭與小型團隊的物品管理：記錄放在哪裡、誰借走了、什麼快過期、什麼庫存不足。含相機 QR 掃描、AI 辨識、可安裝 PWA、webhook、LINE/Telegram/Email/Web Push 通知。
+家庭與小型團隊的物品管理：記錄放在哪裡、誰借走了、什麼快過期、什麼庫存不足。主要在瀏覽器使用，手機與電腦是同一個網址、功能相同，可安裝成 PWA。含相機 QR 掃描、電子發票匯入、AI 辨識、webhook 與站內／Web Push／Email 通知。以 Docker Compose 自架，可選用 Cloudflare Tunnel 讓家人從外面連線；註冊採邀請制。LINE 與 Google 登入、LINE／Telegram 通知與 LINE 群組機器人都是選用的附加功能，不設定也能完整使用。
 
 <div align="center">
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.13+-green.svg)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.162.6-009688.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.168.4-009688.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black.svg)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-blue.svg)
-![API Tests](https://img.shields.io/badge/API%20tests-1672%20passed-brightgreen.svg)
-![Web Tests](https://img.shields.io/badge/Web%20tests-1076%20passed-brightgreen.svg)
 
 [功能](#-核心功能) •
 [快速開始](#-快速開始) •
@@ -47,6 +45,8 @@
 - 🖨 **可列印** — A4 多格列印預覽頁
 - 📷 **相機掃碼** — `/scan` 頁開啟相機，掃到本系統 QR 自動跳轉物品頁
 - 🆔 **裸 UUID fallback** — 掃到 UUID 或 URL 皆可
+- 🧾 **電子發票 QR 匯入** — 掃描電子發票證明聯左右兩個 QR Code，品項匯入為待確認草稿；只支援紙本證明聯，品項多時 QR 只記載一部分
+- 🔎 **條碼查商品資料** — 掃到家中沒有的條碼時，先用家中紀錄帶入；外部查詢（Open Food Facts／Open Library）預設關閉，台灣商品收錄不完整
 
 ### AI 輔助
 - 🤖 **Gemini 圖像辨識** — 上傳物品照片後一鍵建議名稱 / 描述 / 分類 / 標籤
@@ -59,7 +59,7 @@
 
 ### 通知
 - 📧 **Email**（SMTP via fastapi-mail）
-- 💬 **LINE Messaging API push**
+- 💬 **LINE 官方帳號**（選用）— 推播通知；用綁定碼或 LINE 登入連結帳號；可加入家庭 LINE 群組推播摘要，並以 `/查`、`/低庫存`、`/即將到期`、`/採買` 查詢（群組內所有人都看得到回覆）
 - 📱 **Telegram Bot `sendMessage`**
 - 🔔 **Web Push + VAPID**
 - ♻️ **Fail-soft** — 任何管道失敗不影響通知建立本身
@@ -86,6 +86,19 @@
 - 📥 **CSV 批次匯入** — dry-run 預覽、per-row 驗證、失敗原因附列號
 - 📤 **CSV 匯出** — 支援 query 篩選的串流輸出
 - 💾 **帳號資料備份** — `GET /api/backup/export` 版本化 JSON；圖片檔案須另行備份
+- 🧾 **財產清冊匯出** — 物品、照片、型號序號、購買資訊與估計價值匯出為 PDF（最多 1000 件）或 CSV（最多 5000 列），供保險理賠或搬家使用
+
+### 帳號與登入
+- ✉️ **邀請制註冊** — 預設只有持管理員邀請連結的人能建立帳號；全新安裝的第一個帳號成為管理員
+- 🔑 **帳號密碼登入** — 基本的登入方式，不需要任何外部服務
+- 🔐 **LINE／Google 登入** — 選用；需自行申請憑證並有 HTTPS 網址。不以電子郵件自動合併帳號
+- 🛡 **登入防護** — 失敗節流與鎖定、登出所有裝置、忘記密碼（需 SMTP）
+
+### 部署與維運
+- 🐳 **Docker Compose** — 部署主機只需要 Docker；Windows 用 `scripts/ims.ps1`，Linux／macOS 用 `make`
+- 🌐 **Cloudflare Tunnel** — 選用；不需開放連入 port、固定 IP 或自備憑證
+- ⏱ **內建排程** — 到期提醒、週報／月報、每日摘要、LINE 群組摘要與 webhook 重送，不需要主機 cron
+- 💽 **每日自動備份** — 資料庫、圖片與 `.env` 備份到主機目錄，保留 14 天；異地保存需自行安排
 
 ### 協作
 - 👥 **群組** — 跨用戶分享物品可見性
@@ -99,43 +112,66 @@
 - 🌐 **離線操作** — 開著 App 時可離線新增，也能修改與刪除已經開著的物品；先存在這台裝置，連線後同步，別人改過時會問你要用哪一版
 - 🔄 **背景同步** — Chromium 系瀏覽器支援關閉分頁後同步；Safari、Firefox（含 iOS）下次開 App 時同步。離線修改／刪除後留在原頁，背景衝突與失敗下次開 App 查看；瀏覽器恢復連線時自行觸發同步與真實 Android Chrome 尚未實測
 - 🎨 **深色模式** — 跟隨系統或手動切換
-- 🌍 **i18n** — 繁體中文 + English
+- 🌍 **i18n** — 繁體中文 + English；日期與時間一律以臺北時間顯示
 
 ---
 
 ## 🚀 快速開始
 
-### 本地開發（推薦用 Docker Compose）
+### 用 Docker Compose 啟動（推薦）
+
+只需要 Docker（含 Compose v2），不需要本機的 Python 或 Node.js。
+
+Linux／macOS：
 
 ```bash
 git clone https://github.com/guan4tou2/Item-Manage-System.git
 cd Item-Manage-System
-cp .env.example .env       # 視需要填入 GEMINI_API_KEY、SMTP 等
-make install
+cp .env.example .env       # 換掉 POSTGRES_PASSWORD 與 JWT_SECRET，其餘視需要填寫
 make up
 # → http://localhost/
 ```
 
-全新安裝時，從登入頁選「建立帳號」或開啟 `/signup`。[帳號建立方式](docs/DEVELOPMENT.md#建立第一個帳號)也包含 API 用法。若系統尚無管理員，登入後可在「設定」選「成為首位管理員」。
+Windows（PowerShell）：
+
+```powershell
+git clone https://github.com/guan4tou2/Item-Manage-System.git
+cd Item-Manage-System
+Copy-Item .env.example .env
+./scripts/ims.ps1 up
+```
+
+`make help`／`./scripts/ims.ps1 help` 列出全部指令（`up-tunnel`、`down`、`ps`、`logs`、`backup`、`backup-verify` 等）。
+
+**啟動後先開啟 `/signup` 建立自己的帳號。** 註冊預設為邀請制，資料庫裡的第一個帳號不需要邀請並成為管理員；之後的家人由管理員在「設定 › 邀請」產生連結加入。請在對外開放之前完成這一步。
+
+到這裡就能用手機或電腦的瀏覽器完整使用，不需要 LINE 或 Google 的任何設定。要讓家人從外面連線，依[部署指南](Deployment_Guide_zh-TW.md#第一次對外上線的順序)的順序設定；LINE 登入、Google 登入與 LINE 官方帳號列在同一節的[選用附加功能](Deployment_Guide_zh-TW.md#選用的附加功能)。對外連線與這些附加功能尚未以真實的通道與憑證驗證，詳見該指南的[說明](Deployment_Guide_zh-TW.md#尚未實機驗證的部分)。
+
+開發者另需 `make install` 安裝測試與前端依賴，見[開發指南](docs/DEVELOPMENT.md)。
 
 ### 本機開發（不使用 Docker）
 
 需要 Python 3.13、Node.js 22、pnpm 9.12.0、uv 與可連線的 PostgreSQL 16。API 與 Web 分別啟動；本機的資料庫連線、API base 與環境變數設定請依[開發指南](docs/DEVELOPMENT.md)。Compose 的 PostgreSQL 沒有對主機發佈 port。
 
-### 必要環境變數
+### 主要環境變數
 
 | 變數 | 用途 |
 |------|------|
-| `DATABASE_URL` | PostgreSQL 連線字串 |
+| `DATABASE_URL`、`POSTGRES_PASSWORD` | PostgreSQL 連線字串與密碼 |
 | `JWT_SECRET` | JWT 簽章密鑰 |
-| `MEDIA_DIR` | 上傳圖片儲存路徑 |
+| `ENVIRONMENT`、`PUBLIC_WEB_URL`、`CORS_ORIGINS` | 對外上線時設為 `production` 與實際的 HTTPS 網址 |
+| `REGISTRATION_MODE` | `invite`（預設）或 `open` |
+| `TUNNEL_TOKEN`、`HTTP_BIND` | （選）Cloudflare Tunnel |
+| `LINE_LOGIN_CHANNEL_ID` / `_SECRET`、`GOOGLE_OAUTH_CLIENT_ID` / `_SECRET` | （選）LINE／Google 登入 |
+| `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | （選）LINE 官方帳號 webhook 與推播 |
+| `BARCODE_EXTERNAL_LOOKUP_ENABLED` | （選）條碼外部查詢，預設關閉 |
+| `SCHEDULER_*`、`BACKUP_*` | 內建排程與自動備份，預設啟用 |
 | `GEMINI_API_KEY` | （選）啟用 AI 辨識 |
-| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | （選）Email 通知 |
-| `LINE_CHANNEL_ACCESS_TOKEN` | （選）LINE 推播 |
+| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | （選）Email 通知與密碼重設 |
 | `TELEGRAM_BOT_TOKEN` | （選）Telegram 推播 |
 | `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` | （選）Web Push |
 
-常用設定見 [.env.example](.env.example)；完整欄位以 `apps/api/app/config.py` 為準，部署設定見[部署指南](Deployment_Guide_zh-TW.md)。
+完整清單與說明見 [.env.example](.env.example) 與[部署指南](Deployment_Guide_zh-TW.md#環境設定)；API 設定以 `apps/api/app/config.py` 為準。
 
 ---
 
@@ -146,13 +182,13 @@ make up
 | [`apps/api/`](apps/api) | FastAPI、SQLAlchemy、Pydantic 與 Alembic |
 | [`apps/web/`](apps/web) | Next.js App Router、shadcn/ui、Tailwind 與 next-intl |
 | [`packages/api-types/`](packages/api-types) | 從 OpenAPI 產生 TypeScript 型別 |
-| [`nginx/`](nginx) · [`docker-compose.yml`](docker-compose.yml) | HTTP 反向代理與服務編排 |
+| [`nginx/`](nginx) · [`docker-compose.yml`](docker-compose.yml) | HTTP 反向代理與服務編排（含 `scheduler`、`backup` 與選用的 `cloudflared`） |
 
 - **資料庫**：PostgreSQL 16（正式環境）/ SQLite（測試）。跨後端欄位用自訂 `GUID`、`JSONType` decorator 統一抽象
-- **驗證**：JWT access token（15 min）+ httpOnly refresh cookie（7 day）
-- **遷移**：Alembic（目前在 `0047`）
+- **驗證**：JWT access token（15 min）+ httpOnly refresh cookie（7 day）；選用 LINE／Google OAuth 登入
+- **遷移**：Alembic（目前在 `0049`）
 - **OpenAPI**：FastAPI 自動產生，TS 型別由 `packages/api-types` 每次 regen 同步
-- **測試**：pytest-asyncio + FastAPI TestClient（1672 passed）、vitest + jsdom（1076 passed across 169 files）
+- **測試**：pytest-asyncio + FastAPI TestClient、vitest + jsdom、Playwright；各版本的結果記錄在 [CHANGELOG](CHANGELOG.md)
 
 ---
 
@@ -170,7 +206,7 @@ make up
 
 | 前綴 | 說明 |
 |------|------|
-| `/api/auth` | register / login / refresh / logout |
+| `/api/auth` | register / login / refresh / logout、邀請檢查、LINE／Google OAuth |
 | `/api/items` | CRUD + search + favorites + bulk CSV + labels |
 | `/api/categories` · `/api/locations` · `/api/warehouses` · `/api/tags` | 分類體系 |
 | `/api/items/{item_id}/loans` | 借出週期 |
@@ -179,8 +215,11 @@ make up
 | `/api/webhooks` | 自訂 HTTP hooks + HMAC 簽章 |
 | `/api/images` | 上傳 / 取得 / 刪除 |
 | `/api/ai/suggest-from-image` | Gemini 辨識 |
+| `/api/barcodes/{code}` · `/api/einvoice` | 條碼查詢、電子發票 QR 解析與匯入 |
+| `/api/line/webhook` · `/api/groups/{id}/line` | LINE 官方帳號 webhook、家庭 LINE 群組 |
+| `/api/asset-inventory` | 財產清冊 PDF／CSV |
 | `/api/backup/export` | 資料匯出 |
-| `/api/admin/*` | 管理員（users 列表、audit log） |
+| `/api/admin/*` | 管理員（users 列表、audit log、邀請） |
 
 ---
 
@@ -192,7 +231,8 @@ make up
 | --- | --- |
 | 第一次使用或查詢操作步驟 | [使用者流程](docs/product/user-flows.md) · [使用手冊](User_Manual_zh-TW.md) |
 | 在本機開發或查找原始碼 | [開發指南](docs/DEVELOPMENT.md) · [原始碼目錄](DOCS_INDEX.md#原始碼目錄) |
-| 部署或維護服務 | [部署指南](Deployment_Guide_zh-TW.md) · [排程指南](docs/scheduling.md) |
+| 部署、對外上線或維護服務 | [部署指南](Deployment_Guide_zh-TW.md) · [排程指南](docs/scheduling.md) · [備份與還原](docs/operations/service-backup.md) |
+| 查各功能的細節與限制 | [功能詳述](FEATURES.md) · [變更紀錄](CHANGELOG.md) |
 | 查看英文說明 | [English README](README_EN.md) |
 
 ---
@@ -200,14 +240,11 @@ make up
 ## 🧪 測試
 
 ```bash
-# API
-make test-api
-# → 1672 passed
-
-# Web
-make test-web
-# → 1076 passed across 169 files
+make test-api    # API（pytest）
+make test-web    # Web（Vitest）
 ```
+
+Windows 用 `./scripts/ims.ps1 test-api`、`./scripts/ims.ps1 test-web`。各 Phase 回報的測試結果記錄在 [CHANGELOG](CHANGELOG.md)；README 不再重複列出會過時的數字。
 
 ---
 

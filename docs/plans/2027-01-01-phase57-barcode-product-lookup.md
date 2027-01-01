@@ -3,6 +3,7 @@
 - **狀態**：✅ 實作完成（分支 `swarm/barcode`，未推送）
 - **日期**：2027-01-01
 - **基線**：`chore/deps-audit-windows-build`；Alembic head `0047`，本期**不新增 migration**（保留給本期的 `0050` 未使用）
+- **整合後更新（2027-01-02）**：已併入整合分支，行為沒有改變；`BARCODE_EXTERNAL_LOOKUP_ENABLED=false` 與 `BARCODE_LOOKUP_CONTACT` 已寫入 `.env.example`。外部查詢由「預設開啟」改為「預設關閉」是對既有部署的行為改變，已記入 CHANGELOG 的升級注意。本文其餘內容保留實作當時的紀錄；「文件待補」已整合進 README、FEATURES、CHANGELOG、使用手冊與部署指南，現行行為以那些文件為準。
 - **來源**：家庭自架需求「條碼查商品資料」；使用與購買範圍都在台灣
 
 ---

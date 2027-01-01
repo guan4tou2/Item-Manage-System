@@ -1,6 +1,6 @@
 # 系統架構（v2）
 
-IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、Tailwind CSS 與 next-intl；API 使用 Python 3.13、FastAPI、Pydantic v2 與 SQLAlchemy async。正式資料庫為 PostgreSQL 16，Alembic migration 目前到 `0047`。
+IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、Tailwind CSS 與 next-intl；API 使用 Python 3.13、FastAPI、Pydantic v2 與 SQLAlchemy async。正式資料庫為 PostgreSQL 16，Alembic migration 目前到 `0049`。
 
 ## 程式碼分工
 
@@ -13,7 +13,10 @@ IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、
 | `apps/api/alembic/` | 資料庫遷移 |
 | `apps/web/` | Web 介面、API client、PWA 與前端測試 |
 | `packages/api-types/` | OpenAPI 匯出資料與產生的 TypeScript 型別 |
-| `nginx/` | Compose 對外 HTTP 入口 |
+| `apps/api/scripts/scheduler.py` | 內建排程器（`scheduler` 服務） |
+| `scripts/backup.sh`、`scripts/service_backup.py` | 每日線上備份（`backup` 服務）與停機備份／還原工具 |
+| `scripts/ims.ps1`、`Makefile` | Windows 與 Linux／macOS 的指令入口 |
+| `nginx/` | Compose 的 HTTP 入口：`default.conf` 定義兩個 listener，`snippets/ims-app.conf` 為共用設定 |
 
 ## 家庭功能分工
 
@@ -28,8 +31,13 @@ IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、
 | 家人與共同盤點 | `app/(app)/collaboration/`、`components/stocktakes/` | `household_service` 檢查可見範圍，`stocktake_service` 處理記錄與結算 |
 | 採買、退貨與預算 | `app/(app)/shopping/` | `shopping_service` 處理付款與入庫，庫存異動另檢查批次及借出餘額 |
 | 分享與備份 | `app/(app)/settings/` | `backup_service`、`backup_import_service` 處理個人備份，完整服務備份見 [維運指南](operations/service-backup.md) |
+| 邀請與登入方式 | `app/(auth)/signup/`、`app/(auth)/oauth/`、`settings/invites`、`settings/linked-accounts` | `routes/oauth.py`、`routes/invites.py`；`invite_service`、`oauth_service`、`oauth_providers` |
+| LINE 綁定與家庭 LINE 群組 | `components/settings/line-binding-code.tsx`、`components/collaboration/line-group-binding.tsx` | `routes/line_bot.py`；`line_webhook_service` → `line_commands`／`line_binding_service`，`line_group_push` 送摘要，`line_api` 為唯一的 LINE 出站用戶端 |
+| 電子發票匯入 | `components/scan/einvoice-panel.tsx` | `routes/einvoice.py`；`einvoice_qr` 純解析、`einvoice_service` 建立收據草稿 |
+| 條碼查商品資料 | `components/scan/` | `routes/barcodes.py`；`barcode_history`（家中紀錄）、`barcode_service`（外查與快取）、`barcode_guard`（出站限制與節流） |
+| 財產清冊匯出 | `components/asset-export/`（設定 › 資料匯出入） | `routes/asset_inventory.py`；`asset_inventory_service` 選取與估值、`asset_inventory_pdf` 產生 PDF |
 
-上表的 Web 路徑以 `apps/web/` 為起點，API 路徑以 `apps/api/app/` 為起點。家庭版依序套用 `0039` 共同盤點與分享、`0040` 採買、`0041` 食品、`0042` 資產與借還、`0043` 別名與份量、`0044` 家庭交接、`0045` 分帳與通知時段、`0046` 盤點時間與來源、`0047` 首次設定及回訪狀態。升級前請備份資料庫與媒體，多件借出無法直接降回舊的單筆結構。
+上表的 Web 路徑以 `apps/web/` 為起點，API 路徑以 `apps/api/app/` 為起點。家庭版依序套用 `0039` 共同盤點與分享、`0040` 採買、`0041` 食品、`0042` 資產與借還、`0043` 別名與份量、`0044` 家庭交接、`0045` 分帳與通知時段、`0046` 盤點時間與來源、`0047` 首次設定及回訪狀態。升級前請備份資料庫與媒體，多件借出無法直接降回舊的單筆結構。之後 `0048` 新增 `user_identities`（第三方登入連結）與 `invites`（註冊邀請），`0049` 新增 `line_binding_codes`、`line_group_links`、`line_webhook_events` 並在 `line_user_links` 加上 `verified_at`；電子發票、條碼查詢與財產清冊沒有新增資料表。
 
 ### 家庭資料一致性
 
@@ -37,32 +45,73 @@ IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、
 - `routes/handoff.py` 和 `services/handoff_service.py` 用物品目前的擁有者、家庭及有效期限判斷預留。首頁一次查詢一頁的借出與預留量。寫入沿用物品鎖，重新檢查可用量。
 - `routes/home.py` 在同一次交易中完成保養、扣除物主選定的關聯耗材與建立下次提醒。獨立的清單與私人提醒可在同一次建立流程中保存。
 - `routes/settlement.py` 對應 `services/settlement_service.py`，分帳使用採買收貨事件。退款更新應付餘額，結清記錄保留。
-- `services/notification_schedule_service.py` 管理通知時段與未讀摘要。排程由外部定期呼叫。Web 分別位於 `components/home/`、`components/items/`、採買及通知設定頁。
+- `services/notification_schedule_service.py` 管理通知時段與未讀摘要，由內建排程的 `notification-digest` 定期執行。Web 分別位於 `components/home/`、`components/items/`、採買及通知設定頁。
 
 ## 請求與資料流
 
 ```text
-瀏覽器 → nginx :80 ─ /api/* → API :8000 → PostgreSQL
-                  └ 其他路徑 → Web :3000
+區域網路／本機 ──────────────► nginx :80   ─┐
+外網 → Cloudflare → cloudflared ► nginx :8080 ─┼─ /api/* → API :8000 → PostgreSQL
+                                                 └─ 其他   → Web :3000
+scheduler ──（jobs_service.run_job）──► PostgreSQL
+backup ──（pg_dump＋media volume）──► 主機 BACKUP_DIR
 ```
 
-Compose 只有 nginx 發佈主機 port。API 與 Web 使用內部網路；nginx 保留 `/api/` 路徑並轉送來源 IP 等 headers。API 的 uvicorn 信任 proxy headers，因此不可直接暴露 API 到不受信任的網路。
+| 服務 | 說明 |
+|------|------|
+| `nginx` | 唯一發佈主機 port 的服務（`HTTP_BIND:HTTP_PORT` → 容器 `:80`） |
+| `web`、`api`、`postgres` | 只在 Compose 內部網路 |
+| `scheduler` | 與 API 同一個映像，執行 `scripts/scheduler.py`；不對外提供連線 |
+| `backup` | `postgres:16-alpine`，執行 `scripts/backup.sh`；只連資料庫並掛載 `media` volume 與主機的 `BACKUP_DIR`，不需要 Docker socket |
+| `cloudflared` | 選用（profile `tunnel`）；主動連出到 Cloudflare，把請求轉給 `nginx:8080` |
+
+### 信任邊界
+
+nginx 有兩個 listener，能連到哪一個就是信任邊界：
+
+- **`:80`**（主機發佈）：給區域網路與本機。不信任請求帶來的任何轉送標頭，以實際連線位址覆寫 `X-Forwarded-For`，不回傳 HSTS。
+- **`:8080`**（只在 Compose 網路內，不發佈）：只給 `cloudflared`。以 `CF-Connecting-IP` 還原訪客位址，告訴後端協定是 `https`，並回傳 HSTS。
+
+不在同一個 port 以來源網段區分，是因為主機發佈的 port 進來的連線在 Docker Desktop 等環境下與 `cloudflared` 同網段，無法可靠分辨。API 的 uvicorn 信任 proxy headers，因此 API 與 `:8080` 都不可直接暴露到不受信任的網路。`TUNNEL_TOKEN` 只傳給 `cloudflared`，Compose 對 API 與排程器把它清空。
+
+### 對外連線
+
+出站（由 API 或排程器發起）：
+
+| 目的地 | 用途 | 啟用條件 |
+|--------|------|----------|
+| `api.line.me` | LINE 推播、回覆、額度查詢、群組資訊；LINE 登入換發 token 與公鑰 | 設定 Messaging API 或 LINE Login |
+| `access.line.me` | LINE 登入授權頁（使用者的瀏覽器前往） | 設定 LINE Login |
+| `accounts.google.com`、`oauth2.googleapis.com`、`www.googleapis.com` | Google 登入授權、換發 token 與公鑰 | 設定 Google OAuth |
+| `world.openfoodfacts.org`、`openlibrary.org` | 條碼查商品資料 | `BARCODE_EXTERNAL_LOOKUP_ENABLED=true` |
+| Gemini API | AI 辨識 | 設定 `GEMINI_API_KEY` |
+| SMTP、`api.telegram.org`、Web Push 端點 | 通知 | 各自設定後 |
+| 使用者自訂的 webhook 網址 | Webhook 投遞 | 預設只允許公網位址 |
+
+入站（外部服務主動呼叫）：
+
+- `POST /api/line/webhook`：LINE 平台送來的事件，以 `X-Line-Signature`（channel secret 的 HMAC-SHA256）驗證，沒有使用者登入狀態。
+- `GET /api/auth/oauth/{provider}/callback`：使用者的瀏覽器從 LINE／Google 導回，帶授權碼與 `state`。nginx 的 access log 不記 query string，授權碼不會留在日誌。
+
+電子發票 QR 的解析完全在伺服器本機進行，不呼叫財政部或其他外部服務。
 
 API 啟動時執行 `alembic upgrade head`。PostgreSQL 與圖片分別使用 `pgdata`、`media` named volumes；圖片在 API 容器內的 `MEDIA_DIR=/app/media`。API 以 uid 10001、Web 以 node 執行；API 依 uv.lock 多階段建置，media 需可寫。
 
 ## 認證與整合
 
 - JWT access token 預設 15 分鐘，httpOnly refresh cookie 預設 7 天；session 版本用於改密碼與登出所有裝置的撤銷。
-- Personal Access Token 用於 API 整合與外部排程；權限隨所屬使用者。
+- 註冊由 `REGISTRATION_MODE` 控制，預設 `invite`；空資料庫的第一個帳號不需邀請並成為管理員。註冊以 PostgreSQL advisory lock 序列化。
+- LINE／Google 登入走 OAuth 2.0 授權碼流程（PKCE、`state`、`nonce`）。流程狀態不落資料庫；外部身分存於 `user_identities`，只對應到明確連結過的帳號，不以電子郵件合併。LINE 登入成功後會視情況建立 LINE 通知連結（`line_binding_service.link_from_line_login`），前提是 LINE Login 與 Messaging API 兩個 channel 同屬一個 Provider。
+- Personal Access Token 用於 API 整合與外部排程；權限隨所屬使用者，但不能變更帳號的電子郵件。
 - 通知可透過 SMTP、LINE、Telegram 與 Web Push 發送；設定集中於 `apps/api/app/config.py`。
 - Webhook 預設限制公網目的地；內網例外由 `WEBHOOK_ALLOW_PRIVATE_HOSTS` 明確開啟。
 - AI 預設使用 `AI_MODE=live`；需要 Gemini key。`stub` 僅允許在 `ENVIRONMENT=dev` 使用。
 
 ## 排程與 API 規格
 
-應用不內建排程器；外部 cron 呼叫管理員 job 端點，執行每日到期掃描、未讀摘要、每週及每月報表。Compose 已移除未使用的 worker 與 Redis。排程設定見[排程與到期提醒](scheduling.md)。
+Compose 的 `scheduler` 服務執行 `apps/api/scripts/scheduler.py`，在 Asia/Taipei 定時呼叫 `jobs_service.run_job`：每日到期掃描、每週與每月報表、個人未讀摘要（`notification-digest`）、家庭 LINE 群組摘要（`line-group-digest`）與 webhook 重送。是否已執行以 `job_runs` 判斷，重啟或停機後會補跑最近一個錯過的時段。管理員 job 端點仍保留，可改用外部 cron。Compose 已移除未使用的 worker 與 Redis。排程設定見[排程與到期提醒](scheduling.md)。
 
-FastAPI 僅在 dev 預設提供 `/api/docs`、`/api/redoc` 與 `/api/openapi.json`，`API_DOCS_ENABLED` 可覆寫；直接呼叫 `app.openapi()` 不受影響。`make gen-types` 先執行 API 的 OpenAPI 匯出程式，再產生 `packages/api-types/src/index.ts`；Web image 建置前必須完成這一步。
+FastAPI 僅在 dev 預設提供 `/api/docs`、`/api/redoc` 與 `/api/openapi.json`，`API_DOCS_ENABLED` 可覆寫；直接呼叫 `app.openapi()` 不受影響。`make gen-types` 先執行 API 的 OpenAPI 匯出程式，再產生 `packages/api-types/src/index.ts`。產生的型別提交在版本庫，Web image 建置直接使用；改動 API schema 後需重新產生並提交。
 
 v1（Flask／Jinja2）已從目前工作樹下線，歷史快照保留於 `v1-final` tag。開發流程見[開發指南](DEVELOPMENT.md)，部署見[部署指南](../Deployment_Guide_zh-TW.md)。
 
@@ -71,5 +120,5 @@ v1（Flask／Jinja2）已從目前工作樹下線，歷史快照保留於 `v1-fi
 - `/api/health` 為 liveness；`/api/health/ready` 對 DB 執行 `SELECT 1`，以 200／503 表示 ready／unavailable，不洩漏例外。Compose 的 Web／nginx 等待 API healthy。
 - `LOG_FORMAT=json|text`（dev 預設 text，其餘 json）、`LOG_LEVEL=INFO`；標準 logging handler 可重複設定，保留宿主與 pytest handler。
 - 純 ASGI middleware 以 contextvars 傳遞 request id 並回傳 `X-Request-ID`，不緩衝串流；access log 不含 query string 與本文，略過 `/api/health*`。uvicorn 關閉自身 access log。
-- nginx 統一送出 CSP、Permissions-Policy 與既有安全標頭，僅 `X-Forwarded-Proto: https` 回傳 HSTS；前置 TLS 代理必須覆寫該 header。CSP 允許同源與必要 inline script／style，access token 依 D12 保留 localStorage。
+- nginx 統一送出 CSP、Permissions-Policy 與既有安全標頭，HSTS 只在受信任代理入口 `:8080` 回傳。access log 使用 `ims` 格式，只記路徑，不記 query string 與 Referer。CSP 允許同源與必要 inline script／style，access token 依 D12 保留 localStorage。
 - CI API gate 包含 ruff（F＋E9）、pytest、golden eval、PostgreSQL migration 升降版；e2e job 以完整 Compose 驗證 chromium 與 ai-stub，失敗保存 trace 與服務日誌。實際 CI／部署驗證狀態見 [本輪進度](progress-2026-11-14-b.md)。

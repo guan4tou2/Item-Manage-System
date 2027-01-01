@@ -3,6 +3,7 @@
 - **狀態**：✅ 完成（swarm 成員 `deploy`，分支 `swarm/deploy`；待 lead 整合）
 - **日期**：2027-01-01
 - **基線**：`chore/deps-audit-windows-build`（`076c4e9`）；Migration `0047 (head)`，本期不新增 migration
+- **整合後更新（2027-01-02）**：已併入整合分支。整合後 Alembic head 為 `0049`（Phase 54、55 新增）；內建排程另外執行 `line-group-digest`；nginx 存取紀錄改用 `ims` 格式，不記 query string 與 Referer；`.env.example` 補上 Phase 54–57 的變數；CI 的 e2e 以 `REGISTRATION_MODE=open` 並停用排程與備份執行。本文其餘內容保留實作當時的紀錄；「文件待補」已整合進 README、FEATURES、CHANGELOG、使用手冊與部署指南，現行行為以那些文件為準。
 - **來源**：站台擁有者要讓家人從外網使用（Cloudflare Tunnel、邀請制註冊、LINE／Google 登入由其他成員實作）。現況是僅 HTTP、沒有排程器、沒有自動備份，Makefile 只能在 Linux／macOS 使用
 
 ---
