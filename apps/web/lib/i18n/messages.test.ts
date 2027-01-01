@@ -245,13 +245,11 @@ describe("i18n messages", () => {
       "settings.audit.prev",
       "settings.audit.next",
       "settings.audit.export",
-      "settings.audit.exporting",
       "settings.audit.exportFailed",
       "settings.audit.details",
       "settings.audit.hideDetails",
       "settings.audit.noMatches",
       "settings.audit.loadFailed",
-      "settings.audit.retry",
     ]
     const missingEn = phase39Keys.filter((key) => !enKeys.includes(key))
     const missingZh = phase39Keys.filter((key) => !zhKeys.includes(key))

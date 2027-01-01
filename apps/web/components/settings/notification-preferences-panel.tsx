@@ -77,7 +77,7 @@ export function NotificationPreferencesPanel() {
           >
             {/* 桌面與平板：矩陣表 */}
             <div className="hidden md:block" data-testid="preferences-matrix">
-              <table className="w-full text-sm">
+              <table className="w-full max-w-3xl text-sm">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
                     <th scope="col" className="py-2 pr-4 font-medium">

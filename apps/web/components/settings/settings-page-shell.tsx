@@ -38,7 +38,7 @@ export function SettingsPageShell({
           {actions}
         </PageHeading>
       </div>
-      {children}
+      <div className="space-y-6">{children}</div>
     </PageFrame>
   )
 }

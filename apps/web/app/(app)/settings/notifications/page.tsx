@@ -13,8 +13,8 @@ export default function SettingsNotificationsPage() {
       width="wide"
       title={t("settings.index.pages.notifications.title")}
     >
-      <NotificationSchedulePanel />
       <NotificationPreferencesPanel />
+      <NotificationSchedulePanel />
     </SettingsPageShell>
   )
 }
