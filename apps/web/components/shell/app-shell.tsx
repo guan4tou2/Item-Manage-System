@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none lg:pb-0"
+        className="min-w-0 flex-1 pb-[var(--ims-page-end)] outline-none print:pb-0"
       >
         {children}
       </main>

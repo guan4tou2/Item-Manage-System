@@ -50,12 +50,14 @@ const FILL_TOKENS = [
   ["bg-muted text-muted-foreground", "muted"],
 ] as const
 
+const DEMO_ITEMS = ["三號電池", "延長線", "手電筒"] as const
 const CHART_TOKENS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"] as const
 
 /** WS-1 基礎層：token、區塊狀態、清單列、表單錯誤、確認與復原。 */
 export function FoundationSection() {
   const locale = useLocale()
   const [retries, setRetries] = useState(0)
+  const [trashed, setTrashed] = useState<string[]>([])
   const [showSummary, setShowSummary] = useState(true)
   return (
     <>
@@ -96,7 +98,7 @@ export function FoundationSection() {
             內文 text-sm：已選3件物品，共NT$1,280。QR標籤可以用A4紙列印，每頁最多24張；說明段落每行不超過40個全形字，超過就換行。
           </p>
           <p className="text-sm tabular-nums text-muted-foreground">
-            {formatDate("2027-01-31", locale)}・{formatDateTime("2027-01-31T15:11:49Z", locale)}・
+            {formatDate("2027-01-31", locale)}・{formatDateTime("2027-01-31T15:11:49Z", locale, "Asia/Taipei")}・
             {formatRelativeDay("2027-01-29", locale, new Date(2027, 0, 31))}
           </p>
         </div>
@@ -151,21 +153,21 @@ export function FoundationSection() {
 
       <Section title="Controls" description="開關、核取方塊、單選的可見尺寸不變，命中區擴大到 44px。">
         <div className="flex items-center gap-3">
-          <Switch id="demo-switch" defaultChecked />
-          <Label htmlFor="demo-switch">到期提醒</Label>
+          <Switch id="foundation-switch" defaultChecked />
+          <Label htmlFor="foundation-switch">到期提醒</Label>
         </div>
         <div className="flex items-center gap-3">
-          <Checkbox id="demo-check" defaultChecked />
-          <Label htmlFor="demo-check">包含已封存的物品</Label>
+          <Checkbox id="foundation-check" defaultChecked />
+          <Label htmlFor="foundation-check">包含已封存的物品</Label>
         </div>
         <RadioGroup defaultValue="a" className="flex gap-6">
           <div className="flex items-center gap-3">
-            <RadioGroupItem id="demo-radio-a" value="a" />
-            <Label htmlFor="demo-radio-a">每天</Label>
+            <RadioGroupItem id="foundation-radio-a" value="a" />
+            <Label htmlFor="foundation-radio-a">每天</Label>
           </div>
           <div className="flex items-center gap-3">
-            <RadioGroupItem id="demo-radio-b" value="b" />
-            <Label htmlFor="demo-radio-b">每週</Label>
+            <RadioGroupItem id="foundation-radio-b" value="b" />
+            <Label htmlFor="foundation-radio-b">每週</Label>
           </div>
         </RadioGroup>
       </Section>
@@ -175,22 +177,22 @@ export function FoundationSection() {
           {showSummary && (
             <ErrorSummary
               errors={[
-                { label: "電子郵件", message: "電子郵件格式不正確。", fieldId: "demo-email" },
-                { label: "數量", message: "不能小於0。", fieldId: "demo-quantity" },
+                { label: "電子郵件", message: "電子郵件格式不正確。", fieldId: "foundation-email" },
+                { label: "數量", message: "不能小於0。", fieldId: "foundation-quantity" },
               ]}
             />
           )}
           <div className="space-y-2">
-            <Label htmlFor="demo-email">電子郵件</Label>
-            <Input id="demo-email" type="email" defaultValue="someone@" aria-invalid aria-describedby="demo-email-error" />
-            <p id="demo-email-error" className="text-sm text-destructive">
+            <Label htmlFor="foundation-email">電子郵件</Label>
+            <Input id="foundation-email" type="email" defaultValue="someone@" aria-invalid aria-describedby="foundation-email-error" />
+            <p id="foundation-email-error" className="text-sm text-destructive">
               電子郵件格式不正確。
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="demo-quantity">數量</Label>
-            <Input id="demo-quantity" inputMode="numeric" defaultValue="-1" aria-invalid aria-describedby="demo-quantity-error" />
-            <p id="demo-quantity-error" className="text-sm text-destructive">
+            <Label htmlFor="foundation-quantity">數量</Label>
+            <Input id="foundation-quantity" inputMode="numeric" defaultValue="-1" aria-invalid aria-describedby="foundation-quantity-error" />
+            <p id="foundation-quantity-error" className="text-sm text-destructive">
               不能小於0。
             </p>
           </div>
@@ -201,17 +203,32 @@ export function FoundationSection() {
       </Section>
 
       <Section title="Destructive actions" description="可復原的用「復原」toast；不可復原的用置中確認框，確認鍵是 destructive 樣式。">
-        <Button
-          variant="outline"
-          onClick={() =>
-            showUndoToast("已將1件物品移到垃圾桶", {
-              undoLabel: "復原",
-              onUndo: () => undefined,
-            })
-          }
-        >
-          移到垃圾桶（可復原）
-        </Button>
+        <div className="w-full max-w-md">
+          <RowList aria-label="可移到垃圾桶的物品">
+            {DEMO_ITEMS.filter((item) => !trashed.includes(item)).map((item) => (
+              <ListRow
+                key={item}
+                title={item}
+                actions={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`將${item}移到垃圾桶`}
+                    onClick={() => {
+                      setTrashed((current) => [...current, item])
+                      showUndoToast(`已將${item}移到垃圾桶`, {
+                        undoLabel: "復原",
+                        onUndo: () => setTrashed((current) => current.filter((name) => name !== item)),
+                      })
+                    }}
+                  >
+                    移到垃圾桶
+                  </Button>
+                }
+              />
+            ))}
+          </RowList>
+        </div>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="destructive">永久刪除</Button>
