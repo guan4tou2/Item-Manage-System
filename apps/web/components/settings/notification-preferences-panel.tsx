@@ -114,8 +114,9 @@ export function NotificationPreferencesPanel() {
                             </span>
                           </th>
                           {channels.map((channel) => (
-                            <td key={channel} className="py-2 pr-4">
-                              {renderSwitch(type, channel)}
+                            <td key={channel} className="pr-4">
+                              {/* 觸控平板也用這張表：label 把可點範圍撐到 44px 高 */}
+                              <label className="inline-flex min-h-11 items-center">{renderSwitch(type, channel)}</label>
                             </td>
                           ))}
                         </tr>

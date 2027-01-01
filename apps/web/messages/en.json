@@ -320,7 +320,8 @@
       "lastRun": "Last run"
     },
     "channelResult": "{channel}: {result}",
-    "notSent": "Not sent"
+    "notSent": "Not sent",
+    "lineGroupDigest": "LINE group digest"
   },
   "living": {
     "privateReview": "Choose a private item to receive the recurring reminder.",

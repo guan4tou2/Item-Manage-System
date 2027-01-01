@@ -396,12 +396,14 @@ export function WebhookPanel() {
       : webhook.events.map((event) => eventLabel(t, event)).join(t('settings.webhooks.listSeparator'))
 
   const activeSwitch = (webhook: WebhookRead) => (
+    <label className="inline-flex min-h-11 shrink-0 items-center">
     <Switch
       checked={webhook.is_active}
       onCheckedChange={() => toggleActive.mutate(webhook)}
       aria-label={t('settings.webhooks.toggleActive', { name: webhook.name })}
       disabled={toggleActive.isPending}
     />
+    </label>
   )
   const rowActions = (webhook: WebhookRead) => (
     <>
@@ -498,7 +500,7 @@ export function WebhookPanel() {
                     <td className="py-2 pr-4">
                       <WebhookState webhook={webhook} />
                     </td>
-                    <td className="py-2 pr-4">{activeSwitch(webhook)}</td>
+                    <td className="pr-4">{activeSwitch(webhook)}</td>
                     <td className="py-1">
                       <div className="flex justify-end gap-1">{rowActions(webhook)}</div>
                     </td>

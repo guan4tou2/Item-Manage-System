@@ -320,7 +320,8 @@
       "lastRun": "上次執行"
     },
     "channelResult": "{channel}：{result}",
-    "notSent": "未送出"
+    "notSent": "未送出",
+    "lineGroupDigest": "LINE群組摘要"
   },
   "living": {
     "privateReview": "選擇私人物品作為定期檢查的提醒對象。",

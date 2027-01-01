@@ -19,7 +19,10 @@ const names: Record<string, string> = {
   'notification-digest': 'digest',
   'report.weekly': 'weekly',
   'report.monthly': 'monthly',
+  'line-group-digest': 'lineGroupDigest',
 }
+/** 只有設定了對應整合才會執行的排程；從沒跑過就不列出，避免在沒有 LINE 的站台出現 LINE。 */
+const OPTIONAL_JOBS = new Set(['line-group-digest'])
 
 /** 系統健康（管理員）：整站備份、儲存空間、排程、通知。時間一律以臺北時區顯示。 */
 export function OperationsPanel() {
@@ -77,7 +80,7 @@ export function OperationsPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {runs.map((job) => {
+                  {runs.filter((job) => job.status || !OPTIONAL_JOBS.has(job.name)).map((job) => {
                     const bad = job.status === 'failed' || (job.status && job.stale)
                     return (
                       <tr key={job.name} className="border-b align-top">
