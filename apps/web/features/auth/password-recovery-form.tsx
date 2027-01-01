@@ -6,70 +6,124 @@ import { useTranslations } from "next-intl"
 import { useEffect, useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { apiFetch, isApiError } from "@/lib/api/client"
+import { apiFetch } from "@/lib/api/client"
+import { parseApiError } from "@/lib/api/errors"
 import { useAuthStore } from "@/lib/auth/auth-store"
+
+import { useAuthFormErrors, useFieldChecks } from "./form-errors"
+import {
+  Field,
+  FormAlert,
+  PasswordField,
+  SubmitButton,
+  TEXT_LINK,
+  useFormFeedback,
+} from "./form-fields"
+
+const REQUEST_FIELDS = ["email"] as const
+const REQUEST_IDS = { email: "recovery-email" } as const
+const RESET_FIELDS = ["password", "confirm"] as const
+const RESET_IDS = { password: "reset-password", confirm: "reset-confirm" } as const
+
+function BackToLogin({ label }: { label: string }) {
+  return (
+    <div>
+      <Link href="/login" className={TEXT_LINK}>
+        {label}
+      </Link>
+    </div>
+  )
+}
 
 export function ForgotPasswordForm() {
   const t = useTranslations("passwordRecovery")
-  const request = useMutation({
-    mutationFn: (email: string) => apiFetch("/auth/forgot-password", {
-      method: "POST", body: JSON.stringify({ email }),
-    }),
+  const checks = useFieldChecks()
+  const toFormErrors = useAuthFormErrors()
+  const feedback = useFormFeedback({
+    order: REQUEST_FIELDS,
+    ids: REQUEST_IDS,
+    labels: { email: t("email") },
   })
-  const unavailable = isApiError(request.error) && request.error.status === 503
+  const request = useMutation({
+    mutationFn: (email: string) =>
+      apiFetch("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
+  })
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (request.isPending) return
-    const data = new FormData(event.currentTarget)
-    request.mutate(String(data.get("email") ?? "").trim())
+    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim()
+    const invalid = checks.email(email)
+    if (invalid) {
+      feedback.show({ fields: { email: invalid } })
+      return
+    }
+    feedback.clear()
+    try {
+      await request.mutateAsync(email)
+    } catch (err) {
+      if (parseApiError(err).status === 503) {
+        feedback.show({ form: t("unavailable") })
+        return
+      }
+      const result = toFormErrors(err, { fields: REQUEST_FIELDS, fallback: t("requestError") })
+      feedback.show({ fields: result.fields, form: result.form[0] ?? null })
+    }
   }
 
   return (
-    <div className="w-full max-w-sm space-y-4">
+    <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{t("requestTitle")}</h1>
       {request.isSuccess ? (
-        <p role="status" className="text-sm">{t("requested")}</p>
+        // 不論這個地址有沒有帳號都是同一句話，不透露帳號是否存在。
+        <p role="status" className="text-sm">
+          {t("requested")}
+        </p>
       ) : (
-        <form method="post" onSubmit={onSubmit} className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="recovery-email">{t("email")}</Label>
-            <Input id="recovery-email" name="email" type="email" autoComplete="email" required />
-          </div>
-          {request.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {t(unavailable ? "unavailable" : "requestError")}
-            </p>
-          ) : null}
-          <Button type="submit" disabled={request.isPending}>
-            {t(request.isPending ? "sending" : "send")}
-          </Button>
+        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+          <Field
+            id={REQUEST_IDS.email}
+            name="email"
+            type="email"
+            label={t("email")}
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            error={feedback.fields.email}
+            onChange={() => feedback.clearField("email")}
+          />
+          {feedback.form ? <FormAlert>{feedback.form}</FormAlert> : null}
+          <SubmitButton pending={request.isPending}>{t("send")}</SubmitButton>
         </form>
       )}
-      <Button asChild variant="link">
-        <Link href="/login">{t("backToLogin")}</Link>
-      </Button>
+      <BackToLogin label={t("backToLogin")} />
     </div>
   )
 }
 
 export function ResetPasswordForm() {
   const t = useTranslations("passwordRecovery")
+  const checks = useFieldChecks()
+  const toFormErrors = useAuthFormErrors()
+  const feedback = useFormFeedback({
+    order: RESET_FIELDS,
+    ids: RESET_IDS,
+    labels: { password: t("password"), confirm: t("confirm") },
+  })
   const [token, setToken] = useState<string | null>(null)
-  const [mismatch, setMismatch] = useState(false)
   const reset = useMutation({
-    mutationFn: (password: string) => apiFetch("/auth/reset-password", {
-      method: "POST", body: JSON.stringify({ token, password }),
-    }),
+    mutationFn: (password: string) =>
+      apiFetch("/auth/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
     onSuccess: () => {
       setToken(null)
       useAuthStore.getState().clear()
     },
   })
   const clearReset = reset.reset
-  const invalid = token === "" || (isApiError(reset.error) && reset.error.status === 400)
+  const [expired, setExpired] = useState(false)
+  const invalid = token === "" || expired
 
   useEffect(() => {
     function readToken() {
@@ -80,6 +134,7 @@ export function ResetPasswordForm() {
       }
       if (/^[A-Za-z0-9_-]{43}$/.test(value)) {
         clearReset()
+        setExpired(false)
         setToken(value)
       } else {
         setToken((current) => current ?? "")
@@ -91,62 +146,77 @@ export function ResetPasswordForm() {
     return () => window.removeEventListener("hashchange", readToken)
   }, [clearReset])
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!token || reset.isPending) return
     const data = new FormData(event.currentTarget)
     const password = String(data.get("password") ?? "")
-    if (password !== data.get("confirm")) {
-      setMismatch(true)
+    const confirm = String(data.get("confirm") ?? "")
+    const fields = {
+      password: checks.length(password, 8, 128),
+      // 新密碼本身有問題時先修新密碼，不同時報「不一致」
+      confirm: confirm === "" ? checks.required(confirm) : password !== confirm ? t("mismatch") : undefined,
+    }
+    if (fields.password || fields.confirm) {
+      feedback.show({ fields })
       return
     }
-    reset.mutate(password)
+    feedback.clear()
+    try {
+      await reset.mutateAsync(password)
+    } catch (err) {
+      // 400：連結無效、過期或已用過，重填也沒有用。
+      if (parseApiError(err).status === 400) {
+        setExpired(true)
+        return
+      }
+      const result = toFormErrors(err, { fields: RESET_FIELDS, fallback: t("resetError") })
+      feedback.show({ fields: result.fields, form: result.form[0] ?? null })
+    }
   }
 
   return (
-    <div className="w-full max-w-sm space-y-4">
+    <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{t("resetTitle")}</h1>
       {reset.isSuccess ? (
-        <p role="status" className="text-sm">{t("resetSuccess")}</p>
+        <p role="status" className="text-sm">
+          {t("resetSuccess")}
+        </p>
       ) : invalid ? (
         <>
-          <p role="alert" className="text-sm text-destructive">{t("invalidLink")}</p>
+          <FormAlert>{t("invalidLink")}</FormAlert>
           <Button asChild variant="outline">
             <Link href="/forgot-password">{t("requestAgain")}</Link>
           </Button>
         </>
       ) : (
-        <form method="post" onSubmit={onSubmit} className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="reset-password">{t("password")}</Label>
-            <Input
-              id="reset-password" name="password" type="password" autoComplete="new-password"
-              minLength={8} maxLength={128} required aria-describedby="reset-password-hint"
-              onChange={() => setMismatch(false)}
-            />
-            <p id="reset-password-hint" className="text-sm text-muted-foreground">{t("passwordHint")}</p>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="reset-confirm">{t("confirm")}</Label>
-            <Input
-              id="reset-confirm" name="confirm" type="password" autoComplete="new-password"
-              minLength={8} maxLength={128} required aria-invalid={mismatch}
-              aria-describedby={mismatch ? "reset-mismatch" : undefined}
-              onChange={() => setMismatch(false)}
-            />
-            {mismatch ? (
-              <p id="reset-mismatch" role="alert" className="text-sm text-destructive">{t("mismatch")}</p>
-            ) : null}
-          </div>
-          {reset.isError ? <p role="alert" className="text-sm text-destructive">{t("resetError")}</p> : null}
-          <Button type="submit" disabled={reset.isPending || !token}>
-            {t(reset.isPending ? "saving" : "save")}
-          </Button>
+        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+          {feedback.summary}
+          <PasswordField
+            id={RESET_IDS.password}
+            name="password"
+            label={t("password")}
+            hint={t("passwordHint")}
+            autoComplete="new-password"
+            error={feedback.fields.password}
+            onChange={() => {
+              feedback.clearField("password")
+              feedback.clearField("confirm")
+            }}
+          />
+          <PasswordField
+            id={RESET_IDS.confirm}
+            name="confirm"
+            label={t("confirm")}
+            autoComplete="new-password"
+            error={feedback.fields.confirm}
+            onChange={() => feedback.clearField("confirm")}
+          />
+          {feedback.form ? <FormAlert>{feedback.form}</FormAlert> : null}
+          <SubmitButton pending={reset.isPending || !token}>{t("save")}</SubmitButton>
         </form>
       )}
-      <Button asChild variant="link">
-        <Link href="/login">{t("backToLogin")}</Link>
-      </Button>
+      <BackToLogin label={t("backToLogin")} />
     </div>
   )
 }

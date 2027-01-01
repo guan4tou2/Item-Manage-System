@@ -22,43 +22,39 @@ function renderEmpty(
 }
 
 describe("ReportsEmpty", () => {
-  it("explains the first monthly report for a fresh account", () => {
-    renderEmpty()
+  const t = enMessages.reports.empty
 
-    expect(screen.getByText(enMessages.reports.empty.title)).toBeInTheDocument()
-    expect(screen.getByText(enMessages.reports.empty.firstMonth)).toBeInTheDocument()
+  it("makes no promise about the schedule before the preferences are known", () => {
+    renderEmpty()
+    expect(screen.getByText(t.none)).toBeInTheDocument()
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 
-  it("keeps the monthly first-report copy when weekly is also enabled", () => {
+  it("says when the first monthly report appears", () => {
+    renderEmpty({ monthlyEnabled: true, weeklyEnabled: false })
+    expect(screen.getByText(t.firstMonth)).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+  })
+
+  it("names both schedules when both kinds are enabled", () => {
     renderEmpty({ monthlyEnabled: true, weeklyEnabled: true })
-
-    expect(screen.getByText(enMessages.reports.empty.firstMonth)).toBeInTheDocument()
+    expect(screen.getByText(t.both)).toBeInTheDocument()
   })
 
-  it("links to settings when both report kinds are disabled", () => {
-    renderEmpty({ monthlyEnabled: false, weeklyEnabled: false })
-
-    expect(screen.getByText(enMessages.reports.empty.disabled)).toBeInTheDocument()
-    expect(screen.getByText(enMessages.reports.empty.disabledHint)).toBeInTheDocument()
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/settings/reports")
-  })
-
-  it("explains the first weekly report when only weekly is enabled", () => {
+  it("says when the first weekly report appears when only weekly is enabled", () => {
     renderEmpty({ monthlyEnabled: false, weeklyEnabled: true })
+    expect(screen.getByText(t.weeklyOnly)).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+  })
 
-    expect(screen.getByText(enMessages.reports.empty.weeklyOnly)).toBeInTheDocument()
-    expect(
-      screen.getByText(enMessages.reports.empty.weeklyOnlyHint),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: enMessages.reports.empty.openSettings }),
-    ).toHaveAttribute("href", "/settings/reports")
+  it("links to settings only when both report kinds are disabled", () => {
+    renderEmpty({ monthlyEnabled: false, weeklyEnabled: false })
+    expect(screen.getByText(t.disabled)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: t.openSettings })).toHaveAttribute("href", "/settings/reports")
   })
 
   it("renders zh-TW copy", () => {
-    renderEmpty({}, "zh-TW")
-
-    expect(screen.getByText("還沒有報表")).toBeInTheDocument()
+    renderEmpty({ monthlyEnabled: true, weeklyEnabled: false }, "zh-TW")
+    expect(screen.getByText(zhMessages.reports.empty.firstMonth)).toBeInTheDocument()
   })
 })

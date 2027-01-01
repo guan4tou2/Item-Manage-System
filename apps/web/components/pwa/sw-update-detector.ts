@@ -101,3 +101,19 @@ export function shouldReloadOnControllerChange(state: {
   if (state.reloaded) return false
   return state.initiallyControlled || state.updateAccepted
 }
+
+/** 這個工作階段已經試過註冊 service worker 而失敗；避免每次載入頁面都重試並在主控台留下錯誤。 */
+export const SW_FAILED_KEY = 'ims.swRegistrationFailed'
+
+/**
+ * 是否值得自動註冊 service worker。
+ * 只有正式建置、安全來源（https 或 localhost）、瀏覽器支援，而且這個工作階段還沒失敗過才註冊。
+ */
+export function canRegisterServiceWorker(env: {
+  production: boolean
+  supported: boolean
+  secure: boolean
+  failedBefore: boolean
+}): boolean {
+  return env.production && env.supported && env.secure && !env.failedBefore
+}

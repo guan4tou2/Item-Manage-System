@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -107,111 +107,80 @@ describe("ReportsPage", () => {
     }
   })
 
-  it("renders the skeleton while loading", () => {
+  it("announces loading without showing an empty state", () => {
     mocks.reports = { isLoading: true, isError: false, data: undefined }
-
     renderPage()
 
-    expect(screen.getByLabelText(enMessages.reports.loading)).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent(enMessages.state.loading)
+    expect(screen.queryByText(enMessages.reports.empty.firstMonth)).not.toBeInTheDocument()
   })
 
-  it("renders the period cards when reports exist", () => {
+  it("has a title and no subtitle", () => {
     renderPage()
-
-    expect(
-      screen.getByRole("heading", { name: enMessages.reports.title }),
-    ).toBeInTheDocument()
-    expect(screen.getByText("September 2026")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /September 2026/ })).toHaveAttribute(
-      "href",
-      "/reports/r1",
-    )
+    expect(screen.getByRole("heading", { level: 1, name: enMessages.reports.title })).toBeInTheDocument()
+    expect(screen.queryByText(/digest/i)).not.toBeInTheDocument()
   })
 
-  it("renders a weekly card with its range", () => {
-    mocks.reports = {
-      isLoading: false,
-      isError: false,
-      data: {
-        items: [makeReport({}, "weekly")],
-        total: 1,
-        limit: 20,
-        offset: 0,
-      },
-    }
-
+  it("lists a monthly report as a table row linking to its detail", () => {
     renderPage()
 
-    expect(screen.getByText(enMessages.reports.weeklyBadge)).toBeInTheDocument()
-    expect(screen.getByText("Oct 12–18, 2026")).toBeInTheDocument()
+    const row = screen.getByTestId("report-row")
+    expect(within(row).getByRole("link", { name: "September 2026" })).toHaveAttribute("href", "/reports/r1")
+    expect(row).toHaveTextContent(enMessages.reports.kind.monthly)
+    expect(row).toHaveTextContent("+NT$100")
+    expect(screen.getByRole("columnheader", { name: enMessages.reports.columns.valueDelta })).toBeInTheDocument()
   })
 
-  it("renders the first-month empty state when there are no reports", () => {
-    mocks.reports = {
-      isLoading: false,
-      isError: false,
-      data: { items: [], total: 0, limit: 20, offset: 0 },
-    }
+  it("also renders the phone list with the same link", () => {
+    renderPage()
+    const list = screen.getByRole("list", { name: enMessages.reports.title })
+    expect(within(list).getByRole("link")).toHaveAttribute("href", "/reports/r1")
+    expect(list).toHaveTextContent("1 added")
+  })
 
+  it("labels a weekly report with its date range", () => {
+    mocks.reports.data = { items: [makeReport({}, "weekly")], total: 1, limit: 20, offset: 0 }
     renderPage()
 
-    expect(screen.getByText(enMessages.reports.empty.title)).toBeInTheDocument()
+    const row = screen.getByTestId("report-row")
+    expect(row).toHaveTextContent(enMessages.reports.kind.weekly)
+    expect(within(row).getByRole("link")).toHaveTextContent("2026")
+  })
+
+  it("marks a quiet period in text", () => {
+    mocks.reports.data = { items: [makeReport({ has_activity: false })], total: 1, limit: 20, offset: 0 }
+    renderPage()
+    expect(screen.getByTestId("report-row")).toHaveTextContent(enMessages.reports.noActivity)
+  })
+
+  it("says when the first report appears when there are none", () => {
+    mocks.reports.data = { items: [], total: 0, limit: 20, offset: 0 }
+    renderPage()
     expect(screen.getByText(enMessages.reports.empty.firstMonth)).toBeInTheDocument()
+    expect(screen.queryByRole("table")).not.toBeInTheDocument()
   })
 
-  it("links to settings when both report kinds are disabled", () => {
-    mocks.reports = {
-      isLoading: false,
-      isError: false,
-      data: { items: [], total: 0, limit: 20, offset: 0 },
-    }
-    mocks.prefs = {
-      data: { report_monthly_enabled: false, report_weekly_enabled: false },
-    }
-
+  it("offers the settings link when both kinds are off", () => {
+    mocks.reports.data = { items: [], total: 0, limit: 20, offset: 0 }
+    mocks.prefs = { data: { report_monthly_enabled: false, report_weekly_enabled: false } }
     renderPage()
-
-    expect(screen.getByText(enMessages.reports.empty.disabled)).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: enMessages.reports.empty.openSettings }),
-    ).toHaveAttribute("href", "/settings/reports")
+    expect(screen.getByRole("link", { name: enMessages.reports.empty.openSettings })).toHaveAttribute("href", "/settings/reports")
   })
 
-  it("shows the weekly-only empty state when monthly is off", () => {
-    mocks.reports = {
-      isLoading: false,
-      isError: false,
-      data: { items: [], total: 0, limit: 20, offset: 0 },
-    }
-    mocks.prefs = {
-      data: { report_monthly_enabled: false, report_weekly_enabled: true },
-    }
-
-    renderPage()
-
-    expect(
-      screen.getByText(enMessages.reports.empty.weeklyOnly),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(enMessages.reports.empty.weeklyOnlyHint),
-    ).toBeInTheDocument()
-  })
-
-  it("retries after a load error", async () => {
+  it("shows an error with a retry and no empty state", async () => {
     const user = userEvent.setup()
     mocks.reports = { isLoading: false, isError: true, data: undefined }
-
     renderPage()
 
-    expect(screen.getByText(enMessages.reports.loadError)).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: enMessages.reports.retry }))
-    expect(mocks.refetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("alert")).toBeInTheDocument()
+    expect(screen.queryByText(enMessages.reports.empty.firstMonth)).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: enMessages.state.retry }))
+    expect(mocks.refetch).toHaveBeenCalled()
   })
 
-  it("renders zh-TW copy and period", () => {
+  it("renders zh-TW copy", () => {
     renderPage("zh-TW")
-
-    expect(screen.getByRole("heading", { name: "報表" })).toBeInTheDocument()
-    expect(screen.getByText("2026年9月")).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "報表" })).toBeInTheDocument()
+    expect(screen.getByTestId("report-row")).toHaveTextContent("月報")
   })
 })

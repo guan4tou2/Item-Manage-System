@@ -55,7 +55,7 @@ describe("OAuthCompleteForm", () => {
 
     expect(await screen.findByLabelText(t.email)).toHaveValue("mom@example.com")
     expect(
-      screen.getByText("Your Google account (Mom) is confirmed. Choose an IMS username and email to finish."),
+      screen.getByText("Your Google account (Mom) is confirmed."),
     ).toBeInTheDocument()
     // 不會有密碼欄位：這個帳號之後用 Google 登入
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
@@ -84,10 +84,34 @@ describe("OAuthCompleteForm", () => {
   })
 
   it.each([
-    [409, "username already taken", t.usernameTaken, true],
-    [409, "email already registered", t.emailTaken, true],
-    [422, "validation error", t.invalidForm, true],
-    [429, "too many attempts", t.throttled, true],
+    [409, "username already taken", t.username],
+    [409, "email already registered", t.email],
+  ])("puts %s %s on its field and keeps the input", async (status, detail, label) => {
+    respond(() => json({ detail }, status))
+    renderForm()
+    fireEvent.change(await screen.findByLabelText(t.username), { target: { value: "mom" } })
+    fireEvent.click(screen.getByRole("button", { name: t.submit }))
+
+    const input = screen.getByLabelText(label)
+    await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"))
+    expect(input).toHaveFocus()
+    expect(screen.getByLabelText(t.username)).toHaveValue("mom")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("checks the username length before asking the server", async () => {
+    respond(() => json({ access_token: "token", user: {} }, 201))
+    renderForm()
+    fireEvent.change(await screen.findByLabelText(t.username), { target: { value: "ab" } })
+    fireEvent.click(screen.getByRole("button", { name: t.submit }))
+
+    expect(screen.getByLabelText(t.username)).toHaveAttribute("aria-invalid", "true")
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/auth/oauth/complete"))).toBe(false)
+  })
+
+  it.each([
+    [422, "validation error", t.error, true],
+    [429, "too many attempts", enMessages.auth.throttled, true],
     [403, "invite_invalid", t.inviteInvalid, false],
     [409, "identity_in_use", t.identityInUse, false],
     [401, "no pending sign-in", t.expired, false],
