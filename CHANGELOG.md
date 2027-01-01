@@ -6,6 +6,110 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 
 ## [Unreleased]
 
+以下 Phase 53–58 與整合修正於 2027-01-01 至 2027-01-02 完成，尚未發佈版本。各段的測試數字是該 Phase 在自己的分支上執行的指定範圍，不是整合後的完整結果。
+
+**完整測試結果：待 lead 於整合後填入**
+
+### 升級注意（Phase 53–58）
+
+- **先備份**：升級會套用 Migration `0048`（`user_identities`、`invites`）與 `0049`（`line_binding_codes`、`line_group_links`、`line_webhook_events`，以及 `line_user_links.verified_at`）。升級前請先做[完整備份](docs/operations/service-backup.md)
+- **降版會刪除資料**：降回 `0048` 會移除 LINE 綁定碼、家庭 LINE 群組綁定、webhook 去重紀錄與 `verified_at`；降回 `0047` 會再移除所有第三方登入連結與邀請紀錄。只用 LINE／Google 登入、沒有設定密碼的帳號在降版後無法登入
+- **註冊改為邀請制**：`REGISTRATION_MODE` 未設定時一律為 `invite`，包含 `ENVIRONMENT=dev`。既有部署升級後，登入頁不再接受沒有邀請的註冊；要維持開放註冊請在 `.env` 明確設定 `REGISTRATION_MODE=open`。既有帳號不受影響
+- **條碼外部查詢改為預設關閉**：過去掃到不認識的條碼會直接查 Open Food Facts／Open Library，現在需設定 `BARCODE_EXTERNAL_LOOKUP_ENABLED=true` 才會外查
+- **`:80` 不再回傳 HSTS，也不再信任轉送標頭**：在 nginx 前面自行架設 TLS 反向代理的部署，`X-Forwarded-For`／`X-Forwarded-Proto` 會被忽略。以 Cloudflare Tunnel 對外時，Public Hostname 的服務必須指向 `http://nginx:8080`
+- **排程與備份改為內建**：`docker compose up` 會多啟動 `scheduler` 與 `backup` 兩個服務。原本以外部 cron 呼叫 job 端點的部署可以保留（同一時段不會重複執行），或把 cron 移除
+- **`make up` 不再產生 API 型別**：部署只需要 Docker。改動 API schema 後請自行執行 `make gen-types` 並提交
+
+### Phase 53：部署架構、內建排程與自動備份
+
+- **日期與範圍**：2027-01-02；讓家用主機只靠 Docker Compose 就能對外提供服務、定時執行工作並每日備份
+- **無新增 migration**
+- **Cloudflare Tunnel**：新增 `cloudflared` 服務（Compose profile `tunnel`，以 `TUNNEL_TOKEN` 啟用）。`make up-tunnel`／`./scripts/ims.ps1 up-tunnel` 啟動；主機不需要開放連入的 port
+- **nginx 兩個入口**：主機發佈的 `:80` 給區域網路與本機，不信任任何轉送標頭、不回傳 HSTS；容器內的 `:8080` 只給 cloudflared，採用 `CF-Connecting-IP` 作為來源位址並依 `X-Forwarded-Proto` 回傳 HSTS。`:8080` 不發佈到主機
+- **內建排程**：`scheduler` 服務（`apps/api/scripts/scheduler.py`）依 `job_runs` 判斷各工作是否已在本時段執行，錯過會補跑、重啟不重複。每日 09:00（Asia/Taipei）執行 `expiry-scan`，週一 `report.weekly`，每月 1 日 `report.monthly`；每 15 分鐘 `notification-digest`；每 5 分鐘處理 webhook 重試。`--list`、`--run <job>`、`--once` 可手動操作
+- **自動備份**：`backup` 服務每日 03:00 線上備份資料庫（`pg_dump`）、媒體檔與 `.env` 到主機的 `BACKUP_DIR`，保留 14 天；不需要掛載 Docker socket。格式與 `scripts/service_backup.py` 相容。`make backup`、`make backup-verify` 可手動執行
+- **指令流程**：Makefile 改以 `uv run --frozen` 執行，不再寫死 `.venv/bin`；新增 `scripts/ims.ps1` 提供相同目標給 Windows（PowerShell 5.1／7），另有 `fix-eol`。新增 `up-tunnel`、`down`（含 tunnel）、`ps`、`logs`、`backup`、`backup-verify`
+- **Windows 一致性**：`.gitattributes` 統一行尾為 LF；`.dockerignore` 排除子目錄的 `node_modules`、`.next`、`.venv`；API 在 Windows 加入 `tzdata` 依賴
+- **新增環境變數**（由 `docker-compose.yml` 讀取）：`HTTP_BIND`、`HTTP_PORT`、`TUNNEL_TOKEN`、`COMPOSE_PROFILES`、`SCHEDULER_ENABLED`、`SCHEDULER_DAILY_TIME`、`SCHEDULER_DIGEST_MINUTES`、`SCHEDULER_WEBHOOK_RETRY_MINUTES`、`BACKUP_ENABLED`、`BACKUP_DIR`、`BACKUP_TIME`、`BACKUP_RETENTION_DAYS`、`BACKUP_INCLUDE_ENV`、`BACKUP_CHOWN`
+- **測試與實測**：`tests/test_scheduler_script.py` 21 passed，連同 jobs／observability／operator 相關測試共 56 passed。以獨立的 Compose 專案實測排程的首次執行、重啟、補跑與跨日；備份、竄改後驗證失敗、還原到空白專案後資料與圖片一致、保留天數與失敗路徑
+- **未驗證與已知限制**：沒有通道 token，真實的 Cloudflare Tunnel 未建立，信任鏈以自行送出的標頭模擬；`ENVIRONMENT=production` 經通道的完整登入未測；Makefile 未在 Linux／macOS 實際執行，`BACKUP_CHOWN` 與 Linux 上的備份檔權限未驗證；每日 09:00／03:00 以調整紀錄時間模擬，沒有等到實際時刻。備份與服務在同一台主機，異地保存需自行安排
+
+### Phase 54：邀請制註冊與 LINE／Google 登入
+
+- **日期與範圍**：2027-01-01；只讓受邀的家人建立帳號，並可用 LINE 或 Google 帳號登入
+- **Migration `0048`**：新增 `user_identities`（provider＋外部 subject 唯一）與 `invites`（token 只存 SHA-256 雜湊與 6 碼開頭）。降版會刪除兩張表
+- **邀請**：管理員在「設定 › 邀請」建立連結（有效 1–30 天、可用 1–50 次、可指定加入的家庭群組與角色）；連結 `/signup#invite=<token>` 只顯示一次，可撤銷。`POST /api/auth/register` 在邀請制下需要 `invite_token`
+- **第一個帳號**：空資料庫的第一個帳號不需邀請並成為管理員
+- **第三方登入**：OAuth 2.0 授權碼流程（PKCE、`state`、`nonce`），以 ID token 確認身分。只有設定了 ID 與 secret、且 `PUBLIC_WEB_URL` 為 https 時才啟用（開發環境的 `http://localhost` 例外）。不以電子郵件自動合併帳號
+- **登入方式設定**：「設定 › 登入方式」可連結、解除連結與為沒有密碼的帳號設定密碼；最後一種登入方式不能解除
+- **新增環境變數**：`REGISTRATION_MODE`、`LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET`、`GOOGLE_OAUTH_CLIENT_ID`、`GOOGLE_OAUTH_CLIENT_SECRET`
+- **稽核**：`invite.created`／`invite.used`／`invite.revoked`、`oauth.account_created`／`oauth.linked`／`oauth.unlinked`、`user.password_set`、`auth.bootstrap_admin`
+- **測試與實測**：新增 API 測試 96 個（`test_invites` 20、`test_oauth` 76），連同相關認證測試共 184 passed；Web vitest 在該分支為 1138 passed／1 failed（失敗者為 Windows 行尾造成的 `engine-artifact.test.ts`，已由 Phase 53 的 `.gitattributes` 處理）
+- **未驗證與已知限制**：沒有真實的 LINE／Google 憑證，授權伺服器、token 端點與 JWKS 皆為測試替身；實際的同意畫面、回呼網址登記與 LINE 的 ID token 簽章演算法未經實機確認。不支援其他登入服務
+
+### Phase 55：LINE 官方帳號 webhook、綁定碼與家庭群組
+
+- **日期與範圍**：2027-01-01；家人不必查 user ID 就能綁定 LINE 通知，官方帳號可加入家庭 LINE 群組推播摘要並回應查詢指令
+- **Migration `0049`**：新增 `line_binding_codes`、`line_group_links`、`line_webhook_events`，`line_user_links` 新增 `verified_at`。降版會刪除三張表與該欄位
+- **Webhook**：`POST /api/line/webhook` 驗證 `X-Line-Signature`；未設定 secret 回 `503`、簽章錯誤回 `401`；以 `webhookEventId` 去重
+- **綁定碼**：個人綁定碼在「設定 › 通知管道」產生，10 分鐘有效、只能用一次，於一對一聊天傳送；群組綁定碼由家庭群組的擁有者或管理員產生，在 LINE 群組傳送 `/綁定 綁定碼`
+- **群組指令**：`/查`、`/低庫存`、`/即將到期`、`/採買`、`/說明`。群組內只回應以 `/` 開頭或 @官方帳號的訊息；只查該家庭群組共享的物品，不含成本與備註
+- **群組摘要**：工作 `line-group-digest`，每個群組可設每天、每週一或關閉；內容相同不重送，額度不足時略過
+- **新增環境變數**：`LINE_CHANNEL_SECRET`、`LINE_BOT_BASIC_ID`；既有的 `LINE_CHANNEL_ACCESS_TOKEN` 補進 `.env.example`
+- **稽核**：`line.user_linked`、`line.group_bound`、`line.group_unbound`
+- **測試與實測**：該分支 API pytest 指定範圍 147 passed（其中 81 個為新增）；Web 新增 21 個測試，vitest 1098 passed／1 failed（同上的行尾問題）
+- **未驗證與已知限制**：沒有真實的 LINE channel，簽章、回覆、推播與額度查詢皆以測試替身驗證；官方帳號後台的設定步驟依 LINE 文件撰寫，未實際操作。免費方案的每月訊息額度請以 LINE 後台為準。不支援多人聊天室、Rich menu 與 LIFF
+
+### Phase 56：電子發票 QR 掃描匯入
+
+- **日期與範圍**：2027-01-01；在掃碼頁掃描電子發票證明聯左右兩個 QR Code，把品項匯入為待確認草稿
+- **無新增 migration、無新增環境變數**；不使用 AI，不消耗 AI 配額
+- **API**：`POST /api/einvoice/parse`（預覽，不寫入）、`POST /api/einvoice/import`（建立草稿）。草稿為 `source='receipt'`、`payload.receipt.origin='einvoice'`，沿用收據的核對與入庫流程
+- **重複匯入**：同一人重複匯入同一張發票回 `409`，並可開啟先前的匯入
+- **限制**：QR Code 只有賣方統編、沒有店名；品名為店家簡稱；品項多的發票只記載一部分；折扣列不建立草稿；數量含小數的品項以 1 件帶入；不支援沒有紙本的載具發票，也不串接財政部查詢 API
+- **測試與實測**：該分支 API pytest 指定範圍 192 passed（其中 72 個為新增）；Web vitest 1120 passed／1 failed（同上的行尾問題）。以 PostgreSQL 驗證六個並行匯入同一張發票為 1 個成功、5 個 `409`
+- **未驗證與已知限制**：解析依財政部規格文件與自製範例，沒有掃描真實發票；實際店家的編碼與欄位差異未經驗證
+
+### Phase 57：條碼查商品資料的來源、開關與防護
+
+- **日期與範圍**：2027-01-01；掃到家中沒有的條碼時，先用家中紀錄帶入，外部資料庫改為選用並加上出站防護
+- **行為改變**：外部查詢（自 Phase 25 起存在）改為**預設關閉**，以 `BARCODE_EXTERNAL_LOOKUP_ENABLED` 開啟；`BARCODE_LOOKUP_CONTACT` 設定請求 User-Agent 附帶的聯絡方式
+- **無新增 migration**
+- **查詢順序**：現有物品 → 家中紀錄（自己刪除過或已合併的同條碼物品）→ Open Food Facts（EAN／UPC）／Open Library（ISBN）。前兩步只用請求者看得到的資料，命中就不外查
+- **出站防護**：主機白名單、僅 https、不跟隨 redirect、回應上限 256 KiB、總時限 6 秒、每人每分鐘 6 次與每日 100 次、來源連續失敗時暫停；查到快取 30 天、查無快取 7 天
+- **介面**：顯示資料來源與授權；外查未啟用、查無、暫時連不上、超過次數時各有說明，條碼都會保留
+- **測試與實測**：該分支 API pytest 9 個檔案共 102 passed（其中 46 個為新增）；Web typecheck 與 lint 通過。只以文件中的範例條碼對 Open Food Facts 送過一次真實請求
+- **未驗證與已知限制**：台灣商品在 Open Food Facts 的收錄率未量測，查無是常見情況；沒有台灣在地的商品資料來源
+
+### Phase 58：財產清冊匯出
+
+- **日期與範圍**：2027-01-01；把物品、照片、型號序號、購買資訊與估計價值匯出成 PDF 或 CSV，供保險理賠或搬家使用
+- **無新增 migration、無新增環境變數**
+- **API**：`GET /api/asset-inventory/summary`、`export.pdf`、`export.csv`；可依範圍、位置、分類、最低估計價值與是否有資產檔案篩選
+- **上限**：PDF 1000 件、照片 300 張；CSV 5000 列
+- **隱私**：家人共享的物品不含對方的資產檔案，未公開的成本不列出也不計入合計；每次匯出寫入稽核 `asset_inventory.export`，只記條件與件數
+- **入口**：「設定 › 資料匯出入」
+- **測試與實測**：該分支 API pytest 19 passed；Web 新增 14 個測試
+- **未驗證與已知限制**：未以大量真實照片量測產生時間；清冊不是鑑價文件
+
+### 整合與安全修正
+
+- **日期與範圍**：2027-01-01 至 2027-01-02；合併 Phase 53–58 後的串接與審查修正
+- **Migration 串接**：`0047 → 0048 → 0049`，Alembic head 為 `0049`；重新產生 `packages/api-types`
+- **註冊預設為邀請制**：`REGISTRATION_MODE` 未設定時在所有環境皆為 `invite`（原設計在 `dev` 預設開放）
+- **註冊序列化**：註冊與邀請使用以 `pg_advisory_xact_lock` 序列化，避免兩個同時送出的請求都成為第一個管理員，或邀請被超用
+- **個人存取權杖不能變更電子郵件**：以 `ims_pat_` 權杖變更電子郵件回 `403`，避免外流的權杖透過忘記密碼接管帳號
+- **財產清冊 PDF 不排隊**：同時最多 2 份在產生，額滿立即回 `503` 與 `Retry-After: 30`
+- **LINE 登入自動連結通知**：LINE 登入成功後，若已設定 Messaging API channel 且帳號尚無經綁定碼驗證的連結，自動建立 LINE 通知連結。LINE Login 與 Messaging API 兩個 channel 必須在同一個 Provider 底下
+- **排程加入 `line-group-digest`**：內建排程每 15 分鐘檢查家庭 LINE 群組摘要
+- **nginx 存取紀錄**：只記路徑，不記 query string 與 Referer
+- **`.env.example`**：補上 Phase 54–57 的變數，`REGISTRATION_MODE=invite`
+- **CI**：e2e 以 `REGISTRATION_MODE=open` 執行，並停用 scheduler 與 backup 服務
+- **未驗證**：以上整合後尚未以真實的 Cloudflare Tunnel、LINE 與 Google 憑證、真實電子發票驗證
+
+### 家庭版（Migration `0047` 為止）
+
+
 - 家庭儀表板新增空間範本與回訪摘要。物品分享前可預覽家人能看到的內容。
 - 庫存整理助手檢查異常、缺漏與久未盤點的物品。物品詳情顯示上次完成盤點的時間與來源。
 - 更新前可查看裝置待同步資料。管理員可在系統健康頁核對備份、排程、通知測試與儲存空間。
