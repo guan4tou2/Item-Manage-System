@@ -37,15 +37,22 @@ export function formatDate(value: DateInput, locale: string, timeZone?: string):
   return new Intl.DateTimeFormat(locale, { ...dateOptions(locale), timeZone }).format(date)
 }
 
+/** 不同 ICU 版本在日期與時間之間用的空白不同（一般空白、細空白、窄不換行空白），統一成一般空白。 */
+function plainSpaces(text: string): string {
+  return text.replace(/[\u00a0\u2009\u202f]/g, ' ')
+}
+
 export function formatDateTime(value: DateInput, locale: string, timeZone?: string): string {
   const date = toDate(value)
   if (!date) return EM_DASH
-  return new Intl.DateTimeFormat(locale, {
+  return plainSpaces(new Intl.DateTimeFormat(locale, {
     ...dateOptions(locale),
-    hour: 'numeric',
+    // 24 小時制：「下午／晚上」這類時段用字隨瀏覽器與伺服器的 ICU 版本不同，會造成 hydration 不一致
+    hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
     timeZone,
-  }).format(date)
+  }).format(date))
 }
 
 export function formatDateRange(start: DateInput, end: DateInput, locale: string): string {
