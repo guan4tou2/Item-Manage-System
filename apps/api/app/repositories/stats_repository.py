@@ -313,7 +313,7 @@ async def recent_activity(
     for r in (await session.execute(qstmt)).all():
         delta = r.new_quantity - r.old_quantity
         sign = "+" if delta > 0 else ""
-        reason_suffix = f" ({r.reason})" if r.reason else ""
+        reason_suffix = f"（{r.reason}）" if r.reason else ""
         entries.append({
             "kind": "quantity",
             "at": r.created_at,
@@ -336,13 +336,14 @@ async def recent_activity(
         .limit(limit)
     )
     for r in (await session.execute(lstmt_out)).all():
-        who = r.borrower_label or "someone"
+        # 摘要不含動詞：動作由 kind 表示，前端依語系顯示「借出／歸還／變更」。
+        borrower_suffix = f"（{r.borrower_label}）" if r.borrower_label else ""
         entries.append({
             "kind": "loan_out",
             "at": r.lent_at,
             "item_id": r.item_id,
             "item_name": r.name,
-            "summary": f"lent {r.name} to {who}",
+            "summary": f"{r.name}{borrower_suffix}",
         })
 
     lstmt_back = (
@@ -367,7 +368,7 @@ async def recent_activity(
             "at": r.returned_at,
             "item_id": r.item_id,
             "item_name": r.name,
-            "summary": f"returned {r.name}",
+            "summary": r.name,
         })
 
     vstmt = (
@@ -388,7 +389,7 @@ async def recent_activity(
             "at": r.created_at,
             "item_id": r.item_id,
             "item_name": r.name,
-            "summary": f"{r.name} snapshot",
+            "summary": r.name,
         })
 
     entries.sort(key=lambda e: e["at"], reverse=True)

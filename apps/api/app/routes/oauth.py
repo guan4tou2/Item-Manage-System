@@ -403,8 +403,8 @@ async def oauth_complete(
         session,
         user_id=user.id,
         type="system.welcome",
-        title="歡迎使用 IMS",
-        body="從儀表板開始管理你的物品吧。",
+        title="帳號已建立",
+        body="可以從首頁新增第一件物品。",
         link="/dashboard",
     )
     service = AuthService(session)
