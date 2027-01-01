@@ -2937,5 +2937,41 @@
     "page": "第 {page, number} 頁，共 {pages, number} 頁",
     "previous": "上一頁",
     "next": "下一頁"
+  },
+  "barcodeLookup": {
+    "source": {
+      "label": "來源：{source}",
+      "history": "家中紀錄"
+    },
+    "attribution": {
+      "openfoodfacts": "資料來自 Open Food Facts，依 Open Database License 授權。",
+      "openlibrary": "資料來自 Open Library。",
+      "license": "授權條款",
+      "viewSource": "查看來源頁"
+    },
+    "history": {
+      "deletedIntro": "你之前記錄過這個條碼的物品，可以沿用當時的資料。",
+      "mergedIntro": "這個條碼的物品已經合併到「{name}」。",
+      "openMerged": "查看「{name}」",
+      "unit": "單位：{unit}"
+    },
+    "nameMatches": {
+      "title": "家中已有同名的物品"
+    },
+    "status": {
+      "not_found": "公開資料庫查無此條碼。Open Food Facts 對台灣商品的收錄還不完整，查不到是常見情況。",
+      "unavailable": "暫時連不上外部資料庫，條碼已保留。",
+      "rate_limited": "外部查詢次數已達上限，請稍後再試。條碼已保留。",
+      "disabled": "外部商品查詢未啟用，條碼已保留。",
+      "unsupported": "這個條碼沒有可查的公開資料庫，可能是店內條碼或自訂編號。"
+    },
+    "disabledHint": "開啟後，查不到的條碼會送到 Open Food Facts 或 Open Library 查詢。由伺服器管理者設定。",
+    "retry": "重試",
+    "create": "建立新物品",
+    "createHint": "會帶入建議的欄位，儲存前都可以修改。",
+    "createBarcodeOnlyHint": "會帶入條碼，其餘欄位請自行填寫。",
+    "form": {
+      "prefilledHistory": "已依家中紀錄帶入欄位，儲存前可以修改。"
+    }
   }
 }

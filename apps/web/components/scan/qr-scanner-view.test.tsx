@@ -349,9 +349,51 @@ describe("QrScannerView（條碼內查／外查分流）", () => {
     act(() => onDecode(BARCODE))
 
     expect(await screen.findByTestId("barcode-external-card")).toBeInTheDocument()
-    expect(
-      screen.getByText(/No public data found — barcode carried over/),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/No public record for this barcode/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Create new item" })).toHaveAttribute(
+      "href",
+      `/items/new?barcode=${BARCODE}`,
+    )
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it("offers a prefilled new item from household history for an unknown barcode (Phase 57)", async () => {
+    lookupMocks.use.mockReturnValue({
+      ...idleLookup(),
+      data: {
+        code: BARCODE,
+        local_matches: [],
+        external: null,
+        external_status: "skipped",
+        cached: false,
+        history: {
+          name: "Soy sauce",
+          description: "",
+          unit: "bottle",
+          pack_size: 1,
+          category_id: null,
+          merged_into: null,
+        },
+        name_matches: [],
+      },
+    })
+
+    render(<QrScannerView />, { wrapper: Provider })
+    const onDecode = await onDecodeCallback()
+    act(() => onDecode(BARCODE))
+
+    const card = await screen.findByTestId("barcode-external-card")
+    expect(card).toHaveAttribute("data-state", "history")
+    expect(screen.getByTestId("barcode-external-source")).toHaveTextContent(
+      "Source: Household history",
+    )
+    expect(screen.getByText("Soy sauce")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Create new item" })).toHaveAttribute(
+      "href",
+      `/items/new?barcode=${BARCODE}`,
+    )
+    // 只提供入口：不自動導頁、不自動建立
+    expect(push).not.toHaveBeenCalled()
   })
 
   it("shows the lookup loading state while querying", async () => {

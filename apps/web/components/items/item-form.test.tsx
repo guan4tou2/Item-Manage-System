@@ -484,6 +484,69 @@ describe("ItemForm barcode", () => {
     )
   })
 
+  it("shows the Open Food Facts attribution next to prefilled fields (Phase 57)", async () => {
+    lookupMocks.use.mockReturnValue({
+      ...idleLookup(),
+      data: {
+        ...externalHit,
+        external: {
+          ...externalHit.external,
+          source_url: "https://world.openfoodfacts.org/product/4710085200016",
+        },
+      },
+    })
+
+    renderBarcodeForm({}, "4710085200016")
+
+    expect(await screen.findByTestId("barcode-attribution")).toHaveTextContent(
+      "Data from Open Food Facts, made available under the Open Database License.",
+    )
+    expect(screen.getByRole("link", { name: "View source page" })).toHaveAttribute(
+      "href",
+      "https://world.openfoodfacts.org/product/4710085200016",
+    )
+  })
+
+  it("prefills name, unit and pack size from household history and says so (Phase 57)", async () => {
+    lookupMocks.use.mockReturnValue({
+      ...idleLookup(),
+      data: {
+        code: "4710085200016",
+        local_matches: [],
+        external: null,
+        external_status: "skipped",
+        cached: false,
+        history: {
+          name: "Soy sauce",
+          description: "Kitchen staple",
+          unit: "bottle",
+          pack_size: 6,
+          category_id: null,
+          merged_into: { id: "item-9", name: "Soy sauce" },
+        },
+        name_matches: [],
+      },
+    })
+
+    const { onSubmit } = renderBarcodeForm({}, "4710085200016")
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Soy sauce"))
+    expect(screen.getByLabelText("Description")).toHaveValue("Kitchen staple")
+    expect(screen.getByTestId("barcode-prefill-source")).toHaveTextContent(
+      "Prefilled from household history. You can change it before saving.",
+    )
+    expect(screen.queryByTestId("barcode-attribution")).toBeNull()
+    expect(screen.getByTestId("barcode-merged-notice")).toHaveTextContent(
+      "The item with this barcode was merged into “Soy sauce”.",
+    )
+    expect(screen.getByRole("link", { name: "Open “Soy sauce”" })).toHaveAttribute(
+      "href",
+      "/items/item-9",
+    )
+    // 帶入不等於建立：沒有使用者送出就不會呼叫 onSubmit
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it("never overwrites fields the user already filled", async () => {
     lookupMocks.use.mockReturnValue({ ...idleLookup(), data: externalHit })
 
