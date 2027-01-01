@@ -42,9 +42,9 @@ THUMB_PX = 160
 MAX_SOURCE_PIXELS = 40_000_000
 #: 縮圖階段的總時間預算（秒）；用完後其餘照片略過
 THUMB_TIME_BUDGET = 20.0
-#: 同時產製的 PDF 數；其餘請求等候，逾時回 503
+#: 同時產製的 PDF 數；名額用完時立刻回 503，不在 threadpool 裡排隊——
+#: 排隊會佔住執行緒，幾十個並發匯出就能拖住密碼雜湊等其他 threadpool 工作。
 MAX_CONCURRENT_RENDERS = 2
-RENDER_WAIT_SECONDS = 30.0
 _ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 
 _render_slots = threading.BoundedSemaphore(MAX_CONCURRENT_RENDERS)
@@ -445,7 +445,7 @@ def _row(c: canvas.Canvas, inventory: Inventory, t: dict[str, str], row: Invento
 
 def render(inventory: Inventory, out: BinaryIO, *, media_root: Path, max_image_bytes: int) -> RenderStats:
     """同步產製 PDF 並寫入 `out`（請在 threadpool 呼叫）。"""
-    if not _render_slots.acquire(timeout=RENDER_WAIT_SECONDS):
+    if not _render_slots.acquire(blocking=False):
         raise RenderBusyError("asset inventory renderer is busy")
     try:
         _ensure_font()

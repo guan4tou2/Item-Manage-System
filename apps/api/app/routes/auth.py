@@ -51,6 +51,8 @@ async def register(
     settings = get_settings()
     ip = _client_ip(request)
     invite_key = f"invite:{ip}"
+    # 先上鎖再看「有沒有帳號」：空資料庫上的並發註冊只有一個能成為第一個帳號。
+    await invite_service.lock_registration(session)
     requires_invite = await invite_service.registration_requires_invite(session)
     bootstrap = settings.registration_mode == "invite" and not requires_invite
     invite = None

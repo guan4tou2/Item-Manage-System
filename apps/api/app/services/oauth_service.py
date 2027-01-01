@@ -347,6 +347,7 @@ async def create_account(
 
     失敗時整個 rollback：不會留下沒有登入方式的帳號，也不會白扣邀請次數。
     """
+    await invite_service.lock_registration(session)
     if await find_identity(session, pending.provider, pending.subject) is not None:
         raise IdentityInUse()
     requires_invite = await invite_service.registration_requires_invite(session)

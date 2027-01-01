@@ -524,7 +524,6 @@ async def test_row_limit_keeps_highest_value_and_says_so(client, monkeypatch):
 
 
 async def test_busy_renderer_returns_503(client, monkeypatch):
-    monkeypatch.setattr(asset_inventory_pdf, "RENDER_WAIT_SECONDS", 0.01)
     auth = await _user(client, "busy_user")
     slots = asset_inventory_pdf._render_slots
     for _ in range(asset_inventory_pdf.MAX_CONCURRENT_RENDERS):

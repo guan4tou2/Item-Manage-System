@@ -60,10 +60,12 @@ async def _invite(client, headers, **body) -> dict:
 # --- 預設值 ----------------------------------------------------------------
 
 
-def test_registration_mode_defaults_follow_environment(monkeypatch):
+def test_registration_mode_defaults_to_invite_in_every_environment(monkeypatch):
+    # 安全預設：自架者常保留 ENVIRONMENT=dev 就對外開放，所以不看環境，一律邀請制。
     monkeypatch.delenv("REGISTRATION_MODE", raising=False)
     secret = "0123456789abcdef0123456789abcdef"
-    assert Settings(environment="dev", _env_file=None).registration_mode == "open"
+    assert Settings(environment="dev", _env_file=None).registration_mode == "invite"
+    assert Settings(environment="dev", registration_mode="open", _env_file=None).registration_mode == "open"
     assert (
         Settings(environment="production", jwt_secret=secret, _env_file=None).registration_mode
         == "invite"

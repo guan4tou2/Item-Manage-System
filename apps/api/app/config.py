@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     # Phase 44 D12：webhook 出站預設只允許公網位址（防 SSRF）；自架要把 webhook
     # 指向 LAN 服務（Home Assistant／n8n）時由營運者明確開啟。仍只允許 http／https。
     webhook_allow_private_hosts: bool = Field(default=False)
-    # Phase 54：註冊模式。未設定時 dev 為 open（沿用既有行為），其餘環境為 invite。
+    # Phase 54：註冊模式。未設定時一律 invite；公開註冊需明確設為 open。
     registration_mode: RegistrationMode | None = None
     # Phase 54：LINE Login（與 Messaging API 是不同的 channel；兩者都設定才啟用）
     line_login_channel_id: str = Field(default="")
@@ -82,7 +82,9 @@ class Settings(BaseSettings):
         if self.api_docs_enabled is None:
             self.api_docs_enabled = self.environment == "dev"
         if self.registration_mode is None:
-            self.registration_mode = "open" if self.environment == "dev" else "invite"
+            # 安全預設：沒有明確設定就一律邀請制，不看 ENVIRONMENT——自架者常保留
+            # ENVIRONMENT=dev 就對外開放。要公開註冊必須寫明 REGISTRATION_MODE=open。
+            self.registration_mode = "invite"
         return self
 
     @model_validator(mode="after")

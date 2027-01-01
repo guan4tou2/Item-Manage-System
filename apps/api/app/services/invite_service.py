@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,6 +66,22 @@ async def registration_requires_invite(session: AsyncSession) -> bool:
     if get_settings().registration_mode != "invite":
         return False
     return await has_any_user(session)
+
+
+#: 註冊序列化用的 advisory lock 鍵（任意固定值，僅此處使用）
+_REGISTRATION_LOCK_KEY = 0x494D5352_45474953  # "IMSREGIS"
+
+
+async def lock_registration(session: AsyncSession) -> None:
+    """序列化「檢查是否已有帳號 → 建立帳號」這段，直到本交易結束。
+
+    沒有這把鎖時，兩個同時送到空資料庫的註冊都會看到「還沒有帳號」，都略過邀請、
+    都成為管理員。PostgreSQL 用交易級 advisory lock；SQLite（測試）單一連線，不需要。
+    呼叫後到帳號寫入 commit 之前不可以先 commit，否則鎖會提早釋放。
+    """
+    if session.get_bind().dialect.name != "postgresql":
+        return
+    await session.execute(select(func.pg_advisory_xact_lock(_REGISTRATION_LOCK_KEY)))
 
 
 async def has_any_user(session: AsyncSession) -> bool:

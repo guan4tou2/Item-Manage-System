@@ -4,6 +4,7 @@ import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +25,7 @@ from app.services.auth_service import AuthService
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/users", tags=["users"])
+_bearer = HTTPBearer(auto_error=False)
 
 
 @router.get("/me", response_model=UserPublic)
@@ -47,8 +49,18 @@ async def get_me(
 async def update_me(
     body: UserProfileUpdate,
     user: User = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     session: AsyncSession = Depends(get_db),
 ) -> UserPublic:
+    # Email 是密碼重設信的收件處，等同登入方式：API 權杖（PAT）不能改，
+    # 否則外流的 PAT 可以改信箱、走忘記密碼，把帳號整個接管。
+    if (
+        body.email is not None
+        and body.email != user.email
+        and credentials is not None
+        and credentials.credentials.startswith("ims_pat_")
+    ):
+        raise HTTPException(status_code=403, detail="session required")
     updated = await profile_service.update_profile(session, user, body)
     return await visibility_service.user_public(session, updated)
 
