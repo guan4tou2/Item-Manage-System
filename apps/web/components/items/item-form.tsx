@@ -14,6 +14,7 @@ import { useOnline } from "@/lib/offline/runtime"
 import { LocationSelect } from "@/components/locations/location-select"
 
 import { CategorySelect } from "@/components/categories/category-select"
+import { BarcodeSourceNote } from "@/components/scan/barcode-source-note"
 import { SharePreviewDialog, type SharePreview } from "./share-preview-dialog"
 import { NewItemSharing } from "./new-item-sharing"
 import { ImageUpload } from "./image-upload"
@@ -35,6 +36,7 @@ import { useBarcodeLookup } from "@/lib/hooks/use-barcode-lookup"
 import { COST_PATTERN, itemCostPayload } from "@/lib/items/cost"
 import { usePreferences } from "@/lib/preferences/use-preferences"
 import { canonicalizeBarcode, isBarcodeLike } from "@/lib/scan/barcode"
+import { suggestionFromLookup, type BarcodeSuggestion } from "@/lib/scan/barcode-suggestion"
 
 const customValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()])
 
@@ -143,7 +145,8 @@ export function ItemForm({
   })
 
   const [lookupCode, setLookupCode] = useState<string | null>(null)
-  const [prefillSource, setPrefillSource] = useState<string | null>(null)
+  const [prefill, setPrefill] = useState<BarcodeSuggestion | null>(null)
+  const prefillSource = prefill?.source ?? null
   const [localMatches, setLocalMatches] = useState<{
     count: number
     code: string
@@ -164,7 +167,7 @@ export function ItemForm({
     setLookupCode(canonical)
   }, [barcodePrefill, form])
 
-  // 外查結果只填空白欄位（不覆蓋已輸入）；內查命中則提示既有物品
+  // 建議值（家中紀錄／外查）只填空白欄位（不覆蓋已輸入）；內查命中則提示既有物品
   useEffect(() => {
     const data = lookup.data
     if (!data) return
@@ -173,19 +176,27 @@ export function ItemForm({
       return
     }
     setLocalMatches(null)
-    if (data.external_status !== "ok" || !data.external) return
+    const suggestion = suggestionFromLookup(data)
+    if (!suggestion) {
+      setPrefill(null)
+      return
+    }
     if (!form.getValues("name")) {
-      form.setValue("name", data.external.name, { shouldDirty: true })
+      form.setValue("name", suggestion.name, { shouldDirty: true })
     }
-    if (!form.getValues("description") && data.external.description) {
-      form.setValue("description", data.external.description, { shouldDirty: true })
+    if (!form.getValues("description") && suggestion.description) {
+      form.setValue("description", suggestion.description, { shouldDirty: true })
     }
-    if (form.getValues("category_id") === null && data.external.suggested_category_id != null) {
-      form.setValue("category_id", data.external.suggested_category_id, {
-        shouldDirty: true,
-      })
+    if (!form.getValues("unit") && suggestion.unit) {
+      form.setValue("unit", suggestion.unit, { shouldDirty: true })
     }
-    setPrefillSource(data.external.source)
+    if (suggestion.packSize && Number(form.getValues("pack_size") ?? 1) === 1) {
+      form.setValue("pack_size", suggestion.packSize, { shouldDirty: true })
+    }
+    if (form.getValues("category_id") === null && suggestion.categoryId != null) {
+      form.setValue("category_id", suggestion.categoryId, { shouldDirty: true })
+    }
+    setPrefill(suggestion)
   }, [lookup.data, form])
 
   const runBarcodeLookup = () => {
@@ -195,7 +206,7 @@ export function ItemForm({
       return
     }
     form.setValue("barcode", canonical, { shouldDirty: true })
-    setPrefillSource(null)
+    setPrefill(null)
     setLocalMatches(null)
     setLookupCode(canonical)
   }
@@ -444,14 +455,33 @@ export function ItemForm({
             role="status"
             className="mt-1 text-xs text-muted-foreground"
           >
-            {t("items.form.barcodePrefilled", {
-              source:
-                prefillSource === "openfoodfacts"
-                  ? t("scan.external.sourceNames.openfoodfacts")
-                  : prefillSource === "openlibrary"
-                    ? t("scan.external.sourceNames.openlibrary")
-                    : prefillSource,
-            })}
+            {prefillSource === "history"
+              ? t("barcodeLookup.form.prefilledHistory")
+              : t("items.form.barcodePrefilled", {
+                  source:
+                    prefillSource === "openfoodfacts"
+                      ? t("scan.external.sourceNames.openfoodfacts")
+                      : prefillSource === "openlibrary"
+                        ? t("scan.external.sourceNames.openlibrary")
+                        : prefillSource,
+                })}
+          </p>
+        ) : null}
+        {prefill && prefill.source !== "history" ? (
+          <div className="mt-1">
+            <BarcodeSourceNote
+              source={prefill.source}
+              sourceUrl={prefill.sourceUrl}
+              showLabel={false}
+            />
+          </div>
+        ) : null}
+        {prefill?.mergedInto ? (
+          <p data-testid="barcode-merged-notice" role="status" className="mt-1 text-xs text-muted-foreground">
+            {t("barcodeLookup.history.mergedIntro", { name: prefill.mergedInto.name })}{" "}
+            <Link href={`/items/${prefill.mergedInto.id}` as never} className="underline">
+              {t("barcodeLookup.history.openMerged", { name: prefill.mergedInto.name })}
+            </Link>
           </p>
         ) : null}
       </div>

@@ -3302,5 +3302,41 @@
       "generic": "Could not process this invoice. Try again.",
       "retry": "Retry"
     }
+  },
+  "barcodeLookup": {
+    "source": {
+      "label": "Source: {source}",
+      "history": "Household history"
+    },
+    "attribution": {
+      "openfoodfacts": "Data from Open Food Facts, made available under the Open Database License.",
+      "openlibrary": "Data from Open Library.",
+      "license": "Licence",
+      "viewSource": "View source page"
+    },
+    "history": {
+      "deletedIntro": "You recorded an item with this barcode before. You can reuse its details.",
+      "mergedIntro": "The item with this barcode was merged into “{name}”.",
+      "openMerged": "Open “{name}”",
+      "unit": "Unit: {unit}"
+    },
+    "nameMatches": {
+      "title": "Items with the same name already exist"
+    },
+    "status": {
+      "not_found": "No public record for this barcode. Open Food Facts covers only part of the products sold in Taiwan, so misses are common.",
+      "unavailable": "The external database is unreachable right now. The barcode is kept.",
+      "rate_limited": "External lookups have reached the limit. Try again later. The barcode is kept.",
+      "disabled": "External product lookup is turned off. The barcode is kept.",
+      "unsupported": "No public database covers this barcode. It may be an in-store or custom code."
+    },
+    "disabledHint": "When turned on, barcodes that are not found locally are sent to Open Food Facts or Open Library. The server administrator controls this.",
+    "retry": "Retry",
+    "create": "Create new item",
+    "createHint": "Suggested fields are prefilled. You can change everything before saving.",
+    "createBarcodeOnlyHint": "The barcode is prefilled. Fill in the rest yourself.",
+    "form": {
+      "prefilledHistory": "Prefilled from household history. You can change it before saving."
+    }
   }
 }

@@ -1,11 +1,22 @@
 from __future__ import annotations
 
 import httpx
+import pytest
 
+from app.config import get_settings
 from app.models.category import Category
 from app.models.item import Item
 from app.models.location import Location
-from app.services import barcode_service
+from app.services import barcode_guard, barcode_service
+
+
+@pytest.fixture(autouse=True)
+def _external_lookup_on(monkeypatch):
+    """Phase 57：外查預設關閉；本檔測的是開啟後的行為。頻率限制／斷路器逐案重置。"""
+    monkeypatch.setattr(get_settings(), "barcode_external_lookup_enabled", True)
+    barcode_guard.reset()
+    yield
+    barcode_guard.reset()
 
 
 def with_check(body: str) -> str:
@@ -141,7 +152,7 @@ async def test_lookup_external_hit_with_category_suggestion_and_cache(
                     "brands": "瑞穗",
                     "categories": "乳製品, 飲料",
                     "quantity": "936ml",
-                    "image_front_small_url": "https://img.example/milk.jpg",
+                    "image_front_small_url": "https://images.openfoodfacts.org/images/products/milk.jpg",
                 },
             },
         ),
@@ -156,7 +167,7 @@ async def test_lookup_external_hit_with_category_suggestion_and_cache(
     assert ext["source"] == "openfoodfacts"
     assert ext["name"] == "鮮奶"
     assert ext["description"] == "瑞穗，乳製品, 飲料，936ml"
-    assert ext["image_url"] == "https://img.example/milk.jpg"
+    assert ext["image_url"] == "https://images.openfoodfacts.org/images/products/milk.jpg"
     assert ext["suggested_category_id"] == cat.id
     assert calls["n"] == 1
 

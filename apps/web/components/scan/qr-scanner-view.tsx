@@ -18,8 +18,8 @@ import {
 } from "@/lib/scan/location-link"
 
 import { BarcodeCandidates } from "./barcode-candidates"
-import { BarcodeExternalCard } from "./barcode-external-card"
 import { EinvoicePanel } from "./einvoice-panel"
+import { BarcodeUnknownCard } from "./barcode-unknown-card"
 
 interface DecodedResult {
   payload: string
@@ -253,7 +253,7 @@ export function QrScannerView() {
       {matches.length > 1 ? <BarcodeCandidates matches={matches} onSelect={quick ? setSelected : undefined} /> : null}
 
       {lookupCode && lookup.data && matches.length === 0 ? (
-        <BarcodeExternalCard
+        <BarcodeUnknownCard
           result={lookup.data}
           onRetry={() => void lookup.refetch()}
         />

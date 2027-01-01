@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     # Phase 54：Google OAuth 2.0 用戶端（兩者都設定才啟用）
     google_oauth_client_id: str = Field(default="")
     google_oauth_client_secret: str = Field(default="")
+    # Phase 57：條碼外查（Open Food Facts／Open Library）會把條碼與本機對外 IP 送給第三方，
+    # 預設關閉，由營運者明確開啟。關閉時仍可用家中既有紀錄帶入。
+    barcode_external_lookup_enabled: bool = Field(default=False)
+    # 外查 User-Agent 的聯絡資訊（網址或信箱）；留空則用專案網址。
+    barcode_lookup_contact: str = Field(default="")
 
     @model_validator(mode="after")
     def _environment_defaults(self) -> "Settings":
