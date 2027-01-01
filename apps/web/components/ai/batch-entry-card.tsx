@@ -3,48 +3,36 @@
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { activeDraftTotal } from "@/lib/api/ai-drafts"
 import { useDraftCounts } from "@/lib/hooks/use-ai-drafts"
 
+import { useAiStatus } from "./use-ai-status"
+
 /**
- * `/items/new` 的 AI 批次入庫入口（Phase 32 D9：入口不入首層導覽）。
+ * `/items/new` 標題旁通往「用照片或收據新增」的文字連結。
  *
- * - 徽章僅計活動四態（pending／processing／ready／failed）；0 筆時不顯示
- * - 計數失敗不影響入口本身（僅少徽章），仍可前往佇列頁
+ * - 伺服器沒有設定 AI 時整個不顯示（不在手動新增的路上推銷用不到的功能）
+ * - 有待審核草稿時在連結後面帶出筆數；計數失敗不影響連結本身
  */
 export function BatchEntryCard() {
   const t = useTranslations()
+  const ai = useAiStatus()
   const counts = useDraftCounts()
   const total = counts.data ? activeDraftTotal(counts.data) : 0
 
+  if (ai.enabled === false) return null
   return (
-    <Card data-testid="batch-entry-card">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-          {t("items.new.batchEntry.title")}
-          {counts.isLoading ? (
-            <span className="text-xs font-normal text-muted-foreground">
-              {t("items.new.batchEntry.badgeLoading")}
-            </span>
-          ) : null}
-          {total > 0 ? (
-            <Badge data-testid="batch-entry-badge" variant="secondary">
-              {t("items.new.batchEntry.badge", { count: total })}
-            </Badge>
-          ) : null}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted-foreground">
-          {t("items.new.batchEntry.description")}
-        </p>
-        <Button asChild size="sm" variant="outline">
-          <Link href="/items/drafts">{t("items.new.batchEntry.cta")}</Link>
-        </Button>
-      </CardContent>
-    </Card>
+    <Link
+      href="/items/drafts"
+      data-testid="batch-entry-card"
+      className="inline-flex min-h-11 items-center rounded-sm text-sm text-primary underline underline-offset-4"
+    >
+      {t("items.list.addFromPhotos")}
+      {total > 0 ? (
+        <span data-testid="batch-entry-badge" className="tabular-nums">
+          {t("items.new.batchEntry.badge", { count: total })}
+        </span>
+      ) : null}
+    </Link>
   )
 }

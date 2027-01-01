@@ -1,6 +1,8 @@
 "use client"
 
-import { PageFrame, PageTitle } from "@/components/common/page-frame"
+import { BackLink } from "@/components/common/back-link"
+import { BlockError, BlockLoading } from "@/components/common/block-state"
+import { PageFrame, PageHeading } from "@/components/common/page-frame"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
@@ -10,22 +12,14 @@ import { toast } from "sonner"
 
 import { useOfflineSync } from "@/components/offline/offline-status"
 import { ViewerNotice } from "@/components/common/viewer-notice"
-import { ItemForm, type ItemFormValues } from "@/components/items/item-form"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { Skeleton } from "@/components/ui/skeleton"
+import { ItemForm, ItemFormMessageError, type ItemFormValues } from "@/components/items/item-form"
 import {
   listCustomFields,
   listItemCustomValues,
   saveItemCustomValues,
 } from "@/lib/api/customization"
-import { getApiErrorDetail } from "@/lib/api/client"
+import { isApiError } from "@/lib/api/client"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { useCreateBatch } from "@/lib/hooks/use-batches"
@@ -56,7 +50,7 @@ export default function EditItemPage() {
   const readOnly = useReadOnly()
   const queryClient = useQueryClient()
   const sync = useOfflineSync()
-  const [saving, setSaving] = useState(false)
+  const describe = useApiErrorMessage()
   const [trackingOverride, setTrackingOverride] = useState<boolean | null>(null)
   const item = useItem(id)
   const update = useUpdateItem(id)
@@ -80,39 +74,37 @@ export default function EditItemPage() {
   }
 
   if (item.isError) {
+    const missing = isApiError(item.error) && item.error.status === 404
     return (
       <PageFrame width="form">
-        <p className="text-muted-foreground">{t("items.detail.notFound")}</p>
+        <BackLink href="/items">{t("nav.items")}</BackLink>
+        {missing ? (
+          <p className="text-sm text-muted-foreground">{t("items.detail.notFound")}</p>
+        ) : (
+          <BlockError error={item.error} onRetry={() => void item.refetch()} retrying={item.isFetching} />
+        )}
       </PageFrame>
     )
   }
   if (item.isLoading || customFields.isLoading || customValues.isLoading || !item.data) {
     return (
       <PageFrame width="form">
-        <Skeleton className="h-64 w-full max-w-xl" />
+        <BlockLoading rows={6} />
       </PageFrame>
     )
   }
 
+  const heading = (
+    <>
+      <BackLink href={`/items/${id}`}>{item.data.name}</BackLink>
+      <PageHeading title={t("items.edit.title")} />
+    </>
+  )
+
   if (readOnly) {
     return (
       <PageFrame width="form">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink href="/items">{t("nav.items")}</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink href={`/items/${id}`}>{item.data.name}</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{t("items.detail.edit")}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <PageTitle>{t("items.detail.edit")}</PageTitle>
+        {heading}
         <ViewerNotice
           backHref={`/items/${id}`}
           backLabel={t("items.detail.backToItem")}
@@ -157,16 +149,16 @@ export default function EditItemPage() {
       setTrackingOverride(true)
       toast.success(t("items.form.trackBatchesEnabled"))
     } catch (error) {
-      toast.error(getApiErrorDetail(error) ?? t("items.form.trackBatchesEnableFailed"))
+      toast.error(describe(error, t("items.form.trackBatchesEnableFailed")))
     }
   }
 
+  /** 失敗時 throw，由表單把伺服器的訊息放回欄位；已填內容留在畫面上。 */
   async function handleSubmit(values: ItemFormValues) {
-    setSaving(true)
-    try {
-      // 離線時導頁需要向伺服器抓頁面資料，會失敗；只有確定連得上才導回詳情頁。
-      const enqueue = async (reachable: boolean) => {
-        if (!owner || !item.data) throw new Error("missing item or owner")
+    // 離線時導頁需要向伺服器抓頁面資料，會失敗；只有確定連得上才導回詳情頁。
+    const enqueue = async (reachable: boolean) => {
+      if (!owner || !item.data) throw new Error("missing item or owner")
+      try {
         await offlineQueue.save({
           kind: "update", item_id: id, item_name: values.name,
           base_updated_at: editing?.base_updated_at ?? item.data.updated_at,
@@ -175,56 +167,42 @@ export default function EditItemPage() {
           status: "pending", error_code: null, attempts: 0,
           values, trackBatches: tracking, customFields: customFields.data ?? editing?.customFields ?? [],
         })
-        clearEditingPending()
-        toast.success(t("offline.saved"))
-        if (reachable) {
-          router.push(`/items/${id}`)
-          void sync()
-        }
-      }
-      // Resending a failed draft must replace its queued record, retaining its original base.
-      if (!navigator.onLine || editing || pending) { await enqueue(navigator.onLine); return }
-      try {
-        await update.mutateAsync(updateBody(values, tracking))
       } catch (error) {
-        if (shouldQueue(error, true)) { await enqueue(false); return }
+        if (error instanceof OfflineStorageError) throw new ItemFormMessageError(t(`offline.${error.code}`))
         throw error
       }
-      await saveItemCustomValues(id, customFields.data ?? [], values.custom_values, token)
-      await queryClient.invalidateQueries({ queryKey: ["items", id, "custom-values"] })
-      toast.success(t("items.toast.updated"))
-      router.push(`/items/${id}`)
-    } catch (error) {
-      toast.error(t(error instanceof OfflineStorageError ? `offline.${error.code}` : "items.toast.saveFailed"))
-    } finally {
-      setSaving(false)
+      clearEditingPending()
+      toast.success(t("offline.saved"))
+      if (reachable) {
+        router.push(`/items/${id}`)
+        void sync()
+      }
     }
+    // Resending a failed draft must replace its queued record, retaining its original base.
+    if (!navigator.onLine || editing || pending) { await enqueue(navigator.onLine); return }
+    try {
+      await update.mutateAsync(updateBody(values, tracking))
+    } catch (error) {
+      if (shouldQueue(error, true)) { await enqueue(false); return }
+      throw error
+    }
+    await saveItemCustomValues(id, customFields.data ?? [], values.custom_values, token)
+    await queryClient.invalidateQueries({ queryKey: ["items", id, "custom-values"] })
+    toast.success(t("items.toast.updated", { name: values.name }))
+    router.push(`/items/${id}`)
   }
 
   return (
     <PageFrame width="form">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink href="/items">{t("nav.items")}</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbLink href={`/items/${id}`}>{item.data.name}</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{t("items.detail.edit")}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-      <PageTitle>{t("items.detail.edit")}</PageTitle>
+      {heading}
       {pending && <p role="status" className="text-sm text-muted-foreground">{t("offline.unsyncedChanges")}</p>}
       <ItemForm
         defaultValues={defaults}
         onSubmit={handleSubmit}
         onCancel={() => router.push(`/items/${id}`)}
-        submitting={saving || update.isPending}
+        submitting={update.isPending}
+        submitLabel={t("items.form.saveChanges")}
+        draftKey={editing || pending ? undefined : `ims-item-draft:${id}`}
         categories={cats.data ?? []}
         locations={locs.data ?? []}
         tagSuggestions={(tags.data ?? []).map((tag) => tag.name)}

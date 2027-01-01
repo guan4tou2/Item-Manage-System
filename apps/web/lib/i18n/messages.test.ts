@@ -101,11 +101,7 @@ const PHASE_32_KEYS = [
   "ai.drafts.toast.bulkDiscarded",
   "ai.drafts.toast.bulkSkipped",
   // 手動新增頁入口
-  "items.new.batchEntry.title",
-  "items.new.batchEntry.description",
-  "items.new.batchEntry.cta",
   "items.new.batchEntry.badge",
-  "items.new.batchEntry.badgeLoading",
   // 收據辨識（Phase 33）
   "ai.receipts.tabPhoto",
   "ai.receipts.tabReceipt",

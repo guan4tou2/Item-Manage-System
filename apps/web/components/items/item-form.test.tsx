@@ -4,6 +4,8 @@ import { beforeEach, describe, it, expect, vi } from "vitest"
 
 import enMessages from "@/messages/en.json"
 
+import { ApiError } from "@/lib/api/client"
+
 import { ItemForm, itemFormSchema, type ItemFormValues } from "./item-form"
 
 vi.mock("@/lib/auth/use-auth", () => ({
@@ -25,16 +27,32 @@ vi.mock("@/lib/preferences/use-preferences", () => ({
   useUpdatePreferences: () => ({ mutateAsync: vi.fn() }),
 }))
 
+const aiStatus = vi.hoisted(() => ({ enabled: true as boolean | undefined }))
+vi.mock("@/components/ai/use-ai-status", () => ({
+  useAiStatus: () => ({ enabled: aiStatus.enabled, isPending: false }),
+}))
+
+vi.mock("@/lib/hooks/use-groups", () => ({
+  useGroups: () => ({ data: [] }),
+}))
+
 const lookupMocks = vi.hoisted(() => ({ use: vi.fn() }))
 vi.mock("@/lib/hooks/use-barcode-lookup", () => ({
   useBarcodeLookup: (code: string | null) => lookupMocks.use(code),
 }))
+
+/** 次要欄位預設收合；測試裡先全部展開。 */
+function openAll() {
+  for (const toggle of screen.queryAllByRole("button", { expanded: false })) fireEvent.click(toggle)
+}
 
 function idleLookup() {
   return { data: undefined, isFetching: false, isError: false, refetch: vi.fn() }
 }
 
 beforeEach(() => {
+  aiStatus.enabled = true
+  sessionStorage.clear()
   lookupMocks.use.mockReset()
   lookupMocks.use.mockReturnValue(idleLookup())
 })
@@ -125,7 +143,7 @@ function renderItemForm(
     onTrackBatchesChange?: (value: boolean) => void
   } = {},
 ) {
-  return {
+  const view = {
     onSubmit,
     ...render(
       <NextIntlClientProvider locale="en" messages={enMessages}>
@@ -151,6 +169,8 @@ function renderItemForm(
       </NextIntlClientProvider>,
     ),
   }
+  openAll()
+  return view
 }
 
 describe("ItemForm custom fields", () => {
@@ -238,7 +258,7 @@ describe("ItemForm templates", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restock pack" }))
 
     expect(screen.getByLabelText("Name")).toHaveValue("AA battery")
-    expect(screen.getByLabelText("Quantity")).toHaveValue(12)
+    expect(screen.getByLabelText("Quantity")).toHaveValue("12")
     expect(screen.getByLabelText("Notes")).toHaveValue("Top shelf")
     expect(screen.getByLabelText("Serial number")).toHaveValue("SN-TEMPLATE")
 
@@ -278,12 +298,11 @@ describe("ItemForm templates", () => {
       ],
     )
 
-    expect(screen.getByRole("button", { name: "Clear template values" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Clear template values" })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "Restock pack" }))
 
-    expect(screen.getByText("Applied template: Restock pack")).toBeInTheDocument()
-    expect(screen.getByText("4 fields applied: Name, Quantity, Notes, Serial number")).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("4 fields applied: Name, Quantity, Notes, Serial number")
     expect(screen.getByRole("button", { name: "Restock pack" })).toHaveAttribute("aria-pressed", "true")
 
     fireEvent.change(screen.getByLabelText("Name"), {
@@ -293,7 +312,7 @@ describe("ItemForm templates", () => {
 
     expect(screen.getByLabelText("Name")).toHaveValue("Manual override")
     expect(screen.getByLabelText("Description")).toHaveValue("Keep this description")
-    expect(screen.getByLabelText("Quantity")).toHaveValue(1)
+    expect(screen.getByLabelText("Quantity")).toHaveValue("1")
     expect(screen.getByLabelText("Notes")).toHaveValue("")
     expect(screen.getByLabelText("Serial number")).toHaveValue("")
   })
@@ -344,15 +363,18 @@ describe("ItemForm batch tracking", () => {
     expect(screen.getByLabelText("Track batches")).not.toBeChecked()
   })
 
-  it("hides quantity and explains absorption when tracking is on", () => {
+  it("keeps quantity editable for a new tracked item (it becomes the first batch)", () => {
     renderItemForm(defaults, vi.fn(), [], { trackBatches: true })
 
+    expect(screen.getByLabelText("Quantity")).toHaveValue("1")
+    expect(screen.getByLabelText("Track batches")).toBeChecked()
+  })
+
+  it("shows quantity as read-only once batches own it", () => {
+    renderItemForm(defaults, vi.fn(), [], { trackBatches: true, trackBatchesLocked: true })
+
     expect(screen.queryByLabelText("Quantity")).not.toBeInTheDocument()
-    expect(
-      screen.getByText(
-        "The first batch will fold in the existing quantity of 1 with no expiry date.",
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText("1 (set by batches)")).toBeInTheDocument()
   })
 
   it("locks the switch and points to the item page once tracking is on", () => {
@@ -412,6 +434,7 @@ describe("ItemForm barcode", () => {
         />
       </NextIntlClientProvider>,
     )
+    openAll()
     return { onSubmit }
   }
 
@@ -434,7 +457,7 @@ describe("ItemForm barcode", () => {
 
     expect(screen.getByLabelText("Barcode")).toBeInTheDocument()
     expect(
-      screen.getByRole("button", { name: "Look up external data by barcode" }),
+      screen.getByRole("button", { name: "Look up barcode" }),
     ).toBeInTheDocument()
   })
 
@@ -445,7 +468,7 @@ describe("ItemForm barcode", () => {
       target: { value: "978-0-306-40615-7" },
     })
     fireEvent.click(
-      screen.getByRole("button", { name: "Look up external data by barcode" }),
+      screen.getByRole("button", { name: "Look up barcode" }),
     )
 
     await waitFor(() =>
@@ -455,17 +478,17 @@ describe("ItemForm barcode", () => {
   })
 
   it("rejects a non-barcode value without calling the API", async () => {
-    const { toast } = await import("sonner")
     renderBarcodeForm()
 
     fireEvent.change(screen.getByLabelText("Barcode"), {
       target: { value: "hello" },
     })
     fireEvent.click(
-      screen.getByRole("button", { name: "Look up external data by barcode" }),
+      screen.getByRole("button", { name: "Look up barcode" }),
     )
 
-    expect(toast.error).toHaveBeenCalled()
+    expect(screen.getByLabelText("Barcode")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByLabelText("Barcode")).toHaveAccessibleDescription(/valid barcode/i)
     expect(lookupMocks.use).not.toHaveBeenCalledWith("hello")
   })
 
@@ -622,14 +645,13 @@ describe("ItemForm cost field", () => {
   it("renders the cost input with the account currency hint", () => {
     renderItemForm(defaults)
 
-    expect(screen.getByLabelText("Cost")).toBeInTheDocument()
-    expect(screen.getByText(/NT\$/)).toBeInTheDocument()
+    expect(screen.getByLabelText("Cost (NT$)")).toBeInTheDocument()
   })
 
   it("submits the typed cost as a string", async () => {
     const { onSubmit } = renderItemForm(defaults)
 
-    fireEvent.change(screen.getByLabelText("Cost"), { target: { value: "1200.50" } })
+    fireEvent.change(screen.getByLabelText("Cost (NT$)"), { target: { value: "1200.50" } })
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
 
     await waitFor(() => {
@@ -643,7 +665,7 @@ describe("ItemForm cost field", () => {
   it("blocks submission with an inline error for too many decimals", async () => {
     const { onSubmit } = renderItemForm(defaults)
 
-    fireEvent.change(screen.getByLabelText("Cost"), { target: { value: "1.234" } })
+    fireEvent.change(screen.getByLabelText("Cost (NT$)"), { target: { value: "1.234" } })
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -654,14 +676,148 @@ describe("ItemForm cost field", () => {
 })
 
 
-it("批次物品顯示預設單價提示，一般物品不顯示", () => {
+describe("ItemForm submission", () => {
   const defaults: ItemFormValues = {
-    name: "物品", description: "", category_id: null, location_id: null,
-    quantity: 1, notes: "", tag_names: [], custom_values: {},
+    name: "thing", description: "", category_id: null, location_id: null,
+    quantity: 1, notes: "", image_id: null, tag_names: [], custom_values: {},
   }
-  const normal = renderItemForm(defaults)
-  expect(screen.queryByText("Used when a batch has no unit cost.")).not.toBeInTheDocument()
-  normal.unmount()
-  renderItemForm(defaults, vi.fn(), [], { trackBatches: true })
-  expect(screen.getByText("Used when a batch has no unit cost.")).toBeInTheDocument()
+
+  function renderPlain(props: Partial<Parameters<typeof ItemForm>[0]> = {}) {
+    const onSubmit = props.onSubmit ?? vi.fn()
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <ItemForm
+          defaultValues={defaults}
+          onCancel={() => undefined}
+          submitting={false}
+          categories={[]}
+          locations={[]}
+          tagSuggestions={[]}
+          {...props}
+          onSubmit={onSubmit}
+        />
+      </NextIntlClientProvider>,
+    )
+    return { onSubmit, ...view }
+  }
+
+  it("keeps optional detail collapsed until asked for, and opens sections that already hold values", () => {
+    const empty = renderPlain()
+    expect(screen.getByLabelText("Barcode")).not.toBeVisible()
+    expect(screen.getByLabelText("Notes")).not.toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Barcode and photo" }))
+    expect(screen.getByLabelText("Barcode")).toBeVisible()
+    empty.unmount()
+
+    renderPlain({ defaultValues: { ...defaults, notes: "top shelf" } })
+    expect(screen.getByLabelText("Notes")).toBeVisible()
+  })
+
+  it("marks the field and lists it in the summary when local validation fails", async () => {
+    const { onSubmit } = renderPlain({ defaultValues: { ...defaults, name: "" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    const summary = await screen.findByRole("alert")
+    expect(summary).toHaveTextContent("Name: Name is required")
+    expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByLabelText("Name")).toHaveAccessibleDescription("Name is required")
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("puts a server validation error on its field, reopens the section and keeps what was typed", async () => {
+    const onSubmit = vi.fn().mockRejectedValue(
+      new ApiError(422, { detail: [{ loc: ["body", "barcode"], msg: "String too long", type: "string_too_long", ctx: { max_length: 32 } }] }),
+    )
+    renderPlain({ onSubmit })
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Rice" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(screen.getByLabelText("Barcode")).toHaveAttribute("aria-invalid", "true"))
+    expect(screen.getByRole("alert")).toHaveTextContent(/Barcode/)
+    expect(screen.getByLabelText("Name")).toHaveValue("Rice")
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+  })
+
+  it("shows a form-level message when the failure has no field", async () => {
+    const onSubmit = vi.fn().mockRejectedValue(new ApiError(500, { detail: "boom" }))
+    renderPlain({ onSubmit })
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(screen.getByLabelText("Name")).toHaveValue("thing")
+  })
+
+  it("cannot be submitted twice while a save is in flight", async () => {
+    let finish: () => void = () => undefined
+    const onSubmit = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    renderPlain({ onSubmit })
+    const save = screen.getByRole("button", { name: "Save" })
+
+    fireEvent.click(save)
+    await waitFor(() => expect(save).toBeDisabled())
+    fireEvent.submit(screen.getByRole("form", { name: "Item details" }))
+    // 等重複送出的驗證跑完、被擋下之後，才讓第一次儲存完成
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    finish()
+
+    await waitFor(() => expect(save).toBeEnabled())
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    // 送出中按鈕文字不變（DESIGN §7.2）
+    expect(save).toHaveTextContent("Save")
+  })
+
+  it("requires at least one unit when the new item has an expiry date", async () => {
+    const { onSubmit } = renderPlain({ allowExpiryDate: true, defaultValues: { ...defaults, quantity: 0 } })
+
+    fireEvent.change(screen.getByLabelText("Expiry date"), { target: { value: "2030-01-31" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(screen.getByLabelText("Quantity")).toHaveAttribute("aria-invalid", "true"))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("steps quantity with the buttons and accepts full-width digits", async () => {
+    const { onSubmit } = renderPlain()
+
+    fireEvent.click(screen.getByRole("button", { name: "Increase quantity by 1" }))
+    expect(screen.getByLabelText("Quantity")).toHaveValue("2")
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "１２" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ quantity: 12 }), expect.anything()))
+  })
+
+  it("restores unsaved input after a reload and can discard it", async () => {
+    sessionStorage.setItem("draft-test", JSON.stringify({ name: "Half typed", notes: "remember me" }))
+    renderPlain({ draftKey: "draft-test" })
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Half typed"))
+    expect(screen.getByLabelText("Notes")).toHaveValue("remember me")
+    expect(screen.getByText("Restored what you had not saved.")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear and start over" }))
+
+    expect(screen.getByLabelText("Name")).toHaveValue("thing")
+    expect(sessionStorage.getItem("draft-test")).toBeNull()
+  })
+
+  it("names tag remove buttons in the interface language", () => {
+    renderPlain({ defaultValues: { ...defaults, tag_names: ["pantry"] } })
+
+    expect(screen.getByRole("button", { name: "Remove tag pantry" })).toBeInTheDocument()
+  })
+
+  it("hides the AI suggestion button when the server has no AI configured", () => {
+    aiStatus.enabled = false
+    const off = renderPlain({ defaultValues: { ...defaults, image_id: "img-1" } })
+    expect(screen.queryByRole("button", { name: /AI/ })).not.toBeInTheDocument()
+    off.unmount()
+
+    aiStatus.enabled = true
+    renderPlain({ defaultValues: { ...defaults, image_id: "img-1" } })
+    expect(screen.getByRole("button", { name: /AI/ })).toBeInTheDocument()
+  })
 })

@@ -2,7 +2,7 @@ import type { ItemFormValues } from "@/components/items/item-form"
 import { createBatch } from "@/lib/api/batches"
 import { saveItemCustomValues, type CustomFieldRead } from "@/lib/api/customization"
 import { createItem, type ItemCreate, type ItemRead } from "@/lib/api/items"
-import { createBody } from "./steps"
+import { createBody, firstBatchBody } from "./steps"
 
 export interface ItemSubmission {
   values: ItemFormValues
@@ -23,7 +23,7 @@ export async function submitItem(
   try {
     if (draft.trackBatches) {
       try {
-        await createBatch(item.id, {}, token)
+        await createBatch(item.id, firstBatchBody(values), token)
       } catch {
         return { item, partial: "batch" as const }
       }

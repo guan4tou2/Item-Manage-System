@@ -47,10 +47,13 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+const formMocks = vi.hoisted(() => ({ failed: vi.fn() }))
+// 真的表單會接住 onSubmit 丟出的錯誤並顯示在欄位或表單頂端；這裡只記下丟出了什麼
 vi.mock("@/components/items/item-form", () => ({
+  ItemFormMessageError: class ItemFormMessageError extends Error {},
   ItemForm: (props: {
     defaultValues: ItemFormValues
-    onSubmit: (values: ItemFormValues) => void | Promise<void>
+    onSubmit: (values: ItemFormValues) => Promise<void>
     trackBatches?: boolean
     trackBatchesLocked?: boolean
     onTrackBatchesChange?: (value: boolean) => void
@@ -76,7 +79,7 @@ vi.mock("@/components/items/item-form", () => ({
             image_id: null,
             tag_names: [],
             custom_values: { "1": "local" },
-          })
+          }).catch(formMocks.failed)
         }
       >
         submit-item
@@ -261,13 +264,13 @@ describe("Phase 52 offline edit", () => {
     fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
     await waitFor(() => expect(updateMock).toHaveBeenCalled())
     if (kind === "network") await waitFor(() => expect(save).toHaveBeenCalled())
-    else { await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.items.toast.saveFailed)); expect(save).not.toHaveBeenCalled() }
+    else { await waitFor(() => expect(formMocks.failed).toHaveBeenCalledWith(expect.any(ApiError))); expect(save).not.toHaveBeenCalled() }
   })
   it("keeps the form when device storage fails and shows a useful error", async () => {
     vi.spyOn(offlineQueue, "save").mockRejectedValue(new OfflineStorageError("quota"))
     renderPage()
     fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.offline.quota))
+    await waitFor(() => expect(formMocks.failed).toHaveBeenCalledWith(expect.objectContaining({ message: enMessages.offline.quota })))
     expect(push).not.toHaveBeenCalled()
   })
   it("resending a failed update replaces its identity and original base, and offline tracking does not call the API", async () => {
