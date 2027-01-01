@@ -4283,12 +4283,18 @@ export interface components {
         };
         /** Body_bulk_import_items_api_items_bulk_import_post */
         Body_bulk_import_items_api_items_bulk_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_import_data_api_backup_import_post */
         Body_import_data_api_backup_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Mode
@@ -4306,12 +4312,18 @@ export interface components {
         };
         /** Body_upload_document_api_living_attachments_post */
         Body_upload_document_api_living_attachments_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_image_api_images_post */
         Body_upload_image_api_images_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /**
