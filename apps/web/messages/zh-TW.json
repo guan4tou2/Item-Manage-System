@@ -834,47 +834,50 @@
     }
   },
   "scan": {
-    "instruction": "將物品標籤對準相機。掃到由本系統產生的QR會自動跳轉到該物品頁面；掃到條碼會先查詢系統內的物品，查無再查公開資料庫。",
     "camera": {
       "starting": "啟動相機中…",
-      "idle": "準備啟動相機",
-      "denied": "相機權限被拒絕。請在瀏覽器設定中允許此網站使用相機，然後重新載入此頁面。",
-      "unsupported": "找不到可用的相機。請改用手動輸入。",
-      "error": "相機初始化失敗。請檢查瀏覽器相容性。",
+      "denied": "相機權限被拒絕。在瀏覽器的網站設定允許相機後，再重新啟動相機。",
+      "unsupported": "這部裝置沒有可用的相機。輸入條碼，或接上條碼掃描器。",
+      "error": "相機無法啟動。輸入條碼，或重新啟動相機。",
       "restart": "重新啟動相機",
-      "grantPermission": "開啟權限"
+      "resume": "繼續掃描"
     },
     "lookup": {
-      "loading": "查詢外部資料庫…",
-      "error": "查詢失敗，請再試一次。",
+      "loading": "查詢條碼中…",
+      "error": "無法查詢這個條碼。",
       "retry": "重試"
     },
     "candidates": {
       "title": "找到{count}件",
-      "noLocation": "未設定位置",
-      "quantity": "數量{count}"
+      "noLocation": "未設定位置"
     },
     "external": {
-      "source": "來源：{source}",
       "sourceNames": {
         "openfoodfacts": "Open Food Facts",
         "openlibrary": "Open Library"
-      },
-      "notFound": "查無公開資料，已帶入條碼，請補名稱。",
-      "unavailable": "網路不穩，條碼已保留。",
-      "unsupported": "此條碼沒有對應的公開資料庫。"
+      }
     },
     "fabAria": "掃描條碼",
     "result": {
-      "label": "最近解碼結果：",
-      "found": "偵測到物品ID，正在開啟",
-      "barcode": "偵測到條碼{code}",
-      "notFound": "無法從內容判斷物品ID，請檢查QR是否由本系統產生。"
+      "notFound": "讀到的內容不是物品標籤或條碼。"
     },
     "manual": {
-      "label": "手動輸入（物品ID、網址、條碼或關鍵字）",
-      "placeholder": "例：a1b2c3d4-…、4710085200016或https://…",
+      "label": "輸入條碼、物品ID或關鍵字",
+      "placeholder": "例：4710085200016",
       "go": "查詢"
+    },
+    "hint": "掃描條碼、物品標籤或電子發票QR Code。",
+    "item": {
+      "amount": "數量",
+      "take": "取用",
+      "restock": "補貨",
+      "open": "查看物品",
+      "took": "已取用{count, number}，現有{quantity, number} {unit}",
+      "restocked": "已補貨{count, number}，現有{quantity, number} {unit}",
+      "undone": "已復原，現有{quantity, number} {unit}",
+      "failed": "無法更新庫存。",
+      "missing": "找不到這件物品，可能已刪除。",
+      "amountInvalid": "請輸入1以上的整數。"
     }
   },
   "locations": {
@@ -3233,7 +3236,6 @@
     "source": "電子發票",
     "seller": "統編{id}",
     "noImage": "由電子發票QR Code匯入，沒有收據照片。",
-    "scanHint": "也可以掃描電子發票證明聯上左右兩個QR Code，把購買的品項匯入為待確認草稿。",
     "scanLeft": "已讀到右方QR Code。請再掃描發票左方的QR Code。",
     "scanRight": "已讀到左方QR Code的{count}個品項，其餘品項記在右方。請繼續掃描右方QR Code。",
     "skipRight": "只匯入已讀到的品項",
@@ -3260,10 +3262,8 @@
       "malformed": "部分品項資料不完整，已略過無法判讀的內容。"
     },
     "merchant": {
-      "label": "商店名稱（選填）",
-      "hint": "QR Code只有賣方統編，沒有店名。"
+      "label": "商店名稱（選填）"
     },
-    "confirmHint": "匯入後會建立待確認草稿，逐項確認後才會加入物品。",
     "import": "匯入{count}個品項為草稿",
     "importing": "匯入中…",
     "imported": "已建立{count}筆待確認草稿",
@@ -3278,8 +3278,7 @@
       "leftRequired": "需要發票左方的QR Code才能辨識這張發票。",
       "noItems": "這張發票的QR Code沒有記載可入庫的品項。可改用收據辨識或手動新增。",
       "forbidden": "唯讀成員無法匯入發票。",
-      "generic": "無法處理這張發票，請再試一次。",
-      "retry": "重試"
+      "generic": "無法處理這張發票，請再試一次。"
     }
   },
   "barcodeLookup": {
@@ -3309,11 +3308,7 @@
       "disabled": "外部商品查詢未啟用，條碼已保留。",
       "unsupported": "這個條碼沒有可查的公開資料庫，可能是店內條碼或自訂編號。"
     },
-    "disabledHint": "開啟後，查不到的條碼會送到Open Food Facts或Open Library查詢。由伺服器管理者設定。",
-    "retry": "重試",
     "create": "建立新物品",
-    "createHint": "會帶入建議的欄位，儲存前都可以修改。",
-    "createBarcodeOnlyHint": "會帶入條碼，其餘欄位請自行填寫。",
     "form": {
       "prefilledHistory": "已依家中紀錄帶入欄位，儲存前可以修改。"
     }
