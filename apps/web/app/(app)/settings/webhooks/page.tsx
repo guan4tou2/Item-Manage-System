@@ -9,8 +9,8 @@ export default function SettingsWebhooksPage() {
   const t = useTranslations()
   return (
     <SettingsPageShell
+      width="wide"
       title={t("settings.index.pages.webhooks.title")}
-      description={t("settings.index.pages.webhooks.description")}
     >
       <WebhookPanel />
     </SettingsPageShell>

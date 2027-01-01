@@ -89,16 +89,15 @@
     "reverseHelp": "Record the amount {member} has already received back from {payer} after the store refunded the purchase."
   },
   "notificationSchedule": {
-    "title": "Notification schedule",
+    "title": "Quiet hours and daily digest",
     "quiet": "Quiet hours",
-    "quietHelp": "Routine external alerts pause during these hours. In-app alerts, urgent reminders, and account notices continue.",
+    "quietHelp": "No notifications are sent outside the app during these hours. In-app notifications, important reminders and account notices still appear.",
     "timezone": "Time zone",
-    "timezoneHelp": "Enter a time zone name such as Asia/Taipei.",
     "start": "From",
     "end": "Until",
     "differentTimes": "The start and end times must differ.",
     "digest": "Daily digest",
-    "digestHelp": "Summarizes unread notifications from the previous day according to your notification preferences. A digest scheduled during quiet hours waits until they end.",
+    "digestHelp": "Once a day, collects unread notifications from the day before. If the digest time falls in quiet hours, it is sent when they end.",
     "digestTime": "Digest time",
     "channel": "Channel",
     "channels": {
@@ -109,16 +108,13 @@
       "web_push": "Web push"
     },
     "unavailable": "Unavailable",
-    "schedulerStale": "The digest job has yet to run recently. Ask the administrator to check the scheduler.",
-    "lastChecked": "Latest date checked {date}",
-    "save": "Save schedule",
-    "saving": "Saving…",
-    "saved": "Schedule saved.",
-    "saveError": "Could not save the schedule. Check the time zone and times.",
-    "channelError": "That channel is unavailable. Choose a configured channel.",
-    "loading": "Loading notification schedule…",
-    "loadError": "Could not load the notification schedule.",
-    "retry": "Retry"
+    "schedulerStale": "The digest has not run recently, so digests may not have been sent.",
+    "lastChecked": "Last digest: {date}",
+    "save": "Save",
+    "saved": "Notification schedule saved",
+    "saveError": "Could not save the notification schedule. Try again.",
+    "channelError": "This channel is not available right now. Choose another one.",
+    "loadError": "Could not load the notification schedule."
   },
   "shoppingPlus": {
     "existingItem": "From inventory",
@@ -1802,103 +1798,99 @@
     }
   },
   "settings": {
-    "subtitle": "Manage account access, preferences, integrations, and data movement from one operational workspace.",
     "title": "Settings",
     "adminOnly": {
       "back": "Back to settings",
       "error": "Could not verify your permissions. Try again.",
-      "loading": "Loading…",
-      "prompt": "This page is available to administrators only.",
-      "retry": "Retry"
+      "prompt": "Only administrators can use this page."
     },
     "index": {
       "groups": {
-        "admin": {
-          "description": "Member accounts and audit log",
-          "title": "Administration"
-        },
-        "integrations": {
-          "description": "Webhooks, API tokens, import/export, and taxonomy",
-          "title": "Integrations & data"
-        },
         "notifications": {
-          "description": "Notification channels and per-type preferences",
-          "title": "Notifications & reminders"
+          "title": "Notifications"
         },
-        "personal": {
-          "description": "Account details, password, and personal preferences",
-          "title": "Personal"
-        }
-      },
-      "loadError": "Could not load settings. Try again.",
-      "loading": "Loading settings…",
-      "pages": {
-        "audit": {
-          "description": "Recorded system activity",
-          "title": "Audit log"
+        "account": {
+          "title": "Account"
         },
-        "backup": {
-          "description": "Export and restore your data",
-          "title": "Backup"
-        },
-        "channels": {
-          "description": "Link Email, LINE, Telegram, and browser push",
-          "title": "Notification channels"
-        },
-        "customization": {
-          "description": "Item types, custom fields, and templates",
-          "title": "Customization"
+        "family": {
+          "title": "Family members"
         },
         "data": {
-          "description": "Bulk import and export items as CSV",
-          "title": "Import and export"
+          "title": "Data"
+        },
+        "connections": {
+          "title": "Optional connections"
+        },
+        "advanced": {
+          "title": "Advanced"
+        }
+      },
+      "pages": {
+        "audit": {
+          "title": "Audit log",
+          "keywords": "activity history, log"
+        },
+        "backup": {
+          "title": "Backup",
+          "keywords": "export, import, restore, JSON"
+        },
+        "channels": {
+          "title": "Notification channels",
+          "keywords": "email, LINE, Telegram, browser push, web push"
+        },
+        "customization": {
+          "title": "Customization",
+          "keywords": "item types, custom fields, templates"
+        },
+        "data": {
+          "title": "Import and export",
+          "keywords": "CSV, import, export, asset inventory, insurance, claim, moving, PDF"
         },
         "operations": {
           "title": "System health",
-          "description": "Full backups, scheduled jobs, notifications and media storage"
+          "keywords": "backup, scheduled jobs, disk, storage"
         },
         "members": {
-          "description": "Activate, deactivate accounts, and roles",
-          "title": "Members"
+          "title": "Members",
+          "keywords": "users, accounts, deactivate, activate, administrator"
         },
         "notifications": {
-          "description": "Choose which channels deliver each notification type",
-          "title": "Notification preferences"
+          "title": "Notification preferences",
+          "keywords": "notification types, quiet hours, do not disturb, daily digest, time zone"
         },
         "password": {
-          "description": "Change your login password",
-          "title": "Password"
+          "title": "Password",
+          "keywords": "change password, sign out of all devices, sign in"
         },
         "preferences": {
-          "description": "Language and theme",
-          "title": "Preferences"
+          "title": "Preferences",
+          "keywords": "language, theme, dark, light, currency, AI, update, version"
         },
         "profile": {
-          "description": "Display name and email",
-          "title": "Profile"
+          "title": "Profile",
+          "keywords": "email, username, account"
         },
         "reminders": {
-          "description": "Expiry reminder thresholds and last run status",
-          "title": "Reminder schedule"
+          "title": "Reminder schedule",
+          "keywords": "expiry reminders, thresholds, schedule, last run, test notification"
         },
         "reports": {
-          "description": "Monthly and weekly report generation and delivery",
-          "title": "Scheduled reports"
+          "title": "Scheduled reports",
+          "keywords": "monthly report, weekly summary"
         },
         "taxonomy": {
-          "description": "Organize the item taxonomy",
-          "title": "Categories, locations and tags"
+          "title": "Categories, locations and tags",
+          "keywords": "categories, locations, tags"
         },
         "tokens": {
-          "description": "Tokens for scripts and mobile apps",
-          "title": "API tokens"
+          "title": "API tokens",
+          "keywords": "token, PAT, scripts, programmatic access"
         },
         "webhooks": {
-          "description": "Push events to external systems",
-          "title": "Webhooks"
+          "title": "Webhooks",
+          "keywords": "events, receiving URL, deliveries, integration"
         }
-      },
-      "retry": "Retry"
+      }
     },
     "notificationPreferences": {
       "cancel": "Cancel",
@@ -1909,27 +1901,20 @@
         "telegram": "Telegram",
         "web_push": "Browser push"
       },
-      "defaultsDetail": "All notifications default to on. The only exceptions are Email, LINE, and Telegram for “Expiring soon” and “Expired”, which default off (in-app and browser push stay on).",
-      "defaultsSummary": "Using defaults",
-      "goLink": "Link now",
       "groups": {
         "collab": "Loans and sharing",
         "items": "Item alerts",
         "system": "System & reports"
       },
-      "loadError": "Could not load notification preferences. Try again.",
-      "loading": "Loading notification preferences…",
-      "lockedTooltip": "This notification type cannot be turned off",
-      "reset": "Reset to defaults",
-      "resetBody": "All custom notification preferences will be cleared and return to defaults.",
-      "resetConfirm": "Reset",
-      "resetTitle": "Reset to defaults?",
-      "retry": "Retry",
+      "loadError": "Could not load notification preferences.",
+      "reset": "Restore defaults",
+      "resetBody": "Every switch you changed goes back to its default.",
+      "resetConfirm": "Restore defaults",
+      "resetTitle": "Restore notification preferences to the defaults?",
       "toast": {
-        "reset": "Reset to defaults",
-        "resetFailed": "Reset failed. Try again",
-        "updated": "Preferences updated",
-        "updateFailed": "Update failed, reverted"
+        "reset": "Defaults restored",
+        "resetFailed": "Could not restore the defaults. Try again.",
+        "updateFailed": "Could not update the preference. It is back to the previous setting."
       },
       "toggleAria": "{type}: {channel}",
       "typeColumn": "Notification type",
@@ -1947,65 +1932,56 @@
           "accepted": "Transfer accepted",
           "request": "Transfer request"
         }
-      }
+      },
+      "title": "Notification types",
+      "locked": "Always on",
+      "moreChannels": "Channels you have not linked are not listed here.",
+      "moreChannelsLink": "Manage notification channels"
     },
     "reminders": {
-      "testTitle": "Test notification delivery",
-      "testDescription": "Send an in-app test notification and check configured email, LINE, Telegram, and Web Push channels. Check the last run below for schedule health.",
+      "testTitle": "Test notification",
+      "testDescription": "Sends a test notification in the app and to the channels you have linked.",
       "testSend": "Send test notification",
-      "testSending": "Sending…",
-      "testInAppOnly": "In-app notification created; no external channel is configured.",
-      "testResult": "In-app notification created; external channels: {channels}",
-      "testWait": "You can run this test once per minute. Try again shortly.",
-      "testFailed": "Test delivery failed. Try again.",
-      "loading": "Loading reminder schedule…",
-      "loadFailed": "Could not load the reminder schedule.",
-      "retry": "Retry",
-      "thresholdsTitle": "Current thresholds",
+      "testInAppOnly": "In-app notification created. You have not linked any other channel.",
+      "testResult": "In-app notification created. {channels}",
+      "testFailed": "Could not send the test notification. Try again.",
+      "loadFailed": "Could not load the reminder schedule status.",
+      "thresholdsTitle": "When reminders are sent",
       "thresholdAdvance": "{days} days before expiry",
       "thresholdDueToday": "On the expiry day",
-      "thresholdExpiredStop": "Daily after expiry, up to {days} days",
-      "thresholdsNote": "Thresholds are fixed in this version and shown read-only.",
+      "thresholdExpiredStop": "Daily after expiry, up to day {days}",
+      "thresholdsNote": "The server checks expiry dates once a day. These times are fixed and cannot be changed yet.",
       "lastRunTitle": "Last run",
       "lastRunNever": "Not run yet",
       "lastRunRunning": "Running",
       "lastRunSucceeded": "Succeeded",
       "lastRunFailed": "Failed",
-      "lastRunSummary": "{processed} processed · {emitted} digests sent",
-      "warnNever": "The reminder job has never run. Set up an external daily cron.",
-      "warnStale": "No run for over {hours} hours. Check the cron schedule.",
-      "warnFailed": "The last run failed. Check the schedule and run history.",
-      "setupCronHint": "Add this line to the server crontab (daily, Asia/Taipei 09:00):",
-      "setupPatHint": "Requires an admin PAT:",
-      "setupPatLink": "Create access token",
-      "setupDocsHint": "Full examples (systemd timer / GitHub Actions):",
-      "setupDocsLink": "Scheduling docs"
+      "lastRunSummary": "{processed} checked, {emitted} reminders sent",
+      "warnNever": "The reminder job has not run yet, so expiry reminders may not have been sent.",
+      "warnStale": "No run for over {hours} hours, so expiry reminders may not have been sent.",
+      "warnFailed": "The last run failed, so expiry reminders may not have been sent.",
+      "warnAdminLink": "Check the schedule in System health",
+      "warnAskAdmin": "Tell your administrator.",
+      "testChannelSent": "{channel}: sent",
+      "testChannelFailed": "{channel}: not sent",
+      "testChannelSeparator": ", "
     },
     "reports": {
-      "title": "Scheduled reports",
-      "description": "Monthly and weekly report generation and delivery",
       "toggleTitle": "Monthly report",
-      "toggleDescription": "Generate last month's report on the 1st and deliver it via in-app notification and email.",
-      "scheduleNote": "Generated on the 1st of each month (Asia/Taipei)",
+      "toggleDescription": "Generated on the 1st for the previous month. You are notified according to your notification preferences.",
       "weeklyTitle": "Weekly digest",
-      "weeklyDescription": "Generate last week's report every Monday and deliver it via in-app notification and email.",
-      "weeklyScheduleNote": "Generated every Monday (Asia/Taipei)",
-      "historyLink": "View report history",
-      "monthlySavedOn": "Monthly reports turned on",
-      "monthlySavedOff": "Monthly reports turned off",
-      "weeklySavedOn": "Weekly reports turned on",
-      "weeklySavedOff": "Weekly reports turned off",
-      "saveFailed": "Could not update the report settings. Try again.",
-      "loading": "Loading report settings…",
-      "loadError": "Could not load the report settings",
-      "retry": "Retry"
+      "weeklyDescription": "Generated every Monday for the previous week. You are notified according to your notification preferences.",
+      "historyLink": "View reports",
+      "saveFailed": "Could not update the report setting. Try again.",
+      "loadError": "Could not load report settings."
     },
     "profile": {
       "email": "Email",
       "username": "Username",
       "save": "Save",
-      "saved": "Saved",
-      "conflict": "Email or username already in use"
+      "saved": "Profile saved",
+      "usernameHint": "3 to 50 characters. You sign in with it.",
+      "saveFailed": "Could not save your profile. Try again."
     },
     "password": {
       "current": "Current password",
@@ -2014,33 +1990,37 @@
       "mismatch": "Passwords do not match",
       "save": "Change password",
       "saved": "Password updated",
-      "wrongCurrent": "Current password is incorrect",
       "savedOtherDevices": "Other devices have been signed out; this device stays signed in.",
       "logoutAll": {
         "title": "Sign out of all devices",
-        "description": "Sign out every device where you are currently signed in, including this one. You will need to sign in again. API tokens are not affected; manage them under API tokens.",
+        "description": "Includes this device. You will need to sign in again. API tokens are not affected.",
         "button": "Sign out of all devices",
         "confirmTitle": "Sign out of all devices?",
         "confirmBody": "All sessions will be revoked and you will be redirected to the sign-in page.",
         "cancel": "Cancel",
-        "confirm": "Sign out",
+        "confirm": "Sign out of all devices",
         "failed": "Could not sign out of all devices. Try again."
-      }
+      },
+      "lengthHint": "8 to 128 characters.",
+      "show": "Show password",
+      "hide": "Hide password",
+      "saveFailed": "Could not change the password. Try again."
     },
     "preferences": {
       "theme": "Theme",
       "language": "Language",
       "currency": "Currency",
-      "currencyHint": "Currency used for item costs and inventory value; no FX conversion",
+      "currencyHint": "Changes how amounts are shown, without converting them. Example:",
       "aiSharing": "AI data sharing",
-      "aiSharingHint": "Allows AI search and Q&A to send item summaries (name, category, location, quantity, expiry) to Google Gemini. Photos, costs, and notes are never sent.",
+      "aiSharingHint": "When on, AI search and questions send item names, categories, locations, quantities and expiry dates to Google Gemini. Photos, costs and notes are not sent.",
       "aiSharingOn": "AI data sharing enabled",
       "aiSharingOff": "AI data sharing disabled",
-      "saveFailed": "Could not save preferences",
-      "saved": "Preferences saved"
+      "saveFailed": "Could not save the preference. Try again.",
+      "saved": "Preferences saved",
+      "appUpdate": "App update"
     },
     "admin": {
-      "emptyTable": "No users yet",
+      "emptyTable": "No other members yet.",
       "actions": {
         "activate": "Activate",
         "deactivate": "Deactivate",
@@ -2049,19 +2029,24 @@
       "status": {
         "active": "Active",
         "inactive": "Inactive",
-        "admin": "Admin"
+        "admin": "Admin",
+        "separator": ", "
       },
       "errors": {
-        "cannotDeactivateSelf": "Cannot deactivate yourself",
-        "cannotRemoveLastAdmin": "Cannot deactivate the last admin"
+        "updateFailed": "Could not change the account status. Try again.",
+        "testFailed": "Could not send the test notification. Try again."
       },
-      "testSent": "Test notification sent",
+      "testSent": "Test notification sent to {name}",
       "cols": {
-        "username": "User",
+        "username": "Username",
         "email": "Email",
         "flags": "Status",
         "actions": "Actions"
-      }
+      },
+      "invite": "Invite a member",
+      "you": " (you)",
+      "activated": "{name} activated",
+      "deactivated": "{name} deactivated"
     },
     "tokens": {
       "created": "Token created. Copy it now; it will not be shown again:",
@@ -2399,10 +2384,14 @@
       }
     },
     "bootstrap": {
-      "prompt": "If this installation has no administrator, you can become the first one.",
-      "confirm": "Become the first admin",
-      "success": "You are now an admin"
-    }
+      "prompt": "This site has no administrator yet.",
+      "confirm": "Become the administrator",
+      "success": "You are now an administrator",
+      "confirmTitle": "Become the administrator of this site?",
+      "confirmBody": "Administrators can invite and deactivate members and see the audit log and system health.",
+      "failed": "Could not make you an administrator. The site may already have one."
+    },
+    "cancel": "Cancel"
   },
   "viewer": {
     "badge": "Viewer",
@@ -3041,7 +3030,7 @@
     },
     "nav": {
       "title": "Sign-in methods",
-      "description": "Password and linked LINE or Google accounts"
+      "keywords": "LINE, Google, password, sign in, linked accounts"
     },
     "settings": {
       "loading": "Loading sign-in methods…",
@@ -3085,7 +3074,7 @@
   "invites": {
     "nav": {
       "title": "Invites",
-      "description": "Create and revoke sign-up invite links"
+      "keywords": "invite link, sign up, family, join, revoke"
     },
     "signup": {
       "checking": "Checking your invite…",
@@ -3098,27 +3087,28 @@
       "required": "Registration is by invitation. Ask an administrator for an invite link and open this page from it."
     },
     "admin": {
-      "modeInvite": "Registration is invite-only: only people with a valid invite link can create an account.",
-      "modeOpen": "Registration is open: anyone can create an account. Invites only choose which household group to join.",
+      "modeOpen": "Registration is open, so anyone can create an account. Invites only choose which household group to join.",
       "create": {
-        "title": "Create an invite",
-        "note": "Note",
-        "notePlaceholder": "For example: for Mom",
-        "expires": "Valid for (days, 1–30)",
-        "maxUses": "Number of uses (1–50)",
+        "title": "Create an invite link",
+        "note": "Note (optional)",
+        "expires": "Valid for (days)",
+        "maxUses": "Number of uses",
         "group": "Household group to join",
         "groupNone": "None",
         "role": "Group role",
-        "submit": "Create invite",
-        "submitting": "Creating…",
-        "failed": "Could not create the invite. Try again."
+        "submit": "Create invite link",
+        "failed": "Could not create the invite link. Try again.",
+        "noteHint": "Only administrators see it. Use it to tell who the link is for.",
+        "expiresError": "Enter a whole number from 1 to 30.",
+        "maxUsesError": "Enter a whole number from 1 to 50."
       },
       "created": {
-        "title": "Invite link created. Copy it now; it is shown only once:",
+        "title": "Invite link (shown only once)",
         "copy": "Copy link",
-        "copied": "Copied",
+        "copied": "Link copied",
         "copyFailed": "Could not copy. Select the link manually.",
-        "done": "Done"
+        "done": "Close",
+        "share": "Share link"
       },
       "roles": {
         "editor": "Editor",
@@ -3127,9 +3117,7 @@
       },
       "list": {
         "title": "Invites",
-        "loading": "Loading invites…",
         "loadError": "Could not load invites.",
-        "retry": "Retry",
         "empty": "No invites yet."
       },
       "status": {
@@ -3138,20 +3126,27 @@
         "used_up": "Used up",
         "revoked": "Revoked"
       },
-      "noNote": "(no note)",
-      "prefix": "Code starts with",
-      "uses": "{used} of {max} uses",
+      "noNote": "Code starting {prefix}",
+      "uses": "{used} of {max}",
       "expires": "Expires {date}",
       "group": "Joins “{group}” ({role})",
-      "createdBy": "Created by {user} on {date}",
-      "createdAt": "Created on {date}",
+      "createdBy": "{user}, {date}",
       "revoke": "Revoke",
-      "revokeTitle": "Revoke this invite?",
+      "revokeTitle": "Revoke the invite “{name}”?",
       "revokeBody": "The link can no longer be used to create an account. Accounts already created are not affected.",
       "cancel": "Cancel",
-      "confirmRevoke": "Revoke",
+      "confirmRevoke": "Revoke invite",
       "revoked": "Invite revoked",
-      "revokeFailed": "Could not revoke the invite. Try again."
+      "revokeFailed": "Could not revoke the invite. Try again.",
+      "cols": {
+        "note": "Note",
+        "status": "Status",
+        "uses": "Uses",
+        "expires": "Expires",
+        "created": "Created",
+        "actions": "Actions"
+      },
+      "usesInline": ", {used} of {max} uses"
     }
   },
   "lineBot": {

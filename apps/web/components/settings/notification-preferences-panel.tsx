@@ -2,36 +2,13 @@
 
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Lock, RotateCcw } from "lucide-react"
+import { Fragment } from "react"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { QueryBlock } from "@/components/common/block-state"
+import { ConfirmAction } from "@/components/settings/confirm-action"
+import { SettingsSection } from "@/components/settings/settings-page-shell"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import type { NotificationPreferencesResponse } from "@/lib/api/notification-preferences"
 import {
   useNotificationPreferences,
@@ -43,201 +20,147 @@ type PreferenceType = NotificationPreferencesResponse["types"][number]
 
 const GROUP_ORDER = ["items", "collab", "system"] as const
 
-/** 類型標籤＋鎖定 icon（鎖定＝後端強制開啟，附 tooltip）。 */
-function TypeLabel({ type }: { type: PreferenceType }) {
-  const t = useTranslations("settings.notificationPreferences")
-  return (
-    <span className="flex items-center gap-1.5">
-      <span className="text-sm font-medium">{t(`typeLabels.${type.key}`)}</span>
-      {type.locked ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              aria-label={t("lockedTooltip")}
-              className="text-muted-foreground inline-flex"
-              role="img"
-              tabIndex={0}
-            >
-              <Lock aria-hidden="true" className="size-3.5" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{t("lockedTooltip")}</TooltipContent>
-        </Tooltip>
-      ) : null}
-    </span>
-  )
-}
-
+/**
+ * 每種通知要送到哪些管道。
+ *
+ * 只列出這個帳號現在收得到的管道；還沒連結的管道不佔欄位，頁尾用一句話帶到「通知管道」。
+ * 桌面與平板是一張矩陣表（列＝類型、欄＝管道），手機每種通知一組開關。
+ */
 export function NotificationPreferencesPanel() {
   const t = useTranslations("settings.notificationPreferences")
-  const { data, isError, isLoading, refetch } = useNotificationPreferences()
+  const query = useNotificationPreferences()
   const update = useUpdateNotificationPreferences()
   const reset = useResetNotificationPreferences()
 
-  if (isLoading) {
-    return (
-      <div aria-busy="true" aria-label={t("loading")} className="space-y-4">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-40 animate-pulse rounded-lg border bg-muted/40" />
-        ))}
-      </div>
-    )
-  }
-
-  if (isError || !data) {
-    return (
-      <Card className="border-dashed">
-        <CardContent className="space-y-3 pt-6">
-          <p className="text-muted-foreground text-sm">{t("loadError")}</p>
-          <Button size="sm" variant="outline" onClick={() => refetch()}>
-            {t("retry")}
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const onToggle = (type: string, channel: string, enabled: boolean) => {
-    update.mutate([{ type, channel, enabled }])
-  }
-
-  const switchLabels = (type: PreferenceType, channel: string) =>
-    t("toggleAria", {
-      type: t(`typeLabels.${type.key}`),
-      channel: t(`channelLabels.${channel}`),
-    })
-
-  // 觸控區 ≥44px（§5.7）：:before 覆蓋層將 24px 高開關擴為 44px 可點區。
-  const renderSwitch = (type: PreferenceType, channel: string) => (
-    <Switch
-      aria-label={switchLabels(type, channel)}
-      checked={data.matrix[type.key]?.[channel] ?? false}
-      className="relative before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']"
-      disabled={type.locked || !data.channel_availability[channel]}
-      onCheckedChange={(checked) => onToggle(type.key, channel, checked)}
-    />
-  )
-
-  const groups = GROUP_ORDER.map((id) => ({
-    id,
-    types: data.types.filter((type) => type.group === id),
-  })).filter((group) => group.types.length > 0)
-
   return (
-    <TooltipProvider delayDuration={200}>
-      <div className="space-y-6">
-        {!data.has_custom ? (
-          <div
-            className="rounded-lg border border-dashed bg-muted/40 p-4"
-            data-testid="preferences-defaults-banner"
+    <QueryBlock query={query} loadingRows={6} errorMessage={t("loadError")}>
+      {(data) => {
+        const channels = data.channels.filter((channel) => data.channel_availability[channel])
+        const hasUnavailable = channels.length < data.channels.length
+        const groups = GROUP_ORDER.map((id) => ({
+          id,
+          types: data.types.filter((type) => type.group === id),
+        })).filter((group) => group.types.length > 0)
+
+        const typeLabel = (type: PreferenceType) => t(`typeLabels.${type.key}`)
+        const renderSwitch = (type: PreferenceType, channel: string) => (
+          <Switch
+            aria-label={t("toggleAria", { type: typeLabel(type), channel: t(`channelLabels.${channel}`) })}
+            checked={data.matrix[type.key]?.[channel] ?? false}
+            disabled={type.locked}
+            onCheckedChange={(enabled) => update.mutate([{ type: type.key, channel, enabled }])}
+          />
+        )
+        const locked = (type: PreferenceType) =>
+          type.locked ? <span className="text-xs text-muted-foreground">{t("locked")}</span> : null
+
+        return (
+          <SettingsSection
+            id="notification-types-title"
+            title={t("title")}
+            actions={
+              data.has_custom ? (
+                <ConfirmAction
+                  trigger={
+                    <Button size="sm" variant="outline" disabled={reset.isPending}>
+                      {t("reset")}
+                    </Button>
+                  }
+                  title={t("resetTitle")}
+                  body={t("resetBody")}
+                  confirmLabel={t("resetConfirm")}
+                  cancelLabel={t("cancel")}
+                  onConfirm={() => reset.mutate()}
+                />
+              ) : null
+            }
           >
-            <p className="text-sm font-medium">{t("defaultsSummary")}</p>
-            <p className="text-muted-foreground mt-1 text-xs">{t("defaultsDetail")}</p>
-          </div>
-        ) : (
-          <div className="flex justify-end">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button size="sm" variant="outline" disabled={reset.isPending}>
-                  <RotateCcw aria-hidden="true" className="mr-1.5 size-4" />
-                  {t("reset")}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("resetTitle")}</AlertDialogTitle>
-                  <AlertDialogDescription>{t("resetBody")}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => reset.mutate()}>
-                    {t("resetConfirm")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
-        )}
-
-        {groups.map((group) => (
-          <Card key={group.id}>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">{t(`groups.${group.id}`)}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {/* 桌面：矩陣表（列＝類型、欄＝管道） */}
-              <div className="hidden md:block" data-testid={`preferences-matrix-${group.id}`}>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-44">{t("typeColumn")}</TableHead>
-                      {data.channels.map((channel) => (
-                        <TableHead className="text-center" key={channel}>
-                          <span className="flex flex-col items-center gap-0.5">
-                            {t(`channelLabels.${channel}`)}
-                            {!data.channel_availability[channel] ? (
-                              <Link
-                                className="text-primary text-xs font-normal underline"
-                                href="/settings/channels"
-                              >
-                                {t("goLink")}
-                              </Link>
-                            ) : null}
-                          </span>
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {group.types.map((type) => (
-                      <TableRow key={type.key}>
-                        <TableCell>
-                          <TypeLabel type={type} />
-                        </TableCell>
-                        {data.channels.map((channel) => (
-                          <TableCell className="text-center" key={channel}>
-                            {renderSwitch(type, channel)}
-                          </TableCell>
-                        ))}
-                      </TableRow>
+            {/* 桌面與平板：矩陣表 */}
+            <div className="hidden md:block" data-testid="preferences-matrix">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      {t("typeColumn")}
+                    </th>
+                    {channels.map((channel) => (
+                      <th scope="col" key={channel} className="w-28 py-2 pr-4 font-medium">
+                        {t(`channelLabels.${channel}`)}
+                      </th>
                     ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* 行動（<md）：每類型卡片；寬表格卡片化（§5.7） */}
-              <div className="space-y-3 md:hidden" data-testid={`preferences-cards-${group.id}`}>
-                {group.types.map((type) => (
-                  <div className="rounded-lg border p-3" key={type.key}>
-                    <TypeLabel type={type} />
-                    <div className="mt-3 space-y-3">
-                      {data.channels.map((channel) => (
-                        <div
-                          className="flex items-center justify-between gap-3 py-1.5"
-                          key={channel}
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((group) => (
+                    <Fragment key={group.id}>
+                      <tr>
+                        <th
+                          scope="colgroup"
+                          colSpan={channels.length + 1}
+                          className="pb-1 pt-5 text-left text-xs font-semibold text-muted-foreground"
                         >
-                          <span className="text-sm">{t(`channelLabels.${channel}`)}</span>
-                          <span className="flex items-center gap-3">
-                            {!data.channel_availability[channel] ? (
-                              <Link
-                                className="text-primary text-xs underline"
-                                href="/settings/channels"
-                              >
-                                {t("goLink")}
-                              </Link>
-                            ) : null}
-                            {renderSwitch(type, channel)}
-                          </span>
-                        </div>
+                          {t(`groups.${group.id}`)}
+                        </th>
+                      </tr>
+                      {group.types.map((type) => (
+                        <tr key={type.key} className="border-b">
+                          <th scope="row" className="py-2 pr-4 text-left font-medium">
+                            <span className="flex flex-wrap items-baseline gap-x-2">
+                              {typeLabel(type)}
+                              {locked(type)}
+                            </span>
+                          </th>
+                          {channels.map((channel) => (
+                            <td key={channel} className="py-2 pr-4">
+                              {renderSwitch(type, channel)}
+                            </td>
+                          ))}
+                        </tr>
                       ))}
-                    </div>
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* 手機：每種通知一組開關 */}
+            <div className="space-y-6 md:hidden" data-testid="preferences-list">
+              {groups.map((group) => (
+                <div key={group.id} className="space-y-1">
+                  <h3 className="text-xs font-semibold text-muted-foreground">{t(`groups.${group.id}`)}</h3>
+                  <div className="divide-y border-y">
+                    {group.types.map((type) => (
+                      <fieldset key={type.key} className="py-2">
+                        <legend className="float-left flex w-full flex-wrap items-baseline gap-x-2 pt-1 text-sm font-medium">
+                          {typeLabel(type)}
+                          {locked(type)}
+                        </legend>
+                        <div className="clear-both flex flex-wrap gap-x-6">
+                          {channels.map((channel) => (
+                            <label key={channel} className="flex min-h-11 items-center gap-2 text-sm">
+                              {renderSwitch(type, channel)}
+                              <span aria-hidden>{t(`channelLabels.${channel}`)}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </TooltipProvider>
+                </div>
+              ))}
+            </div>
+
+            {hasUnavailable ? (
+              <p className="text-sm text-muted-foreground">
+                {t("moreChannels")}{" "}
+                <Link className="text-primary underline underline-offset-4" href="/settings/channels">
+                  {t("moreChannelsLink")}
+                </Link>
+              </p>
+            ) : null}
+          </SettingsSection>
+        )
+      }}
+    </QueryBlock>
   )
 }

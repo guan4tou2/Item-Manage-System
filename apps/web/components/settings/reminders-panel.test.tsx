@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ApiError } from "@/lib/api/client"
 import type { JobStatus } from "@/lib/api/jobs"
 import enMessages from "@/messages/en.json"
 
@@ -9,6 +10,15 @@ import { RemindersPanel } from "./reminders-panel"
 
 const mocks = vi.hoisted(() => ({
   useJobStatus: vi.fn(),
+  me: vi.fn(),
+  apiFetch: vi.fn(),
+}))
+
+vi.mock("@/lib/hooks/use-profile", () => ({ useMe: mocks.me }))
+vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "jwt" }))
+vi.mock("@/lib/api/client", async (original) => ({
+  ...(await original<typeof import("@/lib/api/client")>()),
+  apiFetch: mocks.apiFetch,
 }))
 
 vi.mock("@/lib/hooks/use-job-status", () => ({
@@ -19,8 +29,10 @@ const t = enMessages.settings.reminders
 
 function setStatus(overrides: Record<string, unknown> = {}) {
   mocks.useJobStatus.mockReturnValue({
-    isLoading: false,
+    isPending: false,
     isError: false,
+    isFetching: false,
+    error: null,
     data: undefined,
     refetch: vi.fn(),
     ...overrides,
@@ -52,102 +64,90 @@ describe("RemindersPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setStatus()
+    mocks.me.mockReturnValue({ data: { is_admin: false } })
   })
 
-  it("shows a busy skeleton while loading", () => {
-    setStatus({ isLoading: true })
-
+  it("shows a skeleton while loading", () => {
+    setStatus({ isPending: true })
     renderPanel()
-
-    expect(screen.getByLabelText(t.loading)).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent(enMessages.state.loading)
   })
 
   it("shows a retryable error state", () => {
     const refetch = vi.fn()
-    setStatus({ isError: true, refetch })
-
+    setStatus({ isError: true, error: new Error("x"), refetch })
     renderPanel()
-
-    expect(screen.getByText(t.loadFailed)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: t.retry }))
+    expect(screen.getByRole("alert")).toHaveTextContent(t.loadFailed)
+    fireEvent.click(screen.getByRole("button", { name: enMessages.state.retry }))
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
-  it("renders thresholds and warns when the job never ran", () => {
-    setStatus({
-      data: { job: "expiry-scan", thresholds, last_run: null, stale: true },
-    })
+  it("lists the reminder times and says plainly that the job never ran, without setup steps", () => {
+    setStatus({ data: { job_name: "expiry-scan", thresholds, last_run: null, stale: true } })
+    const { container } = renderPanel()
 
-    renderPanel()
-
-    expect(screen.getByText(t.thresholdAdvance.replace("{days}", "30"))).toBeInTheDocument()
-    expect(screen.getByText(t.thresholdAdvance.replace("{days}", "7"))).toBeInTheDocument()
+    expect(screen.getByText("30 days before expiry")).toBeInTheDocument()
     expect(screen.getByText(t.thresholdDueToday)).toBeInTheDocument()
-    expect(
-      screen.getByText(t.thresholdExpiredStop.replace("{days}", "14")),
-    ).toBeInTheDocument()
     expect(screen.getByText(t.lastRunNever)).toBeInTheDocument()
-    expect(screen.getByText(t.warnNever)).toBeInTheDocument()
-    expect(screen.getByText(/expiry-scan\/run/)).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: t.setupPatLink }),
-    ).toHaveAttribute("href", "/settings/tokens")
-    expect(
-      screen.getByRole("link", { name: t.setupDocsLink }),
-    ).toHaveAttribute(
-      "href",
-      "https://github.com/guan4tou2/Item-Manage-System/blob/main/docs/scheduling.md",
-    )
+    expect(screen.getByText(new RegExp(t.warnNever))).toHaveTextContent(t.warnAskAdmin)
+    expect(container.textContent).not.toMatch(/cron|curl|PAT|crontab/i)
+    expect(container.querySelector("code")).toBeNull()
   })
 
-  it("renders the last run and the stale warning when overdue", () => {
-    setStatus({
-      data: {
-        job: "expiry-scan",
-        thresholds,
-        last_run: {
-          ...freshRun,
-          started_at: "2026-10-14T01:00:03Z",
-          finished_at: "2026-10-14T01:00:05Z",
-        },
-        stale: true,
-      },
-    })
-
+  it("points administrators to system health when the job is overdue", () => {
+    mocks.me.mockReturnValue({ data: { is_admin: true } })
+    setStatus({ data: { job_name: "expiry-scan", thresholds, last_run: freshRun, stale: true } })
     renderPanel()
 
-    expect(screen.getByText(t.warnStale.replace("{hours}", "26"))).toBeInTheDocument()
-    expect(screen.getByText(t.lastRunSucceeded)).toBeInTheDocument()
-    expect(
-      screen.getByText(t.lastRunSummary.replace("{processed}", "3").replace("{emitted}", "2")),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/No run for over 26 hours/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: t.warnAdminLink })).toHaveAttribute("href", "/settings/operations")
   })
 
   it("shows a healthy last run without warnings", () => {
-    setStatus({
-      data: { job: "expiry-scan", thresholds, last_run: freshRun, stale: false },
-    })
-
+    setStatus({ data: { job_name: "expiry-scan", thresholds, last_run: freshRun, stale: false } })
     renderPanel()
 
     expect(screen.getByText(t.lastRunSucceeded)).toBeInTheDocument()
-    expect(screen.queryByText(t.warnNever)).not.toBeInTheDocument()
-    expect(screen.queryByText(/No run for over/)).not.toBeInTheDocument()
+    expect(screen.getByText("3 checked, 2 reminders sent")).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(t.warnAskAdmin))).not.toBeInTheDocument()
   })
 
   it("surfaces a failed last run", () => {
     setStatus({
-      data: {
-        job: "expiry-scan",
-        thresholds,
-        last_run: { ...freshRun, status: "failed" },
-        stale: false,
-      },
+      data: { job_name: "expiry-scan", thresholds, last_run: { ...freshRun, status: "failed" }, stale: false },
     })
-
     renderPanel()
 
     expect(screen.getByText(t.lastRunFailed)).toBeInTheDocument()
-    expect(screen.getByText(t.warnFailed)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(t.warnFailed))).toBeInTheDocument()
+  })
+
+  it("names each channel in words when a test notification is sent", async () => {
+    setStatus({ data: { job_name: "expiry-scan", thresholds, last_run: freshRun, stale: false } })
+    mocks.apiFetch.mockResolvedValue({
+      json: async () => ({ in_app: true, channels: { email: true, telegram: false } }),
+    })
+    renderPanel()
+
+    fireEvent.click(screen.getByRole("button", { name: t.testSend }))
+
+    await waitFor(() =>
+      expect(screen.getByText("In-app notification created. Email: sent, Telegram: not sent")).toBeInTheDocument(),
+    )
+  })
+
+  it("explains the once-a-minute limit", async () => {
+    setStatus({ data: { job_name: "expiry-scan", thresholds, last_run: freshRun, stale: false } })
+    mocks.apiFetch.mockRejectedValue(new ApiError(429, { detail: "test delivery available once per minute" }))
+    renderPanel()
+
+    fireEvent.click(screen.getByRole("button", { name: t.testSend }))
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(enMessages.errors.code.test_delivery_available_once_per_minute),
+      ).toBeInTheDocument(),
+    )
   })
 })

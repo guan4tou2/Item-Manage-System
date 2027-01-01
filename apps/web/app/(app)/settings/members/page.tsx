@@ -10,8 +10,8 @@ export default function SettingsMembersPage() {
   const t = useTranslations()
   return (
     <SettingsPageShell
+      width="wide"
       title={t("settings.index.pages.members.title")}
-      description={t("settings.index.pages.members.description")}
     >
       <AdminOnly>
         <AdminUsersPanel />

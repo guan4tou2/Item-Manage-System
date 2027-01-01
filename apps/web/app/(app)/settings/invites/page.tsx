@@ -9,7 +9,7 @@ import { SettingsPageShell } from "@/components/settings/settings-page-shell"
 export default function SettingsInvitesPage() {
   const t = useTranslations("invites.nav")
   return (
-    <SettingsPageShell title={t("title")} description={t("description")}>
+    <SettingsPageShell width="wide" title={t("title")}>
       <AdminOnly>
         <InvitesPanel />
       </AdminOnly>

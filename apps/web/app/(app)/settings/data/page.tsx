@@ -11,7 +11,6 @@ export default function SettingsDataPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.data.title")}
-      description={t("settings.index.pages.data.description")}
     >
       <CsvPanel />
       <AssetExportPanel />

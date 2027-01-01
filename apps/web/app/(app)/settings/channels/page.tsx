@@ -10,7 +10,6 @@ export default function SettingsChannelsPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.channels.title")}
-      description={t("settings.index.pages.channels.description")}
     >
       <NotificationChannelsPanel />
     </SettingsPageShell>

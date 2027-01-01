@@ -10,7 +10,6 @@ export default function SettingsCustomizationPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.customization.title")}
-      description={t("settings.index.pages.customization.description")}
     >
       <CustomizationPanel />
     </SettingsPageShell>

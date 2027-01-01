@@ -10,8 +10,10 @@ import { NotificationPreferencesPanel } from "./notification-preferences-panel"
 const mocks = vi.hoisted(() => ({
   query: {
     data: undefined as unknown,
-    isLoading: false,
+    error: null as unknown,
+    isPending: false,
     isError: false,
+    isFetching: false,
     refetch: vi.fn(),
   },
   updateMutate: vi.fn(),
@@ -84,7 +86,7 @@ function snapshot(
 
 function setQuery(overrides: Partial<typeof mocks.query> = {}) {
   mocks.query.data = snapshot()
-  mocks.query.isLoading = false
+  mocks.query.isPending = false
   mocks.query.isError = false
   Object.assign(mocks.query, overrides)
 }
@@ -103,97 +105,84 @@ describe("NotificationPreferencesPanel", () => {
     setQuery()
   })
 
-  it("renders the three group cards with the desktop matrix and mobile cards", () => {
+  it("shows one matrix for tablet and desktop and one list for phones, without cards", () => {
     renderPanel()
 
-    expect(screen.getByText(t.groups.items)).toBeInTheDocument()
-    expect(screen.getByText(t.groups.collab)).toBeInTheDocument()
-    expect(screen.getByText(t.groups.system)).toBeInTheDocument()
+    const matrix = screen.getByTestId("preferences-matrix")
+    for (const group of [t.groups.items, t.groups.collab, t.groups.system]) {
+      expect(within(matrix).getByText(group)).toBeInTheDocument()
+    }
+    expect(within(matrix).getAllByRole("row")).toHaveLength(1 + 3 + TYPES.length)
+    const list = screen.getByTestId("preferences-list")
+    expect(within(list).getAllByRole("group")).toHaveLength(TYPES.length)
+  })
 
-    const matrix = screen.getByTestId("preferences-matrix-items")
-    expect(within(matrix).getByRole("switch", { name: "Low stock: In-app" })).toBeChecked()
-    expect(within(matrix).getByRole("switch", { name: "Expired: Email" })).not.toBeChecked()
-    expect(within(matrix).getByRole("switch", { name: "Expired: In-app" })).toBeChecked()
+  it("only offers the channels this account can receive on, and links to the rest once", () => {
+    renderPanel()
 
-    const cards = screen.getByTestId("preferences-cards-items")
-    expect(within(cards).getByRole("switch", { name: "Low stock: Email" })).toBeChecked()
+    const matrix = screen.getByTestId("preferences-matrix")
+    const headers = [...matrix.querySelectorAll("thead th")].map((node) => node.textContent)
+    expect(headers).toEqual([t.typeColumn, t.channelLabels.in_app, t.channelLabels.email])
+    expect(screen.queryByText(t.channelLabels.line)).not.toBeInTheDocument()
+    const links = screen.getAllByRole("link")
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute("href", "/settings/channels")
+    expect(links[0]).toHaveTextContent(t.moreChannelsLink)
+  })
+
+  it("omits the channels sentence when every channel is available", () => {
+    setQuery({
+      data: snapshot({
+        channel_availability: { in_app: true, email: true, line: true, telegram: true, web_push: true },
+      }),
+    })
+    renderPanel()
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+    expect(screen.getByTestId("preferences-matrix").querySelectorAll("thead th")).toHaveLength(6)
   })
 
   it("toggles a cell and calls the update mutation with the cell payload", () => {
     renderPanel()
 
-    const cell = within(screen.getByTestId("preferences-matrix-items")).getByRole(
-      "switch",
-      { name: "Low stock: Email" },
-    )
-    fireEvent.click(cell)
+    const name = `${t.typeLabels.low_stock}: ${t.channelLabels.email}`
+    const toggle = within(screen.getByTestId("preferences-matrix")).getByRole("switch", { name })
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
 
-    expect(mocks.updateMutate).toHaveBeenCalledWith([
-      { type: "low_stock", channel: "email", enabled: false },
-    ])
+    expect(mocks.updateMutate).toHaveBeenCalledWith([{ type: "low_stock", channel: "email", enabled: false }])
   })
 
-  it("disables locked rows and labels them with the lock tooltip", () => {
+  it("disables locked rows and says so in text", () => {
     renderPanel()
 
-    const matrix = screen.getByTestId("preferences-matrix-collab")
-    expect(
-      within(matrix).getByRole("switch", { name: "Group invite: In-app" }),
-    ).toBeDisabled()
-    expect(within(matrix).getAllByLabelText(t.lockedTooltip).length).toBeGreaterThan(0)
+    const matrix = screen.getByTestId("preferences-matrix")
+    const name = `${t.typeLabels.system}: ${t.channelLabels.in_app}`
+    expect(within(matrix).getByRole("switch", { name })).toBeDisabled()
+    expect(within(matrix).getAllByText(t.locked)).toHaveLength(2)
   })
 
-  it("disables unbound channels and links to the channel settings", () => {
+  it("hides the reset button until something was customised, then confirms by name", () => {
     renderPanel()
+    expect(screen.queryByRole("button", { name: t.reset })).not.toBeInTheDocument()
 
-    const matrix = screen.getByTestId("preferences-matrix-items")
-    expect(within(matrix).getByRole("switch", { name: "Low stock: LINE" })).toBeDisabled()
-    expect(
-      within(matrix).getByRole("switch", { name: "Low stock: In-app" }),
-    ).toBeEnabled()
-
-    const links = within(matrix).getAllByRole("link", { name: t.goLink })
-    expect(links.length).toBeGreaterThan(0)
-    expect(links[0]).toHaveAttribute("href", "/settings/channels")
-  })
-
-  it("shows the defaults banner and hides the reset button without custom overrides", () => {
-    renderPanel()
-
-    expect(screen.getByTestId("preferences-defaults-banner")).toBeInTheDocument()
-    expect(screen.getByText(t.defaultsSummary)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: t.reset })).toBeNull()
-  })
-
-  it("shows the reset button with custom overrides and confirms the reset flow", async () => {
     setQuery({ data: snapshot({ has_custom: true }) })
     renderPanel()
-
-    expect(screen.queryByTestId("preferences-defaults-banner")).toBeNull()
-
     fireEvent.click(screen.getByRole("button", { name: t.reset }))
-    const dialog = await screen.findByRole("alertdialog")
-    expect(within(dialog).getByText(t.resetTitle)).toBeInTheDocument()
-
-    fireEvent.click(within(dialog).getByRole("button", { name: t.resetConfirm }))
+    expect(screen.getByRole("alertdialog", { name: t.resetTitle })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: t.resetConfirm }))
     expect(mocks.resetMutate).toHaveBeenCalledTimes(1)
   })
 
-  it("shows skeletons while loading", () => {
-    setQuery({ data: undefined, isLoading: true })
+  it("shows a skeleton while loading and a retry when loading fails", () => {
+    setQuery({ data: undefined, isPending: true })
     renderPanel()
+    expect(screen.getByRole("status")).toHaveTextContent(enMessages.state.loading)
 
-    expect(screen.getByLabelText(t.loading)).toBeInTheDocument()
-    expect(screen.queryByText(t.groups.items)).toBeNull()
-  })
-
-  it("shows a retryable error state when loading fails", () => {
-    setQuery({ data: undefined, isError: true })
+    setQuery({ data: undefined, isError: true, error: new Error("x") })
     renderPanel()
-
-    expect(screen.getByText(t.loadError)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole("button", { name: t.retry }))
+    expect(screen.getByRole("alert")).toHaveTextContent(t.loadError)
+    fireEvent.click(screen.getByRole("button", { name: enMessages.state.retry }))
     expect(mocks.query.refetch).toHaveBeenCalledTimes(1)
   })
 })

@@ -10,8 +10,8 @@ export default function SettingsOperationsPage() {
   const t = useTranslations()
   return (
     <SettingsPageShell
+      width="wide"
       title={t("settings.index.pages.operations.title")}
-      description={t("settings.index.pages.operations.description")}
     >
       <AdminOnly>
         <OperationsPanel />
