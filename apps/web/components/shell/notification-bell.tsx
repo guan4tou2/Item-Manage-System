@@ -27,7 +27,7 @@ export function NotificationBell() {
           <span
             data-testid="notification-badge"
             aria-live="polite"
-            className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-destructive px-1 text-[0.625rem] font-semibold leading-4 text-destructive-foreground"
+            className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-destructive px-1 text-xs font-semibold leading-4 tabular-nums text-destructive-foreground"
           >
             {label}
           </span>
