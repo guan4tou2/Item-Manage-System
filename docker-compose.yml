@@ -4,9 +4,13 @@ services:
   nginx:
     image: nginx:1.27-alpine
     ports:
-      - "80:80"
+      # 只發佈直接連線入口（容器內 :80）。以 Cloudflare Tunnel 為對外入口時，
+      # 設 HTTP_BIND=127.0.0.1 讓區域網路連不到，只留主機本機維護用。
+      # 受信任代理入口（容器內 :8080）只給 cloudflared 用，不可加到這裡。
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
     depends_on:
       web:
         condition: service_started
@@ -31,6 +35,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # 對外入口（選用）：docker compose --profile tunnel up -d，或在 .env 設 COMPOSE_PROFILES=tunnel。
+  # Cloudflare 儀表板的 Public Hostname 服務請填 http://nginx:8080（受信任代理入口）。
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      nginx:
+        condition: service_started
+    restart: unless-stopped
+
   # 一次性初始化：API 以非 root（uid 10001）執行，但舊版以 root 建立的 media volume 仍是 root 擁有，
   # 會讓圖片上傳失敗。每次啟動先修正擁有者；已正確時不做任何事。
   media-init:
@@ -46,10 +68,12 @@ services:
   api:
     build: *api-build
     env_file: .env
-    environment:
+    environment: &api-environment
       MEDIA_DIR: /app/media
       # Phase 35：AI 模式（live/stub）；可用 shell 變數覆寫（AI_MODE=stub docker compose up -d api）
       AI_MODE: ${AI_MODE:-live}
+      # .env 同時是 Compose 的變數檔；通道憑證只給 cloudflared，不進應用程式的環境。
+      TUNNEL_TOKEN: ""
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*' --no-access-log"
     expose:
       - "8000"
@@ -66,6 +90,54 @@ services:
         condition: service_healthy
       media-init:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  # 內建排程：在 Asia/Taipei 定時執行到期提醒、週報／月報、每日摘要與 webhook 重送。
+  # 與 POST /api/jobs/{name}/run 走同一條 jobs_service.run_job，結果寫入 job_runs；
+  # 以 job_runs 判斷是否已執行，重啟或停機後會補跑最近一個錯過的時段。
+  scheduler:
+    build: *api-build
+    env_file: .env
+    environment: *api-environment
+    command: ["python", "scripts/scheduler.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/ims-scheduler-heartbeat') > 600)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - media:/app/media
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 每日線上備份（資料庫＋圖片＋.env）到主機的 BACKUP_DIR，依保留天數清理。
+  # 只連資料庫與掛載 volume，不需要 Docker socket。還原見 docs/operations/service-backup.md。
+  backup:
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/opt/ims/backup.sh"]
+    command: ["loop"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-ims}
+      PGUSER: ${POSTGRES_USER:-ims}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-ims_change_me}
+      BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
+      BACKUP_TIME: ${BACKUP_TIME:-03:00}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_INCLUDE_ENV: ${BACKUP_INCLUDE_ENV:-true}
+      BACKUP_CHOWN: ${BACKUP_CHOWN:-}
+      BACKUP_SOURCE_PROJECT: ${COMPOSE_PROJECT_NAME:-ims-v2}
+    volumes:
+      - ./scripts/backup.sh:/opt/ims/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - media:/media
+      - ./.env:/run/ims/settings.env:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   postgres:
