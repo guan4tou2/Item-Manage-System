@@ -29,7 +29,9 @@ async def test_export_empty(client, auth):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/csv")
     assert "filename=" in r.headers.get("content-disposition", "")
-    body = r.text
+    # RO-12：檔案以 UTF-8 BOM 開頭，Excel 才會把中文當 UTF-8 讀。
+    assert r.content.startswith(b"\xef\xbb\xbf")
+    body = r.content.decode("utf-8-sig")
     # header row only
     assert body.splitlines()[0].startswith(
         "id,name,description,barcode,quantity,min_quantity"

@@ -4,27 +4,35 @@ import csv
 import io
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.clock import today_taipei
 from app.models.category import Category
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.location import Location
 from app.models.tag import Tag
+from app.models.user import User
 from app.models.warehouse import Warehouse
 from app.repositories import locations_repository, preferences_repository
 from app.schemas.preferences import currency_from_raw
-from app.services import barcode_service
+from app.schemas.types import INT32_MAX
+from app.services import barcode_service, household_service
+from app.services.audit_service import _FORMULA_PREFIXES, _csv_cell
 
 
 # Separator used in the pipe-delimited tag_names column ("kitchen|sharp|red").
 TAG_SEPARATOR = "|"
+BOM = "\ufeff"
 
+Language = Literal["en", "zh-TW"]
+Scope = Literal["mine", "visible"]
 
 EXPORT_COLUMNS = [
     "id",
@@ -41,35 +49,71 @@ EXPORT_COLUMNS = [
     "tag_names",
     "notes",
     "is_favorite",
+    "unit",
+    "owner",
     "created_at",
     "updated_at",
     "expiry_date",
 ]
 
-# Optional columns recognized by the importer.
-IMPORT_OPTIONAL = {
-    "description",
-    "barcode",
-    "quantity",
-    "min_quantity",
-    "cost",
-    "currency",
-    "notes",
-    "category_name",
-    "location_path",
-    # 舊檔相容（Phase 26 前的三欄格式；與 location_path 併為同一路徑邏輯）
-    "location_floor",
-    "location_room",
-    "location_zone",
-    "warehouse_name",
-    "tag_names",
+#: 匯出檔裡只供參考、匯入時不讀的欄位（匯入一律建立新物品）。
+EXPORT_ONLY = {"id", "owner", "created_at", "updated_at"}
+
+#: 匯入範本＝匯出欄位去掉唯讀欄：匯出的檔案可以原樣匯回。
+TEMPLATE_COLUMNS = [column for column in EXPORT_COLUMNS if column not in EXPORT_ONLY]
+
+# 舊檔相容（Phase 26 前的三欄格式；與 location_path 併為同一路徑邏輯）
+LEGACY_LOCATION_COLUMNS = ("location_floor", "location_room", "location_zone")
+
+#: `?lang=zh-TW` 的標題列；匯入時中英文標題都接受。
+HEADERS_ZH: dict[str, str] = {
+    "id": "編號",
+    "name": "名稱",
+    "description": "說明",
+    "barcode": "條碼",
+    "quantity": "數量",
+    "min_quantity": "低庫存提醒門檻",
+    "unit": "單位",
+    "cost": "成本",
+    "currency": "幣別",
+    "category_name": "分類",
+    "location_path": "位置",
+    "warehouse_name": "倉庫",
+    "tag_names": "標籤",
+    "notes": "備註",
+    "is_favorite": "最愛",
+    "owner": "擁有者",
+    "created_at": "建立時間",
+    "updated_at": "更新時間",
+    "expiry_date": "到期日",
 }
+_HEADER_KEYS = {label: key for key, label in HEADERS_ZH.items()}
+
+MAX_NAME, MAX_BARCODE, MAX_UNIT = 200, 32, 32
+MAX_CATEGORY, MAX_LOCATION, MAX_WAREHOUSE, MAX_TAG = 100, 50, 100, 50
+_TRUE = {"true", "1", "yes", "y", "是", "✓"}
+_FALSE = {"false", "0", "no", "n", "否", ""}
 
 
 @dataclass
 class RowError:
-    row: int  # 1-indexed, matching the user's CSV file (header is row 1)
+    """`row` 是使用者檔案裡的列號（標題列是第 1 列；0 表示整個檔案）。
+
+    `code` 是穩定的錯誤代碼、`field` 是欄位鍵（英文），介面據此組出在地化訊息；
+    `reason` 保留英文說明供舊用戶端與 API 使用者閱讀。
+    """
+
+    row: int
     reason: str
+    field: str | None = None
+    code: str = "invalid"
+    value: str | None = None
+
+
+class _CellError(ValueError):
+    def __init__(self, field: str, code: str, reason: str, value: str | None = None):
+        super().__init__(reason)
+        self.field, self.code, self.reason, self.value = field, code, reason, value
 
 
 @dataclass
@@ -79,14 +123,34 @@ class ImportSummary:
     total_rows: int
 
 
+def header_row(columns: list[str], language: Language) -> list[str]:
+    return [HEADERS_ZH[column] for column in columns] if language == "zh-TW" else list(columns)
+
+
+def template_csv(language: Language = "en") -> str:
+    """只有標題列的匯入範本（含 BOM，Excel 直接開啟不亂碼）。"""
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="\r\n").writerow(header_row(TEMPLATE_COLUMNS, language))
+    return BOM + buf.getvalue()
+
+
 # ---------- export --------------------------------------------------------
 
 
-async def export_csv(session: AsyncSession, owner_id: UUID) -> str:
+async def export_csv(
+    session: AsyncSession, owner_id: UUID, *, language: Language = "en", scope: Scope = "mine",
+) -> str:
+    """物品清單 CSV：UTF-8 含 BOM；文字儲存格以單引號中和試算表公式。
+
+    `scope="visible"` 另含家人分享到家庭的物品（對檢視者隱藏的成本與備註留空）。
+    """
+    where = (
+        household_service.visible_item(owner_id) if scope == "visible" else Item.owner_id == owner_id
+    )
     stmt = (
         select(Item)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
-        .order_by(Item.created_at.asc())
+        .where(where, Item.is_deleted.is_(False))
+        .order_by(Item.created_at.asc(), Item.id)
         .options(
             selectinload(Item.category),
             selectinload(Item.location),
@@ -102,6 +166,14 @@ async def export_csv(session: AsyncSession, owner_id: UUID) -> str:
         w_stmt = select(Warehouse).where(Warehouse.id.in_(wh_ids))
         for w in (await session.execute(w_stmt)).scalars().all():
             wh_names[w.id] = w.name
+
+    owner_ids = {r.owner_id for r in rows}
+    owner_names: dict[UUID, str] = {}
+    if owner_ids:
+        for user_id, username in (await session.execute(
+            select(User.id, User.username).where(User.id.in_(owner_ids))
+        )).all():
+            owner_names[user_id] = username
 
     # Phase 22 stretch：恰一筆未耗盡批次時帶出到期日（完整批次匯出留待後續）
     item_ids = [r.id for r in rows]
@@ -123,53 +195,78 @@ async def export_csv(session: AsyncSession, owner_id: UUID) -> str:
             if int(batch_count) == 1:
                 single_batch_expiry[item_id] = soonest
 
-    location_paths: dict[int, str] = {}
-    if item_ids:
-        location_ids = sorted({r.location_id for r in rows if r.location_id is not None})
-        if location_ids:
-            locations = await locations_repository.fetch_all(session, owner_id)
-            location_paths = locations_repository.paths_for(locations, location_ids)
+    # 物品可能放在家人共用的位置：路徑不限擁有者。
+    location_paths = await locations_repository.paths_for_ids(
+        session, sorted({r.location_id for r in rows if r.location_id is not None}),
+    )
 
     raw_prefs = await preferences_repository.get_raw_preferences(session, owner_id)
     account_currency = currency_from_raw(raw_prefs)
 
     buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=EXPORT_COLUMNS)
-    writer.writeheader()
+    writer = csv.writer(buf, lineterminator="\r\n")
+    writer.writerow(header_row(EXPORT_COLUMNS, language))
     for item in rows:
+        mine = item.owner_id == owner_id
         tag_names = TAG_SEPARATOR.join(sorted(t.name for t in item.tags)) if item.tags else ""
         expiry_date = single_batch_expiry.get(item.id)
-        writer.writerow({
+        cost = item.cost if mine or not item.hide_cost else None
+        notes = item.notes if mine or not item.hide_notes else None
+        record = {
             "id": str(item.id),
-            "name": item.name,
-            "description": item.description or "",
+            "name": _csv_cell(item.name),
+            "description": _csv_cell(item.description or ""),
             "barcode": item.barcode or "",
             "quantity": item.quantity,
             "min_quantity": item.min_quantity if item.min_quantity is not None else "",
-            "cost": str(item.cost) if item.cost is not None else "",
+            "unit": _csv_cell(item.unit or ""),
+            "cost": str(cost) if cost is not None else "",
             "currency": account_currency,
-            "category_name": item.category.name if item.category else "",
-            "location_path": (
-                location_paths.get(item.location_id, "") if item.location_id else ""
-            ),
-            "warehouse_name": wh_names.get(item.warehouse_id) if item.warehouse_id else "",
-            "tag_names": tag_names,
-            "notes": item.notes or "",
+            "category_name": _csv_cell(item.category.name) if item.category else "",
+            "location_path": _csv_cell(location_paths.get(item.location_id, "")) if item.location_id else "",
+            "warehouse_name": _csv_cell(wh_names.get(item.warehouse_id, "")) if item.warehouse_id else "",
+            "tag_names": _csv_cell(tag_names),
+            "notes": _csv_cell(notes or ""),
             "is_favorite": "true" if item.is_favorite else "false",
+            "owner": _csv_cell(owner_names.get(item.owner_id, "")),
             "created_at": item.created_at.isoformat(),
             "updated_at": item.updated_at.isoformat(),
             "expiry_date": expiry_date.isoformat() if expiry_date else "",
-        })
-    return buf.getvalue()
+        }
+        writer.writerow([record[column] for column in EXPORT_COLUMNS])
+    return BOM + buf.getvalue()
 
 
 # ---------- import --------------------------------------------------------
 
 
-def _parse_int(raw: str | None) -> int | None:
-    if raw is None or raw == "":
+def _cell(row: dict[str, str], field: str) -> str:
+    """去頭尾空白，並還原匯出時為了中和公式加上的單引號。"""
+    text = (row.get(field) or "").strip()
+    if text.startswith("'") and text[1:].startswith(_FORMULA_PREFIXES):
+        text = text[1:]
+    return text
+
+
+def _text(row: dict[str, str], field: str, limit: int | None = None) -> str:
+    text = _cell(row, field)
+    if limit is not None and len(text) > limit:
+        raise _CellError(field, "too_long", f"{field} must be at most {limit} characters", text[:40])
+    return text
+
+
+def _parse_int(row: dict[str, str], field: str) -> int | None:
+    """空白 → None；必須是 0 到 2,147,483,647 的整數。"""
+    text = _cell(row, field)
+    if text == "":
         return None
-    return int(raw)
+    try:
+        value = int(text)
+    except ValueError:
+        raise _CellError(field, "invalid_integer", f"{field} must be a whole number", text[:40]) from None
+    if value < 0 or value > INT32_MAX:
+        raise _CellError(field, "out_of_range", f"{field} must be between 0 and {INT32_MAX}", text[:40])
+    return value
 
 
 MAX_COST = Decimal("9999999999.99")  # Numeric(12,2)
@@ -194,6 +291,29 @@ def _parse_cost(raw: str | None) -> Decimal | None:
     return normalized
 
 
+def _parse_date(row: dict[str, str], field: str) -> date | None:
+    text = _cell(row, field)
+    if text == "":
+        return None
+    try:
+        # Excel 存檔時常把 2027-01-31 改寫成 2027/1/31。
+        parts = [int(part) for part in text.replace("/", "-").split("-")]
+        if len(parts) != 3:
+            raise ValueError(text)
+        return date(*parts)
+    except ValueError:
+        raise _CellError(field, "invalid_date", f"{field} must be a date like 2027-01-31", text[:40]) from None
+
+
+def _parse_bool(row: dict[str, str], field: str) -> bool:
+    text = _cell(row, field).lower()
+    if text in _TRUE:
+        return True
+    if text in _FALSE:
+        return False
+    raise _CellError(field, "invalid_boolean", f"{field} must be true or false", text[:40])
+
+
 def _check_currency(raw: str | None, account_currency: str) -> str | None:
     """Return an error reason when a non-empty currency cell mismatches."""
     text = (raw or "").strip().upper()
@@ -205,6 +325,10 @@ def _check_currency(raw: str | None, account_currency: str) -> str | None:
     )
 
 
+def _mine_first(model, owner_id: UUID):
+    return (case((model.owner_id == owner_id, 0), else_=1), model.id)
+
+
 async def _ensure_category(
     session: AsyncSession,
     owner_id: UUID,
@@ -213,9 +337,10 @@ async def _ensure_category(
 ) -> int:
     if name in cache:
         return cache[name]
+    # 家庭共用的分類也算已存在（優先用自己的），不另建一個同名的私人分類。
     stmt = select(Category).where(
-        Category.owner_id == owner_id, Category.name == name
-    )
+        household_service.visible_taxonomy(Category, owner_id, write=True), Category.name == name,
+    ).order_by(*_mine_first(Category, owner_id)).limit(1)
     existing = (await session.execute(stmt)).scalar_one_or_none()
     if existing is not None:
         cache[name] = existing.id
@@ -237,7 +362,7 @@ async def _ensure_warehouse(
         return cache[name]
     stmt = select(Warehouse).where(
         Warehouse.owner_id == owner_id, Warehouse.name == name
-    )
+    ).order_by(Warehouse.id).limit(1)
     existing = (await session.execute(stmt)).scalar_one_or_none()
     if existing is not None:
         cache[name] = existing.id
@@ -295,47 +420,67 @@ async def _ensure_location_path(
     session: AsyncSession,
     owner_id: UUID,
     parts: list[str],
-    cache: dict[tuple[str, ...], int],
+    cache: dict[tuple[str, ...], Location],
 ) -> int | None:
     """依路徑逐層建立／重用位置樹節點；回傳最深節點 id（無層級 → None）。
 
     深度 1→`floor`、2→`room`、≥3→`other`；快取以「路徑前綴」為鍵，同一匯入檔
-    內共用中間節點。
+    內共用中間節點。家庭共用、自己可以修改的樹也會被重用（優先用自己的）；
+    在共用的樹下新建的節點屬於那棵樹。
     """
     normalized = [part.strip() for part in parts if part and part.strip()]
     if not normalized:
         return None
-    parent_id: int | None = None
+    parent: Location | None = None
     for depth, name in enumerate(normalized, start=1):
         prefix = tuple(normalized[:depth])
         cached = cache.get(prefix)
         if cached is not None:
-            parent_id = cached
+            parent = cached
             continue
         stmt = select(Location).where(
-            Location.owner_id == owner_id, Location.name == name
+            household_service.visible_taxonomy(Location, owner_id, write=True), Location.name == name,
         )
         stmt = (
             stmt.where(Location.parent_id.is_(None))
-            if parent_id is None
-            else stmt.where(Location.parent_id == parent_id)
+            if parent is None
+            else stmt.where(Location.parent_id == parent.id)
         )
-        existing = (await session.execute(stmt)).scalar_one_or_none()
-        if existing is not None:
-            node_id = existing.id
-        else:
+        node = (await session.execute(
+            stmt.order_by(*_mine_first(Location, owner_id)).limit(1)
+        )).scalar_one_or_none()
+        if node is None:
             node = Location(
-                owner_id=owner_id,
-                parent_id=parent_id,
+                owner_id=parent.owner_id if parent is not None else owner_id,
+                household_id=parent.household_id if parent is not None else None,
+                parent_id=parent.id if parent is not None else None,
                 name=name,
                 kind=KIND_BY_DEPTH.get(depth, "other"),
             )
             session.add(node)
             await session.flush()
-            node_id = node.id
-        cache[prefix] = node_id
-        parent_id = node_id
-    return parent_id
+        cache[prefix] = node
+        parent = node
+    return parent.id if parent is not None else None
+
+
+def _decode(raw_bytes: bytes) -> str | None:
+    """UTF-8（可含 BOM）；不是的話試 Big5——台灣的 Excel 另存 CSV 預設就是它。"""
+    for encoding in ("utf-8-sig", "cp950"):
+        try:
+            return raw_bytes.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return None
+
+
+def _normalize_headers(fieldnames: list[str]) -> list[str]:
+    """標題去空白、英文不分大小寫、中文標題換回欄位鍵。"""
+    out = []
+    for raw in fieldnames:
+        label = (raw or "").strip().lstrip(BOM)
+        out.append(_HEADER_KEYS.get(label, label.lower()))
+    return out
 
 
 async def import_csv(
@@ -347,20 +492,23 @@ async def import_csv(
     fail validation are reported in `errors`. Valid rows are persisted in a
     single commit at the end for performance.
     """
-    try:
-        text = raw_bytes.decode("utf-8-sig")  # tolerate BOM
-    except UnicodeDecodeError as exc:
+    text = _decode(raw_bytes)
+    if text is None:
         return ImportSummary(
             created_count=0,
-            errors=[RowError(row=0, reason=f"file not utf-8: {exc}")],
+            errors=[RowError(row=0, reason="file is not UTF-8 or Big5 text", code="not_text")],
             total_rows=0,
         )
 
     reader = csv.DictReader(io.StringIO(text))
+    if reader.fieldnames is not None:
+        reader.fieldnames = _normalize_headers(list(reader.fieldnames))
     if reader.fieldnames is None or "name" not in reader.fieldnames:
         return ImportSummary(
             created_count=0,
-            errors=[RowError(row=1, reason="required column 'name' missing")],
+            errors=[RowError(
+                row=1, reason="required column 'name' missing", field="name", code="missing_column",
+            )],
             total_rows=0,
         )
 
@@ -368,7 +516,7 @@ async def import_csv(
     to_create: list[Item] = []
     cat_cache: dict[str, int] = {}
     wh_cache: dict[str, int] = {}
-    loc_cache: dict[tuple[str, ...], int] = {}
+    loc_cache: dict[tuple[str, ...], Location] = {}
     tag_cache: dict[str, Tag] = {}
     total = 0
 
@@ -376,72 +524,94 @@ async def import_csv(
     account_currency = currency_from_raw(raw_prefs)
 
     for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is header
+        if not any((value or "").strip() for value in row.values() if isinstance(value, str)):
+            continue  # Excel 常在檔尾留下只有逗號的空白列
         total += 1
-        name = (row.get("name") or "").strip()
-        if not name:
-            errors.append(RowError(row=idx, reason="name is required"))
-            continue
-
-        currency_error = _check_currency(row.get("currency"), account_currency)
-        if currency_error is not None:
-            errors.append(RowError(row=idx, reason=currency_error))
-            continue
-
         try:
-            qty = _parse_int((row.get("quantity") or "").strip()) or 1
-            if qty < 0:
-                raise ValueError("quantity must be >= 0")
-            min_qty = _parse_int((row.get("min_quantity") or "").strip())
-            if min_qty is not None and min_qty < 0:
-                raise ValueError("min_quantity must be >= 0")
-            cost = _parse_cost(row.get("cost"))
-        except ValueError as exc:
-            errors.append(RowError(row=idx, reason=str(exc)))
+            name = _text(row, "name", MAX_NAME)
+            if not name:
+                raise _CellError("name", "required", "name is required")
+
+            currency_error = _check_currency(row.get("currency"), account_currency)
+            if currency_error is not None:
+                raise _CellError(
+                    "currency", "currency_mismatch", currency_error, _cell(row, "currency")[:40],
+                )
+
+            quantity = _parse_int(row, "quantity")
+            qty = 1 if quantity is None else quantity  # 空白＝1；明寫的 0 就是 0
+            min_qty = _parse_int(row, "min_quantity")
+            try:
+                cost = _parse_cost(row.get("cost"))
+            except ValueError as exc:
+                raise _CellError("cost", "invalid_cost", str(exc), _cell(row, "cost")[:40]) from None
+            expiry = _parse_date(row, "expiry_date")
+            if expiry is not None and qty < 1:
+                raise _CellError(
+                    "expiry_date", "expiry_needs_quantity", "expiry_date requires quantity >= 1",
+                )
+            favorite = _parse_bool(row, "is_favorite")
+            barcode = barcode_service.canonicalize(_text(row, "barcode")) or None
+            if barcode is not None and len(barcode) > MAX_BARCODE:
+                raise _CellError(
+                    "barcode", "too_long", f"barcode must be at most {MAX_BARCODE} characters", barcode[:40],
+                )
+            unit = _text(row, "unit", MAX_UNIT)
+            cat_name = _text(row, "category_name", MAX_CATEGORY)
+            wh_name = _text(row, "warehouse_name", MAX_WAREHOUSE)
+            raw_path = _text(row, "location_path")
+            if raw_path:
+                parts = [part.strip() for part in raw_path.split("/")]
+            else:
+                # 舊檔相容：三欄格式（floor/room/zone）併為同一路徑
+                parts = [_text(row, column) for column in LEGACY_LOCATION_COLUMNS]
+            for part in parts:
+                if len(part) > MAX_LOCATION:
+                    raise _CellError(
+                        "location_path", "too_long",
+                        f"each location level must be at most {MAX_LOCATION} characters", part[:40],
+                    )
+            tag_names = _parse_tag_names(_text(row, "tag_names"))
+            for tag_name in tag_names:
+                if len(tag_name) > MAX_TAG:
+                    raise _CellError(
+                        "tag_names", "too_long", f"each tag must be at most {MAX_TAG} characters", tag_name[:40],
+                    )
+        except _CellError as exc:
+            errors.append(RowError(
+                row=idx, reason=exc.reason, field=exc.field, code=exc.code, value=exc.value,
+            ))
             continue
 
         category_id: int | None = None
-        cat_name = (row.get("category_name") or "").strip()
         if cat_name:
             category_id = await _ensure_category(session, owner_id, cat_name, cat_cache)
 
         warehouse_id: int | None = None
-        wh_name = (row.get("warehouse_name") or "").strip()
         if wh_name:
             warehouse_id = await _ensure_warehouse(
                 session, owner_id, wh_name, wh_cache
             )
 
-        location_id: int | None = None
-        raw_path = (row.get("location_path") or "").strip()
-        if raw_path:
-            parts = raw_path.split("/")
-        else:
-            # 舊檔相容：三欄格式（floor/room/zone）併為同一路徑
-            parts = [
-                (row.get("location_floor") or "").strip(),
-                (row.get("location_room") or "").strip(),
-                (row.get("location_zone") or "").strip(),
-            ]
         location_id = await _ensure_location_path(session, owner_id, parts, loc_cache)
 
         item = Item(
             owner_id=owner_id,
             name=name,
-            description=(row.get("description") or "").strip() or None,
-            barcode=barcode_service.canonicalize(
-                (row.get("barcode") or "").strip()
-            )
-            or None,
+            description=_cell(row, "description") or None,
+            barcode=barcode,
             quantity=qty,
             min_quantity=min_qty,
+            unit=unit,
             cost=cost,
             category_id=category_id,
             location_id=location_id,
             warehouse_id=warehouse_id,
-            notes=(row.get("notes") or "").strip() or None,
+            notes=_cell(row, "notes") or None,
+            is_favorite=favorite,
+            track_batches=expiry is not None,
         )
 
-        tag_names = _parse_tag_names(row.get("tag_names"))
         if tag_names:
             tags = [
                 await _ensure_tag(session, owner_id, tn, tag_cache) for tn in tag_names
@@ -449,6 +619,12 @@ async def import_csv(
             item.tags = tags
 
         session.add(item)
+        if expiry is not None:
+            # 有到期日的列以批次追蹤建立，數量放在同一批（與匯出的 expiry_date 對應）。
+            await session.flush()
+            session.add(ItemBatch(
+                item_id=item.id, quantity=qty, expiry_date=expiry, received_at=today_taipei(),
+            ))
         to_create.append(item)
 
     if to_create:

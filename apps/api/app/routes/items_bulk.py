@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user
@@ -15,20 +15,39 @@ router = APIRouter(route_class=WriterGuardRoute, prefix="/api/items", tags=["ite
 MAX_CSV_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
-@router.get("/export.csv")
-async def export_items_csv(
-    user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> Response:
-    body = await csv_service.export_csv(session, user.id)
+def _csv_response(body: str, filename: str) -> Response:
     return Response(
         content=body,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": 'attachment; filename="items.csv"',
+            "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.get("/export.csv")
+async def export_items_csv(
+    lang: csv_service.Language = Query(default="en"),
+    scope: csv_service.Scope = Query(default="mine"),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    """物品 CSV（UTF-8 含 BOM）。`lang=zh-TW` 用中文標題；`scope=visible` 含家人分享的物品。
+
+    欄位與 `/import-template.csv` 相同（另加唯讀的 id、owner、建立／更新時間），可原樣匯回。
+    """
+    body = await csv_service.export_csv(session, user.id, language=lang, scope=scope)
+    return _csv_response(body, "items.csv")
+
+
+@router.get("/import-template.csv")
+async def import_template_csv(
+    lang: csv_service.Language = Query(default="en"),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """只有標題列的匯入範本（UTF-8 含 BOM）。"""
+    return _csv_response(csv_service.template_csv(lang), "items-template.csv")
 
 
 @router.post("/bulk-import", response_model=BulkImportSummary)
@@ -55,6 +74,7 @@ async def bulk_import_items(
         created_count=summary.created_count,
         total_rows=summary.total_rows,
         errors=[
-            BulkImportRowError(row=e.row, reason=e.reason) for e in summary.errors
+            BulkImportRowError(row=e.row, reason=e.reason, field=e.field, code=e.code, value=e.value)
+            for e in summary.errors
         ],
     )
