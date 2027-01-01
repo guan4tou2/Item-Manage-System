@@ -74,8 +74,6 @@
     "paymentError": "無法記錄結清。請確認最新的餘額。",
     "empty": "已入庫且有金額的採買可在此分帳。",
     "loading": "載入分帳中…",
-    "loadError": "無法載入家庭分帳。",
-    "retry": "重試",
     "paidBy": "{name}已代墊{amount}",
     "refunded": "商店已退{amount}",
     "share": "應分攤{amount}",
@@ -84,9 +82,9 @@
     "due": "應付{amount}",
     "returnDue": "應收回{amount}",
     "payments": "結清紀錄",
-    "splitHelp": "選擇付款者與分攤成員。各自的分攤金額須合計為採買總額。",
-    "confirmHelp": "填寫{payer}已向{member}收到的金額。這只會更新分帳餘額。",
-    "reverseHelp": "商店已退款。填寫{member}已從{payer}收回的差額。"
+    "splitHelp": "分攤金額要合計為採買總額。",
+    "confirmHelp": "{payer}向{member}收到的金額。",
+    "reverseHelp": "商店已退款：{member}從{payer}收回的金額。"
   },
   "notificationSchedule": {
     "title": "通知排程",
@@ -121,9 +119,6 @@
     "retry": "重試"
   },
   "shoppingPlus": {
-    "existingItem": "選擇庫存物品",
-    "unlistedItem": "新增未建檔商品",
-    "createsAtReceipt": "確認收貨後才建立庫存物品。",
     "itemName": "商品名稱",
     "unit": "單位",
     "store": "商店",
@@ -178,7 +173,8 @@
       "substitute": "更換商品",
       "return": "記錄退貨或退款",
       "sync_unit": "更新採買單位"
-    }
+    },
+    "unlisted": "尚未建檔"
   },
   "shopping": {
     "title": "採買清單",
@@ -189,12 +185,6 @@
     "personal": "個人",
     "suggestions": "補貨建議",
     "reviewRestock": "查看補貨建議",
-    "manualAdd": "手動加入",
-    "manualHelp": "選擇庫存物品，或加入尚未建檔的商品。",
-    "item": "物品",
-    "chooseItem": "選擇物品",
-    "searchItems": "搜尋庫存物品",
-    "noMatchingItems": "找不到可加入的物品，請更換搜尋條件。",
     "requestedQuantity": "預計採買數量",
     "purchasedQuantity": "實際購買數量",
     "optionalExpiry": "批次效期（選填）",
@@ -219,11 +209,8 @@
     "alreadyAdded": "已在採買清單中",
     "assignee": "{name}已認領",
     "progress": "已入庫{received, number}／{requested, number} {unit}",
-    "pending": "待入庫{count, number} {unit}",
     "itemUnavailable": "這份清單已無法存取原庫存物品。",
-    "moreActions": "更多操作",
     "events": "活動紀錄",
-    "received": "已確認入庫。",
     "updated": "已更新採買項目。",
     "entryChanged": "這筆項目已變更，請查看最新狀態後再試。",
     "batchModeChanged": "物品的批次追蹤設定已變更，請先修改購買紀錄。",
@@ -248,12 +235,17 @@
       "purchase": "記錄購買",
       "undo_purchase": "修改購買",
       "receive": "確認入庫",
-      "cancel": "取消採買"
+      "cancel": "取消採買",
+      "bought": "已買",
+      "boughtDetails": "已買…",
+      "boughtFor": "已買「{name}」",
+      "receiveShort": "入庫",
+      "receiveFor": "入庫「{name}」",
+      "purchaseDetails": "記錄數量與金額"
     },
     "confirm": {
-      "purchase": "填寫「{name}」的實際購買量，收貨時可再確認入庫。",
-      "receive": "將「{name}」{count, number} {unit}加入庫存。",
-      "cancel": "取消「{name}」尚未完成的採買，已入庫的數量會留在庫存。"
+      "purchase": "「{name}」還要買{amount}。",
+      "cancel": "取消「{name}」還沒完成的採買。已入庫的數量會留在庫存，取消後無法復原。"
     },
     "event": {
       "add": "加入採買清單",
@@ -266,6 +258,38 @@
       "undo_purchase": "重新開啟購買紀錄",
       "receive": "確認入庫",
       "cancel": "取消採買"
+    },
+    "columns": {
+      "item": "物品",
+      "detail": "狀態",
+      "quantity": "數量"
+    },
+    "amount": "{count, number} {unit}",
+    "bought": "已買「{name}」。",
+    "receivedNamed": "「{name}」已入庫{amount}。",
+    "purchaseUndone": "已復原「{name}」的購買。",
+    "receiveUndone": "已從庫存退回「{name}」，這一筆留在完成紀錄。",
+    "undoFailed": "無法復原，這一項可能已被其他人更新。",
+    "conflictClaimed": "{name}已先認領這一項。",
+    "conflictChanged": "這一項剛被其他人更新，已顯示最新狀態。",
+    "conflictDialog": "這一項剛被其他人更新，現在是「{status}」。確認內容後再送出一次。",
+    "conflictUnavailable": "這一項已被其他人更新為「{status}」，這個操作不能再用。",
+    "moreFor": "「{name}」的其他操作",
+    "eventsFor": "「{name}」的活動紀錄",
+    "receiveAll": "全部入庫（{count, number}）",
+    "receivedAll": "已入庫{count, number}項。",
+    "receivedSome": "已入庫{done, number}項，{failed, number}項沒有成功。",
+    "addedNamed": "已加入「{name}」。",
+    "quickAdd": {
+      "label": "要買什麼",
+      "placeholder": "輸入名稱後按Enter",
+      "quantity": "數量",
+      "scope": "加到",
+      "submit": "加入",
+      "matches": "庫存裡的物品",
+      "inStock": "庫存{quantity, number} {unit}",
+      "nameRequired": "先輸入要買的東西。",
+      "quantityInvalid": "數量要是1以上的整數。"
     }
   },
   "operations": {

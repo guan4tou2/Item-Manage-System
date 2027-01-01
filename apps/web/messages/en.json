@@ -74,8 +74,6 @@
     "paymentError": "Could not record the settlement. Check the latest balance.",
     "empty": "Received purchases with a recorded price can be split here.",
     "loading": "Loading expenses…",
-    "loadError": "Could not load household expenses.",
-    "retry": "Retry",
     "paidBy": "{name} paid {amount}",
     "refunded": "Store refunded {amount}",
     "share": "Share {amount}",
@@ -84,9 +82,9 @@
     "due": "Owes {amount}",
     "returnDue": "Reimbursement due {amount}",
     "payments": "Settlement history",
-    "splitHelp": "Choose who paid and how much each household member owes. The shares must add up to the purchase total.",
-    "confirmHelp": "Record the amount {payer} has already received from {member}. This only updates the balance.",
-    "reverseHelp": "Record the amount {member} has already received back from {payer} after the store refunded the purchase."
+    "splitHelp": "The shares must add up to the purchase total.",
+    "confirmHelp": "The amount {payer} received from {member}.",
+    "reverseHelp": "The shop refunded: the amount {member} got back from {payer}."
   },
   "notificationSchedule": {
     "title": "Notification schedule",
@@ -121,9 +119,6 @@
     "retry": "Retry"
   },
   "shoppingPlus": {
-    "existingItem": "From inventory",
-    "unlistedItem": "New product",
-    "createsAtReceipt": "Inventory will be created when you confirm receipt.",
     "itemName": "Product name",
     "unit": "Unit",
     "store": "Store",
@@ -178,7 +173,8 @@
       "substitute": "Replaced product",
       "return": "Recorded return or refund",
       "sync_unit": "Updated buying unit"
-    }
+    },
+    "unlisted": "Not in stock yet"
   },
   "shopping": {
     "title": "Shopping",
@@ -189,12 +185,6 @@
     "personal": "Personal",
     "suggestions": "Restock suggestions",
     "reviewRestock": "Review restock",
-    "manualAdd": "Add an item",
-    "manualHelp": "Choose an inventory item or add a new product.",
-    "item": "Item",
-    "chooseItem": "Choose an item",
-    "searchItems": "Search inventory",
-    "noMatchingItems": "No editable items found. Try another search.",
     "requestedQuantity": "Quantity to buy",
     "purchasedQuantity": "Quantity bought",
     "optionalExpiry": "Batch expiry date (optional)",
@@ -219,11 +209,8 @@
     "alreadyAdded": "Already on the shopping list",
     "assignee": "Assigned to {name}",
     "progress": "Received {received, number} of {requested, number} {unit}",
-    "pending": "{count, number} {unit} to receive",
     "itemUnavailable": "The inventory item is unavailable in this list.",
-    "moreActions": "More actions",
     "events": "Activity",
-    "received": "Purchase added to inventory.",
     "updated": "Shopping entry updated.",
     "entryChanged": "This entry changed. Review the latest status and try again.",
     "batchModeChanged": "Batch tracking changed. Edit the purchase before receiving it.",
@@ -248,12 +235,17 @@
       "purchase": "Record purchase",
       "undo_purchase": "Edit purchase",
       "receive": "Confirm receipt",
-      "cancel": "Cancel entry"
+      "cancel": "Cancel purchase",
+      "bought": "Bought",
+      "boughtDetails": "Bought…",
+      "boughtFor": "Bought {name}",
+      "receiveShort": "Add to stock",
+      "receiveFor": "Add to stock: {name}",
+      "purchaseDetails": "Record quantity and price"
     },
     "confirm": {
-      "purchase": "Record how much of {name} you bought. You can confirm receipt when it arrives.",
-      "receive": "Add {count, number} {unit} of {name} to inventory.",
-      "cancel": "Cancel the remaining purchase for {name}. Any stock already received stays in inventory."
+      "purchase": "{name}: {amount} still to buy.",
+      "cancel": "Cancel the unfinished purchase of {name}. Quantities already in stock stay there. This cannot be undone."
     },
     "event": {
       "add": "Added to shopping",
@@ -266,6 +258,38 @@
       "undo_purchase": "Reopened purchase",
       "receive": "Received into inventory",
       "cancel": "Cancelled"
+    },
+    "columns": {
+      "item": "Item",
+      "detail": "Status",
+      "quantity": "Quantity"
+    },
+    "amount": "{count, number} {unit}",
+    "bought": "Bought {name}.",
+    "receivedNamed": "{name}: {amount} added to stock.",
+    "purchaseUndone": "Purchase of {name} undone.",
+    "receiveUndone": "{name} was taken back out of stock. The entry stays under Completed.",
+    "undoFailed": "Could not undo. Someone else may have updated this entry.",
+    "conflictClaimed": "{name} claimed this entry first.",
+    "conflictChanged": "Someone else just updated this entry. The latest state is shown.",
+    "conflictDialog": "Someone else just updated this entry. It is now “{status}”. Check the details and submit again.",
+    "conflictUnavailable": "Someone else changed this entry to “{status}”, so this action is no longer available.",
+    "moreFor": "More actions for {name}",
+    "eventsFor": "Activity for {name}",
+    "receiveAll": "Add all to stock ({count, number})",
+    "receivedAll": "{count, number} entries added to stock.",
+    "receivedSome": "{done, number} entries added to stock, {failed, number} failed.",
+    "addedNamed": "Added {name}.",
+    "quickAdd": {
+      "label": "What to buy",
+      "placeholder": "Type a name and press Enter",
+      "quantity": "Quantity",
+      "scope": "Add to",
+      "submit": "Add",
+      "matches": "Items in stock",
+      "inStock": "{quantity, number} {unit} in stock",
+      "nameRequired": "Type what you want to buy first.",
+      "quantityInvalid": "Quantity must be a whole number of 1 or more."
     }
   },
   "operations": {
