@@ -67,6 +67,20 @@ def paths_for(locations: list[Location], location_ids: list[int]) -> dict[int, s
     return out
 
 
+async def paths_for_ids(session: AsyncSession, location_ids) -> dict[int, str]:
+    """任意節點的完整路徑，不限擁有者。
+
+    呼叫端必須已經確認這些節點可以顯示（例如來自可見物品）；樹以擁有者為單位，
+    所以載入這些節點所屬擁有者的整棵樹即可組出路徑。
+    """
+    ids = sorted({int(i) for i in location_ids if i is not None})
+    if not ids:
+        return {}
+    owners = select(Location.owner_id).where(Location.id.in_(ids)).distinct()
+    rows = (await session.execute(select(Location).where(Location.owner_id.in_(owners)))).scalars().all()
+    return paths_for(list(rows), ids)
+
+
 async def get_owned(
     session: AsyncSession, owner_id: UUID, location_id: int
 ) -> Location | None:

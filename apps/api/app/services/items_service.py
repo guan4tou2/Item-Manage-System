@@ -57,19 +57,10 @@ def _location_view(loc, *, path: str | None) -> dict:
 
 
 async def paths_for_items(session: AsyncSession, items) -> dict[int, str]:
-    """item 所屬 owner 的位置樹路徑（物品可能屬於他人：共享清單／群組可見）。"""
-    by_owner: dict[UUID, set[int]] = {}
-    for item in items:
-        if item.location_id is None:
-            continue
-        by_owner.setdefault(item.owner_id, set()).add(item.location_id)
-    if not by_owner:
-        return {}
-    out: dict[int, str] = {}
-    for owner, location_ids in by_owner.items():
-        locations = await locations_repository.fetch_all(session, owner)
-        out.update(locations_repository.paths_for(locations, sorted(location_ids)))
-    return out
+    """物品所在位置的完整路徑（物品可能屬於他人，位置也可能是家庭共用的樹）。"""
+    return await locations_repository.paths_for_ids(
+        session, [item.location_id for item in items if item.location_id is not None]
+    )
 
 
 def _to_read(
