@@ -1,30 +1,17 @@
-import { PageFrame, PageTitle } from "@/components/common/page-frame"
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-
 import { Suspense } from 'react'
-import { HouseholdHub } from '@/components/home/household-hub'
-import { Button } from '@/components/ui/button'
 
+import { BlockLoading } from '@/components/common/block-state'
+import { PageFrame, PageTitle } from '@/components/common/page-frame'
+import { HouseholdHub } from '@/components/home/household-hub'
+
+/** 我的家：家務用的工作區（提醒與交接、食品、整理、工具）。今天要處理的事在首頁。 */
 export default function HomePage() {
   const t = useTranslations()
   return (
     <PageFrame>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>{t('home.title')}</PageTitle>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href="/collaboration">{t('nav.collab')}</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/locations">{t('nav.locations')}</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/items">{t('home.openItems')}</Link>
-          </Button>
-        </div>
-      </div>
-      <Suspense fallback={<p>{t('home.loading')}</p>}>
+      <PageTitle>{t('home.title')}</PageTitle>
+      <Suspense fallback={<BlockLoading rows={4} />}>
         <HouseholdHub />
       </Suspense>
     </PageFrame>

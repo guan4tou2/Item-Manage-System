@@ -7,9 +7,12 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect, useState } from "react"
 
+import { BlockLoading } from "@/components/common/block-state"
 import { API_BASE, apiFetch } from "@/lib/api/client"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import { clearSignupInvite, safeNextPath } from "@/lib/auth/signup-invite"
+
+import { FormAlert, TEXT_LINK } from "./form-fields"
 
 type User = Parameters<ReturnType<typeof useAuthStore.getState>["setAuth"]>[1]
 
@@ -50,17 +53,19 @@ export function OAuthCallback() {
   }, [router, setAuth])
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold">{t(failed ? "failedTitle" : "title")}</h1>
       {failed ? (
         <>
-          <p role="alert" className="text-sm text-destructive">{t("failed")}</p>
-          <Link href="/login" className="flex min-h-11 items-center justify-center text-sm text-primary underline underline-offset-4">
-            {t("backToLogin")}
-          </Link>
+          <FormAlert>{t("failed")}</FormAlert>
+          <div>
+            <Link href="/login" className={TEXT_LINK}>
+              {t("backToLogin")}
+            </Link>
+          </div>
         </>
       ) : (
-        <p role="status" className="text-sm text-muted-foreground">{t("working")}</p>
+        <BlockLoading rows={1} label={t("working")} />
       )}
     </div>
   )

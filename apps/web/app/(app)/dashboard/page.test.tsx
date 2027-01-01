@@ -1,91 +1,113 @@
-import { render, screen } from "@testing-library/react"
-import { NextIntlClientProvider } from "next-intl"
-import { describe, expect, it, vi } from "vitest"
+import { render, screen } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import enMessages from "@/messages/en.json"
+import enMessages from '@/messages/en.json'
 
-import DashboardPage from "./page"
+import DashboardPage from './page'
 
-vi.mock("@/components/inventory/household-activity", () => ({ HouseholdActivity: () => null }))
-vi.mock("@/components/inventory/inventory-insights", () => ({ InventoryInsights: () => null }))
-vi.mock("@/components/dashboard/return-summary", () => ({ DashboardReturnSummary: () => null }))
-vi.mock("@/components/home/dashboard-tools", () => ({ DashboardTools: () => null }))
-vi.mock("@/components/home/reminders", () => ({ Reminders: () => null }))
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+vi.mock('@/components/dashboard/return-summary', () => ({ DashboardReturnSummary: () => null }))
+vi.mock('@/components/dashboard/welcome-setup', () => ({
+  WelcomeSetupButton: () => <button type="button">Set up household spaces</button>,
 }))
-
-vi.mock("@/lib/auth/use-auth", () => ({
-  useAccessToken: () => "jwt",
+vi.mock('@/components/home/dashboard-tools', () => ({
+  DashboardTools: () => <div role="search" />,
 }))
+vi.mock('@/components/home/reminders', () => ({ Reminders: () => null }))
+vi.mock('@/components/dashboard/active-loans-card', () => ({ ActiveLoansCard: () => null }))
+vi.mock('@/components/dashboard/activity-feed', () => ({ ActivityFeed: () => null }))
 
-vi.mock("@/lib/hooks/use-stats", () => ({
-  useOverview: () => ({ data: undefined, isLoading: false }),
-  useRecent: () => ({ data: [], isLoading: false }),
-  useLowStock: () => ({ data: [], isLoading: false }),
-  useActiveLoans: () => ({ data: [], isLoading: false }),
-  useActivity: () => ({ data: [], isLoading: false }),
-  useStatsValue: () => ({
-    data: {
-      currency: "TWD",
-      total_value: "1200.00",
-      priced_items: 1,
-      unpriced_items: 0,
-      total_items: 1,
-      by_category: [],
-      by_location: [],
-      by_warehouse: [],
-    },
-    isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
-  useExpiryStats: () => ({
-    data: {
-      expired_count: 2,
-      expiring_count: 1,
-      reminded_today: false,
-      items: [],
-    },
-    isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
+let total: number | undefined
+let readOnly = false
+let groups: { is_owner: boolean }[] | undefined = []
+vi.mock('@/lib/hooks/use-groups', () => ({ useGroups: () => ({ data: groups, isError: false }) }))
+vi.mock('@/components/dashboard/use-auto-retry', () => ({ useAutoRetry: () => undefined }))
+vi.mock('@/lib/auth/use-readonly', () => ({ useReadOnly: () => readOnly }))
+vi.mock('@/lib/hooks/use-items', () => ({
+  useItems: (filters: { expiry?: string }) =>
+    filters.expiry
+      ? { data: { items: [], total: filters.expiry === 'expired' ? 2 : 0 }, refetch: vi.fn() }
+      : { data: total === undefined ? undefined : { items: [], total }, isError: false },
+}))
+vi.mock('@/lib/hooks/use-stats', () => ({
+  useLowStock: () => ({
+    data: [{ item_id: 'a', name: 'Rice', quantity: 0, min_quantity: 2, deficit: 2 }],
   }),
 }))
 
-describe("DashboardPage action cards", () => {
-  it("presents the expiry card before the low stock card", () => {
-    render(
-      <NextIntlClientProvider locale="en" messages={enMessages}>
-        <DashboardPage />
-      </NextIntlClientProvider>,
-    )
+const show = () =>
+  render(
+    <NextIntlClientProvider locale="en" messages={enMessages}>
+      <DashboardPage />
+    </NextIntlClientProvider>,
+  )
 
-    const expiry = screen.getByTestId("expiry-card")
-    const lowStock = screen.getByText("Low stock alert")
-    expect(
-      expiry.compareDocumentPosition(lowStock) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+describe('DashboardPage', () => {
+  beforeEach(() => {
+    total = 12
+    readOnly = false
+    groups = []
   })
 
-  it("places the value card after the action cards (§5.1)", () => {
-    render(
-      <NextIntlClientProvider locale="en" messages={enMessages}>
-        <DashboardPage />
-      </NextIntlClientProvider>,
-    )
+  it('leads with search, then expiry before low stock, with one primary action', () => {
+    show()
+    const expiry = screen.getByTestId('expiry-card')
+    const lowStock = screen.getByRole('heading', { name: 'Low stock' })
+    expect(
+      screen.getByRole('search').compareDocumentPosition(expiry) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(expiry.compareDocumentPosition(lowStock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Add item' })).toHaveAttribute('href', '/items/new')
+  })
 
-    const valueCard = screen.getByTestId("value-card")
-    expect(
-      screen
-        .getByTestId("expiry-card")
-        .compareDocumentPosition(valueCard) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(
-      screen
-        .getByText(enMessages.dashboard.activeLoans.empty)
-        .compareDocumentPosition(valueCard) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(screen.getByTestId("value-card-link")).toHaveAttribute("href", "/statistics")
+  it('shows a first-run block with one primary action instead of empty blocks', () => {
+    total = 0
+    show()
+    expect(screen.getByRole('heading', { name: 'No items yet' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Set up household spaces' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add an item now' })).toHaveAttribute(
+      'href',
+      '/items/new',
+    )
+    expect(screen.queryByTestId('expiry-card')).not.toBeInTheDocument()
+    expect(screen.queryByRole('search')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add item' })).not.toBeInTheDocument()
+  })
+
+  it('never offers household setup to someone who joined an existing household', () => {
+    total = 0
+    groups = [{ is_owner: false }]
+    show()
+    expect(screen.getByRole('heading', { name: 'No shared items yet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set up household spaces' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add item' })).toHaveAttribute('href', '/items/new')
+  })
+
+  it('waits for household membership before offering setup', () => {
+    total = 0
+    groups = undefined
+    show()
+    expect(screen.queryByTestId('first-run')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
+  })
+
+  it('gives a read-only member nothing to create', () => {
+    total = 0
+    readOnly = true
+    show()
+    expect(screen.getByRole('heading', { name: 'Nothing to view yet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set up household spaces' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open family sharing' })).toHaveAttribute(
+      'href',
+      '/collaboration',
+    )
+  })
+
+  it('waits for the item count before choosing between first-run and the blocks', () => {
+    total = undefined
+    show()
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByTestId('first-run')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('expiry-card')).not.toBeInTheDocument()
   })
 })

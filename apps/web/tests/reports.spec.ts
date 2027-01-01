@@ -235,7 +235,8 @@ test("月報：job 生成、通知 deep link、詳情頁與冪等重跑", async 
   await page.goto("/reports")
   const card = page.getByRole("link", { name: new RegExp(webPeriodLabel(report.period)) })
   await expect(card).toBeVisible()
-  await expect(page.getByTestId("report-summary").first()).toContainText("新增")
+  await expect(page.getByTestId("report-row").first()).toBeVisible()
+  await expect(page.getByRole("columnheader", { name: "新增", exact: true })).toBeVisible()
 
   // 站內通知：deep link 落點為詳情頁
   await page.goto("/notifications")
@@ -253,7 +254,7 @@ test("月報：job 生成、通知 deep link、詳情頁與冪等重跑", async 
   const rerunList = await request.get("/api/reports", { headers: auth })
   expect(((await rerunList.json()) as { total: number }).total).toBe(1)
   await page.goto("/reports")
-  await expect(page.getByTestId("report-summary")).toHaveCount(1)
+  await expect(page.getByTestId("report-row")).toHaveCount(1)
   await page.goto("/notifications")
   await expect(
     page.getByRole("listitem", {
@@ -277,7 +278,7 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
   // 尚未建立任何物品 → 首月空狀態（無設定連結）
   await page.goto("/reports")
   await expect(page.getByText("還沒有報表")).toBeVisible()
-  await expect(page.getByText("第一份月報將於次月1日生成")).toBeVisible()
+  await expect(page.getByText("第一份月報會在下個月1日產生")).toBeVisible()
 
   // 建立物品後關閉月報總開關
   const created = await request.post("/api/items", {
@@ -300,7 +301,7 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
 
   // 清單頁：關閉說明＋設定連結
   await page.goto("/reports")
-  await expect(page.getByText("月報與週報的生成與寄送都已關閉")).toBeVisible()
+  await expect(page.getByText("月報與週報都已關閉")).toBeVisible()
   await expect(page.getByRole("link", { name: "前往報表設定" })).toHaveAttribute(
     "href",
     "/settings/reports",
@@ -376,9 +377,10 @@ test("週報：開關、job 生成、通知 deep link 與冪等重跑", async ({
 
   // 清單頁：週報徽章＋日期範圍
   await page.goto("/reports")
-  await expect(page.getByText("週報")).toBeVisible()
+  await expect(page.getByTestId("report-row")).toContainText("週報")
   await expect(page.getByText(pageWeekLabel(week.start, week.end))).toBeVisible()
-  await expect(page.getByTestId("report-summary").first()).toContainText("新增")
+  await expect(page.getByTestId("report-row").first()).toBeVisible()
+  await expect(page.getByRole("columnheader", { name: "新增", exact: true })).toBeVisible()
 
   // 站內通知：deep link 落點為週報詳情
   await page.goto("/notifications")
@@ -396,7 +398,7 @@ test("週報：開關、job 生成、通知 deep link 與冪等重跑", async ({
   const rerun = await request.get("/api/reports", { headers: auth })
   expect(((await rerun.json()) as { total: number }).total).toBe(1)
   await page.goto("/reports")
-  await expect(page.getByTestId("report-summary")).toHaveCount(1)
+  await expect(page.getByTestId("report-row")).toHaveCount(1)
   await page.goto("/notifications")
   await expect(
     page.getByRole("listitem", { name: `週報已生成：${range}` }),

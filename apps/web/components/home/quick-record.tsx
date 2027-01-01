@@ -18,7 +18,6 @@ import { useReadOnly } from '@/lib/auth/use-readonly'
 import { useGroups } from '@/lib/hooks/use-groups'
 import { useItem, invalidateItemWorkflowSurfaces } from '@/lib/hooks/use-items'
 import { usePendingItems } from '@/lib/offline/runtime'
-import { useLocalSetting } from './device'
 
 export function QuickRecord({
   id,
@@ -45,8 +44,7 @@ export function QuickRecord({
     !readOnly &&
     (mine || groups.data?.some((g) => g.id === item?.household_id && g.my_role !== 'viewer'))
   const qc = useQueryClient()
-  const [preferred] = useLocalSetting('preferred', 'use')
-  const [action, setAction] = useState(initial?.reason ?? preferred)
+  const [action, setAction] = useState<'use' | 'restock' | 'move'>(initial?.reason ?? 'use')
   const reason = action === 'move' && mine ? 'move' : action === 'restock' ? 'restock' : 'use'
   const [amount, setAmount] = useState(String(initial?.amount ?? 1))
   const [dest, setDest] = useState<number | null | undefined>()
@@ -192,7 +190,6 @@ export function QuickRecord({
                 />
               ) : (
                 <>
-                  <p className="text-muted-foreground">{t('living.quickNote')}</p>
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2">
                       {t('living.qty')}

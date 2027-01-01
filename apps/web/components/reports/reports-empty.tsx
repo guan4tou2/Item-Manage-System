@@ -2,47 +2,42 @@
 
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { FileText } from "lucide-react"
 
+import { BlockEmpty } from "@/components/common/block-state"
 import { Button } from "@/components/ui/button"
 
 interface Props {
-  /** 月報總開關；預設開啟。 */
+  /** 月報開關；還沒讀到偏好時為 undefined。 */
   monthlyEnabled?: boolean
-  /** 週報總開關；預設關閉（opt-in）。 */
+  /** 週報開關；還沒讀到偏好時為 undefined。 */
   weeklyEnabled?: boolean
 }
 
-/** 報表清單空狀態（Phase 31 月報、Phase 42 週報）。 */
-export function ReportsEmpty({
-  monthlyEnabled = true,
-  weeklyEnabled = false,
-}: Props) {
+/**
+ * 報表清單的空白狀態：一句話說明第一份報表什麼時候會出現（DESIGN.md §7.5 報表）。
+ * 兩種報表都關閉時才附上前往設定的動作。
+ */
+export function ReportsEmpty({ monthlyEnabled, weeklyEnabled }: Props) {
   const t = useTranslations("reports.empty")
-  const bothDisabled = !monthlyEnabled && !weeklyEnabled
-  const weeklyOnly = !monthlyEnabled && weeklyEnabled
-
-  const title = bothDisabled
-    ? t("disabled")
-    : weeklyOnly
-      ? t("weeklyOnly")
-      : t("title")
-  const hint = bothDisabled
-    ? t("disabledHint")
-    : weeklyOnly
-      ? t("weeklyOnlyHint")
-      : t("firstMonth")
-
+  if (monthlyEnabled === undefined || weeklyEnabled === undefined) {
+    return <BlockEmpty>{t("none")}</BlockEmpty>
+  }
+  if (!monthlyEnabled && !weeklyEnabled) {
+    return (
+      <BlockEmpty
+        action={
+          <Button asChild variant="outline">
+            <Link href="/settings/reports">{t("openSettings")}</Link>
+          </Button>
+        }
+      >
+        {t("disabled")}
+      </BlockEmpty>
+    )
+  }
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed p-12 text-center">
-      <FileText className="text-muted-foreground h-8 w-8" aria-hidden="true" />
-      <p className="text-sm font-medium">{title}</p>
-      <p className="text-muted-foreground text-sm">{hint}</p>
-      {(bothDisabled || weeklyOnly) && (
-        <Button asChild variant="outline" size="sm">
-          <Link href="/settings/reports">{t("openSettings")}</Link>
-        </Button>
-      )}
-    </div>
+    <BlockEmpty>
+      {t(monthlyEnabled && weeklyEnabled ? "both" : monthlyEnabled ? "firstMonth" : "weeklyOnly")}
+    </BlockEmpty>
   )
 }

@@ -1,8 +1,8 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import { Images } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
+import { BlockEmpty, BlockError, BlockLoading } from '@/components/common/block-state'
 import { Button } from '@/components/ui/button'
 import { AuthImage } from '@/components/common/auth-image'
 import type { ItemRead } from '@/lib/api/items'
@@ -20,15 +20,21 @@ function Gallery({ favorites }: { favorites: ItemRead[] }) {
     ).values(),
   ]
   if (id) return <QuickRecord id={id} close={() => setId('')} />
+  // 圖片格是可整塊點按的物件，保留邊框；沒有相片時以數量代替。
   return (
-    <div className="space-y-3 py-3">
-      <p className="text-sm text-muted-foreground">{t('living.galleryHint')}</p>
-      {items.isLoading ? (
-        <p role="status">{t('home.loading')}</p>
-      ) : items.isError ? (
-        <Button onClick={() => void items.refetch()}>{t('home.retry')}</Button>
+    <div className="space-y-3">
+      {items.data === undefined ? (
+        items.isError ? (
+          <BlockError
+            error={items.error}
+            retrying={items.isFetching}
+            onRetry={() => void items.refetch()}
+          />
+        ) : (
+          <BlockLoading rows={3} />
+        )
       ) : choices.length === 0 ? (
-        <p>{t('living.empty')}</p>
+        <BlockEmpty>{t('living.empty')}</BlockEmpty>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {choices.map((i) => {
@@ -70,11 +76,17 @@ function Gallery({ favorites }: { favorites: ItemRead[] }) {
           })}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div
+        className="flex flex-wrap items-center justify-between gap-2"
+        hidden={(items.data?.total ?? 0) <= 12}
+      >
         <Button variant="outline" onClick={() => setPage((p) => p - 1)} disabled={page === 1}>
           {t('living.prev')}
         </Button>
-        <Link href="/items" className="inline-flex min-h-11 items-center underline">
+        <Link
+          href="/items"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
           {t('living.galleryNext')}
         </Link>
         <Button
@@ -88,20 +100,14 @@ function Gallery({ favorites }: { favorites: ItemRead[] }) {
     </div>
   )
 }
-export function PhotoBrowser({ favorites, simple }: { favorites: ItemRead[]; simple: boolean }) {
-  const [opened, setOpened] = useState(simple)
+/** 看圖找物：收藏在前，點圖片看位置或記錄取用（DESIGN.md §7.7）。 */
+export function PhotoBrowser() {
   const t = useTranslations('living')
+  const favorites = useItems({ favorite: true, ownerScope: 'mine', perPage: 6 })
   return (
-    <details
-      className="group min-w-0 rounded-md bg-muted/50 px-3 open:pb-3"
-      open={opened}
-      onToggle={(e) => setOpened(e.currentTarget.open)}
-    >
-      <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium marker:text-muted-foreground hover:text-primary">
-        <Images className="mx-2 inline size-4 text-muted-foreground" aria-hidden />
-        {t('photoBrowse')}
-      </summary>
-      {opened && <Gallery favorites={favorites} />}
-    </details>
+    <section className="min-w-0 space-y-2" aria-label={t('photoBrowse')}>
+      <h2 className="text-base font-semibold">{t('photoBrowse')}</h2>
+      <Gallery favorites={favorites.data?.items ?? []} />
+    </section>
   )
 }
