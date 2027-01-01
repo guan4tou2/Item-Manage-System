@@ -238,7 +238,11 @@ WS-3（`items-table.tsx`）、WS-4（採買、盤點、清單）把手機卡片�
 - `lib/i18n/messages.test.ts` 新增用語守門（退役詞、手打空白、半形標點、驚嘆號）。
 - 因文案變更而機械式更新了 64 個單元測試檔與 32 個 e2e spec 裡寫死的字串。單元測試已全數執行；
   **e2e（`apps/web/tests`）沒有在這個工作流執行**，伺服器產生的字串（通知標題等）保留原樣。合併後請整合分支跑一次 e2e。
-- 新測試：`lib/api/errors.test.ts`、`lib/api/use-api-error.test.tsx`、`components/common/block-state.test.tsx`、`lib/format/date.test.ts`。
+- 新測試：`lib/api/errors.test.ts`、`lib/api/use-api-error.test.tsx`、`components/common/block-state.test.tsx`、`lib/format/date.test.ts`、`components/common/section-nav.test.tsx`。
+- 最後一次完整單元測試（2027-01-02，`7c3ff2e`）：193 個檔、1306 個測試，1305 通過。
+  未通過的是 `components/settings/audit-log-panel.test.tsx` 的「pages forward and back」：單獨重跑 3 次過 2 次，
+  是 `findByText` 預設 1 秒等待在機器忙碌時不夠的時間性問題，WS-1 沒有改到這個面板或測試 → **WS-6** 請改成明確等待。
+  `lib/offline/engine-artifact.test.ts` 通過。typecheck 與 lint 無錯誤。
 
 ## 8. 尚未完成或留給各頁的事
 
