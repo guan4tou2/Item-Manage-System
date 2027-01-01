@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, it, expect, vi } from "vitest"
+import { toast } from "sonner"
 
 import enMessages from "@/messages/en.json"
 
@@ -13,7 +14,7 @@ vi.mock("@/lib/auth/use-auth", () => ({
 }))
 
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 
 vi.mock("@/lib/hooks/use-locations", () => ({
@@ -53,6 +54,7 @@ function idleLookup() {
 beforeEach(() => {
   aiStatus.enabled = true
   sessionStorage.clear()
+  localStorage.clear()
   lookupMocks.use.mockReset()
   lookupMocks.use.mockReturnValue(idleLookup())
 })
@@ -775,7 +777,8 @@ describe("ItemForm submission", () => {
     fireEvent.change(screen.getByLabelText("Expiry date"), { target: { value: "2030-01-31" } })
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
 
-    await waitFor(() => expect(screen.getByLabelText("Quantity")).toHaveAttribute("aria-invalid", "true"))
+    // 有到期日就是批次追蹤：數量欄直接說它是第一批（RO-03）
+    await waitFor(() => expect(screen.getByLabelText("First batch quantity")).toHaveAttribute("aria-invalid", "true"))
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -791,7 +794,7 @@ describe("ItemForm submission", () => {
   })
 
   it("restores unsaved input after a reload and can discard it", async () => {
-    sessionStorage.setItem("draft-test", JSON.stringify({ name: "Half typed", notes: "remember me" }))
+    localStorage.setItem("draft-test", JSON.stringify({ savedAt: Date.now(), values: { name: "Half typed", notes: "remember me" } }))
     renderPlain({ draftKey: "draft-test" })
 
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Half typed"))
@@ -801,7 +804,53 @@ describe("ItemForm submission", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear and start over" }))
 
     expect(screen.getByLabelText("Name")).toHaveValue("thing")
-    expect(sessionStorage.getItem("draft-test")).toBeNull()
+    expect(localStorage.getItem("draft-test")).toBeNull()
+  })
+
+  // RO-05：沒存就離開（點到底部導覽、登入逾時）時內容留著，並說一聲
+  it("keeps what was typed when the form is left without saving, and says so", async () => {
+    const { unmount } = renderPlain({ draftKey: "draft-test" })
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Left halfway" } })
+    unmount()
+
+    const stored = JSON.parse(localStorage.getItem("draft-test") ?? "null") as { values: { name: string } } | null
+    expect(stored?.values.name).toBe("Left halfway")
+    expect(vi.mocked(toast.info)).toHaveBeenCalledWith("Your unsaved entry was kept", expect.objectContaining({
+      action: expect.objectContaining({ label: "Continue" }),
+    }))
+  })
+
+  it("does not mention a kept draft after a successful save or an explicit cancel", async () => {
+    const { onSubmit, unmount } = renderPlain({ draftKey: "draft-test" })
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Saved fine" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    await waitFor(() => expect(localStorage.getItem("draft-test")).toBeNull())
+    unmount()
+
+    expect(vi.mocked(toast.info)).not.toHaveBeenCalled()
+  })
+
+  it("drops drafts older than two weeks", () => {
+    localStorage.setItem("draft-test", JSON.stringify({ savedAt: Date.now() - 15 * 24 * 60 * 60 * 1000, values: { name: "Stale" } }))
+    renderPlain({ draftKey: "draft-test" })
+
+    expect(screen.getByLabelText("Name")).toHaveValue("thing")
+    expect(localStorage.getItem("draft-test")).toBeNull()
+  })
+
+  it("asks the browser to confirm before a reload discards unsaved input", () => {
+    renderPlain({ draftKey: "draft-test" })
+    const clean = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(clean)
+    expect(clean.defaultPrevented).toBe(false)
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Typing" } })
+    const dirty = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(dirty)
+    expect(dirty.defaultPrevented).toBe(true)
   })
 
   it("names tag remove buttons in the interface language", () => {

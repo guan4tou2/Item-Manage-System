@@ -27,8 +27,9 @@ export function createBody(values: ItemFormValues): ItemCreate {
   }
 }
 /** 新增時填了到期日：第一批（沿用物品數量）帶上這個到期日。 */
+/** 第一批明確帶上表單上看得到的數量（RO-03）：不讓伺服器拿隱藏的預設值另外生一批。 */
 export function firstBatchBody(values: ItemFormValues) {
-  return values.expiry_date ? { expiry_date: values.expiry_date } : {}
+  return { quantity: values.quantity, ...(values.expiry_date ? { expiry_date: values.expiry_date } : {}) }
 }
 export function updateBody(values: ItemFormValues, tracking: boolean): ItemUpdate {
   return {

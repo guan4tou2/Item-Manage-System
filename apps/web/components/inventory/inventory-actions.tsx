@@ -109,6 +109,13 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
             onClick={() => void run({ request_id: crypto.randomUUID(), reason: "restock" })}>
             {t("actions.addOne")}
           </Button>
+          {/* 最後一點用掉：一下就歸零，不必打開調整表單再輸入剩餘數量（RO-15） */}
+          {item.quantity > 1 && (
+            <Button type="button" variant="outline" disabled={unavailable}
+              onClick={() => void run({ request_id: crypto.randomUUID(), reason: "use", amount: item.quantity, measure: "unit" })}>
+              {t("actions.useAll")}
+            </Button>
+          )}
           {restockTarget != null && item.quantity < restockTarget && (
             <Button type="button" variant="outline" disabled={unavailable}
               onClick={() => void run({ request_id: crypto.randomUUID(), reason: "fill" })}>

@@ -69,6 +69,26 @@ it("shows multi-location stock to a read-only household viewer", async () => {
   await waitFor(() => expect(screen.queryByRole("button", { name: "Use 1" })).not.toBeInTheDocument())
 })
 
+// RO-15：最後一點用掉只要一下，不必打開調整表單輸入剩餘數量
+it("uses up everything in one tap", async () => {
+  vi.mocked(api.adjustInventory).mockResolvedValue({ id: "movement-1", quantity: 0 } as never)
+  renderActions()
+
+  await userEvent.click(screen.getByRole("button", { name: "Use all" }))
+
+  await waitFor(() => expect(api.adjustInventory).toHaveBeenCalledWith(
+    "item-id",
+    expect.objectContaining({ reason: "use", amount: 2, measure: "unit" }),
+    expect.anything(),
+  ))
+})
+
+it("does not offer Use all when one tap of Use 1 already empties the item", () => {
+  renderActions({ item: { ...item, quantity: 1 } })
+
+  expect(screen.queryByRole("button", { name: "Use all" })).not.toBeInTheDocument()
+})
+
 it("makes restock the primary action once the item has run out", () => {
   renderActions({ item: { ...item, quantity: 0 } })
 

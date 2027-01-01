@@ -17,6 +17,7 @@ import { showUndoToast } from "@/components/common/undo-toast"
 import { AiAskPanel } from "@/components/items/ai-ask-panel"
 import { AiSearchBar } from "@/components/items/ai-search-bar"
 import { DuplicateReview } from "@/components/items/duplicate-review"
+import { discardItemDraft, newItemDraftKey, readItemDraft } from "@/components/items/item-draft"
 import { ItemsBulkBar } from "@/components/items/items-bulk-bar"
 import { countItemFilters, ItemsFilterPanel } from "@/components/items/items-filter-panel"
 import { ItemsTable, type QuickAdjust } from "@/components/items/items-table"
@@ -61,6 +62,12 @@ export function ItemsListClient() {
 
   const rememberedKey = "ims-filter:" + currentUserId
   const [remembered, setRemembered] = useState("")
+  const [draftName, setDraftName] = useState<string | null>(null)
+  useEffect(() => {
+    if (!currentUserId) return
+    const draft = readItemDraft(newItemDraftKey(currentUserId))
+    setDraftName(draft ? String(draft.name ?? "").trim() : null)
+  }, [currentUserId])
   const encoded = filtersToSearchParams(filters).toString()
   useEffect(() => {
     if (!currentUserId) return
@@ -256,6 +263,29 @@ export function ItemsListClient() {
       </PageHeading>
 
       <PendingItems />
+
+      {/* 新增到一半離開（或登入逾時）留下的內容：在清單上提醒，一步回去（RO-05） */}
+      {draftName !== null ? (
+        <p role="status" data-testid="new-item-draft-notice" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+          <span className="min-w-0 wrap-anywhere">
+            {t("items.list.draftPending", { name: draftName || t("items.list.draftUntitled") })}
+          </span>
+          <Link href="/items/new" className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">
+            {t("items.form.draftResume")}
+          </Link>
+          <Button
+            type="button"
+            variant="link"
+            className="min-h-11 px-0 text-muted-foreground"
+            onClick={() => {
+              if (currentUserId) discardItemDraft(newItemDraftKey(currentUserId))
+              setDraftName(null)
+            }}
+          >
+            {t("items.list.draftDiscard")}
+          </Button>
+        </p>
+      ) : null}
 
       <div className="space-y-3">
         <div className="flex gap-2" role="search">

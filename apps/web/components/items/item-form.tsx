@@ -20,6 +20,7 @@ import { BarcodeSourceNote } from "@/components/scan/barcode-source-note"
 import { SharePreviewDialog, type SharePreview } from "./share-preview-dialog"
 import { NewItemSharing } from "./new-item-sharing"
 import { ImageUpload } from "./image-upload"
+import { discardItemDraft, readItemDraft, writeItemDraft } from "./item-draft"
 import { TagMultiSelect } from "./tag-multi-select"
 import { useKeyboardInset } from "./use-keyboard-inset"
 import { useLiftToasts } from "./use-lift-toasts"
@@ -143,7 +144,7 @@ interface Props {
   showSharing?: boolean
   /** 主要按鈕的文字（「儲存物品」「儲存變更」）。 */
   submitLabel?: string
-  /** sessionStorage 的鍵：有給時，未儲存的內容在重新整理或返回後會還原。 */
+  /** 草稿的鍵：有給時，未儲存的內容在重新整理、離開頁面或重新登入後會還原。 */
   draftKey?: string
   /** 新增時才有「到期日」欄位；編輯時到期日在物品頁的批次區塊管理。 */
   allowExpiryDate?: boolean
@@ -173,16 +174,6 @@ function valuesEqual(a: unknown, b: unknown) {
 
 function filled(value: unknown) {
   return value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0)
-}
-
-function readDraft(key: string): Partial<ItemFormValues> | null {
-  try {
-    const raw = sessionStorage.getItem(key)
-    const parsed: unknown = raw ? JSON.parse(raw) : null
-    return parsed && typeof parsed === "object" ? (parsed as Partial<ItemFormValues>) : null
-  } catch {
-    return null
-  }
 }
 
 function FormSection({ title, open, onToggle, children }: {
@@ -253,6 +244,10 @@ export function ItemForm({
   const [restored, setRestored] = useState(false)
   const busy = useRef(false)
   const draftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** 表單有還沒儲存的內容：離開頁面前要提醒（RO-05）。 */
+  const dirty = useRef(false)
+  const [imageState, setImageState] = useState<"idle" | "busy" | "failed">("idle")
+  const [lookupMiss, setLookupMiss] = useState(false)
   const [sending, setSending] = useState(false)
   const pending = submitting || sending
 
@@ -276,37 +271,68 @@ export function ItemForm({
     }
   }
 
-  // 未儲存的內容：重新整理或按到返回後還原（同一個分頁內）
+  // 未儲存的內容：重新整理、按到別的頁面、登入逾時之後回來都會還原（RO-05）
   useEffect(() => {
     if (!draftKey) return
-    const draft = readDraft(draftKey)
+    const draft = readItemDraft(draftKey)
     if (draft && !valuesEqual({ ...initialValues.current, ...draft }, initialValues.current)) {
       form.reset({ ...initialValues.current, ...draft }, { keepDefaultValues: true })
       reveal(Object.entries(draft).filter(([, value]) => filled(value)).map(([name]) => name))
       setRestored(true)
+      dirty.current = true
+    }
+    const persist = (values: unknown) => {
+      if (valuesEqual(values, initialValues.current)) discardItemDraft(draftKey)
+      else writeItemDraft(draftKey, values)
     }
     const subscription = form.watch((values) => {
+      dirty.current = !valuesEqual(values, initialValues.current)
       clearTimeout(draftTimer.current)
       draftTimer.current = setTimeout(() => {
-        try {
-          if (valuesEqual(values, initialValues.current)) sessionStorage.removeItem(draftKey)
-          else sessionStorage.setItem(draftKey, JSON.stringify(values))
-        } catch { /* 儲存空間不可用時只是少了還原功能 */ }
+        draftTimer.current = undefined
+        persist(values)
       }, 300)
     })
+    const resumeHref = window.location.pathname + window.location.search
     return () => {
-      clearTimeout(draftTimer.current)
       subscription.unsubscribe()
+      // 最後幾個字還在等寫入：離開前先寫完，不然會少掉
+      if (draftTimer.current !== undefined) {
+        clearTimeout(draftTimer.current)
+        draftTimer.current = undefined
+        persist(form.getValues())
+      }
+      // 沒存就離開（點到底部導覽、返回）：內容已經留著，告訴使用者並給一步回來的路
+      if (dirty.current) {
+        dirty.current = false
+        toast.info(t("items.form.draftKept"), {
+          id: "item-draft-kept",
+          action: { label: t("items.form.draftResume"), onClick: () => window.location.assign(resumeHref) },
+        })
+      }
     }
     // 只在掛載時還原一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey])
 
+  // 重新整理或關閉分頁前，瀏覽器先問一次
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!dirty.current) return
+      event.preventDefault()
+      event.returnValue = ""
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [])
+
   const clearDraft = () => {
+    dirty.current = false
     if (!draftKey) return
     // 還在等待寫入的那一筆也要取消，否則儲存成功後草稿又被寫回去
     clearTimeout(draftTimer.current)
-    try { sessionStorage.removeItem(draftKey) } catch { /* ignore */ }
+    draftTimer.current = undefined
+    discardItemDraft(draftKey)
   }
 
   const [lookupCode, setLookupCode] = useState<string | null>(null)
@@ -338,14 +364,18 @@ export function ItemForm({
     if (!data) return
     if (data.local_matches.length > 0) {
       setLocalMatches({ count: data.local_matches.length, code: data.code })
+      setLookupMiss(false)
       return
     }
     setLocalMatches(null)
     const suggestion = suggestionFromLookup(data)
     if (!suggestion) {
       setPrefill(null)
+      // 查不到也要說一聲，不然按鈕只是回到原樣（RO-22）
+      setLookupMiss(true)
       return
     }
+    setLookupMiss(false)
     if (!form.getValues("name")) {
       form.setValue("name", suggestion.name, { shouldDirty: true })
     }
@@ -376,6 +406,8 @@ export function ItemForm({
     form.setValue("barcode", canonical, { shouldDirty: true })
     setPrefill(null)
     setLocalMatches(null)
+    // 同一個條碼再查一次時結果來自快取，effect 不會再跑，所以先保留原本的提示
+    if (canonical !== lookupCode) setLookupMiss(false)
     setLookupCode(canonical)
   }
 
@@ -603,6 +635,14 @@ export function ItemForm({
     <form
       noValidate
       onSubmit={form.handleSubmit((values, event) => {
+        // 照片沒傳上去時不能照樣回報「已新增」（RO-06）：先讓使用者決定重選或不附
+        if (imageState === "failed") {
+          form.setError("image_id", { type: "server", message: t("items.form.imageNotUploaded") })
+          reveal(["image_id"])
+          setFormErrors([])
+          setShowSummary(true)
+          return
+        }
         // 批次至少要有 1 件：數量 0 時第一批建不起來，物品會停在半完成狀態
         if (allowExpiryDate && tracking && values.quantity < 1) {
           form.setError("quantity", { type: "server", message: t("items.form.validation.trackQuantityMin") })
@@ -693,14 +733,17 @@ export function ItemForm({
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)] gap-3 sm:grid-cols-[15rem_12rem]">
         {trackBatchesLocked ? (
           <div className="space-y-2">
-            <p className="text-sm font-medium leading-none">{t("items.form.quantity")}</p>
+            <p><span className="text-sm font-medium leading-none">{t("items.form.quantity")}</span></p>
             <p className="flex min-h-11 items-center text-sm tabular-nums text-muted-foreground">
               {t("items.form.quantityFromBatches", { quantity: Number(quantity ?? 0) })}
             </p>
           </div>
         ) : (
           <div className="space-y-2">
-            <Label htmlFor="quantity">{t("items.form.quantity")}</Label>
+            {/* 開了批次追蹤：這個數字就是第一批，不會另外多出一批（RO-03） */}
+            <Label htmlFor="quantity">
+              {allowExpiryDate && tracking ? t("items.form.firstBatchQuantity") : t("items.form.quantity")}
+            </Label>
             <div className="flex gap-1">
               <Button
                 type="button"
@@ -750,7 +793,8 @@ export function ItemForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div role="group" aria-labelledby={`${uid}-location`} className="space-y-2">
-          <p id={`${uid}-location`} className="text-sm font-medium leading-none">{t("items.form.location")}</p>
+          {/* <label> 是行內元素，列高跟著外層；群組標題包一層才會和旁邊的欄位對齊 */}
+          <p id={`${uid}-location`}><span className="text-sm font-medium leading-none">{t("items.form.location")}</span></p>
           <LocationSelect
             value={form.watch("location_id") ?? null}
             onChange={(id) =>
@@ -825,6 +869,15 @@ export function ItemForm({
               </Button>
             </div>
             {fieldError("barcode")}
+            {lookup.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {describe(lookup.error, t("items.form.barcodeLookupFailed"))}
+              </p>
+            ) : lookupMiss && !lookup.isFetching ? (
+              <p data-testid="barcode-lookup-miss" role="status" className="text-sm text-muted-foreground">
+                {t("items.form.barcodeNotFound")}
+              </p>
+            ) : null}
             {prefillSource ? (
               <p
                 data-testid="barcode-prefill-source"
@@ -874,12 +927,19 @@ export function ItemForm({
           </div>
 
           <div role="group" aria-labelledby={`${uid}-image`} className="space-y-2">
-            <p id={`${uid}-image`} className="text-sm font-medium leading-none">{t("items.form.image")}</p>
+            <p id={`${uid}-image`}><span className="text-sm font-medium leading-none">{t("items.form.image")}</span></p>
             <ImageUpload
               disabled={!online}
               imageId={imageId}
               label={t("items.form.image")}
-              onChange={(id) => form.setValue("image_id", id, { shouldDirty: true })}
+              onChange={(id) => {
+                form.setValue("image_id", id, { shouldDirty: true })
+                form.clearErrors("image_id")
+              }}
+              onStateChange={(state) => {
+                setImageState(state)
+                if (state !== "failed") form.clearErrors("image_id")
+              }}
             />
             {!online && <p className="text-sm text-muted-foreground">{t("offline.requiresConnection")}</p>}
             {imageId && ai.enabled !== false ? (
@@ -1078,7 +1138,12 @@ export function ItemForm({
         >
           {t("items.form.cancel")}
         </Button>
-        <Button type="submit" disabled={pending} aria-busy={pending || undefined} className="min-w-32 flex-1 sm:flex-none">
+        <Button
+          type="submit"
+          disabled={pending || imageState === "busy"}
+          aria-busy={pending || undefined}
+          className="min-w-32 flex-1 sm:flex-none"
+        >
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {sharing ? t("sharePreview.open") : submitLabel ?? t("items.form.save")}
         </Button>

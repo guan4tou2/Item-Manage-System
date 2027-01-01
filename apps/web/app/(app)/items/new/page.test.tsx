@@ -75,6 +75,7 @@ vi.mock("@/lib/hooks/use-categories", () => ({
 
 vi.mock("@/lib/hooks/use-items", () => ({
   useCreateItem: () => ({ isPending: false, mutateAsync: createItemMock }),
+  useItem: () => ({ data: undefined, isLoading: false }),
 }))
 
 vi.mock("@/lib/hooks/use-locations", () => ({
@@ -158,7 +159,7 @@ describe("NewItemPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
     await waitFor(() => expect(batchApi.createBatch).toHaveBeenCalled())
-    expect(batchApi.createBatch).toHaveBeenCalledWith("item-9", {}, "jwt")
+    expect(batchApi.createBatch).toHaveBeenCalledWith("item-9", { quantity: 4 }, "jwt")
     expect(order).toEqual(["item", "batch"])
   })
 

@@ -95,7 +95,7 @@ export function ItemsBulkBar({ selectedIds, onDone, onClear }: {
     setHousehold("")
     setHideCost(false)
     setHideNotes(false)
-    onDone()
+    // 選取留著：加完標籤接著移動位置，不必再選一次（RO-19）。只有移到垃圾桶才清掉
   }
   const fail = (error: unknown) => setFormError(describe(error, t("items.bulk.actionFailed")))
 

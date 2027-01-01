@@ -201,6 +201,23 @@ describe("ItemsListClient bulk actions", () => {
       )
     })
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    // RO-19：選取留著，加完標籤可以接著移動位置
+    expect(screen.getByRole("checkbox", { name: "Select Router" })).toBeChecked()
+  })
+
+  // RO-05：新增到一半離開或登入逾時留下的內容，在清單上提醒並一步回去
+  it("reminds about an unsaved new item and can discard it", async () => {
+    localStorage.setItem("ims-item-draft:new:owner-1", JSON.stringify({ savedAt: Date.now(), values: { name: "Half typed milk" } }))
+    renderClient()
+
+    const notice = await screen.findByTestId("new-item-draft-notice")
+    expect(notice).toHaveTextContent("You have an unsaved new item: Half typed milk")
+    expect(within(notice).getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/items/new")
+
+    fireEvent.click(within(notice).getByRole("button", { name: "Discard" }))
+
+    expect(screen.queryByTestId("new-item-draft-notice")).not.toBeInTheDocument()
+    expect(localStorage.getItem("ims-item-draft:new:owner-1")).toBeNull()
   })
 
   it("bulk moves selected items to a location", async () => {

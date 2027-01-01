@@ -1370,7 +1370,10 @@
         "expiry_asc": "最快到期"
       },
       "select": "選取",
-      "selectDone": "完成選取"
+      "selectDone": "完成選取",
+      "draftPending": "有一筆還沒儲存的新增物品：{name}",
+      "draftUntitled": "（尚未命名）",
+      "draftDiscard": "捨棄"
     },
     "bulk": {
       "selectedCount": "已選取{count}件",
@@ -1449,7 +1452,6 @@
       "trackBatches": "追蹤批次",
       "trackBatchesHint": "開啟後，數量由各批次的補貨與取用決定。",
       "trackBatchesLockedHint": "已開啟批次追蹤；如需關閉，請至物品詳情頁的批次區塊。",
-      "trackBatchesEnabled": "已開啟批次追蹤",
       "trackBatchesEnableFailed": "開啟批次追蹤失敗",
       "save": "儲存",
       "cancel": "取消",
@@ -1483,7 +1485,7 @@
       "costWithCurrency": "成本（{symbol}）",
       "removeTag": "移除標籤「{name}」",
       "replaceImage": "更換圖片",
-      "imageTypeInvalid": "只能上傳JPEG、PNG、WebP或GIF圖片。",
+      "imageTypeInvalid": "這個檔案不是圖片。只能上傳JPEG、PNG、WebP或GIF。",
       "imageUploadFailed": "無法上傳圖片。",
       "saveFailed": "沒有儲存",
       "saveItem": "儲存物品",
@@ -1492,7 +1494,17 @@
       "draftDiscard": "清除並重新填寫",
       "listSeparator": "、",
       "locationNone": "（未指定位置）",
-      "customValuesFailed": "物品已建立，但自訂欄位沒有存好。再按一次儲存重試。"
+      "customValuesFailed": "物品已建立，但自訂欄位沒有存好。再按一次儲存重試。",
+      "draftKept": "還沒儲存的內容已保留",
+      "draftResume": "繼續填寫",
+      "firstBatchQuantity": "第一批數量",
+      "barcodeNotFound": "查不到這個條碼的商品資料，請自行填寫名稱。",
+      "barcodeLookupFailed": "無法查詢條碼。",
+      "imageLimit": "JPEG、PNG、WebP或GIF，最大10MB；較大的照片會先縮小。",
+      "imageTooLarge": "這張圖片超過10MB，請換一張較小的。",
+      "imageNotUploaded": "照片沒有上傳。重新選一張，或按「不附照片」再儲存。",
+      "imageSkip": "不附照片",
+      "imageKeepCurrent": "保留原本的照片"
     },
     "detail": {
       "edit": "編輯",
@@ -1517,7 +1529,11 @@
       "photoAlt": "{name}的照片",
       "loadFailed": "無法載入這件物品。",
       "print": "列印",
-      "backToItem": "返回物品"
+      "backToItem": "返回物品",
+      "notFoundReason": "這件物品不存在、已被刪除，或擁有者沒有與你分享。如果是掃描標籤進來的，請擁有者把它分享給家庭。",
+      "notFoundBack": "回到物品清單",
+      "copy": "複製成新物品",
+      "sharedLimited": "這件物品由{username}分享。你可以取用和補貨；名稱、位置、借出等其他修改要由{username}處理。"
     },
     "batches": {
       "title": "批次",
@@ -1563,7 +1579,18 @@
       "saveFailed": "儲存失敗"
     },
     "edit": {
-      "title": "編輯物品"
+      "title": "編輯物品",
+      "conflict": {
+        "title": "別人剛剛改過這件物品",
+        "notSaved": "別人剛剛改過這件物品，你的修改還沒儲存。看過上面列出的差異後，再按一次「儲存變更」。",
+        "change": "{before} → {after}",
+        "empty": "（空白）",
+        "imageBefore": "原本的照片",
+        "imageAfter": "已更換",
+        "noVisibleChange": "對方的修改不在這張表單的欄位裡。",
+        "keepMine": "再按一次「儲存變更」只會寫入你改過的欄位，對方改的其他欄位會保留。",
+        "useTheirs": "放棄我的修改，改用目前的內容"
+      }
     }
   },
   "taxonomy": {
@@ -2606,7 +2633,8 @@
       "undone": "已撤銷操作，庫存為{quantity, number}。",
       "failed": "無法更新庫存。",
       "undoFailed": "無法撤銷此調整，庫存可能已變更。",
-      "insufficient": "庫存不足，無法調整。"
+      "insufficient": "庫存不足，無法調整。",
+      "useAll": "用完"
     },
     "reasons": {
       "use": "取用",

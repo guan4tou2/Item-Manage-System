@@ -236,7 +236,14 @@ export default function ItemDetailPage() {
       <PageFrame>
         <BackLink href="/items">{t("nav.items")}</BackLink>
         {missing ? (
-          <p className="text-sm text-muted-foreground">{t("items.detail.notFound")}</p>
+          // 掃到別人沒分享的標籤也會來到這裡：說明可能的原因，給一條回去的路（RO-28）
+          <div className="space-y-3">
+            <PageTitle>{t("items.detail.notFound")}</PageTitle>
+            <p className="max-w-measure text-sm text-muted-foreground">{t("items.detail.notFoundReason")}</p>
+            <Button asChild variant="outline">
+              <Link href="/items">{t("items.detail.notFoundBack")}</Link>
+            </Button>
+          </div>
         ) : (
           <BlockError message={t("items.detail.loadFailed")} error={item.error} onRetry={() => void item.refetch()} retrying={item.isFetching} />
         )}
@@ -282,9 +289,7 @@ export default function ItemDetailPage() {
                   <Link href={`/items/${i.id}/edit`}>{t("items.detail.edit")}</Link>
                 </Button>
               </EditableOnly>
-            ) : canAdjust ? (
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{t("home.sharedBy", { username: i.owner_username })}</p>
-            ) : (
+            ) : canAdjust ? null : (
               <ReadonlyBadge ownerUsername={i.owner_username} />
             )}
           </div>
@@ -295,6 +300,11 @@ export default function ItemDetailPage() {
       {readOnly ? (
         <p role="status" data-testid="viewer-item-notice" className="max-w-measure text-sm text-muted-foreground">
           {t("viewer.itemNotice")}
+        </p>
+      ) : !isOwner && canAdjust ? (
+        // 別人分享的物品：直接說能做什麼、不能做什麼，不留會失敗的按鈕（RO-07）
+        <p role="status" data-testid="shared-item-notice" className="max-w-measure text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {t("items.detail.sharedLimited", { username: i.owner_username })}
         </p>
       ) : null}
 
@@ -425,6 +435,9 @@ export default function ItemDetailPage() {
               disabled={saveTemplate.isPending || customValues.isLoading}
             >
               {t("items.detail.saveAsTemplate")}
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/items/new?copy=${i.id}` as never}>{t("items.detail.copy")}</Link>
             </Button>
             <NewTransferDialog itemId={i.id} />
             {/* 與「轉移所有權」拉開距離，避免按錯 */}

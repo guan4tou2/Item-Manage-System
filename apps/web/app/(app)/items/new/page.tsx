@@ -1,6 +1,7 @@
 "use client"
 
 import { BackLink } from "@/components/common/back-link"
+import { BlockLoading } from "@/components/common/block-state"
 import { PageFrame, PageHeading } from "@/components/common/page-frame"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -10,6 +11,7 @@ import { toast } from "sonner"
 
 import { ViewerNotice } from "@/components/common/viewer-notice"
 import { BatchEntryCard } from "@/components/ai/batch-entry-card"
+import { newItemDraftKey } from "@/components/items/item-draft"
 import { ItemForm, ItemFormMessageError, type ItemFormValues } from "@/components/items/item-form"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -17,7 +19,7 @@ import { listCustomFields, listItemTemplates } from "@/lib/api/customization"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { useCategories } from "@/lib/hooks/use-categories"
-import { useCreateItem } from "@/lib/hooks/use-items"
+import { useCreateItem, useItem } from "@/lib/hooks/use-items"
 import { useLocations } from "@/lib/hooks/use-locations"
 import { useTags } from "@/lib/hooks/use-tags"
 import { useAuthStore } from "@/lib/auth/auth-store"
@@ -47,6 +49,9 @@ export default function NewItemPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const barcodePrefill = searchParams.get("barcode")
+  // 「複製成新物品」：帶入分類、位置、單位與庫存設定；條碼、照片與數量是那一件自己的，不帶（RO-15）
+  const copyId = searchParams.get("copy") ?? undefined
+  const source = useItem(copyId)
   const token = useAccessToken()
   const readOnly = useReadOnly()
   const owner = useAuthStore((s) => s.user?.id)
@@ -147,14 +152,28 @@ export default function NewItemPage() {
       <PageHeading title={t("items.list.new")}>
         {online ? <BatchEntryCard /> : null}
       </PageHeading>
+      {copyId && source.isLoading ? <BlockLoading rows={6} /> : (
       <ItemForm
         key={clientId}
-        defaultValues={editing?.values ?? defaults}
+        defaultValues={editing?.values ?? (source.data && defaults === empty ? {
+          ...empty,
+          name: source.data.name,
+          description: source.data.description ?? "",
+          cost: source.data.cost ?? "",
+          category_id: source.data.category?.id ?? null,
+          location_id: source.data.location?.id ?? null,
+          unit: source.data.unit,
+          pack_size: source.data.pack_size,
+          min_quantity: source.data.min_quantity,
+          target_quantity: source.data.target_quantity,
+          notes: source.data.notes ?? "",
+          tag_names: source.data.tags.map((tag) => tag.name),
+        } : defaults)}
         onSubmit={handleSubmit}
         onCancel={() => router.push("/items")}
         submitting={create.isPending}
         submitLabel={t("items.form.saveItem")}
-        draftKey={editing || !owner ? undefined : `ims-item-draft:new:${owner}`}
+        draftKey={editing || !owner ? undefined : newItemDraftKey(owner)}
         allowExpiryDate
         autoFocusName={!barcodePrefill}
         categories={cats.data ?? []}
@@ -178,6 +197,7 @@ export default function NewItemPage() {
           </div>
         ) : null}
       />
+      )}
     </PageFrame>
   )
 }

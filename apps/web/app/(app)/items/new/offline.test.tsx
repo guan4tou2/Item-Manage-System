@@ -20,7 +20,7 @@ vi.mock("@/components/items/item-form", () => ({
   ItemFormMessageError: class ItemFormMessageError extends Error {},
   ItemForm: ({ onSubmit }: { onSubmit: (values: unknown) => Promise<void> }) => <button onClick={() => void onSubmit({ name: "物品", quantity: 1, category_id: null, location_id: null, image_id: "已上傳圖片", tag_names: [], custom_values: {} }).catch(mocks.failed)}>送出</button>,
 }))
-vi.mock("@/lib/hooks/use-items", () => ({ useCreateItem: () => ({ mutateAsync: mocks.create, isPending: false }) }))
+vi.mock("@/lib/hooks/use-items", () => ({ useCreateItem: () => ({ mutateAsync: mocks.create, isPending: false }), useItem: () => ({ data: undefined, isLoading: false }) }))
 vi.mock("@/lib/hooks/use-categories", () => ({ useCategories: () => ({ data: [] }) }))
 vi.mock("@/lib/hooks/use-locations", () => ({ useLocations: () => ({ data: [] }) }))
 vi.mock("@/lib/hooks/use-tags", () => ({ useTags: () => ({ data: [] }) }))
