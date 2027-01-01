@@ -98,7 +98,7 @@ export function FoundationSection() {
             內文 text-sm：已選3件物品，共NT$1,280。QR標籤可以用A4紙列印，每頁最多24張；說明段落每行不超過40個全形字，超過就換行。
           </p>
           <p className="text-sm tabular-nums text-muted-foreground">
-            {formatDate("2027-01-31", locale)}・{formatDateTime("2027-01-31T15:11:49Z", locale)}・
+            {formatDate("2027-01-31", locale)}・{formatDateTime("2027-01-31T15:11:49Z", locale, "Asia/Taipei")}・
             {formatRelativeDay("2027-01-29", locale, new Date(2027, 0, 31))}
           </p>
         </div>

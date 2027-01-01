@@ -27,11 +27,10 @@ describe('formatDate', () => {
 describe('formatDateTime', () => {
   it('shows hours and minutes but never seconds', () => {
     const zh = formatDateTime('2027-01-01T15:11:49Z', 'zh-TW', 'Asia/Taipei')
-    expect(zh).toContain('2027/1/1')
-    expect(zh).toContain('11:11')
+    expect(zh).toBe('2027/1/1 23:11')
     expect(zh).not.toContain(':49')
     const en = formatDateTime('2027-01-01T15:11:49Z', 'en', 'Asia/Taipei')
-    expect(en).toContain('11:11')
+    expect(en).toContain('23:11')
     expect(en).not.toContain(':49')
   })
 })
