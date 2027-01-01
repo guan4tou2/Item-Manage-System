@@ -1,7 +1,7 @@
 {
   "welcome": {
     "setup": "Set up household spaces",
-    "setupDescription": "Choose a template and preview locations and categories for your account. You can also add a household group.",
+    "setupDescription": "You see every location and category before anything is added.",
     "template": "Template",
     "templates": {
       "apartment": "Apartment with separate rooms",
@@ -13,7 +13,6 @@
     "household": "Include a household group",
     "householdName": "Household name",
     "preview": "Preview setup",
-    "loading": "Loading preview…",
     "setupReview": "{created} to add · {reused} already exist",
     "kind": {
       "location": "Location",
@@ -24,21 +23,15 @@
     "create": "Add",
     "back": "Back",
     "confirmSetup": "Confirm and apply",
-    "applying": "Applying…",
     "setupError": "Could not complete setup. Check the options and try again.",
     "setupDone": "Added {created} · Kept {reused} existing",
     "openHouseholds": "Open households",
     "nextAddItem": "Add an item",
-    "welcomeBack": "Since your last visit",
     "since": "Changes since {date}",
     "acknowledge": "Mark reviewed",
     "returnLoadError": "Could not load the return summary.",
-    "retry": "Retry",
     "dismissError": "Could not mark this summary as reviewed.",
-    "changes": "Recent changes",
-    "todos": "Needs attention",
     "noChanges": "No changes to show for this period.",
-    "noTodos": "Nothing needs attention right now.",
     "activity": {
       "item_created": "Added to inventory",
       "item_updated": "Updated item",
@@ -47,12 +40,8 @@
       "handoff_updated": "Handoff updated"
     },
     "todo": {
-      "low_stock": "Low stock ({count})",
-      "food_expiring": "Expired or expiring stock ({count})",
-      "reminders_due": "Due reminders ({count})",
-      "shopping_open": "Open purchases ({count})",
-      "handoffs_open": "Open handoffs ({count})",
-      "loans_overdue": "Overdue loans ({count})"
+      "shopping_open": "{count, plural, one {# purchase} other {# purchases}} to handle",
+      "handoffs_open": "{count, plural, one {# handoff} other {# handoffs}} to handle"
     }
   },
   "settlement": {
@@ -331,7 +320,6 @@
     "listenItem": "Read item and location aloud",
     "noSpeak": "Reading aloud is unavailable. Use the onscreen text.",
     "photoBrowse": "Browse by photo",
-    "galleryHint": "Favorites first, followed by recently updated items. Select a picture to see the location or record use.",
     "galleryNext": "Browse all items",
     "pickUse": "Complete and use parts",
     "part": "Linked part",
@@ -343,8 +331,8 @@
     "purchaseTotal": "Total purchase price",
     "ownedCost": "Cost of ownership",
     "costDefinition": "Total purchase price plus repairs, maintenance and care. Without a purchase price only known expenses are counted.",
-    "unsynced": "This account has {n} item or count changes awaiting sync. Return to this account to finish syncing. Sign out anyway?",
-    "queueUnknown": "Unable to check pending work. Sign out anyway?",
+    "unsynced": "This account has {n} item or count changes waiting to sync. Return to this account to finish syncing.",
+    "queueUnknown": "Could not check for changes waiting to sync.",
     "autoHint": "Idle sign-out will not wait for sync. Continue with this account on this device later.",
     "againCreate": "Keep adding in this category and location",
     "continueHint": "Saved {name}. You can enter another item.",
@@ -429,7 +417,7 @@
     "unpackHint": "Move all your items directly in this location. Nested locations stay unchanged.",
     "from": "From",
     "to": "To",
-    "confirm": "Move the selected items?",
+    "confirm": "Move everything in this location?",
     "moved": "Moved {n} items",
     "move": "Move",
     "house": "Homes and storage",
@@ -446,7 +434,6 @@
     "results": "Search results",
     "seeItems": "Show all matching items",
     "voice": "Voice input",
-    "voiceHint": "Try “used 2 rolls of tissue”. Review the item and quantity first.",
     "listen": "Listening…",
     "voiceNo": "Voice input unavailable. Type your request instead.",
     "use": "Use",
@@ -467,41 +454,29 @@
     "days": "Last {n} days",
     "restore": "Restore",
     "undoNow": "Undo",
-    "reviewHint": "Recent stock actions. Changes to batches or ownership may prevent undo.",
     "empty": "Nothing here yet.",
     "ai": "AI suggestions",
     "ask": "Get suggestions",
     "question": "Suggest three household organizing or shopping tasks based on these items. Explain why.",
-    "aiHint": "Uses up to 10 items from this view. Enable AI data sharing in preferences.",
     "aiFailed": "Check AI preferences and availability.",
     "lowEvent": "Stock below minimum",
-    "automation": "Notify other systems",
-    "automationHint": "Subscribe to Stock below minimum in Webhooks to send item ID, quantity and minimum to an automation service.",
-    "custom": "Customize Home",
+    "custom": "Display",
     "large": "Large text and controls",
     "shared": "Shared device",
     "timeout": "Sign out when idle",
     "off": "Off",
     "mins": "{n} minutes",
     "switch": "Switch account",
-    "switchHint": "Switching signs you out. The next person must sign in. Avoid storing offline copies on shared devices.",
-    "first": "Set up your home",
-    "setup": "Create a household or room, or add your first personal item now.",
-    "family": "Invite family",
     "room": "Add a location",
-    "sort": "Reorder",
-    "up": "Move up",
-    "down": "Move down",
     "close": "Close",
-    "tools": "Household tools",
+    "tools": "Tools",
     "today": "Tasks",
     "food": "Food",
     "organize": "Organize",
-    "settings": "Preferences",
+    "settings": "This device",
     "pinLabel": "Mark position",
     "unlink": "Unlink",
     "filter": "Find your own items",
-    "selectAction": "Preferred action",
     "recent": "Recent actions",
     "supplyMissing": "Supply unavailable",
     "fileHint": "Images or PDF. Files upload when selected. Save to link them to the asset.",
@@ -511,8 +486,17 @@
     "transfer": "Transfer between homes",
     "check": "Review",
     "unsaved": "Unsaved changes",
-    "quickNote": "Check item and units. Confirming updates stock.",
-    "blocked": "Connect to continue."
+    "blocked": "Connect to continue.",
+    "restored": "Restored “{name}”",
+    "undoNamed": "Undo the stock change for “{name}”",
+    "restoreNamed": "Restore “{name}”",
+    "houseCount": "{name} ({n})",
+    "transferNamed": "Transfer “{name}”",
+    "transferConfirm": "Transfer “{name}” to {to}?",
+    "tabs": "My home sections",
+    "switchConfirm": "Sign out anyway?",
+    "stay": "Cancel",
+    "signOut": "Sign out"
   },
   "appName": "Item Management System",
   "home": {
@@ -525,8 +509,8 @@
     "overdue": "{days} days overdue",
     "soon": "In {days} days",
     "all": "All reminders",
-    "empty": "No reminders yet. Open an item to track use-by dates, maintenance or returns.",
-    "noDue": "No reminders due this week.",
+    "empty": "No reminders. Open an item to set a use-by, maintenance or put-away reminder.",
+    "noDue": "No reminders due within 7 days.",
     "openItems": "Find items",
     "add": "New reminder",
     "kind": "Reminder type",
@@ -540,15 +524,13 @@
     "days": "Days after opening",
     "interval": "Repeat every N days (optional)",
     "note": "Note (optional)",
-    "noteHint": "Where it went, who took it or what to replace",
-    "hint": "Everyone with access to the item can see reminders. Completing one leaves stock unchanged.",
     "save": "Save reminder",
     "history": "Completed reminders",
     "complete": "Done",
     "returned": "Returned",
     "found": "Found",
     "later": "Tomorrow or +1 day",
-    "cancel": "Cancel reminder",
+    "cancel": "Remove reminder",
     "confirm": "Remove this reminder?",
     "error": "Could not load the data. Try again.",
     "retry": "Retry",
@@ -559,8 +541,7 @@
     "templates": "Checklists",
     "create": "Create list",
     "reset": "Reset checks",
-    "resetConfirm": "Clear all checks and keep the entries?",
-    "templateHint": "Edit and share the list, then reset it to check everything on the way back.",
+    "resetConfirm": "The entries stay on the list.",
     "travel": "Travel",
     "moving": "Moving",
     "camping": "Camping",
@@ -581,8 +562,6 @@
     "noMatch": "No matches",
     "search": "Search by name or barcode",
     "locationSearch": "Search name, location or barcode",
-    "simple": "Simple view",
-    "full": "Full view",
     "favorites": "Favorites",
     "addItem": "Add item",
     "navLabel": "Quick navigation",
@@ -600,7 +579,11 @@
     "filter": "Filter reminders",
     "every": "Every {days} days",
     "allKinds": "All",
-    "noRecords": "No matching reminders."
+    "noRecords": "No matching reminders.",
+    "itemEmpty": "No reminders for this item.",
+    "confirmBody": "The {kind} reminder for {item} will be removed.",
+    "keep": "Cancel",
+    "resetTitle": "Clear all checks?"
   },
   "nav": {
     "categories": "Categories",
@@ -625,74 +608,46 @@
   },
   "dashboard": {
     "title": "Home",
-    "overview": {
-      "items": "Items",
-      "quantity": "Total quantity",
-      "categories": "Categories",
-      "locations": "Locations",
-      "warehouses": "Warehouses",
-      "lowStock": "Low stock",
-      "activeLoans": "Active loans"
-    },
     "activity": {
       "title": "Recent activity",
-      "loading": "Loading…",
-      "empty": "No recent activity",
-      "kindQuantity": "Quantity",
-      "kindLoanOut": "Lent",
-      "kindLoanReturn": "Returned",
-      "kindSnapshot": "Edit"
+      "quantityUp": "<item>{name}</item> up by {count}",
+      "quantityDown": "<item>{name}</item> down by {count}",
+      "quantityChanged": "<item>{name}</item> quantity changed",
+      "lent": "Lent <item>{name}</item>",
+      "lentTo": "Lent <item>{name}</item> to {borrower}",
+      "returned": "<item>{name}</item> returned",
+      "edited": "Edited <item>{name}</item>",
+      "deletedItem": "Deleted item"
     },
     "lowStock": {
-      "shortBy": "Need {count}",
-      "title": "Low stock alert",
-      "loading": "Loading…",
-      "empty": "No items below minimum stock",
-      "createRestockList": "Create restock list",
-      "creatingRestockList": "Creating list…",
-      "restockListTitle": "Restock {date}",
-      "restockCreated": "Restock list created.",
-      "restockFailed": "Could not create restock list."
+      "shortBy": "{count} short",
+      "title": "Low stock",
+      "onHand": "{quantity} of {minimum}"
     },
     "expiry": {
-      "title": "Expiry actions",
-      "loadFailed": "Could not load expiry data.",
-      "retry": "Retry",
-      "allGood": "All clear · nothing expiring",
+      "title": "Expiry",
+      "allGood": "Nothing has expired or expires within 7 days.",
       "expired": "Expired",
-      "expiredCount": "{count, plural, one {# item} other {# items}}",
       "expiringSoon": "Expiring within 7 days",
-      "expiringSoonCount": "{count, plural, one {# item} other {# items}}",
-      "soonestExpired": "Soonest: {name}, expired {days}d ago",
-      "soonestExpiring": "Soonest: {name}, {days}d left",
-      "remindedToday": "Digest sent today"
+      "count": "{count, plural, one {# item} other {# items}}",
+      "expiredDays": "{days, plural, one {# day} other {# days}} overdue",
+      "dueToday": "Expires today",
+      "daysLeft": "{days, plural, one {# day} other {# days}} left"
     },
     "activeLoans": {
-      "title": "Active loans",
-      "loading": "Loading…",
-      "empty": "No outstanding loans",
-      "loanInfo": "Lent to {borrower} · due {date}",
-      "overdue": "Overdue"
+      "title": "On loan",
+      "overdue": "Overdue",
+      "lentTo": "Lent to {borrower}",
+      "due": "Due back {date}",
+      "viewAll": "View all {count}"
     },
-    "value": {
-      "title": "Inventory value",
-      "unpricedNote": "No cost yet for {unpriced} of {total} items",
-      "emptyNote": "No costs recorded yet. Add a cost to an item and its value shows here.",
-      "viewStats": "View statistics",
-      "goFill": "Add costs",
-      "loadFailed": "Could not load the inventory value.",
-      "retry": "Retry"
-    },
-    "recent": {
-      "title": "Recent items",
-      "viewAll": "View all",
-      "empty": "No items yet"
-    },
-    "quickLinks": {
-      "items": "Manage items",
-      "stocktakes": "Run stocktake",
-      "stats": "View statistics",
-      "taxonomy": "Configure categories & locations"
+    "firstRun": {
+      "title": "No items yet",
+      "body": "Set up the rooms and categories first, then pick them when you add items.",
+      "addDirectly": "Add an item now",
+      "viewerTitle": "Nothing to view yet",
+      "viewerBody": "Items appear here once a family member shares them.",
+      "openSharing": "Open family sharing"
     }
   },
   "stocktakes": {
@@ -1593,21 +1548,26 @@
     "title": "Notifications",
     "filters": {
       "all": "All",
-      "unread": "Unread"
+      "unread": "Unread",
+      "label": "Filter notifications"
     },
     "actions": {
-      "markRead": "Mark read",
       "markAllRead": "Mark all read",
-      "delete": "Delete"
+      "deleteNamed": "Delete “{title}”"
     },
     "empty": {
-      "title": "No notifications yet",
-      "cta": "Go to Home"
+      "title": "No notifications.",
+      "unread": "No unread notifications.",
+      "showAll": "Show all notifications"
     },
     "loadMore": "Load more",
     "bell": {
       "label": "Notifications"
-    }
+    },
+    "unread": "Unread",
+    "deleted": "Notification deleted",
+    "deleteFailed": "Could not delete the notification.",
+    "markFailed": "Could not mark as read."
   },
   "lists": {
     "title": "Lists",
@@ -2682,9 +2642,6 @@
   "foodPlus": {
     "unopenedToMove": "Move only unopened stock. Lower the amount and try again.",
     "food": "Food stock",
-    "loading": "Loading food stock…",
-    "retry": "Retry",
-    "loadFailed": "Could not load food stock.",
     "itemStock": "Open and stored stock",
     "opened": "Opened",
     "unopened": "Unopened",
@@ -2755,7 +2712,6 @@
   },
   "handoff": {
     "center": "Household handoffs",
-    "retry": "Retry loading handoffs",
     "noWork": "No pending handoffs.",
     "recent": "Recent handoffs and stock activity",
     "kind": {
@@ -2942,15 +2898,12 @@
     "empty": "No items match this review filter.",
     "loadFailed": "Could not load inventory review.",
     "verificationFailed": "Could not load the last stocktake.",
-    "retry": "Retry",
     "editItem": "Edit item",
     "checkDuplicates": "Review duplicates",
     "issueLabel": "Issues",
     "optionCount": "{label} ({count, number})",
     "noVerification": "No completed stocktake on record",
     "daysSince": "{days, number} days ago",
-    "recordedHint": "Older counts keep the submission time. For an offline count, this is when it synced.",
-    "offlineHint": "This date comes from the device that recorded the offline count.",
     "source": {
       "online": "Last stocktake {date}",
       "offline": "Offline stocktake {date}",
