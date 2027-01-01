@@ -72,3 +72,6 @@ apps/api/.pytest_cache/
 
 # 本機 QA 截圖與報告
 output/
+
+# 自動備份輸出（docker-compose 的 backup 服務；含資料庫、圖片與 .env）
+backups/

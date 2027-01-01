@@ -4,6 +4,9 @@
 Usage: python3 scripts/service_backup.py backup OUT_DIR [--project ims-v2]
        python3 scripts/service_backup.py verify BACKUP_DIR
        python3 scripts/service_backup.py restore BACKUP_DIR --project NEW_PROJECT --confirm RESTORE_EMPTY_STACK
+
+The Compose `backup` service (scripts/backup.sh) writes the same format every day without
+stopping the stack; `verify` and `restore` here accept those folders too.
 """
 from __future__ import annotations
 
@@ -24,6 +27,9 @@ DB_FILE = "database.dump"
 MEDIA_FILE = "media.tar.gz"
 MANIFEST_FILE = "manifest.json"
 ENV_FILE = "settings.env"
+# Everything that writes to the database or media. The scheduler runs jobs on its own clock,
+# so it has to stop with the API for the DB/media pair to be consistent.
+WRITERS = ("nginx", "web", "api", "scheduler")
 
 
 def compose(project: str, *args: str) -> list[str]:
@@ -94,7 +100,7 @@ def backup(project: str, output: Path) -> None:
     folder = output / datetime.now(timezone.utc).strftime("ims-%Y%m%dT%H%M%SZ")
     folder.mkdir(parents=True, exist_ok=False)
     # Stopping all writers provides one consistent DB/media pair. Restart even on failure.
-    run(compose(project, "stop", "nginx", "web", "api"))
+    run(compose(project, "stop", *WRITERS))
     try:
         with (folder / DB_FILE).open("wb") as target:
             run(compose(project, "exec", "-T", "postgres", "sh", "-c",
@@ -118,7 +124,7 @@ def backup(project: str, output: Path) -> None:
         record_status(project)
         raise
     finally:
-        run(compose(project, "up", "-d", "api", "web", "nginx"))
+        run(compose(project, "up", "-d", *reversed(WRITERS)))
 
 
 def restore(project: str, folder: Path) -> None:
@@ -130,7 +136,7 @@ def restore(project: str, folder: Path) -> None:
                 capture_output=True, text=True)
     if int(count.stdout.strip()) != 0:
         raise ValueError("Restore target has tables; use a new, empty Compose project")
-    run(compose(project, "stop", "nginx", "web", "api"))
+    run(compose(project, "stop", *WRITERS))
     with (folder / DB_FILE).open("rb") as source:
         run(compose(project, "exec", "-T", "postgres", "sh", "-c",
                     'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges'),
@@ -142,6 +148,7 @@ def restore(project: str, folder: Path) -> None:
     record_status(project, completed=manifest["created_at"], restored=True)
     run(compose(project, "up", "-d", "api", "web"))
     print(f"Restored into {project}; API and Web started. Start nginx separately when port 80 is free.")
+    print("The scheduler and backup services were not started, so a drill sends no reminders.")
 
 
 def main() -> None:
