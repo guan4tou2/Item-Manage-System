@@ -20,6 +20,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db.base import _utcnow
 from app.models.external_channels import LineUserLink
 from app.models.line_bot import LineBindingCode, LineGroupLink
@@ -157,6 +158,25 @@ async def link_line_user(
         link.verified_at = _utcnow() if verified else None
         await session.commit()
     return link
+
+
+async def link_from_line_login(session: AsyncSession, *, user_id: UUID, line_user_id: str) -> bool:
+    """用 LINE 登入（ID token 已驗證）後，順便建立 LINE 通知連結。回傳是否有寫入。
+
+    只有 LINE Login 與 Messaging API 兩個 channel 在同一個 Provider 底下時，兩邊的
+    userId 才相同。伺服器無法確認這一點，所以：
+    - 沒設定 Messaging API 時不做事；
+    - 帳號已經有驗證過的連結（綁定碼）時不覆寫——若兩個 channel 其實分屬不同
+      Provider，覆寫會把原本可用的連結換成推播不到的 ID。
+    """
+    settings = get_settings()
+    if not (settings.line_channel_secret or settings.line_channel_access_token):
+        return False
+    existing = await session.scalar(select(LineUserLink).where(LineUserLink.user_id == user_id))
+    if existing is not None and existing.verified_at is not None:
+        return False
+    await link_line_user(session, user_id=user_id, line_user_id=line_user_id, verified=True)
+    return True
 
 
 async def verified_user(session: AsyncSession, line_user_id: str | None) -> User | None:

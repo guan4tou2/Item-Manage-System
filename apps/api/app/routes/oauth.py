@@ -37,6 +37,7 @@ from app.schemas.user import PasswordChangeResponse
 from app.services import (
     audit_service,
     invite_service,
+    line_binding_service,
     login_throttle_service,
     notifications_service,
     oauth_providers,
@@ -84,6 +85,19 @@ async def _session_user(
     if credentials is not None and credentials.credentials.startswith("ims_pat_"):
         raise HTTPException(status_code=403, detail="session required")
     return await get_current_user(request, credentials, session)
+
+
+async def _sync_line_link(session: AsyncSession, user_id: UUID, provider: str, subject: str) -> None:
+    """LINE 登入成功後同步 LINE 通知連結；失敗不影響登入（fail-soft）。"""
+    if provider != "line":
+        return
+    try:
+        await line_binding_service.link_from_line_login(
+            session, user_id=user_id, line_user_id=subject
+        )
+    except Exception:
+        logger.exception("LINE 登入後同步通知連結失敗")
+        await session.rollback()
 
 
 def _provider_or_404(provider: str):
@@ -270,6 +284,7 @@ async def oauth_callback(
         if user is None or not user.is_active:
             return await rejected("account_inactive")
         await oauth_service.touch_login(session, identity, claims)
+        await _sync_line_link(session, user.id, provider, claims.subject)
         await login_throttle_service.reset_account(session, username=throttle_key)
         service = AuthService(session)
         target = "/oauth/callback"
@@ -316,6 +331,7 @@ async def _finish_link(
         return _failure(base, "identity_in_use", link=True)
     except oauth_service.ProviderAlreadyLinked:
         return _failure(base, "already_linked", link=True)
+    await _sync_line_link(session, user.id, claims.provider, claims.subject)
     if created:
         await audit_service.log(
             session,
@@ -372,6 +388,7 @@ async def oauth_complete(
         raise HTTPException(status_code=409, detail="identity_in_use") from None
 
     oauth_service.clear_cookie(response, oauth_service.PENDING_COOKIE)
+    await _sync_line_link(session, user.id, pending.provider, pending.subject)
     await audit_service.log(
         session,
         user_id=user.id,

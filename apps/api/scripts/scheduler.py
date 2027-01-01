@@ -38,6 +38,7 @@ from app.repositories import job_runs_repository
 from app.services import (  # noqa: F401 — import 觸發 job 註冊（與 routes/jobs.py 相同）
     expiry_scan,
     jobs_service,
+    line_group_push,
     notification_schedule_service,
     reports_service,
     webhooks_service,
@@ -129,6 +130,11 @@ def build_plans() -> list[Plan]:
     if digest:
         plans.append(
             Plan("notification-digest", f"每 {digest} 分鐘", lambda now: interval_slot(now, digest))
+        )
+        # Phase 55：LINE 家庭群組摘要。每個群組自己的推播時刻由 job 內部判斷，
+        # 這裡只需定期檢查；沒有綁定群組或未到時間時 job 不會送出任何訊息。
+        plans.append(
+            Plan("line-group-digest", f"每 {digest} 分鐘", lambda now: interval_slot(now, digest))
         )
     return plans
 

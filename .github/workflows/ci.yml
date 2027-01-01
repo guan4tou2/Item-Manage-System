@@ -146,6 +146,11 @@ jobs:
         run: |
           cp .env.example .env
           echo "ENABLE_DEV_ROUTES=1" >> .env
+          # e2e 自由註冊測試帳號；排程與備份服務不在測試範圍，避免干擾結果
+          sed -i -e 's/^REGISTRATION_MODE=.*/REGISTRATION_MODE=open/' \
+                 -e 's/^SCHEDULER_ENABLED=.*/SCHEDULER_ENABLED=false/' \
+                 -e 's/^BACKUP_ENABLED=.*/BACKUP_ENABLED=false/' .env
+          grep -qx 'REGISTRATION_MODE=open' .env
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
           pip install uv
           cd apps/api

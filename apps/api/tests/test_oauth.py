@@ -901,3 +901,63 @@ async def test_callback_is_throttled_without_calling_the_provider(client, idp):
     resp = await callback(client, "google", flow.state)
     assert location(resp).endswith("/login?oauth_error=throttled")
     assert len(idp.token_requests) == calls
+
+
+# --- LINE 登入 ↔ LINE 通知連結（Phase 54 × 55 整合） ------------------------
+
+
+async def _line_links(db_session) -> list[tuple[str, bool]]:
+    from app.models.external_channels import LineUserLink
+
+    rows = (await db_session.execute(select(LineUserLink))).scalars().all()
+    return [(row.line_user_id, row.verified_at is not None) for row in rows]
+
+
+async def test_line_login_link_creates_verified_notification_link(client, idp, settings_env,
+                                                                   db_session):
+    settings_env(LINE_CHANNEL_SECRET="messaging-channel-secret")
+    headers = await register(client, "alice")
+    await link(client, idp, "line", headers)
+    assert await _line_links(db_session) == [(LINE_UID, True)]
+
+
+async def test_line_login_link_is_skipped_without_messaging_channel(client, idp, db_session):
+    headers = await register(client, "alice")
+    await link(client, idp, "line", headers)
+    assert await _line_links(db_session) == []
+
+
+async def test_google_login_never_touches_line_links(client, idp, settings_env, db_session):
+    settings_env(LINE_CHANNEL_SECRET="messaging-channel-secret")
+    headers = await register(client, "alice")
+    await link(client, idp, "google", headers)
+    assert await _line_links(db_session) == []
+
+
+async def test_line_login_does_not_overwrite_a_code_verified_link(client, idp, settings_env,
+                                                                  db_session):
+    # 兩個 channel 若分屬不同 Provider，userId 不同；不能把綁定碼驗證過的連結換掉。
+    from app.services import line_binding_service
+
+    settings_env(LINE_CHANNEL_SECRET="messaging-channel-secret")
+    headers = await register(client, "alice")
+    user = (await db_session.execute(select(User))).scalar_one()
+    await line_binding_service.link_line_user(
+        db_session, user_id=user.id, line_user_id="U" + "9" * 32, verified=True
+    )
+    await link(client, idp, "line", headers)
+    assert await _line_links(db_session) == [("U" + "9" * 32, True)]
+
+
+async def test_line_login_upgrades_an_unverified_pasted_id(client, idp, settings_env, db_session):
+    from app.services import line_binding_service
+
+    settings_env(LINE_CHANNEL_SECRET="messaging-channel-secret")
+    headers = await register(client, "alice")
+    user = (await db_session.execute(select(User))).scalar_one()
+    await line_binding_service.link_line_user(
+        db_session, user_id=user.id, line_user_id="U" + "8" * 32, verified=False
+    )
+    await link(client, idp, "line", headers)
+    db_session.expire_all()
+    assert await _line_links(db_session) == [(LINE_UID, True)]
