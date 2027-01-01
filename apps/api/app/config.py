@@ -10,6 +10,9 @@ _DEFAULT_JWT_SECRET = "change-me-in-production-please"
 #: AI 執行模式（Phase 35）：`live` 走真實 Gemini；`stub` 走確定性 stub 供應器。
 AiMode = Literal["live", "stub"]
 
+#: 註冊模式（Phase 54）：`open` 任何人可註冊；`invite` 需要有效邀請（第一個帳號例外）。
+RegistrationMode = Literal["open", "invite"]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
@@ -54,6 +57,14 @@ class Settings(BaseSettings):
     # Phase 44 D12：webhook 出站預設只允許公網位址（防 SSRF）；自架要把 webhook
     # 指向 LAN 服務（Home Assistant／n8n）時由營運者明確開啟。仍只允許 http／https。
     webhook_allow_private_hosts: bool = Field(default=False)
+    # Phase 54：註冊模式。未設定時 dev 為 open（沿用既有行為），其餘環境為 invite。
+    registration_mode: RegistrationMode | None = None
+    # Phase 54：LINE Login（與 Messaging API 是不同的 channel；兩者都設定才啟用）
+    line_login_channel_id: str = Field(default="")
+    line_login_channel_secret: str = Field(default="")
+    # Phase 54：Google OAuth 2.0 用戶端（兩者都設定才啟用）
+    google_oauth_client_id: str = Field(default="")
+    google_oauth_client_secret: str = Field(default="")
 
     @model_validator(mode="after")
     def _environment_defaults(self) -> "Settings":
@@ -61,6 +72,8 @@ class Settings(BaseSettings):
             self.log_format = "text" if self.environment == "dev" else "json"
         if self.api_docs_enabled is None:
             self.api_docs_enabled = self.environment == "dev"
+        if self.registration_mode is None:
+            self.registration_mode = "open" if self.environment == "dev" else "invite"
         return self
 
     @model_validator(mode="after")

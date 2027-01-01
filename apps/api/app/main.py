@@ -49,6 +49,7 @@ from app.routes import (
     warehouses,
     webhooks,
 )
+from app.routes import invites as invite_routes, oauth as oauth_routes  # Phase 54
 
 
 def create_app() -> FastAPI:
@@ -71,6 +72,9 @@ def create_app() -> FastAPI:
     app.add_middleware(ObservabilityMiddleware)
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(oauth_routes.router)
+    app.include_router(oauth_routes.account_router)
+    app.include_router(invite_routes.router)
     app.include_router(users.router)
     app.include_router(categories.router)
     app.include_router(locations.router)

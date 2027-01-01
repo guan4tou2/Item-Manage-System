@@ -7,6 +7,8 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     username: str = Field(min_length=3, max_length=64)
     password: str = Field(min_length=8, max_length=128)
+    #: Phase 54：註冊邀請；invite 模式下除了第一個帳號以外都必填。
+    invite_token: str | None = Field(default=None, max_length=128)
 
 
 class LoginRequest(BaseModel):
