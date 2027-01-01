@@ -18,6 +18,11 @@ vi.mock("@/lib/auth/use-auth", () => ({
   useAccessToken: () => "jwt",
 }))
 
+// Phase 55：LINE 群組綁定區塊有自己的測試；這裡換成空元件，避免對 API 發出請求。
+vi.mock("@/components/collaboration/line-group-binding", () => ({
+  LineGroupBinding: () => null,
+}))
+
 const hooks = vi.hoisted(() => ({
   group: vi.fn(),
   remove: vi.fn(),

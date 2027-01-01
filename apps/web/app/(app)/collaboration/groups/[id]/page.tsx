@@ -2,6 +2,7 @@
 import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { HouseholdInvite } from "@/components/collaboration/household-invite"
+import { LineGroupBinding } from "@/components/collaboration/line-group-binding"
 import { transferGroupOwnership } from "@/lib/api/groups"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useParams, useRouter } from "next/navigation"
@@ -113,6 +114,8 @@ export default function GroupDetailPage() {
       </div>
 
       {canManage ? <HouseholdInvite groupId={id} /> : null}
+
+      <LineGroupBinding groupId={id} />
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

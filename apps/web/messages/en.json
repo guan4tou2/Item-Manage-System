@@ -2937,5 +2937,79 @@
     "page": "Page {page, number} of {pages, number}",
     "previous": "Previous",
     "next": "Next"
+  },
+  "lineBot": {
+    "code": {
+      "label": "Binding code",
+      "copy": "Copy",
+      "copied": "Copied. Paste it in LINE and send.",
+      "copyFailed": "Could not copy. Type the code manually.",
+      "expires": "Valid until {time}, single use. Generate a new one if you leave this page."
+    },
+    "personal": {
+      "title": "Link with a binding code",
+      "intro": "No user ID needed. Generate a code, then send it to the official account in a one-on-one LINE chat to link it to this account.",
+      "addFriend": "Add the official account as a friend first:",
+      "generate": "Generate binding code",
+      "regenerate": "Generate again",
+      "generating": "Generating…",
+      "generateFailed": "Could not generate a binding code. Try again later.",
+      "unavailable": "The server has no LINE webhook configured yet, so only the manual user ID is available.",
+      "send": "Send this code to the official account in LINE. Use the one-on-one chat only, never a group.",
+      "waiting": "Waiting for the code to arrive from LINE…",
+      "verified": "Verified with a binding code. You can use query commands in a bound household LINE group.",
+      "unverified": "The current link is a manually entered user ID. It is not verified and cannot use group commands.",
+      "linkedToast": "LINE account linked.",
+      "loadFailed": "Could not load the LINE binding status.",
+      "retry": "Retry"
+    },
+    "group": {
+      "title": "LINE group",
+      "intro": "Add the official account to your family's LINE group to receive digests of shared household items and look up item locations and quantities with commands.",
+      "unavailable": "The server has not finished LINE setup (channel access token and channel secret), so LINE groups cannot be bound yet.",
+      "askManager": "Not bound yet. Ask the household owner or an admin to generate a binding code.",
+      "stepInvite": "Invite the official account to your family's LINE group",
+      "stepGenerate": "Generate a group binding code here",
+      "stepSend": "A household member with a linked LINE account sends \"/綁定 code\" in that LINE group",
+      "generate": "Generate group binding code",
+      "regenerate": "Generate again",
+      "generating": "Generating…",
+      "generateFailed": "Could not generate a binding code. Try again later.",
+      "send": "Send this in the LINE group: {message}",
+      "waiting": "Waiting for the code to arrive from the LINE group…",
+      "privacy": "Everyone in the LINE group sees the digests and query results. They only include items shared with this household, never private items, costs or notes.",
+      "boundTo": "Bound to LINE group \"{name}\".",
+      "boundUnnamed": "Bound to a LINE group.",
+      "boundAt": "Bound on {date}.",
+      "pushMode": "Digest push",
+      "mode": {
+        "daily": "Daily",
+        "weekly": "Every Monday",
+        "off": "Off"
+      },
+      "digestTime": "Push time (Taipei time)",
+      "pushSummary": "Digest push: {mode} {time}",
+      "save": "Save settings",
+      "saving": "Saving…",
+      "saved": "Push settings updated.",
+      "saveFailed": "Could not save push settings. Try again later.",
+      "quotaHint": "Pushes use the official account's monthly message quota, counted per group member. Nothing is pushed again when the content has not changed. Query commands in the group are free.",
+      "lastStatus": {
+        "none": "No digest has been pushed yet.",
+        "sent": "The latest digest was sent.",
+        "empty": "Nothing needed attention last time, so nothing was pushed.",
+        "unchanged": "The content was unchanged last time, so it was not pushed again.",
+        "quota": "The latest digest was skipped because the monthly message quota ran out.",
+        "failed": "The latest push failed. It will be retried at the next push time."
+      },
+      "lastPushedAt": "Last sent: {date}.",
+      "unbind": "Unbind",
+      "unbindHint": "This LINE group will stop receiving digests and can no longer query household items. The official account stays in the group; remove it in LINE if needed.",
+      "unbound": "LINE group unbound.",
+      "unbindFailed": "Could not unbind. Try again later.",
+      "cancel": "Cancel",
+      "loadFailed": "Could not load the LINE group binding status.",
+      "retry": "Retry"
+    }
   }
 }
