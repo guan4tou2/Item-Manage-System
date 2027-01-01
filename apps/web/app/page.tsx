@@ -1,24 +1,9 @@
-import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { redirect } from "next/navigation"
 
-import { Button } from "@/components/ui/button"
-
-export default function HomePage() {
-  const t = useTranslations()
-  return (
-    <main className="container flex min-h-screen flex-col items-center justify-center gap-6 py-24">
-      <h1 className="text-4xl font-bold tracking-tight">{t("appName")}</h1>
-      <p className="text-muted-foreground">{t("landing.tagline")}</p>
-      <div className="flex gap-3">
-        <Button asChild>
-          <Link href="/login">{t("landing.ctaLogin")}</Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <a href="/api/docs" target="_blank" rel="noreferrer">
-            {t("landing.ctaDocs")}
-          </a>
-        </Button>
-      </div>
-    </main>
-  )
+/**
+ * 站台根路徑不是介紹頁：已登入者由 `proxy.ts` 導到首頁（`/dashboard`），
+ * 其餘的人直接到登入頁（DESIGN.md §2.1、檢核表 SLOP-13）。
+ */
+export default function RootPage() {
+  redirect("/login")
 }

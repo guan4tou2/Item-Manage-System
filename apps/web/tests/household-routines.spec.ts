@@ -130,12 +130,11 @@ test('account switch warns about unsent stocktake and can be cancelled', async (
   await expect(page.getByText('待同步', { exact: false })).toBeVisible()
   await context.setOffline(false)
   await page.goto('/home?tab=settings')
-  const prompt = page.waitForEvent('dialog', { timeout: 5000 })
-  const click = page.getByRole('button', { name: '切換使用者' }).click()
-  const message = await prompt
-  await message.dismiss()
-  await click
-  expect(message.message()).toContain('1筆')
+  await page.getByRole('button', { name: '切換使用者' }).click()
+  const prompt = page.getByRole('alertdialog')
+  await expect(prompt).toContainText('1筆')
+  await prompt.getByRole('button', { name: '取消' }).click()
+  await expect(prompt).toHaveCount(0)
   await expect(page).toHaveURL(/home\?tab=settings/)
   await page.goto('/stocktakes')
   await expect(page.getByRole('button', { name: '同步待送記錄 (1)' })).toBeVisible()

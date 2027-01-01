@@ -29,9 +29,9 @@ test('home command previews, undo restores, mobile scan applies a pack once', as
   await expect(page.getByText('3 → 1 瓶')).toBeVisible()
   await button('確認操作 · 取用').click()
   await expect(button('確認操作 · 取用')).toBeHidden()
-  await page.getByRole('link', { name: '整理', exact: true }).click()
-  page.once('dialog', (dialog) => dialog.accept())
-  await button('撤銷').click()
+  await page.goto('/home?tab=organize')
+  await button('撤銷「鮮奶」的庫存異動').click()
+  await expect(page.getByText('已撤銷庫存異動')).toBeVisible()
   await expect(page.getByText('目前沒有符合項目。')).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/scan')
@@ -83,20 +83,18 @@ test('asset PDF survives reload and loan can be partially returned', async ({ pa
   await expect(page.getByText(/客人.*尚未歸還1／2件/)).toBeVisible()
 })
 
-test('large controls and custom order persist on mobile, switching users requires login', async ({
+test('large controls persist on mobile, switching users requires login', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('link', { name: '偏好', exact: true }).click()
+  await page.goto('/home')
+  await page.getByRole('link', { name: '這台裝置', exact: true }).click()
+  await expect(page).toHaveURL(/home\?tab=settings/)
   await page.getByLabel('放大文字與按鈕').check()
-  await page.getByRole('button', { name: '向上移動 食品' }).click()
   await page.goto('/dashboard')
-  await expect(
-    page.getByRole('navigation', { name: '家庭工具' }).getByRole('link').first(),
-  ).toHaveText('食品')
   await expect(page.locator('html')).toHaveClass(/ims-large/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
-  await page.getByRole('link', { name: '偏好', exact: true }).click()
+  await page.goto('/home?tab=settings')
   await page.getByRole('button', { name: '切換使用者' }).click()
   await expect(page.getByRole('button', { name: '登入' })).toBeVisible()
   await page.goto('/dashboard')

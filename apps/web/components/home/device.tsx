@@ -1,16 +1,23 @@
 'use client'
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import { ArrowDown, ArrowUp, UserRound } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useAuthStore } from '@/lib/auth/auth-store'
 import { offlineQueue } from '@/lib/offline/runtime'
 import { listOfflineStocktakes } from '@/lib/offline/stocktake'
 import { useLogout } from '@/lib/auth/use-auth'
-import { useReadOnly } from '@/lib/auth/use-readonly'
 
-const tasks = ['today', 'food', 'organize', 'tools'] as const
-export type Task = (typeof tasks)[number]
 function subscribe(fn: () => void) {
   window.addEventListener('ims-device', fn)
   window.addEventListener('storage', fn)
@@ -39,18 +46,6 @@ export function useLocalSetting(name: string, initial: string, device = false) {
     }
   }
   return [current, set] as const
-}
-
-export function useOrder() {
-  const [order, setOrder] = useLocalSetting('order', tasks.join(','))
-  const arranged = [...tasks].sort((a, b) => order.indexOf(a) - order.indexOf(b))
-  function swap(index: number, by: number) {
-    const next = [...arranged]
-    const [task] = next.splice(index, 1)
-    if (task) next.splice(index + by, 0, task)
-    setOrder(next.join(','))
-  }
-  return { arranged, swap }
 }
 
 function useExit() {
@@ -118,14 +113,16 @@ export function DeviceGuard() {
   return null
 }
 
+/**
+ * 這台裝置的設定：放大文字（存在這個帳號的瀏覽器）與共用裝置的閒置登出（整台裝置）。
+ * 語言、主題與幣別在「設定 → 偏好」。
+ */
 export function DeviceSettings() {
   const t = useTranslations('living')
   const [large, setLarge] = useLocalSetting('large', '0')
   const [timeout, setTimeoutValue] = useLocalSetting('timeout', '0', true)
-  const [preferred, setPreferred] = useLocalSetting('preferred', 'use')
-  const { arranged, swap } = useOrder()
+  const [ask, setAsk] = useState<string | null>(null)
   const exit = useExit()
-  const readOnly = useReadOnly()
   const owner = useAuthStore((s) => s.user?.id)
   async function switchUser() {
     if (owner) {
@@ -135,90 +132,60 @@ export function DeviceSettings() {
           listOfflineStocktakes(owner),
         ])
         const n = queue.length + counts.reduce((sum, row) => sum + row.counts.length, 0)
-        if (n && !window.confirm(t('unsynced', { n }))) return
+        if (n) return setAsk(t('unsynced', { n }))
       } catch {
-        if (!window.confirm(t('queueUnknown'))) return
+        return setAsk(t('queueUnknown'))
       }
     }
     exit()
   }
   return (
-    <div className="space-y-5 rounded-lg border bg-card p-4 text-sm">
-      <h2 className="text-base font-semibold">{t('custom')}</h2>
-      <label className="flex min-h-11 items-center gap-3">
-        <input
-          type="checkbox"
-          className="size-5"
-          checked={large === '1'}
-          onChange={(e) => setLarge(e.target.checked ? '1' : '0')}
-        />
-        {t('large')}
-      </label>
-      {!readOnly && (
-        <label className="flex flex-wrap items-center justify-between gap-2">
-          {t('selectAction')}
+    <section className="max-w-measure space-y-6 text-sm">
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold">{t('custom')}</h2>
+        <label className="flex min-h-11 items-center gap-3">
+          <Checkbox
+            checked={large === '1'}
+            onCheckedChange={(value) => setLarge(value === true ? '1' : '0')}
+          />
+          {t('large')}
+        </label>
+      </div>
+      <div className="space-y-2">
+        <h2 className="text-base font-semibold">{t('shared')}</h2>
+        <label className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+          {t('timeout')}
           <select
-            className="min-h-11 rounded-md border bg-background px-3"
-            value={preferred}
-            onChange={(e) => setPreferred(e.target.value)}
+            className="min-h-11 rounded-md border border-input bg-background px-3 text-base sm:text-sm"
+            value={timeout}
+            onChange={(e) => setTimeoutValue(e.target.value)}
           >
-            {(['use', 'restock', 'move'] as const).map((k) => (
-              <option key={k} value={k}>
-                {t(k)}
+            {[0, 1, 5, 15, 30].map((n) => (
+              <option value={n} key={n}>
+                {n ? t('mins', { n }) : t('off')}
               </option>
             ))}
           </select>
         </label>
-      )}
-      <div>
-        <h3 className="font-medium">{t('sort')}</h3>
-        {arranged.map((k, i) => (
-          <div className="flex items-center justify-between border-b py-1" key={k}>
-            <span>{t(k)}</span>
-            <div>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={t('up') + ' ' + t(k)}
-                disabled={!i}
-                onClick={() => swap(i, -1)}
-              >
-                <ArrowUp />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={t('down') + ' ' + t(k)}
-                disabled={i === arranged.length - 1}
-                onClick={() => swap(i, 1)}
-              >
-                <ArrowDown />
-              </Button>
-            </div>
-          </div>
-        ))}
+        {timeout !== '0' && <p className="text-muted-foreground">{t('autoHint')}</p>}
+        <Button variant="outline" onClick={() => void switchUser()}>
+          {t('switch')}
+        </Button>
       </div>
-      <h3 className="font-semibold">{t('shared')}</h3>
-      <p className="text-muted-foreground">{t('switchHint')}</p>
-      <label className="flex flex-wrap items-center justify-between gap-2">
-        {t('timeout')}
-        <select
-          className="min-h-11 rounded-md border bg-background px-3"
-          value={timeout}
-          onChange={(e) => setTimeoutValue(e.target.value)}
-        >
-          {[0, 1, 5, 15, 30].map((n) => (
-            <option value={n} key={n}>
-              {n ? t('mins', { n }) : t('off')}
-            </option>
-          ))}
-        </select>
-      </label>
-      {timeout !== '0' && <p className="text-muted-foreground">{t('autoHint')}</p>}
-      <Button variant="outline" onClick={switchUser}>
-        <UserRound aria-hidden />
-        {t('switch')}
-      </Button>
-    </div>
+      <AlertDialog open={ask !== null} onOpenChange={(open) => !open && setAsk(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('switchConfirm')}</AlertDialogTitle>
+            <AlertDialogDescription>{ask}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('stay')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={exit}>
+              {t('signOut')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   )
 }

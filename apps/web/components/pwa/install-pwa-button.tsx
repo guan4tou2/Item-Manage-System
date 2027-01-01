@@ -19,8 +19,14 @@ export function InstallPwaButton() {
       e.preventDefault()
       setEvt(e as BeforeInstallPromptEvent)
     }
+    // 已經安裝（從這個按鈕或瀏覽器選單）後不再提供安裝。
+    const installed = () => setEvt(null)
     window.addEventListener("beforeinstallprompt", handler)
-    return () => window.removeEventListener("beforeinstallprompt", handler)
+    window.addEventListener("appinstalled", installed)
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handler)
+      window.removeEventListener("appinstalled", installed)
+    }
   }, [])
 
   if (!evt) return null
@@ -30,7 +36,12 @@ export function InstallPwaButton() {
       variant="outline"
       className="shrink-0 sm:h-9 sm:w-auto sm:px-3"
       onClick={async () => {
-        await evt.prompt()
+        // 瀏覽器的安裝提示只能用一次；不論接受、取消或失敗都收起按鈕，等瀏覽器下次再提供。
+        try {
+          await evt.prompt()
+        } catch {
+          // 提示已用過或被瀏覽器拒絕
+        }
         setEvt(null)
       }}
     >
