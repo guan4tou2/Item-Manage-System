@@ -7,7 +7,7 @@ IMS v2 的排程由 Compose 的 **`scheduler` 服務**執行：`docker compose u
 - **可觀測**：每次執行寫入 `job_runs`；設定頁「提醒排程」（`/settings/reminders`）顯示上次執行與停跑警示
 - **可替換**：job 端點仍然保留。要用自己的 cron／systemd timer／GitHub Actions 觸發，見[改用外部排程](#改用外部排程)
 
-> 未知名稱一律 404；目前註冊的 job 為 `expiry-scan`、`report.monthly`、`report.weekly` 與 `notification-digest`。
+> 未知名稱一律 404；目前註冊的 job 為 `expiry-scan`、`report.monthly`、`report.weekly`、`notification-digest` 與 `line-group-digest`。
 
 ---
 
@@ -21,6 +21,7 @@ IMS v2 的排程由 Compose 的 **`scheduler` 服務**執行：`docker compose u
 | `report.weekly` | 每週一 09:00 | `SCHEDULER_DAILY_TIME` |
 | `report.monthly` | 每月 1 日 09:00 | `SCHEDULER_DAILY_TIME` |
 | `notification-digest` | 每 15 分鐘（整點起算） | `SCHEDULER_DIGEST_MINUTES`，`0` 停用 |
+| `line-group-digest` | 每 15 分鐘（整點起算） | 同上；實際推播時間由各家庭群組在頁面上設定 |
 | webhook 失敗重送 | 每 5 分鐘 | `SCHEDULER_WEBHOOK_RETRY_MINUTES`，`0` 停用 |
 
 在 `.env` 設定後 `docker compose up -d scheduler` 套用。`SCHEDULER_ENABLED=false` 時容器待命、不執行任何工作。
@@ -114,6 +115,16 @@ export IMS_PAT="ims_pat_xxxxxxxxxxxxxxxx"       # 步驟 1 的 Token
 未啟用摘要的帳號不處理。同一個當地日期不重複產生摘要。統計區間為相鄰兩個摘要時間之間，排除已讀、先前摘要及測試通知。設定安靜時段後，站內通知仍保留。一般外部提醒暫停，已過期、借用逾期及手動測試通知例外。外部通知仍需完成管道設定。
 
 可透過 `GET /api/jobs/notification-digest/status` 核對工作結果，再由測試帳號核對收到的站內摘要。外部送達要另行確認收件端。
+
+#### 3e. 家庭 LINE 群組摘要
+
+只有設定了 LINE 官方帳號、且有家庭群組綁定 LINE 群組時才需要。每個群組的頻率（每天、每週一或關閉）與推播時間在家庭群組頁設定，job 只負責定期檢查哪些群組到了時間。
+
+```cron
+*/15 * * * * curl -fsS -X POST "$IMS_BASE_URL/api/jobs/line-group-digest/run" -H "Authorization: Bearer $IMS_PAT"
+```
+
+檢查間隔決定推播時間的精確度：15 分鐘一次時，設定 09:00 的群組會在 09:00 至 09:15 之間收到。
 
 #### 4. 驗證
 
@@ -304,13 +315,23 @@ jobs:
 
 ---
 
+## 行為語義（`line-group-digest`）
+
+- 對象是已綁定 LINE 群組、且推播設定不是「關閉」的家庭群組；「每週一」只在週一（Asia/Taipei）送出
+- 內容為該家庭群組共享物品的即將到期、低庫存與待採買，各區塊最多 5 筆；不含私人物品、成本與備註
+- 三個區塊都沒有項目時不推播；內容與上次相同時約 6.5 天內不重送
+- 送出前查詢官方帳號的剩餘額度與群組人數，額度不足時略過，並把結果記在該群組的最近狀態
+- 每個群組各自處理，單一群組失敗不影響其他群組；下個推播時間會再試
+- 沒有設定 `LINE_CHANNEL_ACCESS_TOKEN` 或沒有任何綁定時，job 正常結束、不做事
+- 尚未對真實的 LINE 平台驗證推播與額度查詢
+
 ## 疑難排解
 
 | 症狀 | 可能原因 | 處置 |
 |------|----------|------|
 | `401` | Token 無效、被刪除或未帶 `Authorization` | 於 `/settings/tokens` 重新建立 |
-| `403` | Token 所屬帳號不是管理員 | 以管理員帳號建立 Token（系統首位註冊者可於 `/settings` 取得管理員） |
-| `404` | `job_name` 拼錯 | 目前有 `expiry-scan`、`report.monthly` 與 `report.weekly` |
+| `403` | Token 所屬帳號不是管理員 | 以管理員帳號建立 Token（全新安裝的第一個帳號即為管理員） |
+| `404` | `job_name` 拼錯 | 目前有 `expiry-scan`、`report.monthly`、`report.weekly`、`notification-digest` 與 `line-group-digest` |
 | 報表只建了列、沒有任何通知／Email | 該期間沒有動態（空月／空週只建列不通知） | 開報表詳情頁確認是否標示「本月無動態」／「本週無動態」 |
 | 報表完全沒有列 | 對應報表開關關閉、帳號停用，或沒有任何可見物品 | 於 `/settings/reports` 確認「每月報表」／「每週摘要」開關（使用者本人可自行切換；週報預設關閉） |
 | Email 報表的連結網域不對 | `PUBLIC_WEB_URL` 未設（預設 `http://localhost:3000`） | 於 `.env` 設定實際站台網址後執行 `docker compose up -d`（報表由 `scheduler` 寄出，API 與排程器都要重建） |
@@ -318,5 +339,6 @@ jobs:
 | 站內有、Email 沒有 | `expiring_soon`／`expired` 的 Email 預設為關 | 於 `/settings/notifications` 開啟 |
 | Email／LINE／Telegram／推播沒收到 | 管道未綁定 | 於 `/settings/channels` 完成綁定 |
 | 設定頁出現停跑警示 | `scheduler` 容器未執行或設了 `SCHEDULER_ENABLED=false`；改用外部排程時則是 cron 未設定或主機時區錯誤 | `docker compose ps scheduler`、`docker compose logs scheduler`；以 `scheduler.py --run expiry-scan` 手動觸發驗證 |
+| 家庭 LINE 群組沒有收到摘要 | 群組推播設為關閉、沒有需要提醒的項目、內容與上次相同，或本月額度不足 | 在家庭群組頁的「LINE 群組」查看最近一次的結果；`GET /api/jobs/line-group-digest/status` 查看執行紀錄 |
 | 排程器日誌出現「已註冊但沒有排程」 | 新增了 job 卻沒加進排程表 | 在 `apps/api/scripts/scheduler.py` 的 `build_plans()` 加入 |
 | 提醒重複 | 幾乎不會：同（批次 × 級別 × 日期）有唯一鍵防護 | 若仍發生請回報，附 `GET status` 的 `last_run.result` |
