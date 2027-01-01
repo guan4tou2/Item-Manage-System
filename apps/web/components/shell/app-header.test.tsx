@@ -42,15 +42,50 @@ describe("AppHeader", () => {
     mocks.pathname = "/dashboard"
   })
 
-  it("keeps daily tasks visible and puts less frequent tools under More", () => {
+  it("shows every destination that fits and keeps rarely used tools under More", () => {
     renderHeader()
 
     const nav = screen.getByRole("navigation")
-    expect(within(nav).getAllByRole("link")).toHaveLength(5)
+    // jsdom 沒有版面：所有入口都算放得下
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      messages.nav.dashboard,
+      messages.nav.items,
+      messages.nav.scan,
+      messages.home.shopping,
+      messages.home.title,
+      messages.nav.stocktakes,
+      messages.nav.locations,
+      messages.nav.lists,
+      messages.nav.collab,
+    ])
     expect(within(nav).getByRole("button", {name: messages.home.more})).toBeInTheDocument()
     expect(
       within(nav).getByRole("button", { name: messages.nav.statistics }),
     ).toBeInTheDocument()
+  })
+
+  it("moves destinations that wrap to a second row into More and out of the tab order", async () => {
+    // 模擬窄桌面：「清單」「家人共用」換到第二行
+    const wrapped = new Set([messages.nav.lists, messages.nav.collab])
+    const offsetTop = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return wrapped.has(this.textContent ?? "") ? 44 : 0
+    })
+    try {
+      renderHeader()
+      const nav = screen.getByRole("navigation")
+      const visible = within(nav).getAllByRole("link").map((link) => link.textContent)
+      expect(visible).toContain(messages.nav.locations)
+      expect(visible).not.toContain(messages.nav.lists)
+      expect(visible).not.toContain(messages.nav.collab)
+
+      await userEvent.setup().click(within(nav).getByRole("button", { name: messages.home.more }))
+      expect(screen.getByRole("menuitem", { name: messages.nav.lists })).toBeInTheDocument()
+      expect(screen.getByRole("menuitem", { name: messages.nav.collab })).toBeInTheDocument()
+      expect(screen.getByRole("menuitem", { name: messages.nav.settings })).toBeInTheDocument()
+      expect(screen.queryByRole("menuitem", { name: messages.nav.locations })).toBeNull()
+    } finally {
+      offsetTop.mockRestore()
+    }
   })
 
   it("opens the statistics menu with links to statistics and reports", async () => {
