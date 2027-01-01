@@ -61,6 +61,9 @@ async def set_line_link(
         select(LineUserLink).where(LineUserLink.user_id == user.id)
     )).scalar_one_or_none()
     if existing:
+        if existing.line_user_id != body.line_user_id:
+            # Phase 55：手動貼上的 ID 未經驗證，換 ID 後不得沿用舊的驗證狀態。
+            existing.verified_at = None
         existing.line_user_id = body.line_user_id
     else:
         session.add(LineUserLink(user_id=user.id, line_user_id=body.line_user_id))

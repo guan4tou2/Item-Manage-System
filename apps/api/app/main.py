@@ -27,6 +27,7 @@ from app.routes import (
     items_bulk,
     jobs,
     labels,
+    line_bot,
     lists,
     living,
     inventory_review,
@@ -113,6 +114,7 @@ def create_app() -> FastAPI:
     app.include_router(shopping.router)
     app.include_router(stocktake.router)
     app.include_router(external_channels.router)
+    app.include_router(line_bot.router)
     app.include_router(warehouses.router)
     app.include_router(backup.router)
     app.include_router(webhooks.router)

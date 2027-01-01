@@ -33,6 +33,17 @@ vi.mock('@/lib/api/channels', () => ({
   unlinkTelegram: vi.fn(),
 }))
 
+vi.mock('@/lib/api/line-bot', () => ({
+  getLineBindingStatus: vi.fn().mockResolvedValue({
+    configured: true,
+    webhook_configured: false,
+    linked: false,
+    verified: false,
+    bot_basic_id: null,
+  }),
+  createLineBindingCode: vi.fn(),
+}))
+
 function renderPanel() {
   const queryClient = new QueryClient({
     defaultOptions: {

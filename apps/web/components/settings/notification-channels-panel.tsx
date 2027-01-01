@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LineBindingCode } from '@/components/settings/line-binding-code'
 import {
   addWebPushSubscription,
   getChannelStatus,
@@ -261,6 +262,9 @@ export function NotificationChannelsPanel() {
             </>
           }
         >
+          <div className="mb-4">
+            <LineBindingCode />
+          </div>
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <div className="grid gap-2">
               <Label htmlFor="line-user-id">{t('settings.channels.line.userIdLabel')}</Label>

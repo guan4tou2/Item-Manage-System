@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     smtp_from: str = Field(default="")
     # LINE Messaging API
     line_channel_access_token: str = Field(default="")
+    # Phase 55：LINE webhook 簽章驗證用的 channel secret；未設定時 webhook 一律 503。
+    line_channel_secret: str = Field(default="")
+    # Phase 55：官方帳號的 Basic ID（如 @123abcde），僅用於介面顯示「加入好友」連結。
+    line_bot_basic_id: str = Field(default="")
     # Telegram Bot
     telegram_bot_token: str = Field(default="")
     # Web Push (VAPID)
