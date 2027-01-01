@@ -1,5 +1,5 @@
 from __future__ import annotations
-from datetime import timedelta
+from datetime import timedelta, timezone
 from hashlib import sha256
 from secrets import token_urlsafe
 from uuid import UUID
@@ -17,6 +17,7 @@ from app.schemas.group import (
     GroupAddMember,
     GroupCreate,
     GroupDetail,
+    GroupInvitePreview,
     GroupInviteRead,
     GroupMemberRead,
     GroupSummary,
@@ -264,6 +265,29 @@ async def create_invitation(
     group.invitation_viewer_hours = viewer_hours
     await session.commit()
     return GroupInviteRead(token=token, expires_at=expires)
+
+
+async def preview_invitation(session: AsyncSession, token: str) -> GroupInvitePreview:
+    """邀請內容（不需登入、不消耗邀請）；失效或不存在一律 404，與接受邀請相同。"""
+    group = (await session.execute(select(Group).where(
+        Group.invitation_digest == sha256(token.encode()).hexdigest(),
+        Group.invitation_expires_at > _utcnow(),
+    ))).scalar_one_or_none()
+    if group is None:
+        raise HTTPException(404, "invitation unavailable")
+    owner = (await session.execute(select(User).where(User.id == group.owner_id))).scalar_one()
+    return GroupInvitePreview(
+        group_id=group.id,
+        group_name=group.name,
+        owner_username=owner.username,
+        member_count=await groups_repository.member_count(session, group.id),
+        role=group.invitation_role,
+        viewer_hours=group.invitation_viewer_hours,
+        # SQLite 讀回的時間不帶時區；一律以 UTC 回傳，前端才不會當成本地時間。
+        expires_at=group.invitation_expires_at.replace(
+            tzinfo=group.invitation_expires_at.tzinfo or timezone.utc
+        ),
+    )
 
 
 async def accept_invitation(
