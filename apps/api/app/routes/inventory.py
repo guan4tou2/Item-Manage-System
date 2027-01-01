@@ -16,7 +16,7 @@ from app.db.session import get_db
 from app.models.inventory import InventoryMovement as Movement
 from app.models.item import Item
 from app.models.user import User
-from app.services import household_service, inventory_service, low_stock_service
+from app.services import expiry_scan, household_service, inventory_service, low_stock_service
 
 router = APIRouter(prefix="/api/inventory", tags=["inventory"], route_class=WriterGuardRoute)
 
@@ -95,6 +95,8 @@ async def adjust(
     alert = low_stock_service.transition(item, old_quantity)
     await session.commit()
     await low_stock_service.deliver(session, alert)
+    if body.expiry_date is not None:
+        await expiry_scan.check_item(session, item.id)
     return result
 
 

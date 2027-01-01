@@ -47,7 +47,8 @@ async def test_low_stock_refires_after_refill(client, auth):
     await client.patch(f"/api/items/{item_id}", headers=auth, json={"quantity": 1})
     await client.patch(f"/api/items/{item_id}", headers=auth, json={"quantity": 5})
     await client.patch(f"/api/items/{item_id}", headers=auth, json={"quantity": 1})
-    assert await _count_low_stock(client, auth) == 2
+    # RO-11：補貨時前一則通知已撤下，再次不足會有一則新的（不是兩則並存）。
+    assert await _count_low_stock(client, auth) == 1
 
 
 async def test_create_below_threshold_fires(client, auth):

@@ -30,7 +30,14 @@ from app.schemas.shopping import (
     ShoppingSuggestion,
 )
 from app.services.visibility_service import is_read_only
-from app.services import household_service, inventory_service, loans_service, low_stock_service, webhooks_service
+from app.services import (
+    expiry_scan,
+    household_service,
+    inventory_service,
+    loans_service,
+    low_stock_service,
+    webhooks_service,
+)
 
 TERMINAL = ("received", "cancelled")
 
@@ -601,6 +608,8 @@ async def change(
     await session.commit()
     if receipt_alert is not None:
         await low_stock_service.deliver(session, receipt_alert)
+    if action == "receive" and expiry_date and item is not None:
+        await expiry_scan.check_item(session, item.id)
     if created_item:
         await webhooks_service.dispatch(session, item.owner_id, "item.created", {"id": str(item.id), "name": item.name})
     return await _read_entry(session, entry.id, user)

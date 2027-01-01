@@ -34,11 +34,13 @@ from app.schemas.item import (
 from app.services import (
     audit_service,
     barcode_service,
+    expiry_scan,
     household_service,
     food_service,
     loans_service,
     preferences_service,
     item_history_service,
+    low_stock_service,
     notifications_service,
     versioning,
     webhooks_service,
@@ -266,6 +268,10 @@ async def list_deleted_items(
 async def restore_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> None:
     if not await items_repository.restore_deleted(session, owner_id, item_id):
         raise HTTPException(status_code=404, detail="deleted item not found")
+    # 刪除時通知已撤下；還原回來仍低於門檻就補一則站內通知（不重發外部推播）。
+    item = await items_repository.get_owned(session, owner_id, item_id)
+    if item is not None and await low_stock_service.stage_current(session, item):
+        await session.commit()
     await audit_service.log(
         session, user_id=owner_id, action="item.restored", resource_type="item", resource_id=str(item_id)
     )
@@ -404,6 +410,8 @@ async def create_item(
             body=f"目前數量：{created.quantity}，提醒閾值：{created.min_quantity}",
             link=f"/items/{created.id}",
         )
+    if body.expiry_date is not None:
+        await expiry_scan.check_item(session, created.id)
     result = await _read_with_location(
         session, created, soonest_expiry=body.expiry_date if created.quantity else None,
     )
@@ -475,6 +483,7 @@ async def update_item(
             detail="item tracks batches; change quantity via batch endpoints",
         )
     old_quantity = item.quantity
+    was_low = low_stock_service.is_low(item)
     # Snapshot pre-update state for version history
     pre_snapshot = {
         "name": item.name,
@@ -519,14 +528,13 @@ async def update_item(
             old_quantity=old_quantity,
             new_quantity=item.quantity,
         )
+    now_low = low_stock_service.is_low(item) and item.min_quantity > 0
+    if was_low or now_low:
+        # 補貨或調低門檻後通知已不成立就撤下；仍不足則更新通知上的數量（與儲存同一筆交易）。
+        await low_stock_service.sync_notices(session, item)
     saved = await items_repository.save(session, item)
-    if (
-        quantity_changing
-        and saved.min_quantity is not None
-        and saved.min_quantity > 0
-        and old_quantity >= saved.min_quantity
-        and saved.quantity < saved.min_quantity
-    ):
+    # 只有數量變動跨過門檻才發新通知；單純調高門檻不發（既有行為）。
+    if quantity_changing and now_low and old_quantity >= saved.min_quantity:
         await notifications_service.emit(
             session,
             user_id=owner_id,
@@ -620,6 +628,7 @@ async def bulk_delete_items(
     items = await _get_owned_items_or_404(session, owner_id, body.item_ids)
     for item in items:
         item.is_deleted = True
+    await low_stock_service.dismiss_for_items(session, [item.id for item in items])
     await session.commit()
     # 一次批次操作只留一筆摘要（避免 100 筆事件洗版）；不記名稱以免單列膨脹
     await audit_service.log(
@@ -645,6 +654,7 @@ async def delete_item(
     if item is None:
         raise HTTPException(status_code=404, detail="item not found")
     await _check_if_match(session, item, if_match)
+    await low_stock_service.dismiss_for_items(session, [item.id])
     await items_repository.soft_delete(session, item)
     # 刪除後名稱就查不到了，留在稽核；webhook 之前寫，避免等外部 HTTP
     await audit_service.log(

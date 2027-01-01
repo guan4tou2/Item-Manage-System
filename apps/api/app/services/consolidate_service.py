@@ -20,7 +20,7 @@ from app.models.shopping import ShoppingEntry
 from app.models.stocktake import Stocktake, StocktakeItem
 from app.models.transfer import ItemTransfer
 from app.repositories.item_aliases_repository import name_key
-from app.services import item_history_service, loans_service
+from app.services import item_history_service, loans_service, low_stock_service
 from app.services.inventory_service import MAX_QUANTITY
 
 
@@ -131,6 +131,7 @@ async def merge(
     source.quantity = 0
     source.merged_into_id = target.id
     source.is_deleted = True
+    await low_stock_service.dismiss_for_items(session, [source.id])
     advance(target)
     advance(source)
     event = ItemMerge(

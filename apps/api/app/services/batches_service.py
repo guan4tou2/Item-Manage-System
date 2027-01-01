@@ -35,7 +35,14 @@ from app.models.inventory import InventoryMovement
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.repositories import batches_repository, items_repository
-from app.services import food_service, household_service, item_history_service, loans_service, low_stock_service
+from app.services import (
+    expiry_scan,
+    food_service,
+    household_service,
+    item_history_service,
+    loans_service,
+    low_stock_service,
+)
 
 #: 區分「未提供」與「明確設為 None」（PATCH 語義）
 UNSET: Any = object()
@@ -125,6 +132,8 @@ async def create_batch(
     )
     await session.commit()
     await low_stock_service.deliver(session, alert)
+    if expiry_date is not None:
+        await expiry_scan.check_item(session, item.id)
     await session.refresh(batch)
     return batch
 
@@ -173,6 +182,8 @@ async def update_batch(
     )
     await session.commit()
     await low_stock_service.deliver(session, alert)
+    if expiry_date is not UNSET and expiry_date is not None:
+        await expiry_scan.check_item(session, item.id)
     await session.refresh(batch)
     return batch
 
