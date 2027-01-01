@@ -2,18 +2,16 @@
 
 > v2 runs on Next.js 16, FastAPI, and PostgreSQL 16. The `v1-final` tag preserves the retired Flask and Jinja2 version.
 
-Inventory for homes and small teams: track where things are, who borrowed what, what's expiring, what's running low. Includes camera QR scanning, AI image recognition, installable PWA, webhooks, and LINE/Telegram/Email/Web Push notifications.
+Inventory for homes and small teams: track where things are, who borrowed what, what's expiring, what's running low. Includes camera QR scanning, Taiwan e-invoice import, AI image recognition, installable PWA, webhooks, and LINE/Telegram/Email/Web Push notifications. Self-hosted with Docker Compose, with an optional Cloudflare Tunnel for access from outside the home; sign-up is invite-only, and members can sign in with LINE or Google.
 
 <div align="center">
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.13+-green.svg)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.162.6-009688.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.168.4-009688.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black.svg)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-blue.svg)
-![API Tests](https://img.shields.io/badge/API%20tests-1672%20passed-brightgreen.svg)
-![Web Tests](https://img.shields.io/badge/Web%20tests-1076%20passed-brightgreen.svg)
 
 [Features](#-features) •
 [Quick Start](#-quick-start) •
@@ -47,6 +45,8 @@ Start with room and category templates on the dashboard. Review stale counts and
 - 🖨 **Printable** — A4 multi-cell print preview page
 - 📷 **Camera scan** — `/scan` opens the camera; scanning a system-issued QR jumps directly to the item
 - 🆔 **Bare UUID fallback** — works with UUIDs or full URLs
+- 🧾 **E-invoice QR import** — scan the two QR codes on a Taiwan e-invoice receipt (電子發票證明聯) to import the purchased lines as drafts for review; paper receipts only, and long invoices carry only part of their lines in the QR codes
+- 🔎 **Barcode product lookup** — an unknown barcode is first matched against your household's own history; external lookup (Open Food Facts / Open Library) is off by default, and coverage of Taiwan products is incomplete
 
 ### AI assistance
 - 🤖 **Gemini image recognition** — upload a photo, get name / description / category / tag suggestions in one tap
@@ -59,7 +59,7 @@ Start with room and category templates on the dashboard. Review stale counts and
 
 ### Notifications
 - 📧 **Email** (SMTP via fastapi-mail)
-- 💬 **LINE Messaging API push**
+- 💬 **LINE Official Account** — push notifications; link an account with a one-time code or by signing in with LINE; add the bot to a family LINE group for digests and the `/查`, `/低庫存`, `/即將到期`, `/採買` lookup commands (everyone in the group sees the replies)
 - 📱 **Telegram Bot `sendMessage`**
 - 🔔 **Web Push + VAPID**
 - ♻️ **Fail-soft** — a failing channel never blocks the notification itself
@@ -86,6 +86,18 @@ Start with room and category templates on the dashboard. Review stale counts and
 - 📥 **Bulk CSV import** — dry-run preview, per-row validation, failure reasons with row numbers
 - 📤 **CSV export** — streamed output that respects query filters
 - 💾 **Account data backup** — `GET /api/backup/export` versioned JSON; back up image files separately
+- 🧾 **Asset inventory export** — items, photos, model and serial numbers, purchase details and estimated value as a PDF (up to 1000 items) or CSV (up to 5000 rows), for insurance claims or moving
+
+### Accounts & sign-in
+- ✉️ **Invite-only sign-up** — by default only people with an administrator's invite link can create an account; the first account on a fresh install becomes the administrator
+- 🔐 **LINE / Google sign-in** — optional; needs your own credentials and an HTTPS URL. Accounts are never merged by email address
+- 🛡 **Sign-in protection** — failure throttling and lockout, sign out of all devices, password reset (needs SMTP)
+
+### Deployment & operations
+- 🐳 **Docker Compose** — the host only needs Docker; use `scripts/ims.ps1` on Windows and `make` on Linux/macOS
+- 🌐 **Cloudflare Tunnel** — optional; no inbound port, static IP or certificate of your own
+- ⏱ **Built-in scheduler** — expiry reminders, weekly/monthly reports, daily digests, LINE group digests and webhook retries, with no host cron
+- 💽 **Daily automatic backup** — database, images and `.env` to a host directory, kept for 14 days; copying them off the host is up to you
 
 ### Collaboration
 - 👥 **Groups** — share item visibility across users
@@ -107,35 +119,58 @@ Start with room and category templates on the dashboard. Review stale counts and
 
 ### Docker Compose (recommended)
 
+You only need Docker (with Compose v2); no local Python or Node.js.
+
+Linux / macOS:
+
 ```bash
 git clone https://github.com/guan4tou2/Item-Manage-System.git
 cd Item-Manage-System
-cp .env.example .env       # fill in GEMINI_API_KEY, SMTP, etc. as needed
-make install
+cp .env.example .env       # replace POSTGRES_PASSWORD and JWT_SECRET; fill in the rest as needed
 make up
 # → http://localhost/
 ```
 
-For a fresh installation, choose “Create account” on the login page or open `/signup`. The [account setup guide](docs/DEVELOPMENT.md#建立第一個帳號) also covers API registration. After signing in, choose “Become the first admin” in Settings if no administrator exists.
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/guan4tou2/Item-Manage-System.git
+cd Item-Manage-System
+Copy-Item .env.example .env
+./scripts/ims.ps1 up
+```
+
+`make help` / `./scripts/ims.ps1 help` lists every command (`up-tunnel`, `down`, `ps`, `logs`, `backup`, `backup-verify`, and more).
+
+**Open `/signup` and create your own account as soon as the stack is up.** Sign-up is invite-only by default; the first account in an empty database needs no invite and becomes the administrator. Everyone after that joins through a link the administrator creates under Settings → Invites. Do this before exposing the site to the internet.
+
+To let family members connect from outside, or to enable LINE / Google sign-in and the LINE Official Account, follow the order in the [deployment guide](Deployment_Guide_zh-TW.md#第一次對外上線的順序). These flows have not yet been exercised with a real tunnel or real credentials; the guide lists [what is unverified](Deployment_Guide_zh-TW.md#尚未實機驗證的部分).
+
+Developers also run `make install` for the test and front-end dependencies; see the [development guide](docs/DEVELOPMENT.md).
 
 ### Local development without Docker
 
 Use Python 3.13, Node.js 22, pnpm 9.12.0, uv, and a reachable PostgreSQL 16 instance. Start the API and web app separately. The Compose database port is internal to Docker. For the local database connection, API base URL, and environment variables, see the [development guide](docs/DEVELOPMENT.md).
 
-### Required env vars
+### Main env vars
 
 | Var | Purpose |
 |-----|---------|
-| `DATABASE_URL` | PostgreSQL connection string |
+| `DATABASE_URL`, `POSTGRES_PASSWORD` | PostgreSQL connection string and password |
 | `JWT_SECRET` | JWT signing secret |
-| `MEDIA_DIR` | Upload storage path |
+| `ENVIRONMENT`, `PUBLIC_WEB_URL`, `CORS_ORIGINS` | set to `production` and your real HTTPS URL when going public |
+| `REGISTRATION_MODE` | `invite` (default) or `open` |
+| `TUNNEL_TOKEN`, `HTTP_BIND` | (opt) Cloudflare Tunnel |
+| `LINE_LOGIN_CHANNEL_ID` / `_SECRET`, `GOOGLE_OAUTH_CLIENT_ID` / `_SECRET` | (opt) LINE / Google sign-in |
+| `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | (opt) LINE Official Account webhook and push |
+| `BARCODE_EXTERNAL_LOOKUP_ENABLED` | (opt) external barcode lookup, off by default |
+| `SCHEDULER_*`, `BACKUP_*` | built-in scheduler and automatic backup, on by default |
 | `GEMINI_API_KEY` | (opt) enables AI recognition |
-| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | (opt) email notifications |
-| `LINE_CHANNEL_ACCESS_TOKEN` | (opt) LINE push |
+| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | (opt) email notifications and password reset |
 | `TELEGRAM_BOT_TOKEN` | (opt) Telegram push |
 | `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` | (opt) Web Push |
 
-See [.env.example](.env.example) for common settings and [the API configuration](apps/api/app/config.py) for the full list.
+See [.env.example](.env.example) and the [deployment guide](Deployment_Guide_zh-TW.md#環境設定) for the full list and explanations; [the API configuration](apps/api/app/config.py) is authoritative for API settings.
 
 ---
 
@@ -146,13 +181,13 @@ See [.env.example](.env.example) for common settings and [the API configuration]
 | [`apps/api/`](apps/api) | FastAPI, SQLAlchemy, Pydantic, and Alembic |
 | [`apps/web/`](apps/web) | Next.js App Router, shadcn/ui, Tailwind, and next-intl |
 | [`packages/api-types/`](packages/api-types) | TypeScript types generated from OpenAPI |
-| [`nginx/`](nginx) · [`docker-compose.yml`](docker-compose.yml) | HTTP reverse proxy and service orchestration |
+| [`nginx/`](nginx) · [`docker-compose.yml`](docker-compose.yml) | HTTP reverse proxy and service orchestration (including `scheduler`, `backup` and the optional `cloudflared`) |
 
 - **Database**: PostgreSQL 16 (prod) / SQLite (tests). Cross-backend columns unified through custom `GUID` and `JSONType` decorators
-- **Auth**: JWT access token (15 min) + httpOnly refresh cookie (7 day)
-- **Migrations**: Alembic (current head `0047`)
+- **Auth**: JWT access token (15 min) + httpOnly refresh cookie (7 day); optional LINE / Google OAuth sign-in
+- **Migrations**: Alembic (current head `0049`)
 - **OpenAPI**: auto-generated by FastAPI; TS types in `packages/api-types` regen after every schema change
-- **Tests**: pytest-asyncio + FastAPI TestClient (1672 passed); vitest + jsdom (1076 passed across 169 files)
+- **Tests**: pytest-asyncio + FastAPI TestClient, vitest + jsdom, Playwright; results for each release are recorded in the [changelog](CHANGELOG.md)
 
 ---
 
@@ -170,7 +205,7 @@ Main route families:
 
 | Prefix | Purpose |
 |--------|---------|
-| `/api/auth` | register / login / refresh / logout |
+| `/api/auth` | register / login / refresh / logout, invite check, LINE / Google OAuth |
 | `/api/items` | CRUD + search + favorites + bulk CSV + labels |
 | `/api/categories` · `/api/locations` · `/api/warehouses` · `/api/tags` | taxonomy |
 | `/api/items/{item_id}/loans` | loan lifecycle |
@@ -179,8 +214,11 @@ Main route families:
 | `/api/webhooks` | custom HTTP hooks + HMAC signing |
 | `/api/images` | upload / fetch / delete |
 | `/api/ai/suggest-from-image` | Gemini recognition |
+| `/api/barcodes/{code}` · `/api/einvoice` | barcode lookup, e-invoice QR parsing and import |
+| `/api/line/webhook` · `/api/groups/{id}/line` | LINE Official Account webhook, family LINE group |
+| `/api/asset-inventory` | asset inventory PDF / CSV |
 | `/api/backup/export` | data export |
-| `/api/admin/*` | admin (user list, audit log) |
+| `/api/admin/*` | admin (user list, audit log, invites) |
 
 ---
 
@@ -192,7 +230,8 @@ See the [documentation index](DOCS_INDEX.md) for the full guide and repository m
 | --- | --- |
 | Get started or look up a workflow | [User workflows](docs/product/user-flows.md) · [User manual](User_Manual_zh-TW.md) |
 | Develop locally or find source code | [Development guide](docs/DEVELOPMENT.md) · [Source directory map](DOCS_INDEX.md#原始碼目錄) |
-| Deploy or operate the service | [Deployment guide](Deployment_Guide_zh-TW.md) · [Scheduling guide](docs/scheduling.md) |
+| Deploy, go public or operate the service | [Deployment guide](Deployment_Guide_zh-TW.md) · [Scheduling guide](docs/scheduling.md) · [Backup and restore](docs/operations/service-backup.md) |
+| Look up feature details and limits | [Feature reference](FEATURES.md) · [Changelog](CHANGELOG.md) |
 | View the Traditional Chinese overview | [繁體中文 README](README.md) |
 
 The guides linked here are in Traditional Chinese.
@@ -202,14 +241,11 @@ The guides linked here are in Traditional Chinese.
 ## 🧪 Tests
 
 ```bash
-# API
-make test-api
-# → 1672 passed
-
-# Web
-make test-web
-# → 1076 passed across 169 files
+make test-api    # API (pytest)
+make test-web    # Web (Vitest)
 ```
+
+On Windows use `./scripts/ims.ps1 test-api` and `./scripts/ims.ps1 test-web`. Test results reported for each phase are recorded in the [changelog](CHANGELOG.md); this README no longer repeats numbers that go stale.
 
 ---
 
