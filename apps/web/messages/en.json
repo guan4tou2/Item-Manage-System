@@ -1493,7 +1493,7 @@
       "replaceImage": "Replace photo",
       "imageTypeInvalid": "Only JPEG, PNG, WebP or GIF images can be uploaded.",
       "imageUploadFailed": "Could not upload the photo.",
-      "saveFailed": "Could not save the item.",
+      "saveFailed": "Not saved",
       "saveItem": "Save item",
       "saveChanges": "Save changes",
       "draftRestored": "Restored what you had not saved.",

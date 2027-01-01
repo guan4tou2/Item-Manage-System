@@ -1493,7 +1493,7 @@
       "replaceImage": "更換圖片",
       "imageTypeInvalid": "只能上傳JPEG、PNG、WebP或GIF圖片。",
       "imageUploadFailed": "無法上傳圖片。",
-      "saveFailed": "無法儲存物品。",
+      "saveFailed": "沒有儲存",
       "saveItem": "儲存物品",
       "saveChanges": "儲存變更",
       "draftRestored": "已還原上次沒儲存的內容。",

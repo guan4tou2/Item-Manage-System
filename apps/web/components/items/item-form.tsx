@@ -249,6 +249,7 @@ export function ItemForm({
   const [showSummary, setShowSummary] = useState(false)
   const [restored, setRestored] = useState(false)
   const busy = useRef(false)
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [sending, setSending] = useState(false)
   const pending = submitting || sending
 
@@ -281,10 +282,9 @@ export function ItemForm({
       reveal(Object.entries(draft).filter(([, value]) => filled(value)).map(([name]) => name))
       setRestored(true)
     }
-    let timer: ReturnType<typeof setTimeout> | undefined
     const subscription = form.watch((values) => {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
+      clearTimeout(draftTimer.current)
+      draftTimer.current = setTimeout(() => {
         try {
           if (valuesEqual(values, initialValues.current)) sessionStorage.removeItem(draftKey)
           else sessionStorage.setItem(draftKey, JSON.stringify(values))
@@ -292,7 +292,7 @@ export function ItemForm({
       }, 300)
     })
     return () => {
-      clearTimeout(timer)
+      clearTimeout(draftTimer.current)
       subscription.unsubscribe()
     }
     // 只在掛載時還原一次
@@ -301,6 +301,8 @@ export function ItemForm({
 
   const clearDraft = () => {
     if (!draftKey) return
+    // 還在等待寫入的那一筆也要取消，否則儲存成功後草稿又被寫回去
+    clearTimeout(draftTimer.current)
     try { sessionStorage.removeItem(draftKey) } catch { /* ignore */ }
   }
 
@@ -520,7 +522,7 @@ export function ItemForm({
       if (error instanceof ItemFormMessageError) {
         setFormErrors([error.message])
       } else {
-        const mapped = toFormErrors(error, { fields: SERVER_FIELDS, fallback: t("items.form.saveFailed") })
+        const mapped = toFormErrors(error, { fields: SERVER_FIELDS })
         for (const [name, message] of Object.entries(mapped.fields)) {
           form.setError(name as FieldName, { type: "server", message })
         }
@@ -573,14 +575,12 @@ export function ItemForm({
     min_quantity: "min_quantity", target_quantity: "target_quantity", cost: "cost", description: "description",
     tag_names: "tags", notes: "notes",
   }
+  const fieldSummary: SummaryError[] = SERVER_FIELDS.flatMap((name) => {
+    const message = errorText(name)
+    return message ? [{ label: labels[name], message, fieldId: inputIds[name] }] : []
+  })
   const summary: SummaryError[] = showSummary
-    ? [
-        ...SERVER_FIELDS.flatMap((name) => {
-          const message = errorText(name)
-          return message ? [{ label: labels[name], message, fieldId: inputIds[name] }] : []
-        }),
-        ...formErrors.map((message) => ({ message })),
-      ]
+    ? [...fieldSummary, ...formErrors.map((message) => ({ message }))]
     : []
 
   const quantity = form.watch("quantity")
@@ -616,7 +616,8 @@ export function ItemForm({
       className="w-full min-w-0 space-y-5"
       aria-label={t("items.form.formLabel")}
     >
-      <ErrorSummary errors={summary} />
+      {/* 沒有欄位可修正時（連不上、伺服器錯誤），標題說「沒有儲存」而不是「有欄位需要修正」 */}
+      <ErrorSummary errors={summary} title={fieldSummary.length === 0 ? t("items.form.saveFailed") : undefined} />
 
       {restored ? (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
