@@ -9,8 +9,21 @@ import { Button } from '@/components/ui/button'
 import type { NotificationRead } from '@/lib/api/notifications'
 import { cn } from '@/lib/utils'
 
+/** 通知產生之後物品的現況：已補足，或物品已經刪除（連結會到不了）。 */
+export type StaleNotice =
+  | { kind: 'restocked'; quantity: number; unit: string }
+  | { kind: 'deleted' }
+
+const ITEM_LINK = /^\/items\/([0-9a-f-]{36})(?:[/?#]|$)/i
+
+/** 通知連到哪一件物品；不是物品通知時為 undefined。 */
+export function notificationItemId(row: NotificationRead) {
+  return row.link?.match(ITEM_LINK)?.[1]
+}
+
 interface Props {
   row: NotificationRead
+  stale?: StaleNotice
   /** 點開通知時呼叫（標為已讀）；有連結的通知由連結本身負責前往。 */
   onOpen: (row: NotificationRead) => void
   onDelete: (row: NotificationRead) => void
@@ -20,14 +33,12 @@ const main =
   '-mx-2 flex min-h-11 w-[calc(100%+1rem)] flex-col items-stretch gap-0.5 rounded-sm px-2 py-2 text-left hover:bg-accent/60'
 
 /** 一則通知：整列可點（44px 以上），刪除鈕在同一列右側，不另佔一行。 */
-export function NotificationItem({ row, onOpen, onDelete }: Props) {
+export function NotificationItem({ row, stale, onOpen, onDelete }: Props) {
   const t = useTranslations()
   const locale = useLocale()
   const unread = row.read_at === null
-  const restockItemId =
-    row.type === 'low_stock'
-      ? row.link?.match(/^\/items\/([0-9a-f-]{36})(?:[/?#]|$)/i)?.[1]
-      : undefined
+  const restockItemId = row.type === 'low_stock' && !stale ? notificationItemId(row) : undefined
+  const link = stale?.kind === 'deleted' ? null : row.link
   const body = (
     <>
       <span className="flex items-baseline gap-2">
@@ -44,7 +55,7 @@ export function NotificationItem({ row, onOpen, onDelete }: Props) {
         <span
           className={cn(
             'min-w-0 flex-1 text-sm [overflow-wrap:anywhere]',
-            unread ? 'font-semibold' : 'font-medium',
+            stale ? 'font-normal' : unread ? 'font-semibold' : 'font-medium',
           )}
         >
           {row.title}
@@ -56,13 +67,20 @@ export function NotificationItem({ row, onOpen, onDelete }: Props) {
       {row.body && (
         <span className="text-sm [overflow-wrap:anywhere] text-muted-foreground">{row.body}</span>
       )}
+      {stale && (
+        <span className="text-sm" data-testid="stale-notice">
+          {stale.kind === 'deleted'
+            ? t('notifications.stale.deleted')
+            : t('notifications.stale.restocked', { quantity: stale.quantity, unit: stale.unit })}
+        </span>
+      )}
     </>
   )
   return (
     <li className="flex items-start gap-1 py-1">
       <div className="min-w-0 flex-1">
-        {row.link ? (
-          <Link href={row.link as never} className={main} onClick={() => onOpen(row)}>
+        {link ? (
+          <Link href={link as never} className={main} onClick={() => onOpen(row)}>
             {body}
           </Link>
         ) : (

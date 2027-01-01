@@ -86,7 +86,7 @@ function TaskCard({ task, showItem }: { task: Task; showItem: boolean }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="min-w-0 break-words font-medium">
           {showItem ? (
-            <><Link href={`/items/${task.item_id}`} className="underline-offset-4 hover:underline">{task.item_name}</Link>{" · "}</>
+            <><Link href={`/items/${task.item_id}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{task.item_name}</Link>{" · "}</>
           ) : null}
           {t(`kind.${task.kind}`)}
         </p>
@@ -161,7 +161,7 @@ function HandoffActivity({ data, showItem }: { data: Overview; showItem: boolean
             ) : (
               <li key={entry.movement.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3 text-sm">
                 <p className="break-words">
-                  {showItem ? <><Link href={`/items/${entry.movement.item_id}`} className="font-medium hover:underline">{entry.movement.item_name}</Link>{" · "}</> : null}
+                  {showItem ? <><Link href={`/items/${entry.movement.item_id}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{entry.movement.item_name}</Link>{" · "}</> : null}
                   {t(`movement.${entry.movement.kind}`, { count: entry.movement.quantity })}
                   {entry.movement.actor_name ? ` · ${entry.movement.actor_name}` : null}
                 </p>

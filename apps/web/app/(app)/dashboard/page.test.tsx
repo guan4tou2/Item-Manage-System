@@ -19,6 +19,9 @@ vi.mock('@/components/dashboard/activity-feed', () => ({ ActivityFeed: () => nul
 
 let total: number | undefined
 let readOnly = false
+let groups: { is_owner: boolean }[] | undefined = []
+vi.mock('@/lib/hooks/use-groups', () => ({ useGroups: () => ({ data: groups, isError: false }) }))
+vi.mock('@/components/dashboard/use-auto-retry', () => ({ useAutoRetry: () => undefined }))
 vi.mock('@/lib/auth/use-readonly', () => ({ useReadOnly: () => readOnly }))
 vi.mock('@/lib/hooks/use-items', () => ({
   useItems: (filters: { expiry?: string }) =>
@@ -43,6 +46,7 @@ describe('DashboardPage', () => {
   beforeEach(() => {
     total = 12
     readOnly = false
+    groups = []
   })
 
   it('leads with search, then expiry before low stock, with one primary action', () => {
@@ -68,6 +72,23 @@ describe('DashboardPage', () => {
     expect(screen.queryByTestId('expiry-card')).not.toBeInTheDocument()
     expect(screen.queryByRole('search')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Add item' })).not.toBeInTheDocument()
+  })
+
+  it('never offers household setup to someone who joined an existing household', () => {
+    total = 0
+    groups = [{ is_owner: false }]
+    show()
+    expect(screen.getByRole('heading', { name: 'No shared items yet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set up household spaces' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add item' })).toHaveAttribute('href', '/items/new')
+  })
+
+  it('waits for household membership before offering setup', () => {
+    total = 0
+    groups = undefined
+    show()
+    expect(screen.queryByTestId('first-run')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
   })
 
   it('gives a read-only member nothing to create', () => {

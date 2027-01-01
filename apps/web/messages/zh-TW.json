@@ -647,7 +647,10 @@
       "addDirectly": "直接新增物品",
       "viewerTitle": "還沒有可以查看的物品",
       "viewerBody": "家人把物品設為共用後，會出現在這裡。",
-      "openSharing": "查看家人共用"
+      "openSharing": "查看家人共用",
+      "memberTitle": "家裡還沒有共用物品",
+      "memberBody": "家人把物品設為共用後會出現在這裡，你也可以先新增自己的物品。",
+      "addItem": "新增物品"
     }
   },
   "stocktakes": {
@@ -1567,7 +1570,11 @@
     "unread": "未讀",
     "deleted": "已刪除通知",
     "deleteFailed": "無法刪除通知。",
-    "markFailed": "無法標為已讀。"
+    "markFailed": "無法標為已讀。",
+    "stale": {
+      "restocked": "已補足，現有{quantity}{unit}",
+      "deleted": "這件物品已刪除"
+    }
   },
   "lists": {
     "title": "清單",

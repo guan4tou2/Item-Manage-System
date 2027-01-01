@@ -27,7 +27,10 @@ export function describeActivity(entry: ActivityEntry): Sentence {
       return { key: delta > 0 ? 'quantityUp' : 'quantityDown', values: { count: Math.abs(delta) } }
     }
     case 'loan_out': {
-      const borrower = /^\s*[（(]([^（）()]+)[）)]\s*$/.exec(rest)?.[1]
+      // 舊版 API 的摘要是「lent 物品 to 借用人」，沒填借用人時是 someone。
+      const old = /^lent .+ to (.+)$/.exec(entry.summary)?.[1]
+      const borrower =
+        /^\s*[（(]([^（）()]+)[）)]\s*$/.exec(rest)?.[1] ?? (old && old !== 'someone' ? old : undefined)
       return borrower ? { key: 'lentTo', values: { borrower } } : { key: 'lent' }
     }
     case 'loan_return':

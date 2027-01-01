@@ -128,7 +128,7 @@ export function HomeStorage() {
           placeholder={t('living.newHouse')}
           aria-label={t('living.newHouse')}
         />
-        <Button type="submit" disabled={!name.trim() || create.isPending}>
+        <Button type="submit" className="shrink-0" disabled={!name.trim() || create.isPending}>
           {t('living.createHouse')}
         </Button>
       </form>
@@ -204,12 +204,12 @@ export function HomeStorage() {
                   <li key={item.id} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
                       <Link
-                        className="block truncate font-medium underline-offset-4 hover:underline"
+                        className="flex min-h-11 items-center font-medium [overflow-wrap:anywhere] underline-offset-4 hover:underline"
                         href={`/items/${item.id}`}
                       >
                         {item.name}
                       </Link>
-                      <span className="text-muted-foreground">
+                      <span className="-mt-2 block text-muted-foreground">
                         {options.find((h) => h.id === item.warehouse_id)?.name ??
                           t('living.noHouse')}
                         {' · '}
@@ -219,6 +219,7 @@ export function HomeStorage() {
                     </div>
                     <Button
                       variant="outline"
+                      className="shrink-0"
                       disabled={transfer.isPending || String(item.warehouse_id ?? '') === dest}
                       aria-label={t('living.transferNamed', { name: item.name })}
                       onClick={() =>

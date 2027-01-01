@@ -647,7 +647,10 @@
       "addDirectly": "Add an item now",
       "viewerTitle": "Nothing to view yet",
       "viewerBody": "Items appear here once a family member shares them.",
-      "openSharing": "Open family sharing"
+      "openSharing": "Open family sharing",
+      "memberTitle": "No shared items yet",
+      "memberBody": "Items appear here once a family member shares them. You can also add your own.",
+      "addItem": "Add item"
     }
   },
   "stocktakes": {
@@ -1567,7 +1570,11 @@
     "unread": "Unread",
     "deleted": "Notification deleted",
     "deleteFailed": "Could not delete the notification.",
-    "markFailed": "Could not mark as read."
+    "markFailed": "Could not mark as read.",
+    "stale": {
+      "restocked": "Restocked. Now {quantity} {unit}",
+      "deleted": "This item was deleted"
+    }
   },
   "lists": {
     "title": "Lists",

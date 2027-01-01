@@ -37,6 +37,8 @@ export function AssetPanel({ id }: { id: string }) {
   const t = useTranslations()
   const token = useAccessToken()
   const [open, setOpen] = useState(false)
+  // 儲存後編輯器會依新版本重新掛載，「已儲存」的狀態放在外層才留得住。
+  const [saved, setSaved] = useState(false)
   const query = useQuery<FileRead>({
     queryKey: assetKey(id),
     enabled: open && !!token,
@@ -55,7 +57,13 @@ export function AssetPanel({ id }: { id: string }) {
           {t('home.retry')}
         </Button>
       ) : query.data ? (
-        <AssetEditor key={id + query.data.version} id={id} file={query.data} />
+        <AssetEditor
+          key={id + query.data.version}
+          id={id}
+          file={query.data}
+          saved={saved}
+          onSaved={() => setSaved(true)}
+        />
       ) : (
         <p role="status">{t('home.loading')}</p>
       )}
@@ -63,7 +71,17 @@ export function AssetPanel({ id }: { id: string }) {
   )
 }
 
-function AssetEditor({ id, file }: { id: string; file: FileRead }) {
+function AssetEditor({
+  id,
+  file,
+  saved,
+  onSaved,
+}: {
+  id: string
+  file: FileRead
+  saved: boolean
+  onSaved: () => void
+}) {
   const t = useTranslations('living')
   const locale = useLocale()
   const token = useAccessToken()
@@ -80,6 +98,7 @@ function AssetEditor({ id, file }: { id: string; file: FileRead }) {
   const patch = (data: Partial<Asset>) => {
     setDraft((old) => ({ ...old, ...data }))
     setDirty(true)
+    if (save.isError) save.reset()
   }
   const search = useQuery({
     queryKey: ['items', 'supplies', term],
@@ -93,13 +112,15 @@ function AssetEditor({ id, file }: { id: string; file: FileRead }) {
         method: 'PUT',
         body: JSON.stringify({ version: file.version, data: draft }),
       }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: assetKey(id) })
-      toast.success(t('saved'))
+    // 結果寫在儲存列上，不用 toast：手機上 toast 出現的位置就是這條固定列。
+    onSuccess: () => {
+      onSaved()
+      return qc.invalidateQueries({ queryKey: assetKey(id) })
     },
-    onError: (err) =>
-      toast.error(t(err instanceof ApiError && err.status === 409 ? 'conflict' : 'failed')),
   })
+  const saveError = save.isError
+    ? t(save.error instanceof ApiError && save.error.status === 409 ? 'conflict' : 'failed')
+    : null
   async function attach(f: File) {
     setAdding(true)
     try {
@@ -420,12 +441,20 @@ function AssetEditor({ id, file }: { id: string; file: FileRead }) {
         ))}
       </div>
       <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-3 border-t bg-card py-2 lg:bottom-0">
-        {dirty && (
+        {saveError ? (
+          <span role="alert" className="text-destructive">
+            {saveError}
+          </span>
+        ) : (
           <span role="status" className="text-muted-foreground">
-            {t('unsaved')}
+            {dirty ? t('unsaved') : saved ? t('saved') : ''}
           </span>
         )}
-        <Button disabled={!dirty} onClick={() => save.mutate()}>
+        <Button
+          disabled={!dirty || save.isPending}
+          aria-busy={save.isPending}
+          onClick={() => save.mutate()}
+        >
           {t('save')}
         </Button>
       </div>

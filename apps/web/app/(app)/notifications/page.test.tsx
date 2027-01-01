@@ -40,6 +40,14 @@ vi.mock("@/lib/hooks/use-notifications", () => ({
   }),
 }))
 
+const items = vi.hoisted(() => ({ states: [] as { data?: unknown; error?: unknown }[] }))
+vi.mock("@tanstack/react-query", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-query")>()),
+  useQueries: ({ queries }: { queries: unknown[] }) => queries.map((_, index) => items.states[index] ?? {}),
+}))
+vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "token" }))
+vi.mock("@/components/dashboard/use-auto-retry", () => ({ useAutoRetry: () => undefined }))
+
 vi.mock("sonner", () => ({
   toast: Object.assign(
     (_message: string, options: { action: { onClick: () => void } }) => {
@@ -75,6 +83,7 @@ describe("NotificationsPage", () => {
     mocks.filter = null
     mocks.query = {}
     mocks.undo = undefined
+    items.states = []
     mocks.notifications = { items: [lowStockRow], total: 1, unread_count: 1 }
   })
 
@@ -102,6 +111,30 @@ describe("NotificationsPage", () => {
     renderPage()
     expect(screen.getByRole("link", { name: "Review restock" }))
       .toHaveAttribute("href", "/shopping?item=2d34dfdc-0fe8-4af5-949a-55305f1d04e8")
+  })
+
+  it("says so when the item has been restocked since, and drops the restock link", () => {
+    items.states = [{ data: { quantity: 11, min_quantity: 2, unit: "tubes" } }]
+    renderPage()
+    expect(screen.getByTestId("stale-notice")).toHaveTextContent("Restocked. Now 11 tubes")
+    expect(screen.queryByRole("link", { name: "Review restock" })).not.toBeInTheDocument()
+  })
+
+  it("keeps the restock link while the item is still at or below its minimum", () => {
+    items.states = [{ data: { quantity: 2, min_quantity: 2, unit: "" } }]
+    renderPage()
+    expect(screen.queryByTestId("stale-notice")).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Review restock" })).toBeInTheDocument()
+  })
+
+  it("does not link to an item that no longer exists", async () => {
+    const { ApiError } = await import("@/lib/api/client")
+    items.states = [{ error: new ApiError(404, { detail: "item not found" }) }]
+    renderPage()
+    expect(screen.getByTestId("stale-notice")).toHaveTextContent("This item was deleted")
+    expect(screen.queryByRole("link", { name: /牙膏/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /^Unread/ }))
+    expect(mocks.markReadMutate).toHaveBeenCalledWith("id-1")
   })
 
   it("hides a deleted notification at once and deletes it only after the undo window", () => {

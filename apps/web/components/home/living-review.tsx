@@ -141,7 +141,7 @@ export function LivingReview() {
                     row.name
                   ) : (
                     <Link
-                      className="font-medium underline-offset-4 hover:underline"
+                      className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
                       href={`/items/${row.item_id}`}
                     >
                       {row.name}
@@ -153,7 +153,7 @@ export function LivingReview() {
                       {row.delta}
                     </span>
                   )}
-                  <div className="text-xs text-muted-foreground">
+                  <div className="-mt-2 text-xs text-muted-foreground">
                     {formatDateTime(row.at, locale, 'Asia/Taipei')}
                   </div>
                 </div>

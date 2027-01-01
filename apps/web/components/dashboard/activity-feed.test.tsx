@@ -44,6 +44,10 @@ describe('describeActivity', () => {
 
   it('falls back to a plain sentence when the summary is in an older format', () => {
     expect(describeActivity(entry('loan_out', 'lent Milk to someone'))).toEqual({ key: 'lent' })
+    expect(describeActivity(entry('loan_out', 'lent Milk to 隔壁王太太'))).toEqual({
+      key: 'lentTo',
+      values: { borrower: '隔壁王太太' },
+    })
     expect(describeActivity(entry('item_version', 'Milk snapshot'))).toEqual({ key: 'edited' })
     expect(describeActivity(entry('quantity', 'changed'))).toEqual({ key: 'quantityChanged' })
   })

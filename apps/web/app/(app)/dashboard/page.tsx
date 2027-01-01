@@ -11,6 +11,7 @@ import { ActiveLoansCard } from '@/components/dashboard/active-loans-card'
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
 import { ExpiryCard } from '@/components/dashboard/expiry-card'
 import { FirstRun } from '@/components/dashboard/first-run'
+import { useAutoRetry } from '@/components/dashboard/use-auto-retry'
 import { LowStockCard } from '@/components/dashboard/low-stock-card'
 import { DashboardReturnSummary } from '@/components/dashboard/return-summary'
 import { DashboardTools } from '@/components/home/dashboard-tools'
@@ -25,6 +26,7 @@ import { useItems } from '@/lib/hooks/use-items'
 export default function DashboardPage() {
   const t = useTranslations()
   // 以「看得到的物品」判斷是否為空帳號：唯讀成員自己沒有物品，但看得到家人共用的。
+  useAutoRetry()
   const visible = useItems({ perPage: 1 })
   const checking = visible.data === undefined && !visible.isError
   const firstRun = visible.data?.total === 0
