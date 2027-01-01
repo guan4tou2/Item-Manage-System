@@ -41,6 +41,10 @@
 - `--ims-top-inset`／`--ims-bottom-inset`：捲動定位與焦點保留的上下邊距（預設各 5rem，下方另加 safe-area）。
   頁面有固定的批次工具列時，在頁面容器上覆寫：`style={{ '--ims-bottom-inset': '9rem' }}`。
 - `color-scheme` 與 `theme-color` 已隨主題切換，頁面不用處理。
+- `--ims-page-end`：`<main>` 的結尾留白（手機與平板 9rem 加安全區，桌面 5rem）。除了讓開底欄，還留了一條 toast 的位置：
+  實測手機上「已更新」toast 正好蓋住物品詳情頁尾的「刪除」，現在捲到底時按鈕在 toast 上方。
+  頁面不要再自己加底部留白；固定在底部的工具列（物品批次列、資產面板）目前貼在底欄上方 4.5rem，會和 toast 重疊，
+  由 **WS-3**、**WS-2** 決定是否在工具列出現時改用頁面上方的行內訊息。
 
 ## 3. 共用元件
 
@@ -132,6 +136,26 @@ WS-3（`items-table.tsx`）、WS-4（採買、盤點、清單）把手機卡片�
   `components/lists/share-dialog.tsx`、`components/stocktakes/stocktakes-client.tsx`、`components/settings/*-panel.tsx`、
   `components/reports/report-card.tsx`、`components/scan/einvoice-panel.tsx`、`components/shopping/shopping-budget.tsx`、`app/share/public-list-client.tsx`。各自的負責人換掉。
 
+### 外框：頁首、底欄與區段清單
+
+- 桌面頁首（1024px 以上）：首頁、物品、掃描、採買、我的家、統計、盤點、位置、清單、家人共用直接列出，放不下的從最後面收進「更多」
+  （量測，不是斷點；放大字級 150% 時 1024px 只剩五個入口，其餘都在「更多」，沒有水平溢出）。
+  「更多」固定有分類、通知、設定。導覽項目仍由 `components/shell/nav-items.ts` 決定，頁面不要自己加入口。
+  **WS-2**（/dashboard 與 /home 合併）、**WS-5**（/categories 併入 /settings/taxonomy）：路由定案後由負責人通知 WS-1 改 `nav-items.ts` 與底欄，
+  你們不用動外框。
+- 底欄（1024px 以下）：五格，每格至少 75×64px，掃描在正中。平板直向也用底欄（頁首在 768px 只放得下五個入口，與底欄重複）。
+- `components/common/section-nav.tsx` 的 `SectionLayout`：**WS-6** 要的桌面常駐設定清單。放在 `app/(app)/settings/layout.tsx`：
+
+  ```tsx
+  <SectionLayout label={t('settings.title')} groups={[
+    { items: [{ href: '/settings', label: t('settings.overview'), exact: true }] },
+    { label: t('settings.groups.notifications'), items: [{ href: '/settings/notifications', label: … }] },
+  ]}>{children}</SectionLayout>
+  ```
+
+  1024px 以上左側 13rem 一欄、隨頁面捲動固定在頁首下方，目前頁面有 `aria-current`；以下不顯示，沿用 /settings 首頁與 `BackLink`。
+  群組與權限篩選請沿用設定首頁現有的資料來源，不要另外維護一份。子頁照常用 `PageFrame`。
+
 ## 4. 每頁該刪的東西
 
 - 自己組的「載入中…／沒有資料／無法載入＋重試」→ `QueryBlock`。
@@ -222,3 +246,25 @@ WS-3（`items-table.tsx`）、WS-4（採買、盤點、清單）把手機卡片�
 - API 在 multipart 上傳驗證失敗時回 500（S-17 後半）不在 WS-1 範圍（不改 API 行為），需要另開工作。
 - 句尾句號尚未全面統一（完整句子加句號、標籤不加）；新文案照用語表，舊文案由各頁在 PR 說明提出。
 - e2e 未執行（見 §7）。
+- 確認框的確認鍵：物品詳情的「刪除」確認鍵目前是主色藍（實測 rgb(36, 99, 235)）。它是移到垃圾桶、可還原，
+  依規則應改成直接刪除加「復原」toast（`showUndoToast`），不再跳確認框 → **WS-3**。永久刪除才用 `<AlertDialogAction variant="destructive">`。
+- toast 在滑鼠停在上面時不會消失（sonner 的行為，對需要多一點時間閱讀的人有幫助），保留。
+
+## 9. 實際操作檢查（`output/redesign/ws1/ops.mjs`）
+
+由 `apps/web` 執行 `node <路徑>/ops.mjs`（`VP=mobile,tablet,desktop` 可只跑部分寬度），用 QA 帳號對 3101 上的開發伺服器操作，
+每個寬度（1280、768、375）各跑一次，測試物品名稱以「WS1檢查」開頭，流程結束時留在垃圾桶：
+
+| 操作 | 檢查 |
+| --- | --- |
+| 新增物品 → 編輯 → 刪除 → 垃圾桶還原 → 再刪除 | 每一步的結果畫面；確認框初始焦點在「取消」、Esc 可關閉 |
+| 儲存後捲到頁尾 | toast 不蓋住「刪除」 |
+| 通知偏好的開關 | 點在可見範圍上方 8px 仍會切換並存檔，之後還原 |
+| 核取方塊 | 點在可見範圍左側 10px 仍會勾選 |
+| Tab 走 45 步 | 沒有焦點被固定頁首或底欄完全蓋住 |
+| 移到垃圾桶 → 復原（`RowList`＋`showUndoToast`） | 列消失、toast 在底欄上方、按「復原」後列回來 |
+| 讀取失敗區塊 | 「重試」有反應 |
+| 攔截 /api/stats、/api/inventory 使其連線失敗 | 約 2 秒出現連線橫幅，恢復後按「全部重試」橫幅消失 |
+| 讓 /api/stats 不回應 | 約 13 秒（逾時 12 秒）出現錯誤，而不是無限載入 |
+
+截圖：`ops-*.png`、`shell-before-*.png`、`shell-after-*.png`（375、768、1024、1280、1536）。
