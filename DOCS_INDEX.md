@@ -7,6 +7,9 @@
 | 我想做什麼 | 文件 |
 | --- | --- |
 | 查詢介面上的操作步驟 | [使用手冊](User_Manual_zh-TW.md) |
+| 用邀請連結加入、用 LINE 或 Google 登入 | [加入與登入](User_Manual_zh-TW.md#加入與登入) |
+| 在 LINE 收通知、在家庭 LINE 群組查物品 | [LINE 通知與家庭群組](User_Manual_zh-TW.md#line-通知與家庭群組) |
+| 掃電子發票、匯出財產清冊 | [掃描電子發票](User_Manual_zh-TW.md#掃描電子發票) · [匯出財產清冊](User_Manual_zh-TW.md#匯出財產清冊) |
 | 瞭解需求對應哪些功能、權限與限制 | [需求與功能對照](docs/product/requirements-features.md) |
 | 瞭解從建立物品到更新庫存的操作順序 | [使用者流程](docs/product/user-flows.md) |
 | 查詢功能範圍、行為與限制 | [功能詳述](FEATURES.md) |
@@ -19,6 +22,7 @@
 | 瞭解前後端分層、資料流與部署拓撲 | [系統架構](docs/ARCHITECTURE.md) |
 | 查找路由、元件、遷移或測試原始碼 | [原始碼目錄](#原始碼目錄) |
 | 查詢介面設計原則 | [設計說明](DESIGN.md) |
+| 逐頁稽核介面是否符合外部 UI／UX 準則 | [UI／UX 準則檢核表](docs/design/ux-guidelines-checklist.md) · [準則對照檢視（2027-01）](docs/design/ux-guidelines-review-2027-01.md) |
 | 驗收功能與端到端流程 | [v2 驗收清單](docs/qa/acceptance.md) |
 | 查詢 AI 設定、行為與測試模式 | [AI 說明](docs/ai.md) |
 | 整合 API 或產生 TypeScript 型別 | [API 規格](#api-規格) |
@@ -28,8 +32,11 @@
 | 我想做什麼 | 文件 |
 | --- | --- |
 | 部署服務、設定環境變數或診斷服務 | [部署指南](Deployment_Guide_zh-TW.md) |
-| 備份家庭資料庫與圖片、還原演練 | [完整服務備份與還原](docs/operations/service-backup.md) |
-| 設定外部 cron、到期提醒或定期報表 | [排程指南](docs/scheduling.md) |
+| 第一次讓家人從外網連線 | [第一次對外上線的順序](Deployment_Guide_zh-TW.md#第一次對外上線的順序) · [Cloudflare Tunnel](Deployment_Guide_zh-TW.md#對外開放cloudflare-tunnel) |
+| 設定 LINE 登入、Google 登入或 LINE 官方帳號 | [LINE 登入](Deployment_Guide_zh-TW.md#line-登入line-login) · [Google 登入](Deployment_Guide_zh-TW.md#google-登入) · [LINE 官方帳號](Deployment_Guide_zh-TW.md#line-官方帳號messaging-api) |
+| 升級、回復或排除安裝問題 | [升級與回復](Deployment_Guide_zh-TW.md#升級與回復phase-5458) · [疑難排解](Deployment_Guide_zh-TW.md#疑難排解) |
+| 自動備份、備份家庭資料庫與圖片、還原演練 | [完整服務備份與還原](docs/operations/service-backup.md) |
+| 調整內建排程、改用外部 cron、到期提醒或定期報表 | [排程指南](docs/scheduling.md) |
 | 設定 AI 服務或找出 AI 請求失敗原因 | [AI 說明](docs/ai.md) |
 
 ## 原始碼目錄
@@ -45,6 +52,9 @@
 | [`apps/api/alembic/versions/`](apps/api/alembic/versions) · [`apps/api/tests/`](apps/api/tests) · [`apps/api/evals/`](apps/api/evals) | 資料庫遷移、API 測試與 AI 評測 |
 | [`packages/api-types/`](packages/api-types) | OpenAPI 匯出、產生器與 TypeScript 型別 |
 | [`docker-compose.yml`](docker-compose.yml) · [`nginx/`](nginx) · [`.github/workflows/`](.github/workflows) | 容器服務、反向代理、CI 與發佈 |
+| [`Makefile`](Makefile) · [`scripts/ims.ps1`](scripts/ims.ps1) | Linux／macOS 與 Windows 的指令入口，目標名稱相同 |
+| [`apps/api/scripts/scheduler.py`](apps/api/scripts/scheduler.py) · [`scripts/backup.sh`](scripts/backup.sh) · [`scripts/service_backup.py`](scripts/service_backup.py) | 內建排程器、每日線上備份、停機備份與還原工具 |
+| [`.env.example`](.env.example) | 環境變數範本與說明 |
 
 ## API 規格
 
@@ -59,8 +69,23 @@ FastAPI 提供 Swagger UI `/api/docs`、ReDoc `/api/redoc` 與 `/api/openapi.jso
 | [`docs/product/`](docs/product/README.md) | 使用需求與依任務整理的產品流程 |
 | [`docs/qa/`](docs/qa/README.md) | v2 驗收與測試準備 |
 | [`docs/archive/`](docs/archive/README.md) | 已下線版本文件，含 [v1 歷史驗收清單](docs/archive/v1/acceptance.md) |
-| [`docs/plans/`](docs/plans/README.md) | 各期實作計畫與舊評估 |
+| [`docs/design/`](docs/design) | UI／UX 準則檢核表與外部準則的對照檢視；現行規範仍以 [DESIGN.md](DESIGN.md) 為準 |
+| [`docs/operations/`](docs/operations/service-backup.md) | 整站備份、自動備份與還原演練 |
+| [`docs/plans/`](docs/plans/README.md) | 各期實作計畫與舊評估；最近一輪見下表 |
 | [`docs/superpowers/`](docs/superpowers/README.md) | v2 重寫期間的設計規格與實作計畫，供追溯使用 |
 | [`docs/progress-*.md`](docs/README.md#歷史紀錄) | 分期進度、當時測試基線與已知限制 |
+
+### Phase 53–58 計畫（2027-01）
+
+計畫文件保存當時的設計決策與驗證紀錄，可能與整合後的行為不同；現行行為以[功能詳述](FEATURES.md)、[部署指南](Deployment_Guide_zh-TW.md)與[變更紀錄](CHANGELOG.md)為準。
+
+| Phase | 計畫 |
+| --- | --- |
+| 53 | [部署架構、內建排程與自動備份](docs/plans/2027-01-01-phase53-deploy-architecture.md) |
+| 54 | [邀請制註冊與 LINE／Google 登入](docs/plans/2027-01-01-phase54-oauth-invite.md) |
+| 55 | [LINE webhook、綁定碼與家庭 LINE 群組](docs/plans/2027-01-01-phase55-line-webhook-group.md) |
+| 56 | [電子發票 QR 掃描匯入](docs/plans/2027-01-01-phase56-einvoice-qr-import.md) |
+| 57 | [條碼查商品資料](docs/plans/2027-01-01-phase57-barcode-product-lookup.md) |
+| 58 | [財產清冊匯出](docs/plans/2027-01-01-phase58-asset-inventory-export.md) |
 
 版本變更見[變更紀錄](CHANGELOG.md)，v2 實作階段見 [v2 路線圖](docs/v2-roadmap.md)。歷史規格與計畫可能引用當時的路徑。v1 的專案快照保留於 `v1-final` tag。

@@ -3,6 +3,7 @@
 - **狀態**：✅ 實作完成（分支 `swarm/auth`，待主代理整合與瀏覽器驗證）
 - **日期**：2027-01-01
 - **基線**：`chore/deps-audit-windows-build`；Alembic head `0047`，本期新增 **`0048`**（`down_revision = "0047"`，整合時由主代理重新串接）
+- **整合後更新（2027-01-02）**：Migration 串接為 `0047 → 0048 → 0049`。**D1 的預設值已改變**：`REGISTRATION_MODE` 未設定時在所有環境（含 `dev`）都是 `invite`，開放註冊需明確設為 `open`；`.env.example` 為 `REGISTRATION_MODE=invite`。註冊與邀請使用以 `pg_advisory_xact_lock` 序列化（`invite_service.lock_registration`）。個人存取權杖不能變更電子郵件（`403`）。LINE 登入成功後會在條件符合時自動建立 LINE 通知連結（兩個 channel 須同屬一個 Provider）。本文其餘內容保留實作當時的紀錄；「文件待補」已整合進 README、FEATURES、CHANGELOG、使用手冊與部署指南，現行行為以那些文件為準。
 - **來源**：家庭自架、開放家人從外網連線（Cloudflare Tunnel）；帳號政策「僅限邀請」；登入可用 LINE 或 Google
 
 ---
@@ -20,7 +21,7 @@
 
 ### 註冊模式與邀請
 
-- **D1 `REGISTRATION_MODE`**（`open`｜`invite`）。**未設定時：`ENVIRONMENT=dev` 為 `open`，其餘環境為 `invite`。**
+- **D1 `REGISTRATION_MODE`**（`open`｜`invite`）。**未設定時：`ENVIRONMENT=dev` 為 `open`，其餘環境為 `invite`。**（整合後已改為一律 `invite`，見上方「整合後更新」。）
   - 理由：既有測試與 e2e（都在 dev）自由註冊，行為完全不變；正式環境忘了設定時走安全的那一邊。
   - 專案的 `.env.example` 目前是 `ENVIRONMENT=dev`，所以**要讓新安裝預設為邀請制，`.env.example` 必須明寫 `REGISTRATION_MODE=invite`**（見「文件待補」）。
 - **D2 第一個帳號（bootstrap）**：invite 模式且 `users` 是空的 → 不需要邀請即可註冊，而且**直接成為管理員**（否則沒有人能建立邀請）。open 模式不變（第一個帳號不是管理員，沿用既有的「成為管理員」按鈕）。
@@ -175,7 +176,7 @@ GOOGLE_OAUTH_CLIENT_SECRET=
 
 | 變數 | 預設 | 說明 |
 |---|---|---|
-| `REGISTRATION_MODE` | dev：`open`；其餘：`invite` | 註冊模式 |
+| `REGISTRATION_MODE` | `invite`（整合後；原設計為 dev：`open`、其餘：`invite`） | 註冊模式 |
 | `LINE_LOGIN_CHANNEL_ID` | 空 | LINE Login channel ID |
 | `LINE_LOGIN_CHANNEL_SECRET` | 空 | LINE Login channel secret（同時是網頁登入 ID token 的 HS256 金鑰） |
 | `GOOGLE_OAUTH_CLIENT_ID` | 空 | Google OAuth 用戶端 ID |
