@@ -92,9 +92,22 @@ export function LoginForm() {
       await login.mutateAsync({ username, password })
       router.push(postAuthDestination())
     } catch (err) {
-      if (parseApiError(err).status === 401) {
+      const parsed = parseApiError(err)
+      if (parsed.status === 401) {
         // 不分辨是使用者名稱不存在還是密碼錯：兩種情況同一句話。
         feedback.show({ form: t("login.error"), focus: "password" })
+      } else if (parsed.kind === "rateLimited") {
+        // 登入被暫停（RO-26）：說清楚要等多久，以及這段時間內正確的密碼也不會成功。
+        // 鎖定與帳號是否存在無關，這句話不透露帳號存在與否。
+        const seconds = parsed.retryAfterSeconds
+        feedback.show({
+          form:
+            !seconds || seconds <= 0
+              ? t("login.paused")
+              : seconds < 60
+                ? t("login.pausedSeconds", { seconds })
+                : t("login.pausedMinutes", { minutes: Math.ceil(seconds / 60) }),
+        })
       } else {
         feedback.show({ form: toFormErrors(err, { fields: [] }).form[0] ?? t("login.error") })
       }

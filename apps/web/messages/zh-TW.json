@@ -1028,7 +1028,10 @@
     "error": "使用者名稱或密碼錯誤。",
     "noAccounts": "本站還沒有帳號。",
     "createFirstAccount": "建立第一個帳號",
-    "inviteOnly": "沒有帳號的話，請向管理員索取邀請連結。"
+    "inviteOnly": "沒有帳號的話，請向管理員索取邀請連結。",
+    "paused": "嘗試次數過多，登入已暫停。請過一段時間再試；暫停期間即使密碼正確也無法登入。",
+    "pausedSeconds": "嘗試次數過多，登入暫停{seconds}秒。這段時間內即使密碼正確也無法登入。",
+    "pausedMinutes": "嘗試次數過多，登入暫停{minutes}分鐘。這段時間內即使密碼正確也無法登入。"
   },
   "passwordRecovery": {
     "requestTitle": "忘記密碼？",
@@ -2428,7 +2431,7 @@
     "install": "安裝至主畫面",
     "offline": {
       "title": "連不上伺服器",
-      "body": "檢查網路後重新載入，會回到原本要開的頁面。",
+      "body": "這個頁面要連線才能開啟。恢復連線後會自動重新載入。",
       "home": "回到首頁",
       "reload": "重新載入"
     }
@@ -2485,7 +2488,7 @@
     "quantity": "數量"
   },
   "offline": {
-    "banner": "目前離線。新增、修改與刪除會先存在這台裝置",
+    "banner": "目前離線。已開啟的表單可以照常儲存，連線後自動同步；其他頁面與資料要連線後才能載入。",
     "conflict": "需要確認",
     "unsyncedChanges": "有尚未同步的修改",
     "trackingRequiresConnection": "啟用批次追蹤需要連線，目前無法使用",

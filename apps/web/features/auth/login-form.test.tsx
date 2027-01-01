@@ -129,7 +129,8 @@ describe("LoginForm error copy", () => {
     )
     renderForm()
     submit("alice", "secret1234")
-    expect(await screen.findByRole("alert")).toHaveTextContent("42 seconds")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sign-in is paused for 42 seconds")
+    expect(screen.getByLabelText(enMessages.login.username)).toHaveValue("alice")
   })
 
   it("rounds a long lockout up to minutes", async () => {
@@ -138,14 +139,16 @@ describe("LoginForm error copy", () => {
     )
     renderForm()
     submit("alice", "secret1234")
-    expect(await screen.findByRole("alert")).toHaveTextContent("15 minutes")
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Sign-in is paused for 15 minutes. The correct password will not work until then.",
+    )
   })
 
   it("falls back to a plain throttle message without Retry-After", async () => {
     mocks.mutateAsync.mockRejectedValue(new ApiError(429, { detail: "too many login attempts" }))
     renderForm()
     submit("alice", "secret1234")
-    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.auth.throttled)
+    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.login.paused)
   })
 
   it("uses one message for a wrong password and an unknown username, keeps the input and focuses the password", async () => {

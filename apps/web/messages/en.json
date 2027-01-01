@@ -1028,7 +1028,10 @@
     "error": "Wrong username or password.",
     "noAccounts": "This site has no accounts yet.",
     "createFirstAccount": "Create the first account",
-    "inviteOnly": "No account? Ask an administrator for an invite link."
+    "inviteOnly": "No account? Ask an administrator for an invite link.",
+    "paused": "Too many attempts. Sign-in is paused; try again later. The correct password will not work until then.",
+    "pausedSeconds": "Too many attempts. Sign-in is paused for {seconds, plural, one {# second} other {# seconds}}. The correct password will not work until then.",
+    "pausedMinutes": "Too many attempts. Sign-in is paused for {minutes, plural, one {# minute} other {# minutes}}. The correct password will not work until then."
   },
   "passwordRecovery": {
     "requestTitle": "Forgot password?",
@@ -2428,7 +2431,7 @@
     "install": "Install to home screen",
     "offline": {
       "title": "Cannot reach the server",
-      "body": "Check your connection, then reload to return to the page you were opening.",
+      "body": "This page needs a connection to open. It reloads by itself when the connection is back.",
       "home": "Go to home",
       "reload": "Reload"
     }
@@ -2485,7 +2488,7 @@
     "quantity": "Quantity"
   },
   "offline": {
-    "banner": "You are offline. Additions, edits and deletions are saved on this device first.",
+    "banner": "You are offline. Forms that are already open can still be saved and sync when you reconnect; other pages and data need a connection.",
     "conflict": "Needs review",
     "unsyncedChanges": "There are unsynced changes",
     "trackingRequiresConnection": "Enabling batch tracking requires a connection.",
