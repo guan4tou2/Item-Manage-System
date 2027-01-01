@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -90,7 +90,7 @@ describe('CustomizationPanel', () => {
 
     expect(await screen.findByText('Appliance')).toBeInTheDocument()
     expect(screen.getAllByText('Warranty date').length).toBeGreaterThan(0)
-    expect(screen.getByText('Date')).toBeInTheDocument()
+    expect(screen.getByText(/· Date/)).toBeInTheDocument()
     expect(screen.getByText('Battery pack')).toBeInTheDocument()
     expect(screen.getByText('AA Battery · qty 12')).toBeInTheDocument()
   })
@@ -151,10 +151,13 @@ describe('CustomizationPanel', () => {
     })
   })
 
-  it('deletes item types from the list', async () => {
+  it('deletes an item type only after a confirmation that names it', async () => {
     renderPanel()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete item type Appliance' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete item type “Appliance”' }))
+    expect(api.deleteItemType).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete the item type “Appliance”?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => {
       expect(api.deleteItemType).toHaveBeenCalledWith(1, 'jwt')
@@ -164,7 +167,7 @@ describe('CustomizationPanel', () => {
   it('duplicates an item template from the list', async () => {
     renderPanel()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Duplicate template Battery pack' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Duplicate template “Battery pack”' }))
 
     await waitFor(() => {
       expect(api.createItemTemplate).toHaveBeenCalledWith(
@@ -180,14 +183,14 @@ describe('CustomizationPanel', () => {
   it('updates an item template from the list form', async () => {
     renderPanel()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit template Battery pack' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit template “Battery pack”' }))
     fireEvent.change(screen.getByLabelText('Template name'), {
       target: { value: 'Battery pack v2' },
     })
     fireEvent.change(screen.getByLabelText('Default quantity'), {
       target: { value: '24' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Update template' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }))
 
     await waitFor(() => {
       expect(api.updateItemTemplate).toHaveBeenCalledWith(
@@ -228,19 +231,19 @@ describe('CustomizationPanel read-only viewer (Phase 30)', () => {
     expect(screen.queryByRole('button', { name: 'Create field' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create template' })).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Delete item type Appliance' }),
+      screen.queryByRole('button', { name: 'Delete item type “Appliance”' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Delete custom field Warranty date' }),
+      screen.queryByRole('button', { name: 'Delete custom field “Warranty date”' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Edit template Battery pack' }),
+      screen.queryByRole('button', { name: 'Edit template “Battery pack”' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Duplicate template Battery pack' }),
+      screen.queryByRole('button', { name: 'Duplicate template “Battery pack”' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Delete template Battery pack' }),
+      screen.queryByRole('button', { name: 'Delete template “Battery pack”' }),
     ).not.toBeInTheDocument()
   })
 
@@ -252,10 +255,10 @@ describe('CustomizationPanel read-only viewer (Phase 30)', () => {
     expect(screen.getByRole('button', { name: 'Create field' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create template' })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Delete item type Appliance' }),
+      screen.getByRole('button', { name: 'Delete item type “Appliance”' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Edit template Battery pack' }),
+      screen.getByRole('button', { name: 'Edit template “Battery pack”' }),
     ).toBeInTheDocument()
   })
 })
