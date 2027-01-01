@@ -189,7 +189,7 @@ class StockLocations(BaseModel):
 
 class Relocation(BaseModel):
     request_id: UUID
-    location_id: int = Field(gt=0)
+    location_id: int = Field(gt=0, le=2_147_483_647)
     amount: int = Field(ge=1, le=inventory_service.MAX_QUANTITY)
     model_config = ConfigDict(extra="forbid")
 

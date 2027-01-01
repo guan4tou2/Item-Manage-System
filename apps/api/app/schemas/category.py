@@ -4,15 +4,17 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.types import DbId, TrimmedStr
+
 
 class CategoryCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    parent_id: Optional[int] = None
+    name: TrimmedStr = Field(min_length=1, max_length=100)
+    parent_id: Optional[DbId] = None
 
 
 class CategoryUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
-    parent_id: Optional[int] = None
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=100)
+    parent_id: Optional[DbId] = None
 
     model_config = ConfigDict(extra="forbid")
 

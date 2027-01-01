@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
+from app.schemas.types import INT32_MAX
+
 
 StocktakeStatus = Literal["open", "completed", "cancelled"]
 CountSource = Literal["online", "offline", "recorded"]
@@ -58,7 +60,7 @@ class StocktakePartition(BaseModel):
 
 
 class StocktakeAssignment(BaseModel):
-    location_id: int | None = Field(default=None, ge=1)
+    location_id: int | None = Field(default=None, ge=1, le=INT32_MAX)
     assignee_id: UUID | None = None
 
 
@@ -69,10 +71,10 @@ class StocktakeDetail(StocktakeRead):
 
 class StocktakeItemScan(BaseModel):
     item_id: UUID
-    actual_quantity: int = Field(ge=0)
+    actual_quantity: int = Field(ge=0, le=INT32_MAX)
     note: Optional[str] = None
     # Offline counts carry the quantity shown when the session was prepared.
-    expected_quantity: Optional[int] = Field(default=None, ge=0)
+    expected_quantity: Optional[int] = Field(default=None, ge=0, le=INT32_MAX)
     counted_at: AwareDatetime | None = None
     base_scanned_at: datetime | None = None
     base_updated_at: datetime | None = None

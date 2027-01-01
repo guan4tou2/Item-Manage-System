@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.types import TrimmedStr
+
 #: Stored membership roles. `owner` is never stored — it is derived from
 #: `groups.owner_id` (single source of truth, checked before the role).
 MemberRole = Literal["admin", "editor", "viewer"]
@@ -13,11 +15,11 @@ EffectiveRole = Literal["owner", "admin", "editor", "viewer"]
 
 
 class GroupCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: TrimmedStr = Field(min_length=1, max_length=100)
 
 
 class GroupUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=100)
     model_config = ConfigDict(extra="forbid")
 
 

@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.types import INT32_MAX, DbId, TrimmedStr
+
 
 class PlanRegion(BaseModel):
     """相對父位置平面圖的正規化矩形。"""
@@ -29,10 +31,10 @@ class PlanRegion(BaseModel):
 
 
 class LocationCreate(BaseModel):
-    parent_id: Optional[int] = None
-    name: str = Field(min_length=1, max_length=50)
+    parent_id: Optional[DbId] = None
+    name: TrimmedStr = Field(min_length=1, max_length=50)
     kind: Optional[str] = Field(default=None, max_length=20)
-    sort_order: int = Field(default=0, ge=0)
+    sort_order: int = Field(default=0, ge=0, le=INT32_MAX)
     floor_plan_image_id: Optional[UUID] = None
 
     model_config = ConfigDict(extra="forbid")
@@ -40,10 +42,10 @@ class LocationCreate(BaseModel):
 
 class LocationUpdate(BaseModel):
     plan_region: Optional[PlanRegion] = None
-    parent_id: Optional[int] = None
-    name: Optional[str] = Field(default=None, min_length=1, max_length=50)
+    parent_id: Optional[DbId] = None
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=50)
     kind: Optional[str] = Field(default=None, max_length=20)
-    sort_order: Optional[int] = Field(default=None, ge=0)
+    sort_order: Optional[int] = Field(default=None, ge=0, le=INT32_MAX)
     floor_plan_image_id: Optional[UUID] = None
 
     model_config = ConfigDict(extra="forbid")
@@ -78,8 +80,8 @@ class LocationPath(BaseModel):
 
 
 class LocationReorder(BaseModel):
-    parent_id: Optional[int] = None
-    location_ids: list[int] = Field(min_length=1)
+    parent_id: Optional[DbId] = None
+    location_ids: list[DbId] = Field(min_length=1)
 
 
 LocationTreeNode.model_rebuild()
