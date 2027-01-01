@@ -2115,53 +2115,53 @@
     },
     "channels": {
       "linked": "Linked",
-      "loading": "Loading notification channels…",
       "notLinked": "Not linked",
-      "serverMissing": "Server missing",
-      "serverReady": "Server ready",
       "test": "Send test",
       "unlink": "Unlink",
       "email": {
-        "description": "Uses the email address on your account.",
-        "test": "Send test email",
-        "title": "Email"
+        "description": "Sent to the email address on your account.",
+        "title": "Email",
+        "status": "Sent to {email}"
       },
       "line": {
-        "description": "Pushes notifications to a linked LINE user.",
-        "save": "Save LINE",
+        "save": "Link",
         "title": "LINE",
-        "userIdLabel": "LINE user ID",
-        "userIdPlaceholder": "U1234567890"
+        "userIdLabel": "LINE user ID"
       },
       "telegram": {
         "chatIdLabel": "Telegram chat ID",
-        "chatIdPlaceholder": "123456789",
-        "description": "Pushes notifications through your Telegram bot.",
-        "save": "Save Telegram",
+        "save": "Link",
         "title": "Telegram"
       },
       "toast": {
-        "saveFailed": "Could not save the channel link.",
-        "saved": "Channel link saved.",
-        "subscribeFailed": "Could not subscribe this browser.",
-        "subscribed": "This browser is subscribed.",
-        "testDelivered": "Test notification delivered.",
-        "testFailed": "Test notification was not delivered.",
-        "unlinkFailed": "Could not unlink the channel.",
-        "unlinked": "Channel unlinked."
+        "saveFailed": "Could not link. Check what you entered and try again.",
+        "saved": "Linked",
+        "subscribeFailed": "Could not subscribe this browser. Check that the browser allows notifications.",
+        "subscribed": "This browser is subscribed",
+        "testDelivered": "Test notification sent",
+        "testFailed": "The test notification was not sent. Try again.",
+        "unlinkFailed": "Could not unlink. Try again.",
+        "unlinked": "Unlinked",
+        "removed": "Browser subscription removed"
       },
       "webPush": {
-        "createdAt": "Linked {date}",
-        "description": "{count, plural, =0 {No browsers linked.} one {# browser linked.} other {# browsers linked.}}",
-        "linkedCount": "{count, plural, =0 {0 browsers} one {# browser} other {# browsers}}",
-        "loadingSubscriptions": "Loading browser subscriptions…",
-        "noSubscriptions": "No browsers are linked yet.",
-        "remove": "Remove subscription",
+        "createdAt": "Subscribed {date}",
+        "description": "{count, plural, =0 {No browser subscribed yet} one {# browser subscribed} other {# browsers subscribed}}",
+        "remove": "Remove",
         "subscribe": "Subscribe this browser",
-        "subscribing": "Subscribing…",
-        "subscriptions": "Browser subscriptions",
+        "subscriptions": "Subscribed browsers",
         "title": "Browser push"
-      }
+      },
+      "intro": "In-app notifications need no setup. The channels below are optional and appear in notification preferences once linked.",
+      "loadError": "Could not load notification channels.",
+      "cancel": "Cancel",
+      "testChannel": "Send a test to {channel}",
+      "unlinkChannel": "Unlink {channel}",
+      "unlinkTitle": "Unlink {channel}?",
+      "unlinkBody": "You will stop receiving notifications on {channel}. You can link it again later.",
+      "notConfigured": "This server is not set up for {channels}, so they are not listed here.",
+      "noneConfigured": "This server has no other notification channels set up ({channels}). Notifications only appear in the app.",
+      "listSeparator": ", "
     },
     "webhooks": {
       "active": "Active",
@@ -3031,16 +3031,14 @@
       "keywords": "LINE, Google, password, sign in, linked accounts"
     },
     "settings": {
-      "loading": "Loading sign-in methods…",
       "loadError": "Could not load sign-in methods.",
-      "retry": "Retry",
       "password": "Password",
       "passwordSet": "Set",
       "passwordUnset": "Not set",
       "changePassword": "Change password",
       "setPasswordIntro": "Set a password to also sign in with your username and password.",
       "newPassword": "New password",
-      "passwordHint": "Use 8 to 128 characters.",
+      "passwordHint": "8 to 128 characters.",
       "confirmPassword": "Confirm new password",
       "mismatch": "The passwords do not match",
       "savePassword": "Set password",
@@ -3049,24 +3047,26 @@
       "passwordFailed": "Could not set the password. Try again.",
       "linked": "Linked",
       "notLinked": "Not linked",
-      "unavailable": "Disabled on this site",
+      "unavailable": ", disabled on this site",
       "lastLogin": "Last sign-in {date}",
       "neverLogin": "Never used to sign in",
       "lastMethod": "This is your only way to sign in. Set a password or link another account before unlinking.",
       "link": "Link",
-      "linking": "Opening {provider}…",
       "unlink": "Unlink",
       "unlinkTitle": "Unlink {provider}?",
-      "unlinkBody": "You will no longer be able to sign in to IMS with this {provider} account.",
+      "unlinkBody": "You will no longer be able to sign in with this {provider} account.",
       "cancel": "Cancel",
       "confirmUnlink": "Unlink",
       "linkedToast": "{provider} account linked.",
       "unlinkedToast": "{provider} unlinked",
       "linkFailed": "Could not start linking. Try again.",
       "unlinkFailed": "Could not unlink. Try again.",
-      "noProviders": "LINE and Google sign-in are not enabled on this site.",
-      "noPasswordYet": "This account was created with an external sign-in and has no password yet. Set one under Sign-in methods.",
-      "goToLoginMethods": "Go to sign-in methods"
+      "noProviders": "This site only uses a username and password to sign in.",
+      "noPasswordYet": "This account has no password yet. Set one under Sign-in methods.",
+      "goToLoginMethods": "Go to sign-in methods",
+      "separator": ", ",
+      "linkProvider": "Link {provider}",
+      "unlinkProvider": "Unlink {provider}"
     }
   },
   "invites": {
@@ -3156,21 +3156,18 @@
       "expires": "Valid until {time}, single use. Generate a new one if you leave this page."
     },
     "personal": {
-      "title": "Link with a binding code",
-      "intro": "No user ID needed. Generate a code, then send it to the official account in a one-on-one LINE chat to link it to this account.",
-      "addFriend": "Add the official account as a friend first:",
+      "intro": "Generate a code and send it to the official account in a one-to-one LINE chat to link it to this account.",
+      "addFriend": "First add the official account as a friend:",
       "generate": "Generate binding code",
       "regenerate": "Generate again",
-      "generating": "Generating…",
-      "generateFailed": "Could not generate a binding code. Try again later.",
-      "unavailable": "The server has no LINE webhook configured yet, so only the manual user ID is available.",
-      "send": "Send this code to the official account in LINE. Use the one-on-one chat only, never a group.",
-      "waiting": "Waiting for the code to arrive from LINE…",
+      "generateFailed": "Could not generate a code. Try again.",
+      "send": "Send this code to the official account in LINE. Use the one-to-one chat only, not a group.",
+      "waiting": "Waiting for LINE to receive the code…",
       "verified": "Verified with a binding code. You can use query commands in a bound household LINE group.",
       "unverified": "The current link is a manually entered user ID. It is not verified and cannot use group commands.",
-      "linkedToast": "LINE account linked.",
+      "linkedToast": "LINE account linked",
       "loadFailed": "Could not load the LINE binding status.",
-      "retry": "Retry"
+      "manualSummary": "Link with a user ID instead"
     },
     "group": {
       "title": "LINE group",

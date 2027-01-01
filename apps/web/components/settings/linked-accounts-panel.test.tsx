@@ -76,7 +76,7 @@ describe("LinkedAccountsPanel", () => {
     expect(row("Google").getByText(/Mom/)).toBeInTheDocument()
     expect(row("LINE").getByText(t.notLinked)).toBeInTheDocument()
 
-    fireEvent.click(row("LINE").getByRole("button", { name: t.link }))
+    fireEvent.click(row("LINE").getByRole("button", { name: "Link LINE" }))
     await waitFor(() =>
       expect(mocks.leaveTo).toHaveBeenCalledWith("https://access.line.me/oauth2/v2.1/authorize?state=s"),
     )
@@ -90,7 +90,7 @@ describe("LinkedAccountsPanel", () => {
     )
     renderPanel()
 
-    fireEvent.click(await screen.findByRole("button", { name: t.unlink }))
+    fireEvent.click(await screen.findByRole("button", { name: "Unlink Google" }))
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog).toHaveTextContent("Unlink Google?")
     fireEvent.click(within(dialog).getByRole("button", { name: t.confirmUnlink }))
@@ -110,15 +110,16 @@ describe("LinkedAccountsPanel", () => {
     renderPanel()
 
     expect(await screen.findByText(t.passwordUnset)).toBeInTheDocument()
-    expect(row("Google").getByRole("button", { name: t.unlink })).toBeDisabled()
+    expect(row("Google").getByRole("button", { name: "Unlink Google" })).toBeDisabled()
     expect(row("Google").getByText(t.lastMethod)).toBeInTheDocument()
 
     const save = screen.getByRole("button", { name: t.savePassword })
-    expect(save).toBeDisabled()
+    expect(save).toBeEnabled()
     fireEvent.change(screen.getByLabelText(t.newPassword), { target: { value: "fake-pass-1234" } })
     fireEvent.change(screen.getByLabelText(t.confirmPassword), { target: { value: "different-pass" } })
-    expect(screen.getByText(t.mismatch)).toBeInTheDocument()
-    expect(save).toBeDisabled()
+    fireEvent.click(save)
+    expect(await screen.findByText(t.mismatch)).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/users/me/initial-password"))).toBe(false)
     fireEvent.change(screen.getByLabelText(t.confirmPassword), { target: { value: "fake-pass-1234" } })
     fireEvent.click(save)
 
@@ -136,7 +137,7 @@ describe("LinkedAccountsPanel", () => {
         : json({ has_password: true, identities: [google], providers: ["google"] }),
     )
     renderPanel()
-    fireEvent.click(await screen.findByRole("button", { name: t.unlink }))
+    fireEvent.click(await screen.findByRole("button", { name: "Unlink Google" }))
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.confirmUnlink }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent(t.lastMethod)
@@ -146,8 +147,8 @@ describe("LinkedAccountsPanel", () => {
     fetchMock.mockResolvedValue(json({ has_password: true, identities: [google], providers: [] }))
     renderPanel()
 
-    expect(await screen.findByText(t.unavailable)).toBeInTheDocument()
-    expect(row("Google").getByRole("button", { name: t.unlink })).toBeEnabled()
+    expect(await screen.findByText(t.linked + t.unavailable)).toBeInTheDocument()
+    expect(row("Google").getByRole("button", { name: "Unlink Google" })).toBeEnabled()
     expect(screen.queryByText("LINE")).not.toBeInTheDocument()
   })
 
@@ -160,7 +161,7 @@ describe("LinkedAccountsPanel", () => {
     fetchMock.mockResolvedValue(json({ has_password: true, identities: [], providers: ["google"] }))
     renderPanel()
 
-    expect(await screen.findByRole(role)).toHaveTextContent(message)
+    expect(await screen.findByText(message)).toHaveAttribute("role", role)
     expect(window.location.search).toBe("")
   })
 
@@ -170,7 +171,7 @@ describe("LinkedAccountsPanel", () => {
 
     expect(await screen.findByText(t.loadError)).toBeInTheDocument()
     fetchMock.mockResolvedValue(json({ has_password: true, identities: [], providers: [] }))
-    fireEvent.click(screen.getByRole("button", { name: t.retry }))
+    fireEvent.click(screen.getByRole("button", { name: enMessages.state.retry }))
     expect(await screen.findByText(t.noProviders)).toBeInTheDocument()
   })
 })
