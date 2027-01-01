@@ -8,6 +8,7 @@ import { useId, useState } from "react"
 import { toast } from "sonner"
 
 import { showUndoToast } from "@/components/common/undo-toast"
+import { useLiftToasts } from "./use-lift-toasts"
 import { SharePreviewDialog, type SharePreviewRequest } from "@/components/items/share-preview-dialog"
 import { LocationSelect } from "@/components/locations/location-select"
 import { Button } from "@/components/ui/button"
@@ -59,6 +60,8 @@ export function ItemsBulkBar({ selectedIds, onDone, onClear }: {
   onClear: () => void
 }) {
   const t = useTranslations()
+  // 工具列貼在底欄上方，toast 要再往上，才不會蓋住「移動」「標籤」這些按鈕
+  useLiftToasts(true, "calc(11.5rem + env(safe-area-inset-bottom))", "5rem")
   const id = useId()
   const token = useAccessToken()
   const queryClient = useQueryClient()

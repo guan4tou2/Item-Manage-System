@@ -22,6 +22,7 @@ import { NewItemSharing } from "./new-item-sharing"
 import { ImageUpload } from "./image-upload"
 import { TagMultiSelect } from "./tag-multi-select"
 import { useKeyboardInset } from "./use-keyboard-inset"
+import { useLiftToasts } from "./use-lift-toasts"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -228,6 +229,8 @@ export function ItemForm({
   const describe = useApiErrorMessage()
   const toFormErrors = useApiFormErrors()
   const keyboardInset = useKeyboardInset()
+  // 送出列貼在底部：toast（例如連續新增時的「已新增」）要出現在它上方，不能蓋住按鈕
+  useLiftToasts(true, "calc(9rem + env(safe-area-inset-bottom))", "5.5rem")
   const uid = useId()
   const currency = prefs.data?.currency ?? "TWD"
   const currencySymbol = CURRENCY_SYMBOLS[currency as Currency] ?? currency
