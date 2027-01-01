@@ -37,4 +37,28 @@ describe("InstallPwaButton", () => {
     const output = errorSpy.mock.calls.flat().join(" ")
     expect(output).not.toContain("not wrapped in act")
   })
+
+  it("hides itself once the app is installed or the prompt cannot be shown", async () => {
+    render(<InstallPwaButton />, { wrapper: Provider })
+    const offer = (prompt: () => Promise<void>) => {
+      const evt = new Event("beforeinstallprompt")
+      Object.assign(evt, { prompt, userChoice: Promise.resolve({ outcome: "dismissed" }) })
+      return act(async () => {
+        window.dispatchEvent(evt)
+      })
+    }
+
+    await offer(vi.fn().mockResolvedValue(undefined))
+    expect(await screen.findByRole("button", { name: /install/i })).toBeInTheDocument()
+    await act(async () => {
+      window.dispatchEvent(new Event("appinstalled"))
+    })
+    expect(screen.queryByRole("button", { name: /install/i })).not.toBeInTheDocument()
+
+    await offer(vi.fn().mockRejectedValue(new DOMException("already used", "InvalidStateError")))
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /install/i }))
+    })
+    await waitFor(() => expect(screen.queryByRole("button", { name: /install/i })).not.toBeInTheDocument())
+  })
 })

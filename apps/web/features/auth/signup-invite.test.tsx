@@ -9,10 +9,10 @@ import enMessages from "@/messages/en.json"
 
 import { SignupForm } from "./signup-form"
 
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), options: vi.fn() }))
+const mocks = vi.hoisted(() => ({ replace: vi.fn(), options: vi.fn(), retry: vi.fn() }))
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }) }))
-vi.mock("./use-auth-options", () => ({ useAuthOptions: mocks.options }))
+vi.mock("./use-auth-options", () => ({ useAuthOptionsState: mocks.options }))
 
 const INVITE = "a".repeat(43)
 const t = enMessages.signup
@@ -20,6 +20,10 @@ const invites = enMessages.invites.signup
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
+}
+
+function site(options: Record<string, unknown> | null, status = "ready") {
+  mocks.options.mockReturnValue({ status, options, retry: mocks.retry })
 }
 
 function renderForm() {
@@ -45,7 +49,7 @@ describe("SignupForm with invites", () => {
 
   beforeEach(() => {
     mocks.replace.mockReset()
-    mocks.options.mockReturnValue({ providers: [], registration_mode: "invite", invite_required: true })
+    site({ providers: [], registration_mode: "invite", invite_required: true })
     fetchMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
     sessionStorage.clear()
@@ -66,7 +70,7 @@ describe("SignupForm with invites", () => {
   })
 
   it("tells the very first visitor that the account becomes the administrator", () => {
-    mocks.options.mockReturnValue({ providers: [], registration_mode: "invite", invite_required: false })
+    site({ providers: [], registration_mode: "invite", invite_required: false })
     renderForm()
     expect(screen.getByText(invites.bootstrap)).toBeInTheDocument()
     expect(screen.getByLabelText(t.email)).toBeInTheDocument()
@@ -109,6 +113,55 @@ describe("SignupForm with invites", () => {
     expect(sessionStorage.getItem(SIGNUP_INVITE_KEY)).toBeNull()
   })
 
+  it("shows nothing to fill in while the site settings are still loading", () => {
+    site(null, "loading")
+    renderForm()
+    expect(screen.queryByLabelText(t.email)).not.toBeInTheDocument()
+    expect(screen.queryByText(invites.required)).not.toBeInTheDocument()
+  })
+
+  it("offers a retry when the site settings cannot be read", () => {
+    site(null, "failed")
+    renderForm()
+    expect(screen.getByRole("alert")).toHaveTextContent(t.optionsFailed)
+    fireEvent.click(screen.getByRole("button", { name: enMessages.state.retry }))
+    expect(mocks.retry).toHaveBeenCalled()
+    expect(screen.queryByLabelText(t.email)).not.toBeInTheDocument()
+  })
+
+  it("keeps the invite and retries the check when the server cannot be reached", async () => {
+    window.history.replaceState(null, "", `/signup#invite=${INVITE}`)
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    fetchMock.mockResolvedValue(json({ valid: true, group_name: null, expires_at: null }))
+    renderForm()
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(invites.failed)
+    expect(sessionStorage.getItem(SIGNUP_INVITE_KEY)).toBe(INVITE)
+    fireEvent.click(screen.getByRole("button", { name: enMessages.state.retry }))
+    expect(await screen.findByText(invites.valid)).toBeInTheDocument()
+  })
+
+  it("says how long to wait when invite checks are throttled", async () => {
+    window.history.replaceState(null, "", `/signup#invite=${INVITE}`)
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ detail: "too many attempts" }), { status: 429, headers: { "Retry-After": "45" } }),
+    )
+    renderForm()
+    expect(await screen.findByRole("alert")).toHaveTextContent("45 seconds")
+  })
+
+  it("picks up an invite link pasted into an already open sign-up page", async () => {
+    fetchMock.mockResolvedValue(json({ valid: true, group_name: null, expires_at: null }))
+    renderForm()
+    expect(screen.getByText(invites.required)).toBeInTheDocument()
+
+    window.history.replaceState(null, "", `/signup#invite=${INVITE}`)
+    fireEvent(window, new HashChangeEvent("hashchange"))
+
+    expect(await screen.findByText(invites.valid)).toBeInTheDocument()
+    expect(window.location.hash).toBe("")
+  })
+
   it("ignores a malformed fragment without asking the server", () => {
     window.history.replaceState(null, "", "/signup#invite=<script>")
     renderForm()
@@ -134,7 +187,7 @@ describe("SignupForm with invites", () => {
   })
 
   it("offers provider sign-up that carries the invite", async () => {
-    mocks.options.mockReturnValue({ providers: ["line"], registration_mode: "invite", invite_required: true })
+    site({ providers: ["line"], registration_mode: "invite", invite_required: true })
     window.history.replaceState(null, "", `/signup#invite=${INVITE}`)
     fetchMock.mockResolvedValue(json({ valid: true, group_name: null, expires_at: null }))
     renderForm()
