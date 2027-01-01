@@ -1632,11 +1632,12 @@
     "actions": {
       "newList": "新增清單",
       "delete": "刪除清單",
-      "confirmDelete": "確定刪除此清單？",
-      "confirmDeleteBody": "清單與所有項目將被永久刪除。"
+      "confirmDelete": "刪除「{name}」？",
+      "confirmDeleteBody": "清單和裡面的{count, number}個項目會永久刪除，無法復原。"
     },
     "filter": {
-      "all": "全部"
+      "all": "全部",
+      "label": "清單類型"
     },
     "kind": {
       "travel": "旅行",
@@ -1645,31 +1646,38 @@
       "generic": "通用"
     },
     "new": {
-      "titlePlaceholder": "清單名稱…",
       "descriptionPlaceholder": "描述（選填）",
       "kindLabel": "類型",
       "create": "建立",
-      "cancel": "取消"
+      "cancel": "取消",
+      "titleLabel": "清單名稱"
     },
     "detail": {
-      "entryCount": "{count}項 · {done}已完成",
-      "budget": "預算 ${amount}",
-      "spent": "已花 ${amount}",
-      "overBudget": "超出預算 ${amount}",
-      "dateRange": "{start} – {end}"
+      "budget": "預算{amount}",
+      "spent": "已花{amount}",
+      "overBudget": "超出預算{amount}",
+      "progress": "已完成{done, number}／{count, number}"
     },
     "empty": {
-      "title": "尚無清單",
+      "title": "還沒有清單。",
       "cta": "建立第一份清單"
     },
     "entry": {
-      "empty": "尚無項目",
+      "empty": "還沒有項目，在上面輸入第一項。",
       "placeholder": "輸入項目名稱，按Enter新增",
-      "fieldQty": "數量",
-      "fieldPrice": "價格",
-      "fieldLink": "連結",
-      "fieldNote": "備註"
-    }
+      "emptyReadOnly": "這份清單還沒有項目。",
+      "addLabel": "新增項目",
+      "add": "新增",
+      "reorder": "調整「{name}」的順序",
+      "more": "「{name}」的其他操作",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "delete": "刪除",
+      "deleted": "已刪除「{name}」。",
+      "restoreFailed": "無法復原這個項目。",
+      "failed": "無法更新清單。"
+    },
+    "unavailable": "找不到這份清單，可能已被刪除。"
   },
   "collab": {
     "title": "家人共用",
@@ -2451,7 +2459,7 @@
   },
   "listShare": {
     "title": "分享",
-    "description": "建立唯讀連結，讓沒有帳號的人也能查看這份清單。",
+    "description": "沒有帳號的人也能用連結查看，不能修改。",
     "expiry": "連結效期",
     "forever": "永久",
     "days": "{count}天",
@@ -2479,26 +2487,24 @@
     "no": "否",
     "revoke": "撤銷",
     "confirmRevoke": "撤銷分享連結？",
-    "revokeDescription": "撤銷後，持有此連結的人將無法再查看清單。",
+    "revokeDescription": "撤銷後這個連結立刻失效。",
     "cancel": "取消",
     "revokeError": "無法撤銷連結，請再試一次。"
   },
   "publicList": {
-    "heading": "清單分享",
     "loading": "載入清單中…",
     "missing": "缺少分享連結",
     "invalid": "連結無效或已過期",
     "error": "無法載入清單",
-    "invalidHelp": "請向分享者索取新的連結。",
-    "errorHelp": "請確認網路連線後再試一次。",
+    "invalidHelp": "請向分享的人要新的連結。",
     "retry": "重試",
-    "empty": "這份清單還沒有項目，可請分享者新增。",
-    "readonly": "這是唯讀的分享頁，無法修改清單或勾選項目。",
+    "empty": "這份清單還沒有項目。",
+    "readonly": "唯讀分享，不能修改或勾選。",
     "done": "已完成",
     "pending": "未完成",
-    "budget": "預算",
-    "price": "價格",
-    "quantity": "數量"
+    "budget": "預算{amount}",
+    "missingHelp": "連結不完整。請向分享的人要完整的連結。",
+    "progress": "已完成{done, number}／{count, number}"
   },
   "offline": {
     "banner": "目前離線。新增、修改與刪除會先存在這台裝置",

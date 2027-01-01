@@ -1632,11 +1632,12 @@
     "actions": {
       "newList": "New list",
       "delete": "Delete list",
-      "confirmDelete": "Delete this list?",
-      "confirmDeleteBody": "The list and its entries will be permanently removed."
+      "confirmDelete": "Delete “{name}”?",
+      "confirmDeleteBody": "The list and its {count, number} entries are deleted permanently. This cannot be undone."
     },
     "filter": {
-      "all": "All"
+      "all": "All",
+      "label": "List type"
     },
     "kind": {
       "travel": "Travel",
@@ -1645,31 +1646,38 @@
       "generic": "Generic"
     },
     "new": {
-      "titlePlaceholder": "List name…",
       "descriptionPlaceholder": "Description (optional)",
       "kindLabel": "Kind",
       "create": "Create",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "titleLabel": "List name"
     },
     "detail": {
-      "entryCount": "{count} items · {done} done",
-      "budget": "Budget ${amount}",
-      "spent": "Spent ${amount}",
-      "overBudget": "Over budget by ${amount}",
-      "dateRange": "{start} – {end}"
+      "budget": "Budget {amount}",
+      "spent": "Spent {amount}",
+      "overBudget": "{amount} over budget",
+      "progress": "{done, number} of {count, number} done"
     },
     "empty": {
-      "title": "No lists yet",
+      "title": "No lists yet.",
       "cta": "Create your first list"
     },
     "entry": {
-      "empty": "No entries yet",
+      "empty": "No entries yet. Type the first one above.",
       "placeholder": "Type an entry name, press Enter to add",
-      "fieldQty": "Qty",
-      "fieldPrice": "Price",
-      "fieldLink": "Link",
-      "fieldNote": "Note"
-    }
+      "emptyReadOnly": "This list has no entries yet.",
+      "addLabel": "New entry",
+      "add": "Add",
+      "reorder": "Reorder {name}",
+      "more": "More actions for {name}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "delete": "Delete",
+      "deleted": "Deleted {name}.",
+      "restoreFailed": "Could not restore the entry.",
+      "failed": "Could not update the list."
+    },
+    "unavailable": "This list could not be found. It may have been deleted."
   },
   "collab": {
     "title": "Family sharing",
@@ -2451,7 +2459,7 @@
   },
   "listShare": {
     "title": "Share",
-    "description": "Create a read-only link so people without an account can view this list.",
+    "description": "Anyone with the link can view the list without an account. They cannot change it.",
     "expiry": "Link duration",
     "forever": "Never expires",
     "days": "{count} days",
@@ -2479,26 +2487,24 @@
     "no": "No",
     "revoke": "Revoke",
     "confirmRevoke": "Revoke share link?",
-    "revokeDescription": "People with this link will no longer be able to view the list.",
+    "revokeDescription": "The link stops working as soon as it is revoked.",
     "cancel": "Cancel",
     "revokeError": "Could not revoke the link. Try again."
   },
   "publicList": {
-    "heading": "Shared list",
     "loading": "Loading list…",
     "missing": "Share link missing",
     "invalid": "Link invalid or expired",
     "error": "Could not load the list",
-    "invalidHelp": "Ask the person who shared this list for a new link.",
-    "errorHelp": "Check your network connection and try again.",
+    "invalidHelp": "Ask the person who shared it for a new link.",
     "retry": "Retry",
-    "empty": "This list has no entries yet. Ask the person sharing it to add some.",
-    "readonly": "This is a read-only shared page. You cannot edit the list or check off entries.",
+    "empty": "This list has no entries yet.",
+    "readonly": "Read-only share. Entries cannot be changed or ticked.",
     "done": "Completed",
     "pending": "Not completed",
-    "budget": "Budget",
-    "price": "Price",
-    "quantity": "Quantity"
+    "budget": "Budget {amount}",
+    "missingHelp": "The link is incomplete. Ask the person who shared it for the full link.",
+    "progress": "{done, number} of {count, number} done"
   },
   "offline": {
     "banner": "You are offline. Additions, edits and deletions are saved on this device first.",

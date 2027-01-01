@@ -29,7 +29,7 @@ describe("公開分享頁", () => {
     show()
     expect(await screen.findByText(en.publicList.missing)).toBeVisible()
     expect(api.getPublicList).not.toHaveBeenCalled()
-    expect(screen.getByText(en.publicList.invalidHelp)).toBeVisible()
+    expect(screen.getByText(en.publicList.missingHelp)).toBeVisible()
   })
   it("載入中顯示狀態", () => {
     vi.mocked(api.getPublicList).mockReturnValue(new Promise(() => {}))
@@ -52,7 +52,7 @@ describe("公開分享頁", () => {
   it("唯讀、文字標示完成、危險連結不成為超連結、預設不顯示金額", async () => {
     show()
     expect(await screen.findByText("Tent")).toHaveClass("line-through")
-    expect(screen.getByText(en.publicList.done)).toBeVisible()
+    expect(screen.getByText(`（${en.publicList.done}）`)).toBeInTheDocument()
     expect(screen.getByText("javascript:alert(1)")).toBeVisible()
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
@@ -68,8 +68,8 @@ describe("公開分享頁", () => {
     const link = await screen.findByRole("link")
     expect(link).toHaveAttribute("target", "_blank")
     expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow")
-    expect(screen.getByText("Budget: NT$5,000")).toBeVisible()
-    expect(screen.getByText("Price: NT$1,200")).toBeVisible()
+    expect(screen.getByText(/Budget NT\$5,000/)).toBeVisible()
+    expect(screen.getByText(/NT\$1,200/)).toBeVisible()
   })
   it("空清單給出下一步", async () => {
     vi.mocked(api.getPublicList).mockResolvedValue({ ...data, entries: [] })

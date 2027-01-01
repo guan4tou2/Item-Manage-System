@@ -5,109 +5,107 @@ import { useState } from "react"
 import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { useCreateList } from "@/lib/hooks/use-lists"
 import type { ListKind } from "@/lib/api/lists"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
+import { useCreateList } from "@/lib/hooks/use-lists"
 
 const KINDS: ListKind[] = ["travel", "shopping", "collection", "generic"]
 
-export function NewListDialog() {
+/** 新增清單：名稱是唯一必填，按 Enter 就建立並進到清單。 */
+export function NewListDialog({ label }: { label?: string } = {}) {
   const t = useTranslations()
   const router = useRouter()
+  const explain = useApiErrorMessage()
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<ListKind>("generic")
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const create = useCreateList()
 
-  const submit = async () => {
-    if (!title.trim()) return
-    const created = await create.mutateAsync({
-      kind,
-      title: title.trim(),
-      description: description.trim() || undefined,
-    })
-    setOpen(false)
-    setTitle("")
-    setDescription("")
-    setKind("generic")
-    router.push(`/lists/${created.id}` as never)
+  const submit = () => {
+    if (!title.trim() || create.isPending) return
+    create.mutate(
+      { kind, title: title.trim(), description: description.trim() || undefined },
+      {
+        onSuccess: (created) => {
+          setOpen(false)
+          setTitle("")
+          setDescription("")
+          setKind("generic")
+          router.push(`/lists/${created.id}` as never)
+        },
+      },
+    )
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">{t("lists.actions.newList")}</Button>
+        <Button>{label ?? t("lists.actions.newList")}</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent aria-describedby={undefined} className="w-[calc(100%-2rem)] rounded-lg">
         <DialogHeader>
           <DialogTitle>{t("lists.actions.newList")}</DialogTitle>
-          <DialogDescription>{t("lists.new.titlePlaceholder")}</DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-4">
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit()
+          }}
+        >
           <div className="space-y-2">
-            <Label>{t("lists.new.kindLabel")}</Label>
-            <Select value={kind} onValueChange={(v) => setKind(v as ListKind)}>
-              <SelectTrigger>
+            <Label htmlFor="new-list-title">{t("lists.new.titleLabel")}</Label>
+            <Input
+              id="new-list-title"
+              className="h-11"
+              maxLength={200}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="new-list-kind">{t("lists.new.kindLabel")}</Label>
+            <Select value={kind} onValueChange={(value) => setKind(value as ListKind)}>
+              <SelectTrigger id="new-list-kind" className="min-h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {KINDS.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {t(`lists.kind.${k}`)}
+                {KINDS.map((value) => (
+                  <SelectItem key={value} value={value} className="min-h-11">
+                    {t(`lists.kind.${value}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="new-list-title">{t("lists.new.titlePlaceholder")}</Label>
-            <Input
-              id="new-list-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={t("lists.new.titlePlaceholder")}
-              autoFocus
-            />
-          </div>
-          <div className="space-y-2">
             <Label htmlFor="new-list-description">{t("lists.new.descriptionPlaceholder")}</Label>
             <Textarea
               id="new-list-description"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(event) => setDescription(event.target.value)}
               rows={2}
             />
           </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            {t("lists.new.cancel")}
-          </Button>
-          <Button onClick={submit} disabled={!title.trim() || create.isPending}>
-            {t("lists.new.create")}
-          </Button>
-        </DialogFooter>
+          {create.isError ? (
+            <p role="alert" className="text-sm text-destructive">{explain(create.error)}</p>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {t("lists.new.cancel")}
+            </Button>
+            <Button type="submit" disabled={!title.trim() || create.isPending}>
+              {t("lists.new.create")}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )

@@ -33,7 +33,7 @@ test("分享唯讀清單給未登入者，撤銷後無法再讀取", async ({ pa
     guest.on("request", req => requests.push(req.url()))
     await guest.goto(url)
     await expect(guest.getByRole("heading", { name: "露營用品" })).toBeVisible()
-    await expect(guest.getByRole("heading", { name: "帳篷" })).toBeVisible()
+    await expect(guest.getByRole("listitem").filter({ hasText: "帳篷" })).toBeVisible()
     await expect(guest.getByText(/預算|價格/)).toHaveCount(0)
     await expect(guest.getByRole("checkbox")).toHaveCount(0)
     await expect(guest.locator("nav")).toHaveCount(0)
