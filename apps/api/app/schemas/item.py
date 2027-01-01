@@ -33,6 +33,20 @@ class ItemCreate(BaseModel):
     notes: Optional[str] = None
     image_id: Optional[UUID] = None
     tag_names: list[str] = Field(default_factory=list)
+    #: 建立時即開啟批次追蹤。此時 `quantity` 必須由用戶端明確送出才會成為第一批；
+    #: 省略（或 0）代表尚未進貨，數量為 0、不建立任何批次。
+    track_batches: bool = Field(default_factory=lambda: False)
+    #: 第一批的到期日；只在 `track_batches=true` 且有明確數量時有意義。
+    expiry_date: Optional[date] = None
+
+    @model_validator(mode="after")
+    def batch_fields_consistent(self) -> "ItemCreate":
+        if self.expiry_date is not None:
+            if not self.track_batches:
+                raise ValueError("expiry_date requires track_batches")
+            if "quantity" not in self.model_fields_set or self.quantity < 1:
+                raise ValueError("expiry_date requires an explicit quantity >= 1")
+        return self
 
 
 class ItemUpdate(BaseModel):

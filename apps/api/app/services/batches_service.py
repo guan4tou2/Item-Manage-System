@@ -293,6 +293,19 @@ async def consume_fefo(
     return split
 
 
+async def enable_tracking(session: AsyncSession, owner_id: UUID, item_id: UUID) -> Item:
+    """開啟追蹤而不憑空增加數量：現有數量併入一筆無到期日批次，數量為 0 時不建立批次。"""
+    item = await _get_owned_for_update(session, owner_id, item_id)
+    if not item.track_batches:
+        if item.quantity > 0:
+            await create_batch(session, owner_id, item_id)
+        else:
+            item.track_batches = True
+            await session.commit()
+    fresh = await items_repository.get_owned(session, owner_id, item_id)
+    return fresh if fresh is not None else item
+
+
 async def disable_tracking(session: AsyncSession, owner_id: UUID, item_id: UUID) -> Item:
     """關閉追蹤（決策 4）：批次合併回單一數量——items.quantity 維持不變。"""
     item = await _get_owned_for_update(session, owner_id, item_id)

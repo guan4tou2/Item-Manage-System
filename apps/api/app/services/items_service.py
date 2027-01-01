@@ -9,10 +9,12 @@ from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.clock import today_taipei
 from app.db.base import _utcnow
 from app.models.idempotency_key import IdempotencyKey
 from app.models.image import Image
 from app.models.item import Item
+from app.models.item_batch import ItemBatch
 from app.models.warehouse import Warehouse
 from app.repositories import (
     categories_repository,
@@ -336,6 +338,11 @@ async def create_item(
     await _validate_image(session, owner_id, body.image_id)
     await _validate_warehouse(session, owner_id, body.warehouse_id)
     tags = await tags_repository.get_or_create_many(session, owner_id, body.tag_names)
+    # 批次追蹤的物品只有在用戶端明確送出數量時才有第一批；表單的隱藏預設值 1
+    # 不得變成一筆無到期日的批次（RO-03）。
+    quantity = body.quantity
+    if body.track_batches and "quantity" not in body.model_fields_set:
+        quantity = 0
     item = Item(
         owner_id=owner_id,
         name=body.name,
@@ -347,23 +354,31 @@ async def create_item(
         household_id=household_id,
         hide_cost=body.hide_cost,
         hide_notes=body.hide_notes,
-        quantity=body.quantity,
+        quantity=quantity,
         min_quantity=body.min_quantity,
         unit=body.unit,
         pack_size=body.pack_size,
         target_quantity=body.target_quantity,
         cost=body.cost,
+        track_batches=body.track_batches,
         notes=body.notes,
         image_id=body.image_id,
         tags=tags,
     )
+    session.add(item)
+    await session.flush()
+    if body.track_batches and quantity > 0:
+        session.add(ItemBatch(
+            item_id=item.id, quantity=quantity, expiry_date=body.expiry_date,
+            received_at=today_taipei(),
+        ))
     if idempotency_key is not None:
-        session.add(item)
-        await session.flush()
         session.add(IdempotencyKey(owner_id=owner_id, key=idempotency_key, item_id=item.id))
     created = await items_repository.create(session, item)
     if (
-        created.min_quantity is not None
+        # 尚未進貨的批次物品不是「庫存不足」，第一次進貨後才開始判斷。
+        not (created.track_batches and created.quantity == 0)
+        and created.min_quantity is not None
         and created.min_quantity > 0
         and created.quantity < created.min_quantity
     ):
@@ -375,7 +390,9 @@ async def create_item(
             body=f"目前數量：{created.quantity}，提醒閾值：{created.min_quantity}",
             link=f"/items/{created.id}",
         )
-    result = await _read_with_location(session, created)
+    result = await _read_with_location(
+        session, created, soonest_expiry=body.expiry_date if created.quantity else None,
+    )
     await webhooks_service.dispatch(
         session, owner_id, "item.created",
         {"id": str(created.id), "name": created.name},
