@@ -121,8 +121,15 @@ async def test_docs_switch(settings_env, environment, override, enabled):
 
 
 def test_export_openapi_in_production():
-    env = {**os.environ, "ENVIRONMENT": "production", "JWT_SECRET": "0123456789abcdef0123456789abcdef", "API_DOCS_ENABLED": "false"}
-    result = subprocess.run([sys.executable, "scripts/export_openapi.py"], env=env, capture_output=True, text=True, check=True)
+    # 子行程 stdout 明確固定為 UTF-8，父行程也以 UTF-8 解碼：Windows 的 locale（如 cp950）
+    # 與 PYTHONIOENCODING 不一致時，text=True 會用 locale 解碼而失敗。
+    env = {
+        **os.environ, "ENVIRONMENT": "production", "JWT_SECRET": "0123456789abcdef0123456789abcdef",
+        "API_DOCS_ENABLED": "false", "PYTHONIOENCODING": "utf-8",
+    }
+    result = subprocess.run(
+        [sys.executable, "scripts/export_openapi.py"], env=env, capture_output=True, encoding="utf-8", check=True,
+    )
     schema = json.loads(result.stdout)
     assert "/api/health/ready" in schema["paths"]
     assert schema["openapi"]

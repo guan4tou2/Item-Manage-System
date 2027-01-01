@@ -1,0 +1,20 @@
+# 行尾：index 與工作目錄一律 LF，不受各人 core.autocrlf 影響。
+# 受影響最直接的檔案：
+#   - apps/web/public/offline-engine.js：engine-artifact.test.ts 逐位元組比對產生結果，CRLF 會失敗
+#   - scripts/*.sh、nginx/*.conf、.env.example：以 bind mount／env_file 進 Linux 容器，CRLF 會壞
+# 既有 checkout 套用方式見 docs/DEVELOPMENT.md「Windows」。
+* text=auto eol=lf
+
+# 二進位檔不做任何轉換
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.zip binary
+*.gz binary

@@ -2,7 +2,7 @@
 
 ## 環境與依賴
 
-使用 Python 3.13、uv、Node.js 22、pnpm 9.12.0；整合環境使用 Docker Compose。Python 與 workspace 依賴分別以 `apps/api/uv.lock` 與根目錄 `pnpm-lock.yaml` 為準。
+使用 uv（會自行取得 Python 3.13）、Node.js 22、pnpm 9.12.0；整合環境使用 Docker Compose。Python 與 workspace 依賴分別以 `apps/api/uv.lock` 與根目錄 `pnpm-lock.yaml` 為準。只想把服務跑起來不需要 Python／Node.js，見[部署指南](../Deployment_Guide_zh-TW.md)。
 
 在 repo 根目錄執行：
 
@@ -14,7 +14,36 @@ make up
 # http://localhost/；API 規格：http://localhost/api/docs
 ```
 
-`make up` 會先匯出 OpenAPI、產生 api-types，再建置並啟動 Compose。API 容器啟動時自動遷移至 head（目前 `0047`）。停止服務用 `make down`，日誌用 `make logs`。
+`make up` 只建置並啟動 Compose，使用版本庫裡已提交的 api-types；改過 API schema 要先 `make gen-types`（見下方）。API 容器啟動時自動遷移至 head（目前 `0047`）。停止服務用 `make down`，日誌用 `make logs`，狀態用 `make ps`。
+
+### 指令入口：make 與 ims.ps1
+
+Makefile 的 Python 指令一律透過 `uv run --frozen --extra test` 執行，不寫死 `.venv/bin`，Linux、macOS 與 Windows（Git Bash＋make）都能用。沒有 `make` 的 Windows 主機用 `scripts/ims.ps1`，目標名稱與行為相同，支援 Windows PowerShell 5.1 與 PowerShell 7：
+
+```powershell
+./scripts/ims.ps1 help
+./scripts/ims.ps1 install
+./scripts/ims.ps1 up            # 或 up-tunnel
+./scripts/ims.ps1 test-api tests/test_jobs_service.py   # 多餘的參數會傳給 pytest
+./scripts/ims.ps1 gen-types
+```
+
+| 目標 | make | ims.ps1 |
+|------|------|---------|
+| `install`、`dev`、`up`、`up-tunnel`、`down`、`ps`、`logs` | ✓ | ✓ |
+| `migrate`、`gen-types`、`test`、`test-api`、`test-web`、`typecheck`、`lint`、`e2e` | ✓ | ✓ |
+| `backup`、`backup-verify` | ✓ | ✓ |
+| `audit` | ✓ | — |
+| `fix-eol` | — | ✓ |
+
+新增目標時兩邊一起改。`ims.ps1` 刻意只用 ASCII：Windows PowerShell 5.1 會以系統字碼頁讀取沒有 BOM 的腳本。
+
+### Windows
+
+- **行尾**：`.gitattributes` 規定所有文字檔在 index 與工作目錄都是 LF，不受 `core.autocrlf` 影響。在加入 `.gitattributes` 之前取出的工作目錄仍是 CRLF，請在沒有未提交變更時執行 `./scripts/ims.ps1 fix-eol`（等同 `git rm --cached -r -q .` 後 `git reset --hard`）。會受 CRLF 影響的檔案：`apps/web/public/offline-engine.js`（`engine-artifact.test.ts` 逐位元組比對）、`scripts/backup.sh` 與 `nginx/`（以 bind mount 進 Linux 容器）。
+- **編碼**：Windows 的 Python 以系統字碼頁（如 cp950）寫 stdout。Makefile 與 `ims.ps1` 都設了 `PYTHONUTF8=1`；`ims.ps1 gen-types` 以位元組重導向寫出 `openapi.json`，不要改成 PowerShell 的 `>`（5.1 會寫成 UTF-16，7 會依主控台字碼頁轉碼）。直接執行 pytest 時建議同樣設 `PYTHONUTF8=1`。
+- **本機指令**：下方範例的 `.venv/bin/uvicorn` 在 Windows 是 `.venv\Scripts\uvicorn.exe`；用 `uv run uvicorn ...` 則各平台相同。
+- **Next.js**：`next dev`／`next build` 在部分 Windows 環境需要 `NEXT_TELEMETRY_DISABLED=1`。
 
 ### 建立第一個帳號
 
@@ -53,7 +82,7 @@ NEXT_PUBLIC_API_BASE=http://localhost:8000/api make dev
 
 ## Schema 與型別同步
 
-API schema 異動後，在 repo 根目錄執行 `make gen-types`。此指令使用 `apps/api/.venv/bin/python` 匯出 OpenAPI，再執行 `pnpm --filter @ims/api-types gen:types`。資料庫異動需在 `apps/api/alembic/versions/` 新增 migration，並驗證升降版；`make migrate` 對目前 `DATABASE_URL` 執行 `alembic upgrade head`。
+API schema 異動後，在 repo 根目錄執行 `make gen-types`（Windows：`./scripts/ims.ps1 gen-types`）並提交 `packages/api-types/` 的變更；`make up` 與 Web image 建置直接使用已提交的型別。此指令以 `uv run` 匯出 OpenAPI，再執行 `pnpm --filter @ims/api-types gen:types`。資料庫異動需在 `apps/api/alembic/versions/` 新增 migration，並驗證升降版；`make migrate` 對目前 `DATABASE_URL` 執行 `alembic upgrade head`。
 
 ## 離線重放引擎同步
 
@@ -79,9 +108,11 @@ make audit
 - `make audit` 會稽核 Python lockfile 與 Node 正式依賴，需要網路；`make lint` 同時執行 API ruff（F＋E9）與 Web ESLint。Web 為 ESLint 10 flat config（`apps/web/eslint.config.mjs`），指令是 `eslint . --max-warnings 0`；樣式為 Tailwind CSS 4（`@tailwindcss/postcss`，設定仍在 `apps/web/tailwind.config.ts`）。
 - pre-commit 僅保留空白、檔尾、YAML／JSON／TOML、merge conflict、大檔案與換行格式檢查。
 
-完整 targets 見 `make help`。架構見[系統架構](ARCHITECTURE.md)，排程見[排程與到期提醒](scheduling.md)。
+完整 targets 見 `make help` 或 `./scripts/ims.ps1 help`。架構見[系統架構](ARCHITECTURE.md)，排程見[排程與到期提醒](scheduling.md)。
 
 ## 部署設定與 CI
+
+Compose 另有 `scheduler`（內建排程，`apps/api/scripts/scheduler.py`）與 `backup`（每日線上備份，`scripts/backup.sh`）兩個常駐服務，以及 `tunnel` profile 的 `cloudflared`。跑 e2e 或需要可重現的資料時，在 `.env` 設 `SCHEDULER_ENABLED=false`、`BACKUP_ENABLED=false`，避免排程器在測試中途執行 job。nginx 有兩個入口（`:80` 直接連線、`:8080` 受信任代理），共用 `nginx/snippets/ims-app.conf`；新增 location 或標頭改那個檔案，兩個入口才會一致。細節見[部署指南](../Deployment_Guide_zh-TW.md)。
 
 Compose 已移除 Redis／worker，API runtime 以非 root 執行，Web 與 nginx 等待 `/api/health/ready` 的 DB 探針通過；`/api/health` 保留純 liveness。API 文件頁與 schema 路由僅在 dev 預設開啟，可用 `API_DOCS_ENABLED=true|false` 覆寫；`make gen-types` 直接匯出 schema，不受關閉影響。
 
