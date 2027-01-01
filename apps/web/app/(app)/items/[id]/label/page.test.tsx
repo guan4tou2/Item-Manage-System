@@ -45,7 +45,8 @@ describe("ItemLabelPage", () => {
   it("prints the barcode digits under the QR label", () => {
     render(<ItemLabelPage />, { wrapper: Provider })
 
-    expect(screen.getByText("Camera")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Camera" })).toHaveAttribute("href", "/items/item-1")
+    expect(screen.getAllByText("Camera")).toHaveLength(2)
     expect(screen.getByText("4710085200016")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "QR code for Camera" })).toBeInTheDocument()
   })
@@ -62,7 +63,7 @@ describe("ItemLabelPage", () => {
 
     render(<ItemLabelPage />, { wrapper: Provider })
 
-    expect(screen.getByText("Camera")).toBeInTheDocument()
+    expect(screen.getAllByText("Camera")).toHaveLength(2)
     expect(screen.queryByText("4710085200016")).toBeNull()
   })
 })

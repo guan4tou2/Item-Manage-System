@@ -1090,8 +1090,7 @@
       "tooltip": "AI-generated, editable"
     },
     "drafts": {
-      "title": "AI batch intake",
-      "subtitle": "Upload photos and each one is recognized in turn with suggested category, location, and tags. Review, edit, then add it to your inventory.",
+      "title": "Add from photos or a receipt",
       "backToNew": "Add manually instead",
       "status": {
         "pending": "Queued",
@@ -1124,7 +1123,7 @@
       },
       "upload": {
         "title": "Upload photos",
-        "hint": "Drop photos here or choose them. Up to 10 at a time",
+        "hint": "Up to 10 photos at a time",
         "choose": "Choose photos",
         "aria": "Choose photos to intake",
         "uploading": "Uploading…",
@@ -1138,23 +1137,20 @@
         "skipped": "{count} photo(s) already had a draft and were skipped"
       },
       "queue": {
-        "loadFailed": "Could not load drafts",
-        "retry": "Retry",
+        "loadFailed": "Could not load drafts.",
         "paused": "Processing stopped (connection problem); drafts that finished are unaffected",
         "resume": "Continue"
       },
       "empty": {
-        "title": "No drafts yet",
-        "hint": "Upload photos above to start"
+        "title": "No drafts yet."
       },
       "bulk": {
         "selectAll": "Select all",
         "clear": "Clear",
         "selected": "{count} selected",
-        "acceptAll": "Accept all",
+        "acceptAll": "Accept selected",
         "accepting": "Accepting {done}/{total}",
-        "discardAll": "Discard all",
-        "discarding": "Discarding…"
+        "discardAll": "Discard selected"
       },
       "toast": {
         "accepted": "Accepted “{name}”",
@@ -1164,17 +1160,17 @@
         "bulkAccepted": "Accepted {count} drafts",
         "bulkDiscarded": "Discarded {count} drafts",
         "bulkSkipped": "Skipped {count} (not ready to review)"
-      }
+      },
+      "notConfigured": "AI is not set up on this server, so photos and receipts cannot be read."
     },
     "receipts": {
       "tabPhoto": "Photos",
       "tabReceipt": "Receipt",
       "title": "Scan a receipt",
-      "hint": "Choose all pages of one purchase. Up to 10 pages",
+      "hint": "Select every page of the same purchase together, up to 10 pages",
       "choose": "Choose receipt pages",
       "aria": "Choose receipt pages",
       "extracting": "Reading the receipt…",
-      "extractingHint": "Extraction may take a few seconds",
       "errors": {
         "ai_disabled": "AI is not configured (missing API key); receipts cannot be read",
         "quota_exhausted": "Today’s AI quota is used up; try again tomorrow",
@@ -1206,17 +1202,14 @@
         "note": "Note (optional)",
         "count": "{count}/200 characters",
         "confirm": "Confirm verification",
-        "description": "Check the receipt against the paper copy. Verification does not change the AI extraction.",
         "failed": "Could not update verification. Changes were restored. Try again."
       },
       "detail": {
         "view": "View entire receipt",
         "title": "Entire receipt",
-        "back": "Back to draft queue",
         "arithmetic": "Arithmetic breakdown",
-        "notFound": "Receipt not found",
-        "error": "Could not load this receipt. Try again.",
-        "retry": "Retry",
+        "notFound": "Receipt not found.",
+        "error": "Could not load the receipt.",
         "noSnapshot": "No details were saved for this receipt",
         "empty": "No receipt lines. Return to the draft queue.",
         "lines": "All items",
@@ -1290,11 +1283,9 @@
     },
     "ask": {
       "title": "Ask about these items",
-      "description": "Answers use only your inventory data",
       "placeholder": "Ask a question about these items…",
       "aria": "Ask a question about these items",
       "submit": "Ask",
-      "thinking": "Thinking…",
       "disclaimer": "Answers are limited to your inventory data",
       "insufficient": "Not enough data to answer that",
       "citations": "Sources",
@@ -1309,17 +1300,16 @@
   "items": {
     "trash": {
       "title": "Trash",
-      "back": "Back to items",
       "empty": "The trash is empty.",
       "loading": "Loading the trash",
       "loadFailed": "Could not load the trash.",
       "quantity": "Quantity {count, number}",
       "restore": "Restore",
       "restoreNamed": "Restore {name}",
-      "restoring": "Restoring…",
-      "restored": "Item restored.",
+      "restored": "Restored {name}",
       "alreadyRestored": "This item is no longer in the trash.",
-      "restoreFailed": "Could not restore the item. Try again."
+      "restoreFailed": "Could not restore the item. Try again.",
+      "pagination": "Trash pagination"
     },
     "new": {
       "batchEntry": {
@@ -1412,13 +1402,15 @@
     },
     "labels": {
       "title": "Print labels",
-      "summary": "{count} labels ready",
-      "empty": "Select items from the items page to print labels.",
-      "backToItems": "Back to items",
+      "empty": "Select items in the item list, then choose Print labels.",
       "skipped": "{count} label skipped",
       "notFound": "No printable labels found",
       "downloadPdf": "Download PDF",
-      "downloadFailed": "Failed to download the PDF. Try again."
+      "downloadFailed": "Could not download the PDF.",
+      "chooseItems": "Go to the item list",
+      "print": "Print {count, plural, one {# label} other {# labels}}",
+      "qrAlt": "QR code for {name}",
+      "loadFailed": "Could not load the labels."
     },
     "filter": {
       "onlyThisLevel": "This level only",
@@ -1510,8 +1502,6 @@
       "copyBarcode": "Copy barcode",
       "barcodeCopied": "Barcode copied",
       "barcodeCopyFailed": "Copy failed",
-      "backToItem": "Back to item",
-      "print": "Print",
       "addFavorite": "Add to favorites",
       "removeFavorite": "Remove from favorites",
       "saveAsTemplate": "Save as template",
@@ -1525,7 +1515,9 @@
       "restored": "Restored {name}",
       "deleteFailed": "Could not delete the item.",
       "photoAlt": "Photo of {name}",
-      "loadFailed": "Could not load this item."
+      "loadFailed": "Could not load this item.",
+      "print": "Print",
+      "backToItem": "Back to item"
     },
     "batches": {
       "title": "Batches",

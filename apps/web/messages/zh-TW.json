@@ -1090,8 +1090,7 @@
       "tooltip": "由AI產生，可編輯"
     },
     "drafts": {
-      "title": "AI批次入庫",
-      "subtitle": "上傳照片後逐張辨識，並建議分類、位置與標籤；確認或修改後加入庫存。",
+      "title": "用照片或收據新增",
       "backToNew": "改為手動新增",
       "status": {
         "pending": "排隊中",
@@ -1124,7 +1123,7 @@
       },
       "upload": {
         "title": "上傳照片",
-        "hint": "拖放照片到此處或選擇檔案；一次最多10張",
+        "hint": "一次最多10張",
         "choose": "選擇照片",
         "aria": "選擇要入庫的照片",
         "uploading": "上傳中…",
@@ -1138,23 +1137,20 @@
         "skipped": "已有草稿的照片已略過{count}張"
       },
       "queue": {
-        "loadFailed": "無法載入草稿",
-        "retry": "重試",
+        "loadFailed": "無法載入草稿。",
         "paused": "處理中斷（連線問題）；已完成的草稿不受影響",
         "resume": "繼續處理"
       },
       "empty": {
-        "title": "尚無草稿",
-        "hint": "從上方上傳照片開始辨識"
+        "title": "還沒有草稿。"
       },
       "bulk": {
         "selectAll": "全選",
         "clear": "取消選取",
         "selected": "已選{count}筆",
-        "acceptAll": "全部接受",
+        "acceptAll": "接受所選",
         "accepting": "接受中{done}/{total}",
-        "discardAll": "全部丟棄",
-        "discarding": "丟棄中…"
+        "discardAll": "丟棄所選"
       },
       "toast": {
         "accepted": "已接受「{name}」",
@@ -1164,17 +1160,17 @@
         "bulkAccepted": "已接受{count}筆草稿",
         "bulkDiscarded": "已丟棄{count}筆草稿",
         "bulkSkipped": "已跳過{count}筆（非辨識完成）"
-      }
+      },
+      "notConfigured": "這個部署沒有設定AI，無法辨識照片或收據。"
     },
     "receipts": {
       "tabPhoto": "照片",
       "tabReceipt": "收據",
       "title": "收據辨識",
-      "hint": "選擇同一次採購的所有頁面；一次最多10頁",
+      "hint": "同一次採購的所有頁面一起選，最多10頁",
       "choose": "選擇收據頁面",
       "aria": "選擇收據頁面",
       "extracting": "辨識收據中…",
-      "extractingHint": "抽取品項需要幾秒鐘",
       "errors": {
         "ai_disabled": "AI未設定（缺少API金鑰）；無法辨識收據",
         "quota_exhausted": "今日AI額度已用完；請隔日再試",
@@ -1206,17 +1202,14 @@
         "note": "備註（選填）",
         "count": "{count}/200字",
         "confirm": "確認核對",
-        "description": "請依紙本確認收據內容。核對不會修改AI辨識結果。",
         "failed": "核對更新失敗，已還原，請再試一次"
       },
       "detail": {
         "view": "查看整張收據",
         "title": "整張收據",
-        "back": "回到草稿佇列",
         "arithmetic": "算術拆解",
-        "notFound": "找不到這張收據",
-        "error": "無法載入收據，請稍後再試",
-        "retry": "重試",
+        "notFound": "找不到這張收據。",
+        "error": "無法載入收據。",
         "noSnapshot": "這張收據沒有保存明細",
         "empty": "沒有品項行，請回到草稿佇列",
         "lines": "所有品項",
@@ -1290,11 +1283,9 @@
     },
     "ask": {
       "title": "問問這些物品",
-      "description": "回答只使用你的物品資料",
       "placeholder": "對這些物品提問…",
       "aria": "對這些物品提問",
       "submit": "提問",
-      "thinking": "整理中…",
       "disclaimer": "回答以系統資料為限",
       "insufficient": "資料不足，無法回答這個問題",
       "citations": "引用",
@@ -1309,17 +1300,16 @@
   "items": {
     "trash": {
       "title": "垃圾桶",
-      "back": "返回物品",
       "empty": "垃圾桶沒有物品。",
       "loading": "正在載入垃圾桶",
       "loadFailed": "無法載入垃圾桶。",
       "quantity": "數量{count, number}",
       "restore": "還原",
       "restoreNamed": "還原{name}",
-      "restoring": "還原中…",
-      "restored": "已還原物品。",
+      "restored": "已還原「{name}」",
       "alreadyRestored": "垃圾桶已找不到這件物品。",
-      "restoreFailed": "無法還原物品，請再試一次。"
+      "restoreFailed": "無法還原物品，請再試一次。",
+      "pagination": "垃圾桶分頁"
     },
     "new": {
       "batchEntry": {
@@ -1412,13 +1402,15 @@
     },
     "labels": {
       "title": "列印標籤",
-      "summary": "可列印{count}張標籤",
-      "empty": "請先在物品頁選取要列印標籤的物品。",
-      "backToItems": "返回物品",
+      "empty": "在物品清單勾選要列印的物品，再按「列印標籤」。",
       "skipped": "已略過{count}張標籤",
       "notFound": "找不到可列印的標籤",
       "downloadPdf": "下載PDF",
-      "downloadFailed": "PDF下載失敗，請稍後再試。"
+      "downloadFailed": "無法下載PDF。",
+      "chooseItems": "前往物品清單",
+      "print": "列印{count}張標籤",
+      "qrAlt": "{name}的QR碼",
+      "loadFailed": "無法載入標籤。"
     },
     "filter": {
       "onlyThisLevel": "僅此層",
@@ -1510,8 +1502,6 @@
       "copyBarcode": "複製條碼",
       "barcodeCopied": "已複製條碼",
       "barcodeCopyFailed": "複製失敗",
-      "backToItem": "返回物品",
-      "print": "列印",
       "addFavorite": "加入最愛",
       "removeFavorite": "從最愛移除",
       "saveAsTemplate": "另存為模板",
@@ -1525,7 +1515,9 @@
       "restored": "已還原「{name}」",
       "deleteFailed": "無法刪除物品。",
       "photoAlt": "{name}的照片",
-      "loadFailed": "無法載入這件物品。"
+      "loadFailed": "無法載入這件物品。",
+      "print": "列印",
+      "backToItem": "返回物品"
     },
     "batches": {
       "title": "批次",
