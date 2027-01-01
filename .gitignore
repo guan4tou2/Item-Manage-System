@@ -69,3 +69,6 @@ apps/api/.pytest_cache/
 
 # TypeScript 增量編譯產物
 *.tsbuildinfo
+
+# 本機 QA 截圖與報告
+output/
