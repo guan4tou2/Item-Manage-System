@@ -1,5 +1,5 @@
-import { StocktakesClient } from '@/components/stocktakes/stocktakes-client'
+import { StocktakesList } from '@/components/stocktakes/stocktakes-list'
 
 export default function StocktakesPage() {
-  return <StocktakesClient />
+  return <StocktakesList />
 }
