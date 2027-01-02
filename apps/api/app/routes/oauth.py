@@ -59,13 +59,13 @@ def _client_ip(request: Request) -> str:
 
 
 def _throttle_key(scope: str, ip: str) -> str:
-    """節流的「帳號」鍵：未登入的流程沒有帳號可記，改以來源為單位。"""
-    return f"{scope}:{ip}"
+    """節流的「帳號」鍵：未登入的流程沒有帳號可記，改以來源為單位（與使用者名稱不同命名空間）。"""
+    return login_throttle_service.source_key(scope, ip)
 
 
 async def _require_not_throttled(session: AsyncSession, scope: str, ip: str) -> None:
     throttle = await login_throttle_service.check(
-        session, username=_throttle_key(scope, ip), ip=ip
+        session, source=_throttle_key(scope, ip), ip=ip
     )
     if throttle.blocked:
         raise HTTPException(
@@ -132,7 +132,7 @@ async def check_invite(
     invite = await invite_service.find_usable(session, body.token)
     if invite is None:
         await login_throttle_service.record_failure(
-            session, username=_throttle_key("invite", ip), ip=ip
+            session, source=_throttle_key("invite", ip), ip=ip
         )
         return InviteCheckResponse(valid=False)
     read = await invite_service.describe(session, invite)
@@ -182,7 +182,7 @@ async def oauth_start(
         invite = await invite_service.find_usable(session, body.invite_token)
         if invite is None:
             await login_throttle_service.record_failure(
-                session, username=_throttle_key("invite", ip), ip=ip
+                session, source=_throttle_key("invite", ip), ip=ip
             )
             raise HTTPException(status_code=403, detail="invite_invalid")
         invite_id = invite.id
@@ -252,12 +252,12 @@ async def oauth_callback(
 
     ip = _client_ip(request)
     throttle_key = _throttle_key(f"oauth:{provider}", ip)
-    throttle = await login_throttle_service.check(session, username=throttle_key, ip=ip)
+    throttle = await login_throttle_service.check(session, source=throttle_key, ip=ip)
     if throttle.blocked:
         return _failure(base, "throttled", link=link)
 
     async def rejected(reason: str) -> RedirectResponse:
-        await login_throttle_service.record_failure(session, username=throttle_key, ip=ip)
+        await login_throttle_service.record_failure(session, source=throttle_key, ip=ip)
         return _failure(base, reason, link=link)
 
     try:
@@ -285,7 +285,7 @@ async def oauth_callback(
             return await rejected("account_inactive")
         await oauth_service.touch_login(session, identity, claims)
         await _sync_line_link(session, user.id, provider, claims.subject)
-        await login_throttle_service.reset_account(session, username=throttle_key)
+        await login_throttle_service.reset_account(session, source=throttle_key)
         service = AuthService(session)
         target = "/oauth/callback"
         if flow.next_path:
