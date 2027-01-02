@@ -106,7 +106,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `/scan` 掃到電子發票證明聯的 QR Code 時進入發票流程：先掃左方（發票號碼、日期、金額與前幾個品項），品項未記完時再掃右方；也可選擇只匯入已讀到的品項
 - `POST /api/einvoice/parse` 回傳預覽（發票號碼、開立日期、賣方／買方統編、總計、品項、提示），不寫入資料；`POST /api/einvoice/import` 建立待確認草稿（`201`）。兩者都限 writer，唯讀成員回 `403`
 - 解析依財政部電子發票證明聯 QR Code 規格（v1.9）：左方前 77 碼為表頭，其後為品項；品名編碼支援 Big5、UTF-8 與 Base64；無法確定編碼時提示品名可能有亂碼
-- 匯入結果是 `source='receipt'` 的草稿（`payload.receipt.origin='einvoice'`），沿用 AI 收據的草稿、核對與入庫流程；確認前不會增加庫存。不消耗 AI 配額，也不需要 `GEMINI_API_KEY`
+- 匯入結果是 `source='receipt'` 的草稿（`payload.receipt.origin='einvoice'`），沿用 AI 收據的草稿、核對與入庫流程；確認前不會增加庫存。不消耗 AI 配額，也不需要設定 AI
 - 同一人重複匯入同一張發票回 `409` 並指向先前的匯入；不同家人各自匯入同一張不會互擋
 - 限制：
   - QR Code 只有賣方統編，沒有店名；商店名稱可在匯入前手動填寫
@@ -120,12 +120,20 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ## 🤖 AI 辨識（Phase 3）
 
-- `POST /api/ai/suggest-from-image` — 請求 body 帶 `image_id`，回傳物品名稱、描述、分類與標籤建議
+- `POST /api/ai/suggest-from-image` — 請求 body 帶 `image_id`，回傳物品名稱、描述、分類、標籤與到期日建議
+- 食品、保健品與藥品：讀包裝上的有效日期（西元、民國年、只有年月、製造日期加保存期限），填入後自動分批管理並提醒到期；有兩種讀法或讀不清楚時留空。見[AI 功能](docs/ai.md#食品保健品與藥品的到期日)
 - 實作細節：
-  - `google-genai` 3.1 SDK；模型由 `GEMINI_MODEL` 設定（預設 `gemini-3.6-flash`）。原本寫死的 `gemini-2.0-flash` 已於 2026-06-01 被 Google 關閉
+  - 供應商可選 Gemini（`GEMINI_MODEL`，預設 `gemini-3.6-flash`）或 Cloudflare Workers AI（`CLOUDFLARE_AI_MODEL`，預設 Gemma 4 26B），由 `AI_PROVIDER` 決定；指定一家後不會改送另一家
+  - 圖片送出前會縮小並移除 EXIF（包含 GPS 座標）
   - 提示語為繁體中文，限定 JSON 結構輸出
-  - `GEMINI_API_KEY` 未設：回 `503 Service Unavailable`
-  - 上游 Gemini 錯誤：回 `502 Bad Gateway`，不洩漏內部 trace
+  - 沒有供應商憑證：回 `503 Service Unavailable`
+  - 上游供應商錯誤：回 `502 Bad Gateway`，不洩漏內部 trace
+
+### 拍照建立房間
+
+- `/locations/from-photo`：拍一張房間照片，列出櫃子、抽屜與層架，改名、移除、補標後一次建立房間與下一層位置；照片成為房間的平面圖，點照片上的區域就看得到裡面的物品
+- 也可以從平面圖頁的「用照片標示位置」加到現有位置：同名的下一層位置會沿用，物品不動
+- 沒有設定 AI 或辨識失敗時，可以自己在照片上標示；確認前不寫入任何位置。規則與 API 見[AI 功能](docs/ai.md#拍照建立房間)
 
 ### AI 收據辨識與人工核對（Phase 33、38、48）
 

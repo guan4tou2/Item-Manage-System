@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.ai import (
     AiSuggestResponse,
@@ -119,6 +119,14 @@ class DraftAccept(BaseModel):
         default=None, ge=0, max_digits=12, decimal_places=2
     )
     tag_names: list[TagName] = Field(default_factory=list)
+    #: 有值時物品會分批管理，`quantity` 為第一批（至少 1）
+    expiry_date: Optional[date] = None
+
+    @model_validator(mode="after")
+    def expiry_needs_stock(self) -> DraftAccept:
+        if self.expiry_date is not None and self.quantity < 1:
+            raise ValueError("expiry_date requires quantity >= 1")
+        return self
 
 
 class DraftAcceptResponse(BaseModel):

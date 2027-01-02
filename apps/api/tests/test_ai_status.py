@@ -39,7 +39,7 @@ async def test_status_requires_auth(client):
 async def test_status_live_without_key(client, auth):
     r = await client.get("/api/ai/status", headers=auth)
     assert r.status_code == 200
-    assert r.json() == {"mode": "live", "enabled": False}
+    assert r.json() == {"mode": "live", "enabled": False, "provider": None}
 
 
 async def test_status_live_with_key(client, auth, monkeypatch):
@@ -49,7 +49,7 @@ async def test_status_live_with_key(client, auth, monkeypatch):
     get_settings.cache_clear()
     r = await client.get("/api/ai/status", headers=auth)
     assert r.status_code == 200
-    assert r.json() == {"mode": "live", "enabled": True}
+    assert r.json() == {"mode": "live", "enabled": True, "provider": "gemini"}
 
 
 async def test_status_stub_mode(client, auth, monkeypatch):
@@ -59,4 +59,4 @@ async def test_status_stub_mode(client, auth, monkeypatch):
     get_settings.cache_clear()
     r = await client.get("/api/ai/status", headers=auth)
     assert r.status_code == 200
-    assert r.json() == {"mode": "stub", "enabled": True}
+    assert r.json() == {"mode": "stub", "enabled": True, "provider": None}

@@ -115,7 +115,9 @@ Copy-Item .env.example .env
 | `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM` | 選填；寄送密碼重設信與 Email 通知。主機與寄件地址都有值才會寄信 |
 | `SMTP_SECURITY` | 選填，預設 `auto`：連接埠 465 用隱含 TLS，其餘用 STARTTLS。也可明確指定 `starttls` 或 `ssl`。只開 465 的服務（例如 Cloudflare `smtp.mx.cloudflare.net`）把 `SMTP_PORT` 設為 465 即可；兩種方式都會驗證伺服器憑證 |
 | `AI_MODE` | 正式環境使用 `live`；`stub` 僅允許 dev，非 dev 會拒絕啟動 |
-| `GEMINI_API_KEY`、`GEMINI_MODEL` | 選填；live AI 辨識需要 key。模型預設 `gemini-3.6-flash`，被 Google 停用時改這裡 |
+| `AI_PROVIDER` | 預設 `auto`：有 `GEMINI_API_KEY` 用 Gemini，否則用 Cloudflare。指定 `gemini` 或 `cloudflare` 時只用那一家 |
+| `GEMINI_API_KEY`、`GEMINI_MODEL` | 選填；使用 Gemini 時需要 key。模型預設 `gemini-3.6-flash`，被 Google 停用時改這裡 |
+| `CLOUDFLARE_AI_ACCOUNT_ID`、`CLOUDFLARE_AI_API_TOKEN`、`CLOUDFLARE_AI_MODEL` | 選填；使用 Cloudflare Workers AI 時前兩個都要填（見[用 Cloudflare 的 AI](#用-cloudflare-的-ai免費額度)） |
 | `NEXT_PUBLIC_API_BASE` | Web 呼叫 API 的路徑，Compose 部署維持 `/api` |
 | `WEBHOOK_ALLOW_PRIVATE_HOSTS` | 預設 `false`；只有需要 LAN webhook 時才設為 `true`，仍限制 http／https 且不跟隨 redirect |
 | `HTTP_BIND`、`HTTP_PORT` | 主機上的 HTTP 入口，預設 `0.0.0.0`、`80`。以通道對外時設 `HTTP_BIND=127.0.0.1` |
@@ -164,6 +166,17 @@ SMTP_FROM=ims@example.com
 3. 填入 `.env`：`SMTP_HOST=smtp.mx.cloudflare.net`、`SMTP_PORT=465`、`SMTP_USER=api_token`、`SMTP_PASSWORD=（API 權杖）`、`SMTP_FROM=noreply@ims.example.com`。
 
 改完 `.env` 重新 `up`。確認方式：在登入頁按「忘記密碼？」寄一封重設信給自己；沒收到時看 `docker compose logs api`。主機需要能連出該 SMTP 伺服器的連接埠。
+
+## 用 Cloudflare 的 AI（免費額度）
+
+照片辨識、收據、拍照建立房間、AI 搜尋與問答可以用 Cloudflare Workers AI，不需要另外申請 Google 金鑰。免費方案每天有 10,000 Neurons，用完當天就停止回應，台灣時間早上 8 點重置。
+
+1. 登入 Cloudflare 儀表板，開啟 **Workers AI** → **Use REST API**。
+2. 按 **Create a Workers AI API Token**，確認權限後建立並複製權杖。權杖只會顯示一次。
+3. 複製同一頁的 **Account ID**。
+4. 在主機的 `.env` 填入 `CLOUDFLARE_AI_ACCOUNT_ID` 與 `CLOUDFLARE_AI_API_TOKEN`，再執行一次 `up`。
+
+權杖只給這個用途，不要沿用 Tunnel 或寄信的權杖。確認方式：登入後到「位置」按「拍照建立房間」，頁面會寫出照片會傳給 Cloudflare。失敗時看 `docker compose logs api`，主機需要能連出 `api.cloudflare.com` 的 443 port。送出的內容與兩家的差異見[AI 功能](docs/ai.md#供應商)。
 
 ## 沒有 SMTP 時復原帳號
 

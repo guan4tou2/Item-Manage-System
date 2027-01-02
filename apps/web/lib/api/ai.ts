@@ -5,6 +5,8 @@ export interface AiSuggestResponse {
   description: string | null
   category_suggestion: string | null
   tag_suggestions: string[]
+  /** 由包裝上印的日期換算；讀不到或有兩種讀法時為 null。 */
+  expiry_date?: string | null
 }
 
 export async function suggestFromImage(

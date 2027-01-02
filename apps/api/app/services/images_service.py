@@ -5,14 +5,14 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import delete as sa_delete, select
+from sqlalchemy import delete as sa_delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.image import Image
 from app.models.item import Item
 from app.models.location import Location
-from app.services.household_service import visible_item, visible_taxonomy
+from app.services.household_service import group_ids, visible_item, visible_taxonomy
 
 
 _ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -89,8 +89,11 @@ async def get_visible(
     if shared is not None:
         return image
     # 家庭共用位置的平面圖：看得到位置的人也看得到圖。
+    # 圖可能是家裡的編輯者替別人建立的位置上傳的，所以上傳者是同一個家庭的成員也算。
+    uploader_groups = await group_ids(session, image.owner_id)
     plan = await session.scalar(select(Location.id).where(
-        Location.floor_plan_image_id == image_id, Location.owner_id == image.owner_id,
+        Location.floor_plan_image_id == image_id,
+        or_(Location.owner_id == image.owner_id, Location.household_id.in_(uploader_groups)),
         visible_taxonomy(Location, viewer_id),
     ).limit(1))
     return image if plan is not None else None

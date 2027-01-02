@@ -11,6 +11,8 @@ export interface DraftValues {
   tags: string[]
   quantity: number
   cost: string
+  /** YYYY-MM-DD；空字串＝沒有到期日 */
+  expiryDate: string
 }
 
 /** 目前值來自歷史建議的欄位（供「依歷史」徽章顯示）。 */
@@ -47,6 +49,7 @@ export function seedDraftValues(
     tags: history.tags.map((tag) => tag.name),
     quantity: receiptItem?.quantity ?? 1,
     cost: receiptItem?.unit_price ?? "",
+    expiryDate: ai?.expiry_date ?? "",
   }
 }
 
@@ -76,6 +79,8 @@ export function acceptBodyFrom(values: DraftValues): DraftAcceptRequest {
     tag_names: values.tags,
     quantity: values.quantity,
     cost: cost === "" ? null : cost,
+    // 數量是 0 時沒有批次可以記到期日；畫面會先說明。
+    expiry_date: values.quantity >= 1 && values.expiryDate ? values.expiryDate : null,
   }
 }
 

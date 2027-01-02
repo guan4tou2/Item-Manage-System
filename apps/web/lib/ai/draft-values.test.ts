@@ -61,6 +61,7 @@ describe("seedDraftValues", () => {
       tags: ["coffee"],
       quantity: 1,
       cost: "",
+      expiryDate: "",
     })
   })
 
@@ -125,6 +126,7 @@ describe("acceptBodyFrom", () => {
         tags: [],
         quantity: 2,
         cost: "",
+        expiryDate: "",
       }),
     ).toEqual({
       name: "V60 dripper",
@@ -134,6 +136,7 @@ describe("acceptBodyFrom", () => {
       tag_names: [],
       quantity: 2,
       cost: null,
+      expiry_date: null,
     })
   })
 
@@ -147,6 +150,7 @@ describe("acceptBodyFrom", () => {
         tags: ["coffee"],
         quantity: 1,
         cost: "450",
+        expiryDate: "2027-11-30",
       }),
     ).toEqual({
       name: "Mug",
@@ -156,7 +160,18 @@ describe("acceptBodyFrom", () => {
       tag_names: ["coffee"],
       quantity: 1,
       cost: "450",
+      expiry_date: "2027-11-30",
     })
+  })
+
+  it("leaves the expiry date out when nothing is in stock", () => {
+    const values = seedDraftValues(draft({
+      version: 1,
+      ai: { name: "Fish oil", description: null, category_suggestion: null, tag_suggestions: [], expiry_date: "2029-03-14" },
+      history: { category: null, location: null, tags: [] },
+    }), categories)
+    expect(acceptBodyFrom(values).expiry_date).toBe("2029-03-14")
+    expect(acceptBodyFrom({ ...values, quantity: 0 }).expiry_date).toBeNull()
   })
 })
 

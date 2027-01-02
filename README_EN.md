@@ -58,7 +58,8 @@ On a new install, "Set up household spaces" on Home previews location and catego
 - 🔎 **Barcode product lookup** — an unknown barcode is first matched against your household's own history; external lookup (Open Food Facts / Open Library) is off by default, and coverage of Taiwan products is incomplete
 
 ### AI assistance
-- 🤖 **Gemini image recognition** — upload a photo, get name / description / category / tag suggestions in one tap
+- 🤖 **Image recognition** — upload a photo, get name / description / category / tag suggestions in one tap; works with Gemini or Cloudflare Workers AI
+- 📷 **Create a room from a photo** — list the cabinets and drawers in a room photo, confirm, and get locations marked on the picture
 - 🗣 **Chinese-first prompt** — returns Traditional Chinese
 
 ### Loans & movement
@@ -177,7 +178,8 @@ Use Python 3.13, Node.js 22, pnpm 9.12.0, uv, and a reachable PostgreSQL 16 inst
 | `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | (opt) LINE Official Account webhook and push |
 | `BARCODE_EXTERNAL_LOOKUP_ENABLED` | (opt) external barcode lookup, off by default |
 | `SCHEDULER_*`, `BACKUP_*` | built-in scheduler and automatic backup, on by default |
-| `GEMINI_API_KEY` | (opt) enables AI recognition |
+| `GEMINI_API_KEY` | (opt) enables AI recognition with Gemini |
+| `CLOUDFLARE_AI_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN` | (opt) enables AI recognition with Cloudflare Workers AI instead |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | (opt) email notifications and password reset |
 | `SMTP_PORT` / `SMTP_SECURITY` | (opt) default 587 and `auto`: port 465 uses implicit TLS, any other port STARTTLS; or set `starttls` / `ssl` |
 | `TELEGRAM_BOT_TOKEN` | (opt) Telegram push |
@@ -228,7 +230,8 @@ Main route families:
 | `/api/notifications` | in-app notifications |
 | `/api/webhooks` | custom HTTP hooks + HMAC signing |
 | `/api/images` | upload / fetch / delete |
-| `/api/ai/suggest-from-image` | Gemini recognition |
+| `/api/ai/suggest-from-image` | Item photo recognition |
+| `/api/ai/room-photo` | Storage places in a room photo |
 | `/api/barcodes/{code}` · `/api/einvoice` | barcode lookup, e-invoice QR parsing and import |
 | `/api/line/webhook` · `/api/groups/{id}/line` | LINE Official Account webhook, family LINE group |
 | `/api/asset-inventory` | asset inventory PDF / CSV |

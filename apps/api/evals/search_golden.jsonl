@@ -5,8 +5,8 @@
 {"id":"zh-05","query":"冰箱裡的東西","llm":{"location":"冰箱"},"expected":{"location_id":9}}
 {"id":"zh-06","query":"我的最愛有哪些","llm":{"favorite":true},"expected":{"favorite":true}}
 {"id":"zh-07","query":"咖啡豆剩幾包","llm":{"q":"咖啡豆"},"expected":{"q":"咖啡豆"}}
-{"id":"zh-08","query":"數量少於三件的日用品","llm":{"category":"日用品","max_quantity":3},"expected":{"category_id":4,"max_quantity":3}}
-{"id":"zh-09","query":"超過十件的庫存","llm":{"min_quantity":10},"expected":{"min_quantity":10}}
+{"id":"zh-08","query":"數量少於三件的日用品","llm":{"category":"日用品","max_quantity":2},"expected":{"category_id":4,"max_quantity":2}}
+{"id":"zh-09","query":"超過十件的庫存","llm":{"min_quantity":11},"expected":{"min_quantity":11}}
 {"id":"zh-10","query":"標記重要的東西","llm":{"tags":["重要"]},"expected":{"tag_ids":[11]}}
 {"id":"zh-11","query":"藥箱裡的藥還有多少","llm":{"q":"藥","location":"1F / 廚房 / 藥箱"},"expected":{"q":"藥","location_id":8}}
 {"id":"zh-12","query":"七天之內到期的東西","llm":{"expiry":"expiring_soon","sort":"expiry_asc"},"expected":{"expiry":"expiring_soon","sort":"expiry_asc"}}

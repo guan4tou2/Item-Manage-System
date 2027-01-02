@@ -1,4 +1,4 @@
-# AI 功能（Gemini 辨識＋批次入庫＋收據辨識＋智慧分類建議）
+# AI 功能（照片辨識＋批次入庫＋收據辨識＋拍照建立房間＋智慧分類建議）
 
 本文件說明 Phase 3 起的 AI 辨識端點、Phase 32 的「AI 批次入庫（草稿佇列）」與「智慧分類建議」，以及 Phase 33 的「AI 收據辨識」、Phase 34 的「自然語言搜尋＋物品問答」與 Phase 35 的「AI stub 模式」。
 相關程式：`apps/api/app/services/ai_service.py`、`ai_stub.py`、`ai_drafts_service.py`、`ai_quota.py`、`ai_mode.py`、`classification_service.py`；
@@ -8,13 +8,41 @@ Web：`apps/web/app/(app)/items/drafts/`、`apps/web/components/ai/`。
 
 | 環境變數 | 預設 | 說明 |
 |----------|------|------|
-| `GEMINI_API_KEY` | 空字串 | 未設定＝**AI 停用**。影像辨識一律失敗（`error_code=ai_disabled`）；歷史規則與手動填寫不受影響 |
+| `AI_PROVIDER` | `auto` | `auto`＝有 `GEMINI_API_KEY` 用 Gemini，否則用 Cloudflare；`gemini`／`cloudflare`＝只用指定的那一家 |
+| `GEMINI_API_KEY` | 空字串 | Gemini 的金鑰。**兩家的憑證都沒有＝AI 停用**：影像辨識一律失敗（`error_code=ai_disabled`）；歷史規則與手動填寫不受影響 |
 | `GEMINI_MODEL` | `gemini-3.6-flash` | 使用的 Gemini 模型代號。Google 會定期停用舊模型（原本寫死的 `gemini-2.0-flash` 已於 2026-06-01 關閉）；被停用時改這個值即可，不必改程式。目前可用的模型見 Google 的 [deprecations 頁面](https://ai.google.dev/gemini-api/docs/deprecations) |
+| `CLOUDFLARE_AI_ACCOUNT_ID`、`CLOUDFLARE_AI_API_TOKEN` | 空字串 | Cloudflare Workers AI 的帳號 ID 與 API 權杖，兩個都有值才算設定完成（建立方式見[部署指南](../Deployment_Guide_zh-TW.md#用-cloudflare-的-ai免費額度)） |
+| `CLOUDFLARE_AI_MODEL` | `@cf/google/gemma-4-26b-a4b-it` | 需要能看圖並讀懂繁體中文（見下方比較） |
 | `AI_DAILY_QUOTA` | `50` | 每位使用者每日 LLM 呼叫上限（Asia/Taipei 換日）；`<= 0` 表示不設限 |
-| `AI_MODE` | `live` | `live`＝走真實 Gemini（需 `GEMINI_API_KEY`）；`stub`＝走確定性 stub 供應器（見「AI stub 模式」章節） |
+| `AI_MODE` | `live` | `live`＝走真實供應商（需任一家的憑證）；`stub`＝走確定性 stub 供應器（見「AI stub 模式」章節） |
 
-- 兩者皆由 `apps/api/app/config.py`（`Settings`）讀取；`.env` 會被 compose 的 `api`／`worker` 服務載入。
+- 以上皆由 `apps/api/app/config.py`（`Settings`）讀取；`.env` 會被 compose 的 `api`／`worker` 服務載入。
 - 沒有新增排程 job：草稿處理一律由使用者請求觸發（前端逐張序列送出），故 `docs/scheduling.md` 不需變更。
+
+### 供應商
+
+所有 LLM 呼叫都經過 `apps/api/app/services/ai_provider.py` 的 `generate_json()`。提示語、解析與驗證兩家共用，功能沒有差別。
+
+| | Gemini | Cloudflare Workers AI |
+|---|---|---|
+| 憑證 | `GEMINI_API_KEY` | `CLOUDFLARE_AI_ACCOUNT_ID`＋`CLOUDFLARE_AI_API_TOKEN` |
+| 免費額度 | 依 Google 當時的方案 | 整個 Cloudflare 帳號每天 10,000 Neurons，台灣時間早上 8 點重置；免費方案用完就停止回應，不會收費 |
+| 資料使用 | 依 Google 當時的條款；免費與付費方案不同，啟用前請自行確認 | 不保留輸入與輸出，也不用來訓練模型（[Cloudflare 說明](https://developers.cloudflare.com/workers-ai/platform/data-usage/)，2027-01-02 查閱） |
+
+- **不會自動換家**：明確指定一家時，憑證不齊或呼叫失敗都不會改送另一家，避免資料送到使用者不知道的地方。偏好設定與拍照頁會顯示實際使用的供應商名稱。
+- **送出前的圖片處理**：轉正、縮小（長邊最多 1600 px，Gemini 為 3072 px）、重新存成 JPEG，EXIF（包含 GPS 座標）不會送出。兩家相同。
+- Cloudflare 的 Neurons 由同一個帳號的所有 Workers AI 用途共用。
+
+**Cloudflare 模型比較**（2027-01-02，以這個專案自己的提示語實測繁體中文收據、商品照與廚房照片）：
+
+| 模型 | 結果 |
+|---|---|
+| `@cf/google/gemma-4-26b-a4b-it`（預設） | 收據品項與金額、商品建議、搜尋、問答、房間照片都正確，每次 1.6–5.8 秒。需關閉思考模式（程式已設定） |
+| Mistral Small 3.1 | 會看錯中文字，不採用 |
+
+搜尋另以 `evals/search_golden.jsonl` 的 25 句實測：篩選條件完全相符 19 句（改善提示語前為 10 句，連續兩次結果相同；已更正兩句數量邊界的標準答案）。不相符的多半是寫法不同，例如 `tools` 與 `tool`。
+
+其餘樣本很少，只用來選預設值，不代表準確率。收據與照片的結果一律由使用者確認後才寫入。
 
 ## 草稿生命週期與狀態機
 
@@ -52,12 +80,14 @@ pending ──process──▶ processing ──▶ ready ──accept──▶ 
 | 方法／路徑 | 語義 |
 |-----------|------|
 | `POST /api/ai/suggest-from-image` | Phase 3 既有：單張圖片 LLM 建議（`{image_id, hint?}`）；消耗配額，額度耗盡 → `429` |
-| `GET /api/ai/status` | Phase 35：AI 模式與啟用狀態（唯讀、需登入）→ `200 {mode: "live"\|"stub", enabled: bool}` |
+| `GET /api/ai/status` | Phase 35：AI 模式與啟用狀態（唯讀、需登入）→ `200 {mode: "live"\|"stub", enabled: bool, provider: "gemini"\|"cloudflare"\|null}` |
+| `POST /api/ai/room-photo` | **房間照片辨識**：`{image_id}` → `200 {room, places:[{name, plan_region}]}`；只回建議、不寫入；消耗 1 次配額（詳見下節） |
+| `POST /api/locations/from-photo` | 把確認過的清單寫成房間與下一層位置 → `201 {location_id, name, created, updated}`；**不呼叫 AI、不消耗配額** |
 | `POST /api/ai/suggest-classification` | 智慧分類建議（規則式，唯讀）：`{name}` → `{category, location, tags}`；**不呼叫 LLM、不消耗配額、不掛 writer guard** |
 | `POST /api/ai/drafts` | 批次建立草稿：`{image_ids: [1–10]}` → `201 {created, skipped_image_ids}`；同一圖片已有活動草稿（`pending`／`processing`／`ready`）→ 略過 |
 | `GET /api/ai/drafts` | 清單：`?status=&limit=&offset=`（省略 `status` → 活動四態）；`created_at DESC`；回應含 `total` 與**六態** `counts` |
 | `POST /api/ai/drafts/{id}/process` | 辨識（狀態機見上） |
-| `POST /api/ai/drafts/{id}/accept` | 接受並建立物品：`{name(必填), description?, category_id?, location_id?, tag_names?, quantity?(預設 1), cost?}` → `{draft, item}`；`ACCEPTABLE_STATUSES=(ready, failed)`，其餘 `409` |
+| `POST /api/ai/drafts/{id}/accept` | 接受並建立物品：`{name(必填), description?, category_id?, location_id?, tag_names?, quantity?(預設 1), cost?, expiry_date?}` → `{draft, item}`；有 `expiry_date` 時物品開啟批次追蹤，`quantity` 為第一批（需 ≥ 1，否則 `422`）；`ACCEPTABLE_STATUSES=(ready, failed)`，其餘 `409` |
 | `POST /api/ai/drafts/{id}/discard` | 丟棄單張 → `200 DraftRead`（`discarded`） |
 | `POST /api/ai/drafts/discard` | 批量丟棄：`{ids: [1–50]}` → `{discarded, skipped:[{id, reason}]}`；終態或不存在者入 `skipped`（`not found`／`already accepted`／`already discarded`），逐筆隔離不整批失敗 |
 | `POST /api/ai/receipts` | **收據辨識**：`{image_ids: [1–10 頁]}` → `201 {receipt_id, truncated, created}`；每個品項一列 `ready` 草稿（詳見下節） |
@@ -75,7 +105,7 @@ pending ──process──▶ processing ──▶ ready ──accept──▶ 
 {
   "version": 1,
   "ai": {"name": "咖啡濾杯", "description": "陶瓷手沖濾杯",
-         "category_suggestion": "廚房用品", "tag_suggestions": ["咖啡"]},
+         "category_suggestion": "廚房用品", "tag_suggestions": ["咖啡"], "expiry_date": null},
   "history": {"category": {"id": 3, "name": "廚房用品", "item_count": 12, "score": 4},
               "location": {"id": 7, "name": "廚房", "item_count": 9, "score": 3},
               "tags": [{"name": "咖啡", "item_count": 6, "score": 3}]}
@@ -96,9 +126,28 @@ pending ──process──▶ processing ──▶ ready ──accept──▶ 
 }
 ```
 
+## 食品、保健品與藥品的到期日
+
+物品照片辨識（單張建議與批次草稿）會一併讀包裝上的到期日。模型只**照抄**包裝上的字，換算由 `apps/api/app/services/printed_date.py` 處理，同樣的字永遠得到同樣的日期。
+
+| 包裝上的字 | 到期日 |
+|---|---|
+| `2029/03/14`、`2027 年 06 月 30 日`、`20270630`、`15 NOV 2027` | 照印的日期 |
+| `118.08.19`、`1180819` | 民國年，2029-08-19 |
+| `EXP 2027.11`、`02/2028` | 該月最後一天 |
+| `01/09`（鮮乳、便當） | 最接近今天的那一年；60 天內剛過期的仍算過期 |
+| 只有製造日期與「保存期限 6 個月」 | 製造日期加 6 個月 |
+| `05/11/2027`（日／月或月／日都讀得通）、讀不清楚、沒有印 | 留空，由使用者填 |
+
+- 製造日期不會當成到期日。印了有效日期但讀不懂時，不改用推算值。
+- 超過 10 年前或 20 年後視為讀錯，留空。
+- 畫面會提示「由照片讀到，請對照包裝確認」，使用者改過就不再提示；已經填好的到期日與分類不會被覆蓋。
+- 說明欄只寫包裝內容（口味、劑型、數量），提示語禁止產生功效、劑量或用藥建議。
+- 2027-01-02 以 Cloudflare 的 Gemma 實測 7 張自製的模擬包裝圖（魚油、維生素、益生菌、優格、白米、水餃、餅乾）：名稱、分類與到期日都正確。**尚未用真實商品照片測過**；反光、瓶底鋼印與點陣噴印會比較難讀。
+
 ## AI 收據辨識（Phase 33）
 
-`POST /api/ai/receipts`——多頁收據**一次**送交 Gemini 結構化抽取，每個品項建立一列 `source='receipt'`、`status='ready'` 的草稿，進入 Phase 32 同一套佇列與卡片審核。
+`POST /api/ai/receipts`——多頁收據**一次**送交 AI 結構化抽取，每個品項建立一列 `source='receipt'`、`status='ready'` 的草稿，進入 Phase 32 同一套佇列與卡片審核。
 
 - **一次呼叫＝1 次配額**（與頁數、品項數無關）；於呼叫前扣並 commit。
 - **同步完成**（不引入背景 worker）；抽取失敗時**不落地任何列**，重試＝重新送出同一組圖片。
@@ -173,13 +222,29 @@ calculated_total = Σ 品項小計 − 折扣 + 稅 + 運費
 
 | HTTP | `detail` | 意義 |
 |------|----------|------|
-| `503` | `ai_disabled` | `GEMINI_API_KEY` 未設定 |
+| `503` | `ai_disabled` | 沒有可用的供應商憑證 |
 | `429` | `quota_exhausted` | 當日配額耗盡 |
 | `502` | `upstream_error` | 上游錯誤／非 JSON／空回應 |
 | `422` | `no_items` | 抽取不到可用品項（無名稱或 `items` 為空） |
 | `404` | — | 圖片不可見／不存在／檔案不在磁碟 |
 | `409` | `receipt drafts are extracted at creation` | 對收據草稿呼叫 `process` |
 | `403` | — | viewer（`WriterGuardRoute`） |
+
+## 拍照建立房間
+
+頁面 `/locations/from-photo`（加到現有位置時為 `?room={id}`）。一張照片變成一個房間：照片是它的平面圖，照片裡的櫃子、抽屜、層架是下一層位置，各自帶著在照片上的區域。
+
+1. 上傳照片 → `POST /api/ai/room-photo` 回房間名稱與最多 20 個位置。
+2. 使用者改名、移除、補上或重新標示，**確認後**才送 `POST /api/locations/from-photo`（上限 40 個位置）。
+
+- 沒有設定 AI、額度用完或辨識失敗時，仍可自己在照片上標示後儲存；此時照片只留在伺服器。
+- 選檔按鈕旁會先說明照片會傳給哪一家。拍照辨識由使用者逐次按下送出，不需要開啟 `ai_data_sharing_enabled`（與商品照、收據相同）。
+- 寫入是單一交易，全部成功或全部不寫。最上層同名 → `409 {code: "duplicate_name"}`，頁面提供「加到現有的」。
+- 加到現有位置時，同名的下一層位置會**沿用**（裡面的物品不動），只更新區域；換了照片就清掉舊區域，因為舊座標對不上新照片。
+- 新房間是否與家庭共用，沿用新增最上層位置的規則。加到別人的共用位置需要家庭編輯權限。
+- 照片裡的文字只當作內容，不當作指令；看不懂的座標會回 `plan_region: null`，由使用者自己標。
+
+錯誤：`503` 未設定 AI、`404` 圖片不是本人的或已不存在、`429` 當日額度用完、`502` 供應商錯誤。
 
 ## AI 自然語言搜尋＋物品問答（Phase 34）
 
@@ -212,7 +277,7 @@ calculated_total = Σ 品項小計 − 折扣 + 稅 + 運費
 
 | 情況 | `fallback_reason` | 是否扣配額 |
 |------|-------------------|-----------|
-| `GEMINI_API_KEY` 未設 | `ai_disabled` | 否 |
+| 沒有可用的供應商憑證 | `ai_disabled` | 否 |
 | 當日配額耗盡 | `quota_exhausted` | 是（耗盡前已計次） |
 | 上游錯誤 | `upstream_error` | 是 |
 | 回應非 JSON／無任何可用條件 | `unparsed` | 是 |
@@ -238,7 +303,7 @@ calculated_total = Σ 品項小計 − 折扣 + 稅 + 運費
 ```bash
 cd apps/api
 uv run pytest evals/ -q                      # mock 模式（CI；不連外網）
-EVAL_LIVE=1 uv run pytest evals/ -q -s       # 實際呼叫 Gemini 計分（需 key）
+EVAL_LIVE=1 uv run pytest evals/ -q -s       # 實際呼叫設定的供應商計分（需憑證）
 ```
 
 - `search_golden.jsonl`：24 句（含 3 句英文、2 個注入樣本），每句記錄模擬 LLM 輸出與期望 filters／unresolved
@@ -255,8 +320,8 @@ EVAL_LIVE=1 uv run pytest evals/ -q -s       # 實際呼叫 Gemini 計分（需 
 
 | 面向 | `AI_MODE=live` | `AI_MODE=stub` |
 |------|----------------|----------------|
-| LLM 呼叫 | 真實 Gemini | stub 供應器（回原始 JSON 文字） |
-| 需要 `GEMINI_API_KEY` | 是 | 否 |
+| LLM 呼叫 | 真實供應商（Gemini 或 Cloudflare） | stub 供應器（回原始 JSON 文字） |
+| 需要供應商憑證 | 是 | 否 |
 | 消耗 `AI_DAILY_QUOTA` | 是（計次於嘗試） | 否（不寫 `ai_usage`） |
 | 解析／白名單／名稱解析／引用映射 | 執行 | **完全相同**（stub 回原始 JSON，走同一條解析路徑） |
 | `ai_data_sharing_enabled` opt-in | 必要 | 必要（**不豁免**） |
@@ -264,7 +329,7 @@ EVAL_LIVE=1 uv run pytest evals/ -q -s       # 實際呼叫 Gemini 計分（需 
 
 ### stub 回應內容（固定值）
 
-- **建議**（照片 → 物品欄位）：名稱「測試物品」、描述「AI stub 模式產生的測試描述」、分類建議「測試分類」、標籤「測試標籤」。
+- **建議**（照片 → 物品欄位）：名稱「測試物品」、描述「AI stub 模式產生的測試描述」、分類建議「測試分類」、標籤「測試標籤」、到期日 `2035-12-31`。
 - **收據**：商家「測試商店」、日期 `2026-01-01`、幣別 `TWD`、總額 `150.00`，品項兩筆（「測試品項甲」×2 單價 50、「測試品項乙」×1 單價 50）→ **對帳相符**。
 - **搜尋**：規則式轉譯（`apps/api/app/services/ai_stub.py::translate_search`）——目錄名稱比對（最長匹配）＋關鍵詞規則（到期／借出／最愛／數量／排序）＋殘留關鍵字；只輸出白名單欄位。
   例：`"廚房裡快過期的感冒藥"`（目錄有位置「廚房」）→ `{location: "廚房", expiry: "expiring_soon", q: "感冒藥"}`。
@@ -283,7 +348,7 @@ curl -s http://localhost/api/ai/status -H "Authorization: Bearer $TOKEN"
 ```
 
 `GET /api/ai/status`（唯讀、需登入）回報 `{mode, enabled}`：`mode` 為 `live`／`stub`；`enabled` 表示 AI 功能目前是否可用
-（live 模式＝有 `GEMINI_API_KEY`；stub 模式恆為 true）。
+（live 模式＝有供應商憑證；stub 模式恆為 true）。
 
 ### e2e
 
@@ -326,14 +391,14 @@ cd apps/web && E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub --worke
 
 | 症狀 | 原因與處理 |
 |------|-----------|
-| 卡片全部「辨識失敗」＋「AI 未設定（缺少 API 金鑰）」 | `.env` 的 `GEMINI_API_KEY` 為空。設好 key 後重啟 `api`／`worker` 容器，或在卡片上「重試辨識」 |
+| 卡片全部「辨識失敗」＋「AI 未設定（缺少 API 金鑰）」 | `.env` 沒有可用的供應商憑證：需要 `GEMINI_API_KEY`，或 `CLOUDFLARE_AI_ACCOUNT_ID` 與 `CLOUDFLARE_AI_API_TOKEN` 兩個都有。設好後重啟 `api`／`worker` 容器，或在卡片上「重試辨識」 |
 | 失敗訊息「今日 AI 額度已用完」 | 當日 `AI_DAILY_QUOTA` 用盡（per-user、Asia/Taipei 換日）。調高 `AI_DAILY_QUOTA` 或隔日再試；歷史建議與手動填寫不受影響 |
-| 失敗訊息「AI 服務暫時無法使用」 | 上游（Gemini）錯誤或超時；直接重試即可（重試會再次計次） |
+| 失敗訊息「AI 服務暫時無法使用」 | 上游供應商錯誤或超時。使用 Cloudflare 時也可能是當天的免費額度用完（看 `docker compose logs api`）；直接重試即可（重試會再次計次） |
 | 失敗訊息「照片已不存在」 | 圖片被刪除；重新上傳照片建立新草稿 |
 | 舊端點 `suggest-from-image` 回 `429` | 配額耗盡（Phase 32 起既有端點亦受配額限制） |
 | 「依歷史建議」沒有結果 | 本人歷史中沒有 token 交集的名稱；先建立幾筆同名／近名物品，或直接手動選分類 |
 | 上傳後沒出現卡片 | 同一圖片已有活動草稿會被略過（上傳區會提示略過張數）；重新整理佇列確認 |
-| 收據模式顯示「AI 未設定（缺少 API 金鑰）；無法辨識收據」 | 與照片模式同因：`GEMINI_API_KEY` 為空。**失敗不產生任何草稿**，設好 key 後直接按「重試」（已上傳頁面保留） |
+| 收據模式顯示「AI 未設定（缺少 API 金鑰）；無法辨識收據」 | 與照片模式同因：沒有供應商憑證。**失敗不產生任何草稿**，設好 key 後直接按「重試」（已上傳頁面保留） |
 | 收據模式顯示「這些頁面讀不到品項」 | 抽取不到可用品項（`no_items`）：影像過暗／模糊／非收據，或品項全無名稱。改拍清晰頁面後重試 |
 | 收據群組顯示差額警示 | 品項小計合計與收據總額不同（≥ 0.01）。**不阻擋接受**：可先修正數量／成本再接受，或直接接受（例如運費／折扣未列為品項） |
 | 收據群組顯示「N 項待補價」 | 有品項讀不到單價與小計 → 無法計算應付金額（**不呈現差額數字**，避免誤導）。可手動補成本後再接受 |
@@ -344,13 +409,13 @@ cd apps/web && E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub --worke
 | 收據品項只進來 50 筆 | 伺服器品項上限 50（`MAX_RECEIPT_ITEMS`）；超出截斷並以 toast 告知，可拆成多次收據 |
 | 對收據草稿呼叫 `process` 回 `409` | 預期行為：收據於建立時即抽取完成，不支援單張重跑 |
 | AI 搜尋顯示「請先在設定開啟「AI 資料分享」」 | opt-in 未開啟（預設關）。設定 → 偏好 → 開啟「AI 資料分享」後再試 |
-| AI 搜尋顯示「AI 未設定；已改用關鍵字搜尋」 | 正常 fallback（非錯誤）：`GEMINI_API_KEY` 為空。結果仍為關鍵字搜尋 |
+| AI 搜尋顯示「AI 未設定；已改用關鍵字搜尋」 | 正常 fallback（非錯誤）：沒有供應商憑證。結果仍為關鍵字搜尋 |
 | AI 搜尋顯示「無法理解這句話；已改用關鍵字搜尋」 | LLM 回應非 JSON 或解析不出任何可用條件；換句話說或改用一般搜尋 |
 | 「理解為」出現「未找到：X」 | LLM 指名的分類／位置／標籤不存在於本人目錄（或同名歧義）。該條件被忽略，其餘條件仍生效 |
 | AI 搜尋結果與預期不同 | 以 chip 檢視實際套用條件；可按「在物品列表開啟」改為一般篩選修正，或調整句子（例如明確說出分類／位置名稱） |
 | 問答回答「資料不足」 | 上下文沒有相關物品（`grounded=false`）。先在清單篩選出目標物品，再用 AI 搜尋結果上的問答面板提問 |
 | 問答回 `429` | 配額耗盡（每次問答計 1 次；`AI_DAILY_QUOTA` 預設 50／日） |
-| 執行 golden eval | `cd apps/api && uv run pytest evals/ -q`（mock）；`EVAL_LIVE=1 uv run pytest evals/ -q -s` 需 `GEMINI_API_KEY` |
+| 執行 golden eval | `cd apps/api && uv run pytest evals/ -q`（mock）；`EVAL_LIVE=1 uv run pytest evals/ -q -s` 需供應商憑證 |
 | 想驗證 AI 成功路徑（不需真 key） | 以 `AI_MODE=stub` 重建測試專案的 api（指令見「啟用與自我檢查」；不要對正式站執行），再跑 `E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub`；stub 回應為固定值，僅供測試 |
 | 正式環境啟動失敗並提到 `AI_MODE=stub` | 預期行為：stub 僅允許 `ENVIRONMENT=dev`；正式環境請改回 `AI_MODE=live` |
 | e2e／CI 全數失敗 | 預期行為：`.env` 無 key 時走 `ai_disabled` 路徑，`tests/ai-drafts.spec.ts`（照片）、`tests/ai-receipts.spec.ts`（收據）、`tests/ai-search.spec.ts`（搜尋／問答）正是驗證此路徑 |
@@ -358,8 +423,8 @@ cd apps/web && E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub --worke
 ## 測試
 
 - API：`cd apps/api && uv run pytest -q`（草稿狀態機、配額、規則引擎、收據抽取與金額補齊、AI 搜尋轉譯與白名單、問答 grounding 與引用、權限與批量丟棄）。
-- API（golden eval）：`cd apps/api && uv run pytest evals/ -q`（mock；`EVAL_LIVE=1` 才實際呼叫 Gemini）。
+- API（golden eval）：`cd apps/api && uv run pytest evals/ -q`（mock；`EVAL_LIVE=1` 才實際呼叫供應商）。
 - Web：`cd apps/web && pnpm vitest run`（客戶端／hooks／四態卡／佇列迴圈／收據上傳與分組／對帳／AI 搜尋列與 chip／問答面板／設定開關／i18n 對帳）。
 - E2E：`cd apps/web && pnpm exec playwright test --project=chromium`（`tests/ai-drafts.spec.ts`：照片無 key 失敗路徑、批量丟棄、入口徽章；`tests/ai-receipts.spec.ts`：收據無 key 失敗、重試、模式切換、徽章；`tests/ai-search.spec.ts`：opt-in 引導、fallback、清除、問答不可用）；機器負載高時可加 `--workers=2` 降低 UI timeout 型 flake。
 - E2E（AI 成功路徑，Phase 35）：`AI_MODE=stub` 啟動 api 後，`E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub`（`tests/ai-stub.spec.ts`：收據品項→對帳→入庫、搜尋 chip、問答引用、批次入庫）。
-- **e2e 限制**：CI／本機 `.env` 無 `GEMINI_API_KEY` 時，收據成功路徑與 AI 搜尋／問答成功路徑以 **stub 模式的 `ai-stub` 專案**覆蓋（Phase 35 起），另輔以 API 測試（mock `google.genai.Client`）＋元件測試＋golden eval。
+- **e2e 限制**：CI／本機 `.env` 沒有供應商憑證時，收據成功路徑與 AI 搜尋／問答成功路徑以 **stub 模式的 `ai-stub` 專案**覆蓋（Phase 35 起），另輔以 API 測試（mock `google.genai.Client`）＋元件測試＋golden eval。

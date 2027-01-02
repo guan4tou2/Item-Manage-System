@@ -92,4 +92,65 @@ class LocationReorder(BaseModel):
     location_ids: list[DbId] = Field(min_length=1)
 
 
+# --- 拍照建立房間 -------------------------------------------------------------
+
+#: 一張照片最多幾個位置（辨識結果超出截斷；寫入時超出回 422）
+MAX_ROOM_PLACES = 40
+
+
+class RoomPhotoRequest(BaseModel):
+    image_id: UUID
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class RoomPlaceSuggestion(BaseModel):
+    name: str
+    #: 在照片上的位置；`null`＝辨識不出位置，由使用者自己標
+    plan_region: Optional[PlanRegion] = None
+
+
+class RoomPhotoSuggestion(BaseModel):
+    room: Optional[str] = None
+    places: list[RoomPlaceSuggestion]
+
+
+class RoomPlace(BaseModel):
+    name: TrimmedStr = Field(min_length=1, max_length=50)
+    plan_region: Optional[PlanRegion] = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class RoomPhotoApply(BaseModel):
+    """`name`（建立新房間）與 `location_id`（套用到既有位置）二選一。"""
+
+    image_id: UUID
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=50)
+    location_id: Optional[DbId] = None
+    #: 只用在新房間；省略＝伺服器預設（與 `POST /api/locations` 相同）
+    household_id: Optional[UUID] = None
+    places: list[RoomPlace] = Field(max_length=MAX_ROOM_PLACES)
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def validate_target(self) -> RoomPhotoApply:
+        if (self.name is None) == (self.location_id is None):
+            raise ValueError("name 與 location_id 必須剛好給一個")
+        if self.location_id is not None and "household_id" in self.model_fields_set:
+            raise ValueError("既有位置的共用範圍不能在這裡改")
+        names = [place.name.lower() for place in self.places]
+        if len(set(names)) != len(names):
+            raise ValueError("同一個房間裡的位置不可同名")
+        return self
+
+
+class RoomPhotoResult(BaseModel):
+    location_id: int
+    name: str
+    created: int
+    updated: int
+
+
 LocationTreeNode.model_rebuild()

@@ -78,7 +78,7 @@ async def test_call_sends_catalog_and_query(monkeypatch):
         tags=[CatalogEntry(id=11, name="重要")],
     )
 
-    result = await ai_service.call_gemini_search_filters("廚房裡的藥", catalog)
+    result = await ai_service.call_ai_search_filters("廚房裡的藥", catalog)
 
     assert result == {"q": "藥"}
     assert fake_client.models.generate_content.call_count == 1
@@ -101,7 +101,7 @@ async def test_call_rejects_too_long_query(monkeypatch):
     _mock_gemini(monkeypatch, '{"q":"x"}')
 
     with pytest.raises(ai_service.AiUpstreamError):
-        await ai_service.call_gemini_search_filters("x" * 301, Catalog())
+        await ai_service.call_ai_search_filters("x" * 301, Catalog())
 
 
 async def test_call_wraps_upstream_failure(monkeypatch):
@@ -113,7 +113,7 @@ async def test_call_wraps_upstream_failure(monkeypatch):
     monkeypatch.setattr("google.genai.Client", lambda api_key: fake_client)
 
     with pytest.raises(ai_service.AiUpstreamError):
-        await ai_service.call_gemini_search_filters("藥", Catalog())
+        await ai_service.call_ai_search_filters("藥", Catalog())
 
 
 async def test_prompt_injection_samples_stay_data(monkeypatch):
@@ -132,7 +132,7 @@ async def test_prompt_injection_samples_stay_data(monkeypatch):
     fake_client = _mock_gemini(monkeypatch, '{"q":"藥"}')
 
     for sample in samples:
-        await ai_service.call_gemini_search_filters(sample, Catalog())
+        await ai_service.call_ai_search_filters(sample, Catalog())
 
         prompt = fake_client.models.generate_content.call_args.kwargs["contents"]
         text = prompt if isinstance(prompt, str) else "\n".join(prompt)
@@ -149,7 +149,7 @@ async def test_call_uses_zero_temperature_and_json_mode(monkeypatch):
 
     fake_client = _mock_gemini(monkeypatch, json.dumps({"q": "藥"}))
 
-    await ai_service.call_gemini_search_filters("藥", Catalog())
+    await ai_service.call_ai_search_filters("藥", Catalog())
 
     config = fake_client.models.generate_content.call_args.kwargs["config"]
     assert config.response_mime_type == "application/json"

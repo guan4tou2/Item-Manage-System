@@ -125,6 +125,24 @@ async def test_ask_answers_with_citations(client, monkeypatch):
     assert "<<<DATA>>>" in text
 
 
+async def test_ask_links_citations_written_without_hash(client, monkeypatch):
+    """有些模型把出處寫成 `[1]`；要補成 `[#1]`，畫面上的連結才對得到物品。"""
+    _configure(monkeypatch, key="fake-key")
+    _mock_gemini(monkeypatch, {"answer": "感冒藥在藥箱 [1]，鮮乳也在 [#2]。", "grounded": True})
+    auth = await _login(client, "ask_plain")
+    await _opt_in(client, auth)
+    seeded = await _seed(client, auth)
+    ids = [seeded["medicine"]["id"], seeded["milk"]["id"]]
+
+    r = await client.post(
+        "/api/ai/ask", headers=auth, json={"question": "藥在哪裡？", "item_ids": ids}
+    )
+
+    assert r.status_code == 200, r.text
+    assert r.json()["answer"] == "感冒藥在藥箱 [#1]，鮮乳也在 [#2]。"
+    assert [c["item_id"] for c in r.json()["citations"]] == ids
+
+
 async def test_ask_without_item_ids_uses_keyword_context(client, monkeypatch):
     _configure(monkeypatch, key="fake-key")
     _mock_gemini(

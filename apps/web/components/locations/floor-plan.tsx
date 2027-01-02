@@ -173,6 +173,9 @@ export function FloorPlan({ locationId }: { locationId: number }) {
               >
                 {uploading ? t("uploading") : node.floor_plan_image_id ? t("replace") : t("upload")}
               </Button>
+              <Button asChild variant="outline" className="min-h-11">
+                <Link href={`/locations/from-photo?room=${locationId}`}>{t("fromPhoto")}</Link>
+              </Button>
               {node.floor_plan_image_id && (
                 <>
                   <Button

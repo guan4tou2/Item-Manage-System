@@ -1,4 +1,5 @@
 from __future__ import annotations
+from datetime import date
 from decimal import Decimal
 from typing import Literal, Optional
 from uuid import UUID
@@ -16,10 +17,12 @@ class AiStatusRead(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    #: `live` 走真實 Gemini；`stub` 走確定性 stub 供應器
+    #: `live` 走真實供應商；`stub` 走確定性 stub 供應器
     mode: Literal["live", "stub"]
-    #: AI 功能（建議／收據／搜尋／問答）目前是否可用
+    #: AI 功能（建議／收據／搜尋／問答／房間照片）目前是否可用
     enabled: bool
+    #: 資料會送到哪一家，介面據此告知使用者；stub 或未設定為 `null`
+    provider: Optional[Literal["gemini", "cloudflare"]] = None
 
 
 class AiSuggestResponse(BaseModel):
@@ -27,6 +30,8 @@ class AiSuggestResponse(BaseModel):
     description: Optional[str] = None
     category_suggestion: Optional[str] = None
     tag_suggestions: list[str] = Field(default_factory=list)
+    #: 由包裝上印的字換算；看不清楚或有兩種讀法時為 `null`
+    expiry_date: Optional[date] = None
 
 
 class BucketSuggestion(BaseModel):

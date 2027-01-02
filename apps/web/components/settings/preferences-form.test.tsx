@@ -23,6 +23,10 @@ vi.mock("@/lib/preferences/use-preferences", () => ({
   useUpdatePreferences: () => ({ mutateAsync: mocks.mutateAsync }),
 }))
 
+vi.mock("@/components/ai/use-ai-status", () => ({
+  useAiStatus: () => ({ enabled: true, isPending: false, provider: "Cloudflare Workers AI" }),
+}))
+
 vi.mock("sonner", () => ({
   toast: {
     error: vi.fn(),
@@ -84,7 +88,7 @@ describe("PreferencesForm — AI資料分享（Phase 34）", () => {
     renderForm()
 
     expect(screen.getByText(t.aiSharing)).toBeInTheDocument()
-    expect(screen.getByText(t.aiSharingHint)).toBeInTheDocument()
+    expect(screen.getByText(t.aiSharingHint.replace("{provider}", "Cloudflare Workers AI"))).toBeInTheDocument()
     expect(screen.getByRole("switch")).not.toBeChecked()
   })
 

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 import httpx
 
@@ -21,6 +22,10 @@ API_BASE = "https://api.line.me/v2/bot"
 #: LINE 文字訊息上限為 5000（UTF-16 code unit）；本系統自行收斂在 2000 字內
 MAX_TEXT = 2000
 _TIMEOUT = 8
+
+
+#: LINE 的群組 ID 只有英數字；其他內容不放進網址與記錄檔。
+_LINE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 def configured() -> bool:
@@ -86,12 +91,16 @@ async def push_text(to: str, text: str) -> bool:
 
 
 async def group_name(line_group_id: str, *, timeout: float = 3) -> str | None:
+    if not _LINE_ID.fullmatch(line_group_id):
+        return None
     body = await _get(f"/group/{line_group_id}/summary", timeout=timeout)
     name = (body or {}).get("groupName")
     return name[:200] if isinstance(name, str) and name else None
 
 
 async def group_member_count(line_group_id: str) -> int | None:
+    if not _LINE_ID.fullmatch(line_group_id):
+        return None
     body = await _get(f"/group/{line_group_id}/members/count")
     count = (body or {}).get("count")
     return count if isinstance(count, int) else None

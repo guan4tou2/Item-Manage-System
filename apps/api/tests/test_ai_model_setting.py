@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.config import get_settings
-from app.services import ai_service
+from app.services import ai_provider, ai_service, room_photo_service
 from app.services.ai_search_filters import Catalog
 
 
@@ -35,7 +35,7 @@ async def test_default_model_is_not_the_retired_one(monkeypatch):
     get_settings.cache_clear()
     client = _fake_client(monkeypatch)
 
-    await ai_service.call_gemini_search_filters("廚房裡快過期的東西", Catalog())
+    await ai_service.call_ai_search_filters("廚房裡快過期的東西", Catalog())
 
     model = client.models.generate_content.call_args.kwargs["model"]
     assert model == get_settings().gemini_model == "gemini-3.6-flash"
@@ -49,7 +49,7 @@ async def test_model_can_be_overridden_by_env(monkeypatch):
     get_settings.cache_clear()
     client = _fake_client(monkeypatch)
 
-    await ai_service.call_gemini_search_filters("電池", Catalog())
+    await ai_service.call_ai_search_filters("電池", Catalog())
 
     assert client.models.generate_content.call_args.kwargs["model"] == "gemini-9-test"
 
@@ -57,6 +57,10 @@ async def test_model_can_be_overridden_by_env(monkeypatch):
 def test_no_hardcoded_model_id_in_service():
     import inspect
 
-    source = inspect.getsource(ai_service)
-    assert 'model="gemini-' not in source
-    assert source.count("model=settings.gemini_model") == 4
+    # 呼叫模型只有一個出口（ai_provider），功能程式裡不該再有模型代號。
+    for module in (ai_service, room_photo_service, ai_provider):
+        source = inspect.getsource(module)
+        assert '"gemini-' not in source
+        assert '"@cf/' not in source
+    assert "model=settings.gemini_model" in inspect.getsource(ai_provider)
+    assert "model=settings.cloudflare_ai_model" in inspect.getsource(ai_provider)

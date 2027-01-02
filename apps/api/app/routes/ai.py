@@ -14,8 +14,9 @@ from app.schemas.ai import (
     ClassificationSuggestRequest,
     HistorySuggestions,
 )
-from app.services import ai_service, classification_service
-from app.services.ai_mode import ai_enabled
+from app.schemas.location import RoomPhotoRequest, RoomPhotoSuggestion
+from app.services import ai_service, classification_service, room_photo_service
+from app.services.ai_mode import active_provider, ai_enabled, is_stub
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -27,7 +28,11 @@ async def ai_status(user: User = Depends(get_current_user)) -> AiStatusRead:
     供部署者自我檢查（是否誤開 stub）與 e2e 偵測目前模式。
     """
     settings = get_settings()
-    return AiStatusRead(mode=settings.ai_mode, enabled=ai_enabled(settings))
+    return AiStatusRead(
+        mode=settings.ai_mode,
+        enabled=ai_enabled(settings),
+        provider=None if is_stub(settings) else active_provider(settings),
+    )
 
 
 @router.post("/suggest-from-image", response_model=AiSuggestResponse)
@@ -37,6 +42,16 @@ async def suggest_from_image(
     session: AsyncSession = Depends(get_db),
 ) -> AiSuggestResponse:
     return await ai_service.suggest_from_image(session, user.id, body.image_id, body.hint)
+
+
+@router.post("/room-photo", response_model=RoomPhotoSuggestion)
+async def detect_room_photo(
+    body: RoomPhotoRequest,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> RoomPhotoSuggestion:
+    """從房間照片列出收納位置；只回建議，不寫入（寫入見 `POST /api/locations/from-photo`）。"""
+    return await room_photo_service.detect(session, user.id, body.image_id)
 
 
 @router.post("/suggest-classification", response_model=HistorySuggestions)

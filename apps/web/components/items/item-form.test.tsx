@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import enMessages from "@/messages/en.json"
 
 import { ApiError } from "@/lib/api/client"
+import { categoryNodeFixture } from "@/lib/api/fixtures"
 
 import { ItemForm, itemFormSchema, type ItemFormValues } from "./item-form"
 
@@ -32,6 +33,9 @@ const aiStatus = vi.hoisted(() => ({ enabled: true as boolean | undefined }))
 vi.mock("@/components/ai/use-ai-status", () => ({
   useAiStatus: () => ({ enabled: aiStatus.enabled, isPending: false }),
 }))
+
+const aiMocks = vi.hoisted(() => ({ suggest: vi.fn() }))
+vi.mock("@/lib/api/ai", () => ({ suggestFromImage: aiMocks.suggest }))
 
 vi.mock("@/lib/hooks/use-groups", () => ({
   useGroups: () => ({ data: [] }),
@@ -857,6 +861,36 @@ describe("ItemForm submission", () => {
     renderPlain({ defaultValues: { ...defaults, tag_names: ["pantry"] } })
 
     expect(screen.getByRole("button", { name: "Remove tag pantry" })).toBeInTheDocument()
+  })
+
+  it("fills category and expiry from the photo without replacing what was entered", async () => {
+    aiStatus.enabled = true
+    aiMocks.suggest.mockResolvedValue({
+      name: "Fish oil", description: null, category_suggestion: "Supplements", tag_suggestions: [], expiry_date: "2029-03-14",
+    })
+    const props = {
+      allowExpiryDate: true,
+      categories: [categoryNodeFixture({ id: 9, name: "Supplements" }), categoryNodeFixture({ id: 3, name: "Kitchen" })],
+    }
+    const first = renderPlain({ ...props, defaultValues: { ...defaults, category_id: null, image_id: "img-1" } })
+    fireEvent.click(screen.getByRole("button", { name: /AI/ }))
+    await waitFor(() => expect(screen.getByLabelText("Expiry date")).toHaveValue("2029-03-14"))
+    expect(screen.getByText(/Check it against the package/)).toBeInTheDocument()
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith(expect.stringContaining("2029/03/14"))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(first.onSubmit).toHaveBeenCalled())
+    expect(vi.mocked(first.onSubmit).mock.calls[0]![0]).toMatchObject({ category_id: 9, expiry_date: "2029-03-14" })
+    first.unmount()
+
+    const second = renderPlain({
+      ...props, defaultValues: { ...defaults, category_id: 3, expiry_date: "2028-01-01", image_id: "img-1" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: /AI/ }))
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Fish oil"))
+    expect(screen.queryByText(/Check it against the package/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(second.onSubmit).toHaveBeenCalled())
+    expect(vi.mocked(second.onSubmit).mock.calls[0]![0]).toMatchObject({ category_id: 3, expiry_date: "2028-01-01" })
   })
 
   it("hides the AI suggestion button when the server has no AI configured", () => {

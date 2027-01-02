@@ -103,7 +103,7 @@ nginx 有兩個 listener，能連到哪一個就是信任邊界：
 | `access.line.me` | LINE 登入授權頁（使用者的瀏覽器前往） | 設定 LINE Login |
 | `accounts.google.com`、`oauth2.googleapis.com`、`www.googleapis.com` | Google 登入授權、換發 token 與公鑰 | 設定 Google OAuth |
 | `world.openfoodfacts.org`、`openlibrary.org` | 條碼查商品資料 | `BARCODE_EXTERNAL_LOOKUP_ENABLED=true` |
-| Gemini API | AI 辨識 | 設定 `GEMINI_API_KEY` |
+| Gemini API 或 Cloudflare Workers AI | AI 辨識 | 設定 `GEMINI_API_KEY`，或 `CLOUDFLARE_AI_ACCOUNT_ID` 與 `CLOUDFLARE_AI_API_TOKEN` |
 | SMTP、`api.telegram.org`、Web Push 端點 | 通知 | 各自設定後 |
 | 使用者自訂的 webhook 網址 | Webhook 投遞 | 預設只允許公網位址 |
 
@@ -124,7 +124,7 @@ API 啟動時執行 `alembic upgrade head`。PostgreSQL 與圖片分別使用 `p
 - Personal Access Token 用於 API 整合與外部排程；權限隨所屬使用者，但不能變更帳號的電子郵件。
 - 通知可透過 SMTP、LINE、Telegram 與 Web Push 發送；設定集中於 `apps/api/app/config.py`。
 - Webhook 預設限制公網目的地；內網例外由 `WEBHOOK_ALLOW_PRIVATE_HOSTS` 明確開啟。
-- AI 預設使用 `AI_MODE=live`；需要 Gemini key。`stub` 僅允許在 `ENVIRONMENT=dev` 使用。
+- AI 預設使用 `AI_MODE=live`；需要其中一家供應商的憑證。`stub` 僅允許在 `ENVIRONMENT=dev` 使用。
 
 ## 排程與 API 規格
 

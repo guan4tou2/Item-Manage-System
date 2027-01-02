@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { CURRENCIES, formatCurrency, type Currency } from "@/lib/format/currency"
 import type { PreferencesUpdate } from "@/lib/preferences/types"
+import { useAiStatus } from "@/components/ai/use-ai-status"
 import { usePreferences, useUpdatePreferences } from "@/lib/preferences/use-preferences"
 
 /** 偏好：每個選項改了就存，失敗時說明原因並回到伺服器的值。 */
@@ -21,6 +22,7 @@ export function PreferencesForm() {
   const prefs = usePreferences()
   const update = useUpdatePreferences()
   const describe = useApiErrorMessage()
+  const ai = useAiStatus()
   const [aiSharing, setAiSharing] = useState<boolean | null>(null)
 
   const save = async (body: PreferencesUpdate, saved = t("settings.preferences.saved")) => {
@@ -106,7 +108,9 @@ export function PreferencesForm() {
             <SettingsSection id="pref-ai-title" title={t("settings.preferences.aiSharing")}>
               <div className="flex max-w-measure items-start justify-between gap-4">
                 <Label htmlFor="ai-data-sharing" className="text-sm font-normal leading-normal text-muted-foreground">
-                  {t("settings.preferences.aiSharingHint")}
+                  {t("settings.preferences.aiSharingHint", {
+                    provider: ai.provider ?? t("settings.preferences.aiProviderUnknown"),
+                  })}
                 </Label>
                 <Switch
                   id="ai-data-sharing"

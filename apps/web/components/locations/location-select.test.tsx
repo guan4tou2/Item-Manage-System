@@ -113,7 +113,7 @@ describe("LocationSelect（桌機 cascading）", () => {
     await user.click(screen.getByLabelText("Location 1"))
     await user.click(await screen.findByRole("option", { name: "1F" }))
 
-    // 第二層出現但尚未選 → 顯示「再往下選…」placeholder（非「(None)」）
+    // 第二層出現但尚未選 → 顯示「再往下選…」placeholder（非「(No location)」）
     expect(await screen.findByText("Drill down…")).toBeInTheDocument()
   })
 
@@ -132,7 +132,7 @@ describe("LocationSelect（桌機 cascading）", () => {
     render(<Controlled initial={2} onChange={onChange} />, { wrapper: Provider })
 
     await user.click(screen.getByLabelText("Location 1"))
-    await user.click(await screen.findByRole("option", { name: "(None)" }))
+    await user.click(await screen.findByRole("option", { name: "(No location)" }))
     expect(onChange).toHaveBeenCalledWith(null)
   })
 })

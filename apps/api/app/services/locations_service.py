@@ -56,7 +56,7 @@ async def _require_visible(session: AsyncSession, user_id: UUID, location_id: in
     return loc
 
 
-async def _require_writable(
+async def require_writable(
     session: AsyncSession, user_id: UUID, location_id: int, *, what: str = "location",
 ) -> Location:
     """可見但不可改 → 403；看不到 → 404（不洩漏存在與否）。"""
@@ -176,16 +176,15 @@ async def _result(session: AsyncSession, user_id: UUID, loc: Location) -> dict[s
     return _view(loc, repo.path_for(locations, loc.id))
 
 
-async def create(
+async def resolve_new_scope(
     session: AsyncSession, user_id: UUID, body: LocationCreate
-) -> dict[str, Any]:
-    await _validate_image(session, user_id, body.floor_plan_image_id)
-    fields = body.model_dump()
-    requested_household = fields.pop("household_id", None)
+) -> tuple[UUID, UUID | None]:
+    """新位置的擁有者與共用範圍；沒有權限或同層已有同名位置時直接拒絕。"""
+    requested_household = body.household_id
     owner_id, household_id = user_id, requested_household
     if body.parent_id is not None:
         # 子位置屬於父位置所在的樹：擁有者與共用範圍都跟著父位置。
-        parent = await _require_writable(session, user_id, body.parent_id, what="parent location")
+        parent = await require_writable(session, user_id, body.parent_id, what="parent location")
         if "household_id" in body.model_fields_set and requested_household != parent.household_id:
             raise HTTPException(status_code=422, detail={"code": "household_mismatch"})
         owner_id, household_id = parent.owner_id, parent.household_id
@@ -197,6 +196,15 @@ async def create(
     await _assert_no_duplicate_sibling(
         session, owner_id, body.parent_id, body.name, household_id=household_id
     )
+    return owner_id, household_id
+
+
+async def create(
+    session: AsyncSession, user_id: UUID, body: LocationCreate
+) -> dict[str, Any]:
+    await _validate_image(session, user_id, body.floor_plan_image_id)
+    owner_id, household_id = await resolve_new_scope(session, user_id, body)
+    fields = body.model_dump(exclude={"household_id"})
     loc = await repo.create(session, owner_id, household_id=household_id, **fields)
     return await _result(session, user_id, loc)
 
@@ -231,7 +239,7 @@ async def _change_household(
 async def update(
     session: AsyncSession, user_id: UUID, location_id: int, body: LocationUpdate
 ) -> dict[str, Any]:
-    loc = await _require_writable(session, user_id, location_id)
+    loc = await require_writable(session, user_id, location_id)
     fields = body.model_dump(exclude_unset=True)
     household_change = "household_id" in fields and fields["household_id"] != loc.household_id
     new_household = fields.pop("household_id", None)
@@ -240,7 +248,7 @@ async def update(
     inherit_household = False
     if "parent_id" in fields and fields["parent_id"] != loc.parent_id:
         if fields["parent_id"] is not None:
-            parent = await _require_writable(
+            parent = await require_writable(
                 session, user_id, fields["parent_id"], what="parent location"
             )
             if parent.owner_id != loc.owner_id:
@@ -312,7 +320,7 @@ async def reorder(
     if len(set(location_ids)) != len(location_ids):
         raise HTTPException(status_code=422, detail={"code": "duplicate_ids"})
     if parent_id is not None:
-        await _require_writable(session, user_id, parent_id, what="parent location")
+        await require_writable(session, user_id, parent_id, what="parent location")
     siblings = await repo.children_of(session, user_id, parent_id)
     if {loc.id for loc in siblings} != set(location_ids):
         raise HTTPException(status_code=422, detail={"code": "invalid_siblings"})
@@ -330,7 +338,7 @@ async def reorder(
 
 
 async def delete(session: AsyncSession, user_id: UUID, location_id: int) -> None:
-    loc = await _require_writable(session, user_id, location_id)
+    loc = await require_writable(session, user_id, location_id)
     children = await repo.count_children(session, location_id)
     await household_service.detach_lost_taxonomy(session)
     items = await repo.count_items(session, location_id)

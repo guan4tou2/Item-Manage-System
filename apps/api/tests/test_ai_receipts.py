@@ -328,7 +328,7 @@ def test_parse_receipt_clamps_item_limit():
     assert len(result.items) == 50
 
 
-def test_call_gemini_receipt_sends_all_pages(monkeypatch, tmp_path):
+def test_call_ai_receipt_sends_all_pages(monkeypatch, tmp_path):
     """多頁一次送出：單一請求、每頁一個 Part。"""
     from app.services import ai_service
 
@@ -346,7 +346,7 @@ def test_call_gemini_receipt_sends_all_pages(monkeypatch, tmp_path):
 
     import asyncio
 
-    result = asyncio.run(ai_service.call_gemini_receipt(pages))
+    result = asyncio.run(ai_service.call_ai_receipt(pages))
 
     assert len(result.items) == 2
     assert fake_client.models.generate_content.call_count == 1
@@ -355,7 +355,7 @@ def test_call_gemini_receipt_sends_all_pages(monkeypatch, tmp_path):
     assert len(contents) == 3
 
 
-def test_call_gemini_receipt_upstream_error(monkeypatch, tmp_path):
+def test_call_ai_receipt_upstream_error(monkeypatch, tmp_path):
     from app.services import ai_service
 
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
@@ -372,7 +372,7 @@ def test_call_gemini_receipt_upstream_error(monkeypatch, tmp_path):
     import asyncio
 
     with pytest.raises(ai_service.AiUpstreamError):
-        asyncio.run(ai_service.call_gemini_receipt([(path, "image/png")]))
+        asyncio.run(ai_service.call_ai_receipt([(path, "image/png")]))
 
 
 # --- 端點：POST /api/ai/receipts --------------------------------------------

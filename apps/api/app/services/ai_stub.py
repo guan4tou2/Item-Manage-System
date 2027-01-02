@@ -32,12 +32,31 @@ STUB_SUGGEST: dict[str, Any] = {
     "description": "AI stub 模式產生的測試描述",
     "category_suggestion": "測試分類",
     "tag_suggestions": ["測試標籤"],
+    "expiry_text": "有效日期 2035.12.31",
 }
 
 
 def suggest_text() -> str:
     """圖片建議的 stub 回應（原始 JSON 文字）。"""
     return json.dumps(STUB_SUGGEST, ensure_ascii=False)
+
+
+# --- 房間照片（照片 → 收納位置） ---------------------------------------
+
+#: stub 房間（固定值；最後一個沒有框 → 使用者要自己標）
+STUB_ROOM: dict[str, Any] = {
+    "room": "測試房間",
+    "places": [
+        {"name": "左側櫃子", "box_2d": [100, 50, 600, 400]},
+        {"name": "右側抽屜", "box_2d": [500, 550, 900, 950]},
+        {"name": "上層層板", "box_2d": None},
+    ],
+}
+
+
+def room_text() -> str:
+    """房間照片的 stub 回應（原始 JSON 文字）。"""
+    return json.dumps(STUB_ROOM, ensure_ascii=False)
 
 
 # --- 收據（頁面 → 品項） -----------------------------------------------

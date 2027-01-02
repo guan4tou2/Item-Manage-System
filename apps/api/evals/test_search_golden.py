@@ -4,8 +4,8 @@
     以 `search_golden.jsonl` 內記錄的 LLM 輸出跑「白名單轉譯 → 期望比對」，
     驗證轉譯層與注入防護；LLM 品質本身不在 CI 驗證範圍。
 
-手動模式（`EVAL_LIVE=1` 且設 `GEMINI_API_KEY`）：
-    實際呼叫 Gemini 計分（完全符合率），未設 key 時自動 skip。
+手動模式（`EVAL_LIVE=1` 且設定供應商憑證）：
+    實際呼叫該供應商計分（完全符合率），未設憑證時自動 skip。
 
 執行：
     cd apps/api && uv run pytest evals/ -q          # mock
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services.ai_mode import active_provider
 from app.services.ai_search_filters import Catalog, CatalogEntry, filters_from_llm
 
 GOLDEN_PATH = Path(__file__).with_name("search_golden.jsonl")
@@ -96,11 +97,11 @@ def test_injection_cases_drop_unknown_fields(case: dict):
 
 
 @pytest.mark.skipif(
-    os.environ.get("EVAL_LIVE") != "1" or not os.environ.get("GEMINI_API_KEY"),
-    reason="EVAL_LIVE=1 且設定 GEMINI_API_KEY 時才實際呼叫 Gemini",
+    os.environ.get("EVAL_LIVE") != "1" or active_provider() is None,
+    reason="EVAL_LIVE=1 且設定供應商憑證時才實際呼叫 AI",
 )
 def test_live_translation_accuracy(capsys):
-    """手動模式：實際呼叫 Gemini，印出完全符合率（僅供人工檢視）。"""
+    """手動模式：實際呼叫設定的供應商，印出完全符合率（僅供人工檢視）。"""
     import asyncio
 
     from app.services import ai_service
@@ -109,7 +110,7 @@ def test_live_translation_accuracy(capsys):
         catalog = _catalog()
         matched = 0
         for case in CASES:
-            payload = await ai_service.call_gemini_search_filters(case["query"], catalog)
+            payload = await ai_service.call_ai_search_filters(case["query"], catalog)
             parsed = filters_from_llm(payload, catalog)
             expected = case.get("expected", {})
             if parsed.filters == expected:

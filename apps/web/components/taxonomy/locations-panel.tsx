@@ -585,6 +585,11 @@ export function LocationsPanel() {
           <Link href="/locations/labels">{t("locations.tree.printLabels")}</Link>
         </Button>
         {readOnly ? null : (
+          <Button asChild variant="outline">
+            <Link href="/locations/from-photo">{t("locations.photo.title")}</Link>
+          </Button>
+        )}
+        {readOnly ? null : (
           <Button type="button" onClick={() => startAdd(null)}>
             {t("locations.tree.add")}
           </Button>
@@ -628,6 +633,11 @@ export function LocationsPanel() {
                 : t("locations.tree.empty")}
           </p>
           {readOnly ? null : addForm(0, null)}
+          {readOnly ? null : (
+            <Button asChild variant="outline">
+              <Link href="/locations/from-photo">{t("locations.photo.title")}</Link>
+            </Button>
+          )}
         </div>
         <p aria-live="polite" className="sr-only">
           {announcement}
