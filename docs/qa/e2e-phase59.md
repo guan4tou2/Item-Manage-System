@@ -69,7 +69,7 @@ E2E_BASE_URL=http://localhost:8092 E2E_COMPOSE_PROJECT=ims-e2e pnpm exec playwri
 | `collaboration`：借出與轉移 | 規格的時間問題 | 「已接受」同時出現在提示與請求狀態，兩者分開確認 |
 | `theme`：未登入切換主題 | 規格的時間問題 | 點擊後立刻讀 class，主題還沒寫上去；改為等它出現。連續執行 15 次通過 |
 
-沒有任何規格操作 CSV 匯入的介面（`audit-query` 只有匯出）。預覽再確認的流程等後端 `dry_run` 合併後需要新增規格。
+`csv-import`（新增）：匯出檔匯回不重複、取消不寫入、確認後只新增新的那一件。
 
 ## 待決定
 

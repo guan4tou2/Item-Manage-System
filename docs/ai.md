@@ -273,8 +273,9 @@ EVAL_LIVE=1 uv run pytest evals/ -q -s       # 實際呼叫 Gemini 計分（需 
 ### 啟用與自我檢查
 
 ```bash
-# 啟用（僅 dev；compose 可用 shell 變數覆寫，只重建 api 容器）
-AI_MODE=stub docker compose up -d api
+# 啟用（僅 dev；只重建 api 容器）。這台機器若同時跑著家人在用的正式站，一定要用 -p 指定測試用的專案：
+# 不指定時對象是 ims-v2，正式站的 api 會被重建，並因為 stub 不允許用在正式環境而無法啟動。
+AI_MODE=stub docker compose -p <測試專案> --env-file <測試用的 env> up -d api
 
 # 自我檢查目前模式（需登入）
 curl -s http://localhost/api/ai/status -H "Authorization: Bearer $TOKEN"
@@ -350,7 +351,7 @@ cd apps/web && E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub --worke
 | 問答回答「資料不足」 | 上下文沒有相關物品（`grounded=false`）。先在清單篩選出目標物品，再用 AI 搜尋結果上的問答面板提問 |
 | 問答回 `429` | 配額耗盡（每次問答計 1 次；`AI_DAILY_QUOTA` 預設 50／日） |
 | 執行 golden eval | `cd apps/api && uv run pytest evals/ -q`（mock）；`EVAL_LIVE=1 uv run pytest evals/ -q -s` 需 `GEMINI_API_KEY` |
-| 想驗證 AI 成功路徑（不需真 key） | `AI_MODE=stub docker compose up -d api`（僅 dev），再跑 `E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub`；stub 回應為固定值，僅供測試 |
+| 想驗證 AI 成功路徑（不需真 key） | 以 `AI_MODE=stub` 重建測試專案的 api（指令見「啟用與自我檢查」；不要對正式站執行），再跑 `E2E_AI_STUB=1 pnpm exec playwright test --project=ai-stub`；stub 回應為固定值，僅供測試 |
 | 正式環境啟動失敗並提到 `AI_MODE=stub` | 預期行為：stub 僅允許 `ENVIRONMENT=dev`；正式環境請改回 `AI_MODE=live` |
 | e2e／CI 全數失敗 | 預期行為：`.env` 無 key 時走 `ai_disabled` 路徑，`tests/ai-drafts.spec.ts`（照片）、`tests/ai-receipts.spec.ts`（收據）、`tests/ai-search.spec.ts`（搜尋／問答）正是驗證此路徑 |
 
