@@ -256,3 +256,59 @@
 - 完整測試與 ruff 的結果見交付回報。
 - **沒有驗證的**：migration `0050` 沒有對真的 PostgreSQL 執行；沒有對 `ims-prodqa` 或任何執行中的服務重現或驗證，
   全部以 pytest（SQLite 記憶體資料庫）確認；永久刪除的 cascade 在測試中以 SQLite 開啟外鍵檢查確認。
+
+## 安全複查後續（第二輪）
+
+獨立安全複查沒有發現重大或高風險問題，列出七項中低風險缺口與兩項額外要求。每項一個 commit，各附修正前失敗、修正後通過的測試。
+
+| # | 問題 | 修正 | 測試 |
+| --- | --- | --- | --- |
+| 1 | CSV 匯出的 `barcode` 沒有中和公式 | `csv_service._safe_row`：寫入前整列統一處理，任何文字儲存格都不會以 `= + - @ Tab CR` 開頭；新增欄位不必另外記得 | `test_ro12_csv_roundtrip::test_no_exported_text_cell_can_start_a_formula`（逐欄檢查三種匯出參數，並確認匯回還原） |
+| 2 | 被移除的成員用私人物品卡住共用的樹、持續看到名稱 | `household_service.detach_lost_taxonomy`：物品擁有者已經看不到的位置／分類從物品上解除。移除成員、自行退出、家庭解散時呼叫（兩個方向都處理：離開的人收回自己的樹後，留下的人掛在上面的物品也解除）。限時成員到期沒有事件，所以擁有者取消共用／刪除前先解除失效連結，每日排程（`expiry_scan.scan`）也收尾一次 | `test_ro01_household_taxonomy` 的四個 `hold` 案例 |
+| 3 | `tag_ids` 可用別人的標籤 id 反查名稱 | 名稱展開只認查詢者自己的標籤，或掛在他看得到的物品上的標籤 | `test_tag_filter_does_not_reveal_other_households_tag_names` |
+| 4 | `export.csv?scope=visible` 帶出家人的倉庫名稱 | 不是自己的物品，`warehouse_name` 留空 | `test_visible_export_hides_other_members_warehouse_names` |
+| 5 | 編輯者可刪任何共用分類 | 共用分類：還有物品（不論是誰的）或子分類 → 409 `has_items`／`has_children`，回報的 `items` 只含呼叫者看得到的數量；共用的根分類只有樹的擁有者或家庭的擁有者／管理員能刪，否則 403 `owner_or_admin_only`。私人分類的刪除行為不變 | `test_shared_category_delete_is_guarded`、`test_private_category_delete_is_unchanged` |
+| 6 | 改共用根節點的名稱可探測擁有者的私人根名稱 | 重複檢查改為只看節點所屬的範圍（私人 → 擁有者的私人根；共用 → 同一家庭的根），唯一索引同步拆開（**migration `0051`**）。家庭解散／成員離開時收回的根若與私人根同名，名稱後加「 (2)」，資料都保留 | `test_renaming_a_shared_root_does_not_probe_the_owners_private_names`、`test_dissolving_keeps_both_roots_when_names_collide` |
+| 7 | CSV 匯入沒有列數上限 | `csv_service.MAX_IMPORT_ROWS = 5000`（不含標題與空白列）；超過時整個檔案拒收，回 `errors: [{row: 0, code: "too_many_rows", value: "5000"}]`、`created_count: 0`（HTTP 仍是 200，與其他整檔錯誤一致）。上限內每 `IMPORT_BATCH_ROWS = 500` 列送出一次 | `test_import_refuses_files_over_the_row_cap` |
+| — | 登入的使用者名稱可與 OAuth／邀請的節流鍵相撞 | 未登入流程改用 `login_throttle_service.source_key()`，雜湊前的命名空間是 `source:`，登入是 `account:`，兩者不可能相同。登入鎖定的鍵不變。部署當下進行中的邀請／OAuth 失敗計數會歸零（舊鍵的紀錄 24 小時內自動清除） | `test_login_throttle_service` 新增 5 個案例 |
+
+### Migration `0051`（`apps/api/alembic/versions/0051_scoped_root_names.py`）
+
+- upgrade：`uq_{locations,categories}_owner_root_name` 改為只管私人的根（`parent_id IS NULL AND household_id IS NULL`），
+  新增 `uq_{locations,categories}_shared_root_name`（`owner_id, household_id, name`，共用的根）。兩條都比舊的寬鬆，
+  既有資料一定滿足；不搬動、不改名任何資料列。
+- downgrade：還原成舊的單一索引。若已經有同一擁有者的同名根節點（一個私人、一個共用），除了 id 最小的以外
+  名稱後加「 #id」，資料列與其下的樹都保留。
+- **沒有對真的 PostgreSQL 執行**（這台機器沒有）；以 `alembic upgrade 0050:0051 --sql` 與 downgrade 的離線 SQL 檢查過，
+  模型上的索引定義由 SQLite 測試資料庫實際建立並通過測試。合併前請在 PostgreSQL 上跑一次 upgrade、downgrade、upgrade。
+
+### 新建的根節點預設與家庭共用
+
+- **開關在一個地方**：`apps/api/app/config.py` 的 `Settings.share_new_roots_with_household`（預設 `True`），
+  環境變數 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD=false` 即可關掉（`.env.example` 有說明）。判斷邏輯集中在
+  `household_service.default_household_for_new_root`。
+- 行為：`POST /api/locations`、`POST /api/categories` 建立根節點、而且請求**沒有帶** `household_id` 欄位時，
+  呼叫者若是家庭的擁有者或管理員，新節點共用給那個家庭。一般成員（編輯者／檢視者）維持私人。
+  明確帶 `household_id: null` 仍然是私人；帶某個家庭 id 仍然是共用給它。子節點一律跟著父節點。
+- 呼叫者同時擁有／管理好幾個家庭時不猜，維持私人。
+- 不改動既有資料列（沒有 migration）。
+- **沒有套用的地方**：CSV 匯入自動建立的根位置／根分類仍然是私人；新手設定（welcome setup）本來就由精靈明確指定。
+- 前端注意：「私人」選項要明確送 `household_id: null`；省略欄位的話，擁有者／管理員會得到共用的節點。
+
+### 這一輪的契約變更
+
+- `DELETE /api/categories/{id}`：新增 409 `{code: has_items|has_children, items, children}` 與 403 `{code: owner_or_admin_only}`（只有共用的分類）。
+- `POST /api/items/import.csv`：新的錯誤代碼 `too_many_rows`（`row: 0`、`value` 是上限）。
+- `POST /api/locations`、`POST /api/categories`：省略 `household_id` 時的預設值改變（見上）。schema 不變。
+- `PATCH`／`POST` 根位置、根分類：`duplicate_name` 不再因為擁有者的私人同名根節點而出現。
+- `GET /api/items/export.csv?scope=visible`：別人物品的 `warehouse_name` 是空的；`barcode` 以公式字元開頭時前面多一個 `'`（匯入時還原）。
+- 成員離開後，他的物品的 `location_id`／`category_id` 可能變成 `null`（物品本身不變）。
+- request／response schema 沒有新增或移除欄位，api-types 不需要重新產生。
+
+### 這一輪的測試結果
+
+- 完整測試（程式碼狀態 `6102630`）：**2150 passed**（26 分 57 秒），比上一輪多 29 個案例；`ruff check .` 全部通過。
+- 因為預設共用而改寫的既有測試：只有 `test_ro01_household_taxonomy` 裡「擁有者的私人樹」改成明確送 `household_id: null`。
+- **沒有驗證的**：migration `0051` 沒有對真的 PostgreSQL 執行（只有離線 SQL）；沒有對 `ims-prodqa` 或任何執行中的服務驗證。
+- 沒有處理、複查也沒有列出的一點：`DELETE /api/locations/{id}` 的 409 `items` 是所有人的物品總數（含呼叫者看不到的），
+  分類這一輪已改成只回報看得到的數量，兩者目前不一致。
