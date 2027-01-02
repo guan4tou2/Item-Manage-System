@@ -1,8 +1,7 @@
-import { execSync } from "node:child_process"
 import fs from "node:fs/promises"
-import path from "node:path"
-
 import { expect, test } from "@playwright/test"
+
+import { updateOneRow } from "./support/database"
 
 /**
  * Phase 39：稽核查詢台 e2e。
@@ -38,10 +37,8 @@ async function ensureAdminToken(
   const boot = await request.post("/api/auth/bootstrap-admin", { headers })
   if (boot.status() === 200) return token
 
-  execSync(
-    `docker compose exec -T postgres psql -U ims -d ims -c ` +
-      `"UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'"`,
-    { cwd: path.resolve(process.cwd(), "../.."), stdio: "pipe" },
+  updateOneRow(
+    `UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'`,
   )
   return token
 }

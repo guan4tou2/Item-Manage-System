@@ -1,7 +1,6 @@
-import { execSync } from "node:child_process"
-import path from "node:path"
-
 import { expect, test } from "@playwright/test"
+
+import { updateOneRow } from "./support/database"
 
 const unique = () => Date.now().toString()
 
@@ -68,10 +67,8 @@ async function ensureAdminToken(
   const boot = await request.post("/api/auth/bootstrap-admin", { headers })
   if (boot.status() === 200) return token
 
-  execSync(
-    `docker compose exec -T postgres psql -U ims -d ims -c ` +
-      `"UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'"`,
-    { cwd: path.resolve(process.cwd(), "../.."), stdio: "pipe" },
+  updateOneRow(
+    `UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'`,
   )
   return token
 }
@@ -121,10 +118,8 @@ function backdateItemToPeriod(itemId: string, period: string) {
 }
 
 function backdateItemToDate(itemId: string, isoDate: string) {
-  execSync(
-    `docker compose exec -T postgres psql -U ims -d ims -c ` +
-      `"UPDATE items SET created_at = '${isoDate}T02:00:00Z' WHERE id = '${itemId}'"`,
-    { cwd: path.resolve(process.cwd(), "../.."), stdio: "pipe" },
+  updateOneRow(
+    `UPDATE items SET created_at = '${isoDate}T02:00:00Z' WHERE id = '${itemId}'`,
   )
 }
 
