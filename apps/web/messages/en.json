@@ -988,7 +988,7 @@
     },
     "cancel": "Cancel",
     "scope": {
-      "family": "Locations are private by default. Share a top-level location with your family and everyone sees it and everything under it; editors can add, rename and move entries. Existing locations are not merged automatically."
+      "family": "Share a top-level location with your family and everyone sees it and everything under it; editors can add, rename and move entries. New top-level locations are shared by default when the family's owner or an admin adds them, and private for everyone else. Existing locations are not merged automatically."
     },
     "contents": {
       "pick": "Select a location to see what is in it.",
@@ -1710,7 +1710,7 @@
     "moreActions": "More actions for {name}",
     "readOnly": "Your account is read-only, so you can only view this page.",
     "scope": {
-      "family": "Categories are private by default. Share a top-level category with your family and everyone sees it and everything under it; editors can add, rename and move entries. Existing categories are not merged automatically.",
+      "family": "Share a top-level category with your family and everyone sees it and everything under it; editors can add, rename and move entries. New top-level categories are shared by default when the family's owner or an admin adds them, and private for everyone else. Existing categories are not merged automatically.",
       "tags": "Tags belong to each account; this page manages your own. Tags on items your family shares can also be used as filters, and tags with the same name are merged."
     },
     "sharing": {

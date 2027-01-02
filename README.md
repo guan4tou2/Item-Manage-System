@@ -198,7 +198,7 @@ Copy-Item .env.example .env
 
 - **資料庫**：PostgreSQL 16（正式環境）/ SQLite（測試）。跨後端欄位用自訂 `GUID`、`JSONType` decorator 統一抽象
 - **驗證**：JWT access token（15 min）+ httpOnly refresh cookie（7 day）；選用 LINE／Google OAuth 登入
-- **遷移**：Alembic（目前在 `0050`）
+- **遷移**：Alembic（目前在 `0051`）
 - **OpenAPI**：FastAPI 自動產生，TS 型別由 `packages/api-types` 每次 regen 同步
 - **測試**：pytest-asyncio + FastAPI TestClient、vitest + jsdom、Playwright；各版本的結果記錄在 [CHANGELOG](CHANGELOG.md)
 

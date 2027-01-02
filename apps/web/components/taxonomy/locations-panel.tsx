@@ -98,8 +98,9 @@ export function LocationsPanel() {
   const [adding, setAdding] = useState<AddTarget>(null)
   const [newName, setNewName] = useState("")
   const [addError, setAddError] = useState<string | null>(null)
-  /** 新增最上層位置時要不要與家庭共用（預設只有自己）。 */
-  const [newHousehold, setNewHousehold] = useState<string | null>(null)
+  /** 新增最上層位置時的共用對象；undefined 表示還沒選，用預設（擁有者或管理員預設與家庭共用）。 */
+  const [chosenHousehold, setNewHousehold] = useState<string | null | undefined>(undefined)
+  const newHousehold = chosenHousehold === undefined ? sharing.defaultShare : chosenHousehold
   const [search, setSearch] = useState("")
   const [dragId, setDragId] = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: number; position: DropPosition } | null>(null)
@@ -238,7 +239,7 @@ export function LocationsPanel() {
     setAdding({ parentId })
     setNewName("")
     setAddError(null)
-    setNewHousehold(null)
+    setNewHousehold(undefined)
     if (parentId !== null) setExpanded((current) => current.add(parentId))
   }
 
@@ -279,7 +280,8 @@ export function LocationsPanel() {
           name,
           parent_id: parentId,
           // 共用範圍只設在最上層，底下各層跟著它
-          ...(parentId === null && newHousehold ? { household_id: newHousehold } : {}),
+          // 一律明確送出：省略時伺服器會套用自己的預設，「只有自己」就存不成
+          ...(parentId === null ? { household_id: newHousehold } : {}),
           sort_order: siblings.length ? Math.max(...siblings.map((node) => node.sort_order)) + 1 : 0,
         })
         known.push({

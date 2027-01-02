@@ -97,8 +97,9 @@ export function CategoriesPanel() {
   const readOnly = useReadOnly()
   const scope = useFamilyScope()
   const sharing = useHouseholdSharing()
-  /** 新增最上層分類時要不要與家庭共用（預設只有自己）。 */
-  const [newHousehold, setNewHousehold] = useState<string | null>(null)
+  /** 新增最上層分類時的共用對象；undefined 表示還沒選，用預設（擁有者或管理員預設與家庭共用）。 */
+  const [chosenHousehold, setNewHousehold] = useState<string | null | undefined>(undefined)
+  const newHousehold = chosenHousehold === undefined ? sharing.defaultShare : chosenHousehold
   const token = useAccessToken()
   const categories = useCategories()
   const create = useCreateCategory()
@@ -120,7 +121,7 @@ export function CategoriesPanel() {
   const begin = (next: Mode) => {
     setMode(next)
     setError(null)
-    if (next.kind !== "add") setNewHousehold(null)
+    if (next.kind !== "add") setNewHousehold(undefined)
   }
   /** 家庭共用相關的拒絕原因優先；同名由伺服器擋下時用同一句話。 */
   const failure = (err: unknown, fallback: string, name: string) => {
@@ -153,7 +154,8 @@ export function CategoriesPanel() {
         name,
         parent_id: mode.parentId,
         // 共用範圍只設在最上層，底下各層跟著它
-        ...(mode.parentId === null && newHousehold ? { household_id: newHousehold } : {}),
+        // 一律明確送出：省略時伺服器會套用自己的預設，「只有自己」就存不成
+          ...(mode.parentId === null ? { household_id: newHousehold } : {}),
       })
       // 留在新增狀態，可以連續輸入同一層的下一個分類。
       begin({ kind: "add", parentId: mode.parentId, name: "" })

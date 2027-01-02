@@ -89,6 +89,11 @@ HEADERS_ZH: dict[str, str] = {
 }
 _HEADER_KEYS = {label: key for key, label in HEADERS_ZH.items()}
 
+#: 一次匯入的列數上限（不含標題列與空白列）。家用規模綽綽有餘；更多請分檔。
+MAX_IMPORT_ROWS = 5000
+#: 每這麼多列送出一次，避免整個檔案的物件都堆在記憶體裡等最後一次寫入。
+IMPORT_BATCH_ROWS = 500
+
 MAX_NAME, MAX_BARCODE, MAX_UNIT = 200, 32, 32
 MAX_CATEGORY, MAX_LOCATION, MAX_WAREHOUSE, MAX_TAG = 100, 50, 100, 50
 _TRUE = {"true", "1", "yes", "y", "是", "✓"}
@@ -121,6 +126,15 @@ class ImportSummary:
     created_count: int
     errors: list[RowError]
     total_rows: int
+
+
+def _safe_row(cells: list) -> list:
+    """寫入檔案前的最後一步：每個文字儲存格都中和試算表公式，不靠逐欄記得呼叫。
+
+    新增欄位時不必另外處理；條碼、單位這類「看起來不是自由文字」的欄位也一樣
+    （共享物品的編輯者可以把它們改成 `=HYPERLINK(...)`）。
+    """
+    return [_csv_cell(cell) if isinstance(cell, str) else cell for cell in cells]
 
 
 def header_row(columns: list[str], language: Language) -> list[str]:
@@ -160,7 +174,8 @@ async def export_csv(
     rows = list((await session.execute(stmt)).scalars().all())
 
     # warehouse is a plain FK without a relationship on Item; fetch names in bulk
-    wh_ids = {r.warehouse_id for r in rows if r.warehouse_id is not None}
+    # 倉庫是個人的：只查自己物品的倉庫，家人的倉庫名稱不出現在匯出檔。
+    wh_ids = {r.warehouse_id for r in rows if r.warehouse_id is not None and r.owner_id == owner_id}
     wh_names: dict[int, str] = {}
     if wh_ids:
         w_stmt = select(Warehouse).where(Warehouse.id.in_(wh_ids))
@@ -214,26 +229,26 @@ async def export_csv(
         notes = item.notes if mine or not item.hide_notes else None
         record = {
             "id": str(item.id),
-            "name": _csv_cell(item.name),
-            "description": _csv_cell(item.description or ""),
+            "name": item.name,
+            "description": item.description or "",
             "barcode": item.barcode or "",
             "quantity": item.quantity,
             "min_quantity": item.min_quantity if item.min_quantity is not None else "",
-            "unit": _csv_cell(item.unit or ""),
+            "unit": item.unit or "",
             "cost": str(cost) if cost is not None else "",
             "currency": account_currency,
-            "category_name": _csv_cell(item.category.name) if item.category else "",
-            "location_path": _csv_cell(location_paths.get(item.location_id, "")) if item.location_id else "",
-            "warehouse_name": _csv_cell(wh_names.get(item.warehouse_id, "")) if item.warehouse_id else "",
-            "tag_names": _csv_cell(tag_names),
-            "notes": _csv_cell(notes or ""),
+            "category_name": item.category.name if item.category else "",
+            "location_path": location_paths.get(item.location_id, "") if item.location_id else "",
+            "warehouse_name": wh_names.get(item.warehouse_id, "") if mine and item.warehouse_id else "",
+            "tag_names": tag_names,
+            "notes": notes or "",
             "is_favorite": "true" if item.is_favorite else "false",
-            "owner": _csv_cell(owner_names.get(item.owner_id, "")),
+            "owner": owner_names.get(item.owner_id, ""),
             "created_at": item.created_at.isoformat(),
             "updated_at": item.updated_at.isoformat(),
             "expiry_date": expiry_date.isoformat() if expiry_date else "",
         }
-        writer.writerow([record[column] for column in EXPORT_COLUMNS])
+        writer.writerow(_safe_row([record[column] for column in EXPORT_COLUMNS]))
     return BOM + buf.getvalue()
 
 
@@ -466,6 +481,10 @@ async def _ensure_location_path(
     return parent.id if parent is not None else None
 
 
+def _is_blank(row: dict) -> bool:
+    return not any((value or "").strip() for value in row.values() if isinstance(value, str))
+
+
 def _decode(raw_bytes: bytes) -> str | None:
     """UTF-8（可含 BOM）；不是的話試 Big5——台灣的 Excel 另存 CSV 預設就是它。"""
     for encoding in ("utf-8-sig", "cp950"):
@@ -502,6 +521,22 @@ async def import_csv(
             total_rows=0,
         )
 
+    # 先數列數（只數、不建立任何東西）：超過上限整個檔案拒收，不做到一半。
+    counted = 0
+    for probe in csv.DictReader(io.StringIO(text)):
+        if _is_blank(probe):
+            continue
+        counted += 1
+        if counted > MAX_IMPORT_ROWS:
+            return ImportSummary(
+                created_count=0,
+                errors=[RowError(
+                    row=0, code="too_many_rows", value=str(MAX_IMPORT_ROWS),
+                    reason=f"file has more than {MAX_IMPORT_ROWS} rows; split it and import in parts",
+                )],
+                total_rows=counted,
+            )
+
     reader = csv.DictReader(io.StringIO(text))
     if reader.fieldnames is not None:
         reader.fieldnames = _normalize_headers(list(reader.fieldnames))
@@ -515,7 +550,7 @@ async def import_csv(
         )
 
     errors: list[RowError] = []
-    to_create: list[Item] = []
+    created = 0
     cat_cache: dict[str, int] = {}
     wh_cache: dict[str, int] = {}
     loc_cache: dict[tuple[str, ...], Location] = {}
@@ -526,7 +561,7 @@ async def import_csv(
     account_currency = currency_from_raw(raw_prefs)
 
     for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is header
-        if not any((value or "").strip() for value in row.values() if isinstance(value, str)):
+        if _is_blank(row):
             continue  # Excel 常在檔尾留下只有逗號的空白列
         total += 1
         try:
@@ -627,13 +662,15 @@ async def import_csv(
             session.add(ItemBatch(
                 item_id=item.id, quantity=qty, expiry_date=expiry, received_at=today_taipei(),
             ))
-        to_create.append(item)
+        created += 1
+        if created % IMPORT_BATCH_ROWS == 0:
+            await session.flush()  # 分批送出，待寫入的物件數量有上限
 
-    if to_create:
+    if created:
         await session.commit()
 
     return ImportSummary(
-        created_count=len(to_create),
+        created_count=created,
         errors=errors,
         total_rows=total,
     )

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.item import Item
@@ -153,16 +153,20 @@ async def sibling_with_name(
 ) -> Location | None:
     """同層同名的節點。
 
-    非根節點：同一父節點下。根節點：同一擁有者的根，或（共用的樹）同一家庭的根——
-    家人各自建立的同名根位置在選擇器裡無法分辨。
+    非根節點：同一父節點下。根節點：私人的樹比對同一擁有者的私人根；共用的樹比對
+    同一家庭的根（家人各自建立的同名根位置在選擇器裡無法分辨）。
     """
     stmt = select(Location).where(Location.name == name)
     if parent_id is not None:
         stmt = stmt.where(Location.parent_id == parent_id)
     else:
-        scope = Location.owner_id == owner_id
-        if household_id is not None:
-            scope = or_(scope, Location.household_id == household_id)
+        # 只在節點所屬的範圍內比對，而且那個範圍呼叫者一定看得到：
+        # 私人的根 → 同一位擁有者的私人根；共用的根 → 同一個家庭的根。
+        # 不拿共用的根去比擁有者的私人根——那會把私人名稱洩漏給家庭成員。
+        scope = (
+            and_(Location.owner_id == owner_id, Location.household_id.is_(None))
+            if household_id is None else Location.household_id == household_id
+        )
         stmt = stmt.where(Location.parent_id.is_(None), scope)
     if exclude_id is not None:
         stmt = stmt.where(Location.id != exclude_id)

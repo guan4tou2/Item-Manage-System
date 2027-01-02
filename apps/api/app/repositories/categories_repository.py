@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.category import Category
@@ -49,14 +49,18 @@ async def sibling_with_name(
     household_id: UUID | None = None,
     exclude_id: int | None = None,
 ) -> Category | None:
-    """同層同名：非根在同一父分類下；根在同一擁有者或同一家庭的根之間。"""
+    """同層同名：非根在同一父分類下；私人的根比對擁有者的私人根，共用的根比對同一家庭的根。"""
     stmt = select(Category).where(Category.name == name)
     if parent_id is not None:
         stmt = stmt.where(Category.parent_id == parent_id)
     else:
-        scope = Category.owner_id == owner_id
-        if household_id is not None:
-            scope = or_(scope, Category.household_id == household_id)
+        # 只在節點所屬的範圍內比對，而且那個範圍呼叫者一定看得到：
+        # 私人的根 → 同一位擁有者的私人根；共用的根 → 同一個家庭的根。
+        # 不拿共用的根去比擁有者的私人根——那會把私人名稱洩漏給家庭成員。
+        scope = (
+            and_(Category.owner_id == owner_id, Category.household_id.is_(None))
+            if household_id is None else Category.household_id == household_id
+        )
         stmt = stmt.where(Category.parent_id.is_(None), scope)
     if exclude_id is not None:
         stmt = stmt.where(Category.id != exclude_id)
