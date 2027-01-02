@@ -33,7 +33,7 @@ test("CSV 匯入：匯出檔匯回不重複，取消不寫入，確認後只新�
   await page.goto("/settings/data")
 
   const downloading = page.waitForEvent("download")
-  await page.getByRole("button", { name: "下載CSV" }).click()
+  await page.getByRole("button", { name: "匯出CSV" }).click()
   const exported = await fs.readFile((await (await downloading).path())!, "utf8")
   const choose = (csv: string) =>
     page.locator('input[type="file"][accept*="csv"]').setInputFiles({
