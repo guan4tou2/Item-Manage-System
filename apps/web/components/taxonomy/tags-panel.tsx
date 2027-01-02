@@ -21,6 +21,7 @@ import type { TagReadWithCount } from "@/lib/api/tags"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { useFamilyScope } from "@/lib/hooks/use-family-scope"
+import { rowMenuTrigger, useReturnFocus } from "@/lib/hooks/use-return-focus"
 import {
   useDeleteTag,
   useMergeTag,
@@ -55,6 +56,7 @@ export function TagsPanel() {
   const prune = usePruneOrphanTags()
   const [edit, setEdit] = useState<EditState>({ kind: "none" })
   const [confirm, setConfirm] = useState<Confirm>(null)
+  const returnFocus = useReturnFocus()
 
   const rows = tags.data ?? []
   const unused = rows.filter((row) => row.item_count === 0).length
@@ -136,7 +138,10 @@ export function TagsPanel() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => setConfirm({ kind: "prune", count: unused })}
+            onClick={(event) => {
+              returnFocus.remember(event.currentTarget)
+              setConfirm({ kind: "prune", count: unused })
+            }}
             disabled={prune.isPending}
           >
             {t("taxonomy.tags.pruneOrphans")}
@@ -159,9 +164,15 @@ export function TagsPanel() {
               onRenameSubmit={(target, draft) => void handleRenameSubmit(target, draft)}
               onMergeRequest={(source, targetId) => {
                 const target = rows.find((row) => row.id === targetId)
-                if (target && target.id !== source.id) setConfirm({ kind: "merge", source, target })
+                if (!target || target.id === source.id) return
+                const active = document.activeElement
+                returnFocus.remember(active instanceof HTMLElement ? active : null)
+                setConfirm({ kind: "merge", source, target })
               }}
-              onDelete={(target) => setConfirm({ kind: "delete", tag: target })}
+              onDelete={(target) => {
+                returnFocus.remember(rowMenuTrigger("tag", target.id))
+                setConfirm({ kind: "delete", tag: target })
+              }}
               renamePending={rename.isPending}
             />
           ))}
@@ -174,7 +185,7 @@ export function TagsPanel() {
           if (!open) setConfirm(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={returnFocus.onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {confirm?.kind === "delete"

@@ -26,6 +26,7 @@ import type { LocationUpdate } from "@/lib/api/locations"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { useLocationTree, useUpdateFloorPlan } from "@/lib/hooks/use-locations"
+import { useReturnFocus } from "@/lib/hooks/use-return-focus"
 import {
   adjustRegion,
   dragRegion,
@@ -53,6 +54,7 @@ export function FloorPlan({ locationId }: { locationId: number }) {
   const [editing, setEditing] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [removeOpen, setRemoveOpen] = useState(false)
+  const returnFocus = useReturnFocus()
   const [uploading, setUploading] = useState(false)
   const [retry, setRetry] = useState(0)
   const [loadedImage, setLoadedImage] = useState<string | null>(null)
@@ -148,21 +150,21 @@ export function FloorPlan({ locationId }: { locationId: number }) {
           )}
           {!readOnly && (
             <div className="flex flex-wrap gap-2">
-              {/* 用原生 input：Input 元件自帶 w-full，與 sr-only 疊加會讓頁面水平溢出 */}
+              {/* 檔案選擇由下面的按鈕開啟；input 本身不進無障礙樹，免得同一個名稱被讀兩次 */}
               <input
                 ref={fileInput}
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                className="sr-only"
-                tabIndex={-1}
-                aria-label={t("upload")}
+                hidden
                 onChange={(event) => {
                   const file = event.target.files?.[0]
                   if (file) void upload(file)
                   event.target.value = ""
                 }}
               />
+              {/* 還沒有圖時上傳是這一頁唯一要做的事；有圖之後主要是看，三個動作都退成次要 */}
               <Button
+                variant={node.floor_plan_image_id ? "outline" : "default"}
                 className="min-h-11"
                 disabled={busy}
                 onClick={() => fileInput.current?.click()}
@@ -175,7 +177,10 @@ export function FloorPlan({ locationId }: { locationId: number }) {
                     variant="outline"
                     className="min-h-11"
                     disabled={busy}
-                    onClick={() => setRemoveOpen(true)}
+                    onClick={(event) => {
+                      returnFocus.remember(event.currentTarget)
+                      setRemoveOpen(true)
+                    }}
                   >
                     {t("remove")}
                   </Button>
@@ -398,7 +403,7 @@ export function FloorPlan({ locationId }: { locationId: number }) {
           </div>}
           {!readOnly && (
             <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
-              <AlertDialogContent>
+              <AlertDialogContent onCloseAutoFocus={returnFocus.onCloseAutoFocus}>
                 <AlertDialogHeader>
                   <AlertDialogTitle>{t("removeTitle", { name: node.name })}</AlertDialogTitle>
                   <AlertDialogDescription>{t("removeDescription")}</AlertDialogDescription>

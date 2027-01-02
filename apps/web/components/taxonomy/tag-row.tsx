@@ -97,6 +97,7 @@ export function TagRow({
                 size="icon"
                 className="hit-area h-8 w-8 shrink-0 [--hit-x:6px] [--hit-y:6px]"
                 aria-label={t("taxonomy.moreActions", { name: tag.name })}
+                data-row-menu={`tag-${tag.id}`}
               >
                 <MoreHorizontal className="h-4 w-4" />
               </Button>

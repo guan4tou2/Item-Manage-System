@@ -39,6 +39,7 @@ import {
   useUpdateCategory,
 } from "@/lib/hooks/use-categories"
 import { useFamilyScope } from "@/lib/hooks/use-family-scope"
+import { rowMenuTrigger, useReturnFocus } from "@/lib/hooks/use-return-focus"
 
 interface Row {
   id: number
@@ -93,6 +94,7 @@ export function CategoriesPanel() {
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
   const afterMenuClose = useRef<(() => void) | null>(null)
+  const returnFocus = useReturnFocus()
 
   const rows = useMemo(() => flatten(categories.data ?? []), [categories.data])
   const usage = useQuery({
@@ -320,6 +322,7 @@ export function CategoriesPanel() {
                           size="icon"
                           className="hit-area h-8 w-8 shrink-0 [--hit-x:6px] [--hit-y:6px]"
                           aria-label={t("taxonomy.moreActions", { name: row.name })}
+                          data-row-menu={`category-${row.id}`}
                         >
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
@@ -363,7 +366,10 @@ export function CategoriesPanel() {
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
-                          onSelect={() => setDeleting(row)}
+                          onSelect={() => {
+                            returnFocus.remember(rowMenuTrigger("category", row.id))
+                            setDeleting(row)
+                          }}
                         >
                           {t("taxonomy.delete")}
                         </DropdownMenuItem>
@@ -444,7 +450,7 @@ export function CategoriesPanel() {
           if (!open) setDeleting(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={returnFocus.onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("taxonomy.categories.deleteTitle", { name: deleting?.name ?? "" })}

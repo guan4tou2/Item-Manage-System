@@ -312,6 +312,7 @@ export function LocationsPanel() {
     if (!node) return false
     const from = node.parent_id
     const target = parentId === null ? t("locations.move.toRoot") : (byId.get(parentId)?.path ?? "")
+    if (moveId !== null) focusRow.current = nodeId
     setMoveId(null)
     try {
       await move.mutateAsync({ id: nodeId, parentId })
@@ -398,6 +399,7 @@ export function LocationsPanel() {
       setAnnouncement(message)
       toast.success(message)
       if (selectedId === deleteTarget.id) setSelectedId(deleteTarget.parent_id)
+      focusRow.current = deleteTarget.parent_id
       setDeleteId(null)
     } catch (error) {
       toast.error(failure(error, t("locations.errors.deleteFailed"), deleteTarget.name))
@@ -758,7 +760,10 @@ export function LocationsPanel() {
       <LocationDeleteDialog
         open={deleteTarget !== null}
         onOpenChange={(next) => {
-          if (!next) setDeleteId(null)
+          if (next) return
+          // 取消或按 Esc：焦點回到那一列，鍵盤可以接著操作
+          focusRow.current = deleteId
+          setDeleteId(null)
         }}
         node={deleteTarget}
         itemCount={deleteTarget?.item_count ?? 0}
@@ -782,7 +787,9 @@ export function LocationsPanel() {
       <LocationMoveSheet
         open={moveTarget !== null}
         onOpenChange={(next) => {
-          if (!next) setMoveId(null)
+          if (next) return
+          focusRow.current = moveId
+          setMoveId(null)
         }}
         node={moveTarget}
         flat={flat}

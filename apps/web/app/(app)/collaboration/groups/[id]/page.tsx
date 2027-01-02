@@ -30,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { rowMenuTrigger, useReturnFocus } from "@/lib/hooks/use-return-focus"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { isDeterministicFailure, parseApiError } from "@/lib/api/errors"
 import type { GroupAssignableRole, GroupDetail, GroupMember } from "@/lib/api/groups"
@@ -76,6 +77,7 @@ export default function GroupDetailPage() {
   const queryClient = useQueryClient()
   const currentUserId = useAuthStore((state) => state.user?.id ?? "")
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const returnFocus = useReturnFocus()
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const transfer = useMutation({
     mutationFn: (userId: string) => transferGroupOwnership(id, userId, token),
@@ -313,18 +315,29 @@ export default function GroupDetailPage() {
                             size="icon"
                             className="shrink-0"
                             aria-label={t("collab.members.actionsFor", { username: member.username })}
+                            data-row-menu={`member-${member.user_id}`}
                           >
                             <MoreHorizontal aria-hidden />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           {canTransfer ? (
-                            <DropdownMenuItem onSelect={() => setConfirm({ kind: "transfer", member })}>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                returnFocus.remember(rowMenuTrigger("member", member.user_id))
+                                setConfirm({ kind: "transfer", member })
+                              }}
+                            >
                               {t("collab.group.transfer")}
                             </DropdownMenuItem>
                           ) : null}
                           {canRemove ? (
-                            <DropdownMenuItem onSelect={() => setConfirm({ kind: "remove", member })}>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                returnFocus.remember(rowMenuTrigger("member", member.user_id))
+                                setConfirm({ kind: "remove", member })
+                              }}
+                            >
                               {t("collab.members.remove")}
                             </DropdownMenuItem>
                           ) : null}
@@ -379,11 +392,19 @@ export default function GroupDetailPage() {
               {g.is_owner ? t("collab.group.ownerExitBody") : t("collab.group.leaveBody")}
             </p>
             {g.is_owner ? (
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => setConfirm({ kind: "delete" })}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={(event) => {
+                  returnFocus.remember(event.currentTarget)
+                  setConfirm({ kind: "delete" })
+                }}
+              >
                 {t("collab.group.delete")}
               </Button>
             ) : (
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => setConfirm({ kind: "leave" })}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={(event) => {
+                  returnFocus.remember(event.currentTarget)
+                  setConfirm({ kind: "leave" })
+                }}
+              >
                 {t("collab.group.leave")}
               </Button>
             )}
@@ -398,7 +419,7 @@ export default function GroupDetailPage() {
         }}
       >
         {dialog ? (
-          <AlertDialogContent>
+          <AlertDialogContent onCloseAutoFocus={returnFocus.onCloseAutoFocus}>
             <AlertDialogHeader>
               <AlertDialogTitle>{dialog.title}</AlertDialogTitle>
               <AlertDialogDescription>{dialog.body}</AlertDialogDescription>
