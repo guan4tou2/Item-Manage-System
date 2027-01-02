@@ -123,6 +123,15 @@ class ImportSummary:
     total_rows: int
 
 
+def _safe_row(cells: list) -> list:
+    """寫入檔案前的最後一步：每個文字儲存格都中和試算表公式，不靠逐欄記得呼叫。
+
+    新增欄位時不必另外處理；條碼、單位這類「看起來不是自由文字」的欄位也一樣
+    （共享物品的編輯者可以把它們改成 `=HYPERLINK(...)`）。
+    """
+    return [_csv_cell(cell) if isinstance(cell, str) else cell for cell in cells]
+
+
 def header_row(columns: list[str], language: Language) -> list[str]:
     return [HEADERS_ZH[column] for column in columns] if language == "zh-TW" else list(columns)
 
@@ -214,26 +223,26 @@ async def export_csv(
         notes = item.notes if mine or not item.hide_notes else None
         record = {
             "id": str(item.id),
-            "name": _csv_cell(item.name),
-            "description": _csv_cell(item.description or ""),
+            "name": item.name,
+            "description": item.description or "",
             "barcode": item.barcode or "",
             "quantity": item.quantity,
             "min_quantity": item.min_quantity if item.min_quantity is not None else "",
-            "unit": _csv_cell(item.unit or ""),
+            "unit": item.unit or "",
             "cost": str(cost) if cost is not None else "",
             "currency": account_currency,
-            "category_name": _csv_cell(item.category.name) if item.category else "",
-            "location_path": _csv_cell(location_paths.get(item.location_id, "")) if item.location_id else "",
-            "warehouse_name": _csv_cell(wh_names.get(item.warehouse_id, "")) if item.warehouse_id else "",
-            "tag_names": _csv_cell(tag_names),
-            "notes": _csv_cell(notes or ""),
+            "category_name": item.category.name if item.category else "",
+            "location_path": location_paths.get(item.location_id, "") if item.location_id else "",
+            "warehouse_name": wh_names.get(item.warehouse_id, "") if item.warehouse_id else "",
+            "tag_names": tag_names,
+            "notes": notes or "",
             "is_favorite": "true" if item.is_favorite else "false",
-            "owner": _csv_cell(owner_names.get(item.owner_id, "")),
+            "owner": owner_names.get(item.owner_id, ""),
             "created_at": item.created_at.isoformat(),
             "updated_at": item.updated_at.isoformat(),
             "expiry_date": expiry_date.isoformat() if expiry_date else "",
         }
-        writer.writerow([record[column] for column in EXPORT_COLUMNS])
+        writer.writerow(_safe_row([record[column] for column in EXPORT_COLUMNS]))
     return BOM + buf.getvalue()
 
 

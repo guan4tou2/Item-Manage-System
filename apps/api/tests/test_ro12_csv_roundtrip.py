@@ -200,3 +200,49 @@ async def test_import_reuses_the_family_location_tree(client):
     assert [row["path"] for row in (await client.get("/api/locations", headers=editor)).json()] == [
         "廚房", "廚房 / 下櫃",
     ]
+
+
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+async def test_no_exported_text_cell_can_start_a_formula(client):
+    """安全複查 1：共享物品的編輯者把條碼改成公式，擁有者匯出的檔案不得原樣帶出。"""
+    owner, _ = await _user(client, "csv_formula_owner")
+    editor, _ = await _user(client, "csv_formula_editor")
+    group = (await client.post("/api/groups", headers=owner, json={"name": "=家"})).json()["id"]
+    await client.post(
+        f"/api/groups/{group}/members", headers=owner,
+        json={"username": "csv_formula_editor", "role": "editor"},
+    )
+    category = (await client.post("/api/categories", headers=owner, json={"name": "=CAT()"})).json()
+    location = (await client.post("/api/locations", headers=owner, json={"name": "+LOC"})).json()
+    warehouse = await client.post("/api/warehouses", headers=owner, json={"name": "@WH"})
+    assert warehouse.status_code == 201, warehouse.text
+    item = await client.post("/api/items", headers=owner, json={
+        "name": "=NAME()", "description": "-DESC", "unit": "+U", "notes": "@NOTES", "household_id": group,
+        "category_id": category["id"], "location_id": location["id"], "warehouse_id": warehouse.json()["id"],
+        "tag_names": ["=TAG"], "quantity": 1,
+    })
+    assert item.status_code == 201, item.text
+    patched = await client.patch(
+        f"/api/items/{item.json()['id']}", headers=editor,
+        json={"barcode": '=HYPERLINK("http://x","y")'},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["barcode"].startswith("=")
+
+    for params in ({}, {"scope": "visible"}, {"lang": "zh-TW"}):
+        exported = await client.get(EXPORT, headers=owner, params=params)
+        rows = list(csv.reader(io.StringIO(exported.content.decode("utf-8-sig"))))
+        assert len(rows) == 2
+        for header, cell in zip(rows[0], rows[1], strict=True):
+            assert not cell.startswith(FORMULA_PREFIXES), (header, cell)
+    (row,) = _rows(await client.get(EXPORT, headers=owner))
+    assert row["barcode"].startswith("'=HYPERLINK")
+    assert (row["category_name"], row["location_path"], row["warehouse_name"]) == ("'=CAT()", "'+LOC", "'@WH")
+    # 匯回時還原。
+    other, _ = await _user(client, "csv_formula_other")
+    summary = await _import(client, other, (await client.get(EXPORT, headers=owner)).content)
+    assert summary["errors"] == [] and summary["created_count"] == 1
+    (copy,) = (await client.get("/api/items", headers=other)).json()["items"]
+    assert (copy["name"], copy["barcode"]) == ("=NAME()", '=HYPERLINK("http://x","y")')
