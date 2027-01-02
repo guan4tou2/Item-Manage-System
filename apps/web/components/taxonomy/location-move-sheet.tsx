@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl"
 import { useMemo, useState } from "react"
 
+import { SharedMark } from "@/components/taxonomy/sharing"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -84,7 +85,8 @@ export function LocationMoveSheet({
                     title={allowed ? undefined : t("locations.tree.invalidTarget")}
                     onClick={() => onConfirm(candidate.id)}
                   >
-                    <span className="truncate">{candidate.path.split(" / ").join(" › ")}</span>
+                    <span className="min-w-0 truncate">{candidate.path.split(" / ").join(" › ")}</span>
+                    <SharedMark node={candidate} />
                     {!allowed ? (
                       <span className="ml-2 shrink-0 text-xs text-muted-foreground">
                         {t("locations.move.invalid")}

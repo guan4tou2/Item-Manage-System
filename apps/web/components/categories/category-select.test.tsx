@@ -10,6 +10,10 @@ import type { CategoryTreeNode } from "@/lib/api/categories"
 import { CategorySelect, flattenCategories } from "./category-select"
 import { categoryNodeFixture } from "@/lib/api/fixtures"
 
+vi.mock("@/lib/hooks/use-household-sharing", () => ({
+  useHouseholdSharing: () => ({ me: "me", memberName: () => "dad" }),
+}))
+
 const categories: CategoryTreeNode[] = [
   categoryNodeFixture({
     id: 3,
@@ -37,7 +41,7 @@ beforeAll(() => {
 
 describe("flattenCategories", () => {
   it("flattens the tree depth-first with indentation", () => {
-    expect(flattenCategories(categories)).toEqual([
+    expect(flattenCategories(categories).map(({ id, label }) => ({ id, label }))).toEqual([
       { id: 3, label: "Kitchen" },
       { id: 4, label: "— Mugs" },
       { id: 5, label: "— Tools" },
@@ -68,6 +72,31 @@ describe("CategorySelect", () => {
     await user.click(await screen.findByRole("option", { name: "— Mugs" }))
 
     expect(onChange).toHaveBeenCalledWith(4)
+  })
+
+  it("marks a shared tree in the list, and on the closed control for its lower levels", async () => {
+    const user = userEvent.setup()
+    const shared = { owner_id: "dad", household_id: "h1" }
+    render(
+      <CategorySelect
+        value={31}
+        onChange={vi.fn()}
+        categories={[
+          categoryNodeFixture({ id: 20, name: "Food", owner_id: "me" }),
+          categoryNodeFixture({
+            id: 30, name: "Food", ...shared,
+            children: [categoryNodeFixture({ id: 31, name: "Snacks", parent_id: 30, ...shared })],
+          }),
+        ]}
+        label="Category"
+      />,
+      { wrapper: Provider },
+    )
+
+    expect(screen.getByLabelText("Category")).toHaveTextContent("— SnacksShared by dad")
+    await user.click(screen.getByLabelText("Category"))
+    expect(await screen.findByRole("option", { name: /^Food\s*Shared by dad$/ })).toBeInTheDocument()
+    expect(screen.getByRole("option", { name: "Food" })).toBeInTheDocument()
   })
 
   it("clears the selection through the none option", async () => {

@@ -42,7 +42,7 @@ import { useFamilyScope } from "@/lib/hooks/use-family-scope"
 import { useHouseholdSharing } from "@/lib/hooks/use-household-sharing"
 import { rowMenuTrigger, useReturnFocus } from "@/lib/hooks/use-return-focus"
 
-import { errorDetail, shareActions, sharedLabel, ShareScopeField, sharingError } from "./sharing"
+import { errorDetail, shareActions, SharedMark, sharedLabel, ShareScopeField, sharingError } from "./sharing"
 
 interface Row {
   id: number
@@ -479,6 +479,7 @@ export function CategoriesPanel() {
                           .map((candidate) => (
                             <SelectItem key={candidate.id} value={String(candidate.id)}>
                               {candidate.trail.join(" › ")}
+                              <SharedMark node={candidate} />
                             </SelectItem>
                           ))}
                       </SelectContent>
