@@ -80,7 +80,8 @@ class AddItemArgs(_Write):
     unit: str = Field(default="", max_length=32, description="單位，例如「瓶」")
     place_id: int | None = Field(
         default=None, ge=1, le=2_147_483_647,
-        description="放在哪裡，ID 來自 list_places。誰看得到由位置決定：放在共用的位置，家人就看得到",
+        description="放在哪裡，ID 來自 list_places。誰看得到由位置決定：放在共用的位置，家人就看得到；"
+        "不填的話通常也會給家人看，使用者想保密時先問要放在哪個私人的位置",
     )
     expiry_date: date | None = Field(default=None, description="到期日（YYYY-MM-DD）")
 
@@ -128,7 +129,7 @@ async def _items(session: AsyncSession, user: User, *, page: int = 1, **filters:
 
 async def search_items(session: AsyncSession, user: User, args: SearchArgs) -> dict[str, Any]:
     return await _items(
-        session, user, q=args.keyword.strip() or None, location_id=args.place_id, sort="name_asc", page=args.page,
+        session, user, q=args.keyword.strip() or None, names_only=True, location_id=args.place_id, sort="name_asc", page=args.page,
     )
 
 
@@ -292,7 +293,7 @@ TOOLS: dict[str, Tool] = {
     ),
     "move_item": Tool("換位置", "把物品改到另一個位置。", MoveArgs, move_item, writes=True),
     "add_to_shopping": Tool(
-        "加入採買清單", "把東西加入採買清單。先用 list_shopping 確認清單上還沒有。",
+        "加入採買清單", "把東西加入採買清單，通常家人也看得到。先用 list_shopping 確認清單上還沒有。",
         AddShoppingArgs, add_to_shopping, writes=True, repeatable=False,
     ),
 }

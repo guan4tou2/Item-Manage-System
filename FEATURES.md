@@ -361,7 +361,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
   - 邀請：`invite.created`／`invite.used`／`invite.revoked`（只記代碼開頭，不記原文）
   - 物品：`item.deleted`（meta 記名稱）／`item.bulk_deleted`（一次操作 1 列，meta 記 `count` 與 `item_ids`）／`item.restored`
   - 權杖：`token.created`／`token.deleted`（記 `name`，建立時另記 `access`；不記原文或雜湊）
-  - AI 助理：`assistant.record_use`、`assistant.add_item` 等記錄類動作，`resource_id` 是連接的權杖 ID
+  - AI 助理：`assistant.record_use`、`assistant.add_item` 等記錄類動作，`resource_id` 是連接的權杖 ID，meta 只有 `item_id`、不記名稱（可能是私人物品）
   - 帳號：`user.password_changed`／`user.password_set`／`admin.user.set_active`
   - 群組：`group.member_added`／`group.member_role_changed`／`group.member_removed`
   - LINE：`line.user_linked`／`line.group_bound`／`line.group_unbound`
@@ -381,6 +381,8 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 查詢：`search_items`、`list_low_stock`、`list_expiring`、`list_running_out`、`list_places`、`list_shopping`、`list_vouchers`
 - 記錄（`assistant_write`）：`record_use`、`record_restock`、`undo_change`、`add_item`、`move_item`、`add_to_shopping`。可帶 `request_id`，重試不會重複記錄
 - 走網站原本的 service，看得到與能改的範圍跟本人在網站上相同；檢視者只有查詢，每次請求重新判斷
+- `search_items` 只比對名稱與別名；網站的搜尋還會比對備註、條碼與標籤，交給外部助理時等於能猜出內容
+- 權杖記下建立時的 `token_version`：改密碼、重設密碼或登出所有裝置後全部失效
 - 刻意不提供：刪除、分享對象、家人權限、設定。回傳不含價格、備註、條碼、票券號碼與備註、每日用量的人名與份量
 - 工具帶 `readOnlyHint` 等標示，助理可以據此決定要不要先問使用者；實際限制由伺服器執行，不依賴助理遵守
 - 每個連接每分鐘 120 個請求（單一程序的記憶體計數，重新啟動歸零）、內容上限 64 KB
@@ -449,7 +451,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `POST /api/auth/logout-all`（需登入，204）：遞增版本、清 cookie、稽核 `auth.logout_all`；`POST /api/auth/logout` 仍只清目前裝置 cookie（該裝置 access token 最長再活 15 分鐘）
 - Web `apiFetch` 遇 `401`（請求帶 token、路徑非 `/auth/*`）時 single-flight 呼叫 `/auth/refresh` 並重試一次；重試後仍 401 才清 store（修正原本 access token 15 分鐘到期即被踢回登入頁）
 - 設定 → 密碼頁有「登出所有裝置」區塊（AlertDialog 確認）；改密碼成功會提示其他裝置已登出
-- **PAT（`ims_pat_`）不受版本影響**，不因改密碼或登出所有裝置失效
+- **PAT（`ims_pat_`）不受版本影響**，不因改密碼或登出所有裝置失效；AI 助理的權杖（`ims_ai_`）會一起失效
 - 認證依賴：JWT 用 `pyjwt`、密碼雜湊用 `argon2-cffi`（既有 `$argon2id$` 雜湊免遷移）；`JWT_SECRET` 建議 ≥32 bytes（`openssl rand -hex 32`）
 
 ---

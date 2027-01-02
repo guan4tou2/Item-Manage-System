@@ -42,7 +42,7 @@ function CopyField({ id, label, hint, value }: { id: string; label: string; hint
           className="min-w-0 font-mono"
           onFocus={(event) => event.currentTarget.select()}
         />
-        <Button variant="outline" aria-label={t("copyLabel", { label })} onClick={() => void onCopy()}>
+        <Button variant="outline" className="shrink-0" aria-label={t("copyLabel", { label })} onClick={() => void onCopy()}>
           {t("copy")}
         </Button>
       </div>

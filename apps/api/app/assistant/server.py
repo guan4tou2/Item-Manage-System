@@ -109,7 +109,8 @@ def _build(session: AsyncSession, user: User, *, token_id: UUID, can_write: bool
             await audit_service.log(
                 session, user_id=user_id, action=f"assistant.{params.name}", resource_type="api_token",
                 resource_id=str(token_id),
-                meta={"name": str(result.get("name") or ""), "item_id": str(getattr(args, "item_id", None) or "")},
+                # 不記名稱：稽核記錄只有網站管理員看得到，但物品可能是這個人的私人物品。
+                meta={"item_id": str(getattr(args, "item_id", None) or result.get("id") or "")},
             )
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps(result, ensure_ascii=False))], structured_content=result,

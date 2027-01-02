@@ -13,9 +13,11 @@ def upgrade() -> None:
     op.add_column(
         "api_tokens", sa.Column("access", sa.String(20), nullable=False, server_default="full")
     )
+    op.add_column("api_tokens", sa.Column("session_version", sa.Integer(), nullable=True))
 
 
 def downgrade() -> None:
     # 舊版不認得 access：留著的話，AI 助理的權杖會變成整個帳號的權限。
     op.execute("DELETE FROM api_tokens WHERE access <> 'full'")
+    op.drop_column("api_tokens", "session_version")
     op.drop_column("api_tokens", "access")

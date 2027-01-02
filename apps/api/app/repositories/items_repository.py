@@ -141,6 +141,7 @@ async def list_paginated(
     low_stock: bool | None = None,
     unplaced: bool | None = None,
     viewer_id: UUID | None = None,
+    names_only: bool = False,
 ) -> tuple[list[tuple[Item, date | None]], int]:
     base = (
         _base_query(owner_ids) if visibility is None
@@ -148,7 +149,10 @@ async def list_paginated(
     )
     soonest = _soonest_expiry_subquery()
 
-    if q:
+    if q and names_only:
+        # 結果會交給外部的 AI 助理：只比對看得到的名稱。比對備註或條碼的話，「有沒有結果」就能猜出內容。
+        base = base.where(or_(Item.name.icontains(q, autoescape=True), alias_match(q)))
+    elif q:
         like = f"%{q}%"
         base = base.where(
             or_(

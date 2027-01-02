@@ -2321,7 +2321,7 @@
       "savedOtherDevices": "Other devices have been signed out; this device stays signed in.",
       "logoutAll": {
         "title": "Sign out of all devices",
-        "description": "Includes this device. You will need to sign in again. API tokens are not affected.",
+        "description": "Includes this device. You will need to sign in again. AI assistants are disconnected too; API tokens are not affected.",
         "button": "Sign out of all devices",
         "confirmTitle": "Sign out of all devices?",
         "confirmBody": "All sessions will be revoked and you will be redirected to the sign-in page.",
@@ -2413,14 +2413,14 @@
       "keywords": "Muse, MCP, chatbot, voice assistant, connect",
       "description": "Ask the AI assistant you already use about things at home, or just say “we finished the milk” to record it.",
       "createTitle": "Connect an AI assistant",
-      "privacy": "Once connected, the item names, quantities, places, expiry dates, shopping list and voucher names the assistant looks up are sent to that AI company, including things your family shares with you. Prices, notes and voucher barcodes are never sent.",
+      "privacy": "Once connected, the item names, quantities, places, expiry dates, shopping list, and voucher names, stores and expiry dates the assistant looks up are sent to that AI company, including things your family shares with you. Prices, notes and voucher barcodes are never sent.",
       "nameLabel": "Name",
       "accessLabel": "What the assistant can do",
       "access": {
         "read": "Look things up only",
         "readHint": "Find where things are, how many are left and when they expire, and see the shopping list.",
         "write": "Look things up and record",
-        "writeHint": "Also record use and restocking, add items, change places and add to the shopping list. It can’t delete anything or change sharing or settings."
+        "writeHint": "Also record use and restocking, add items, change places and add to the shopping list. New items added without a place are usually visible to your family. It can’t delete anything or change sharing or settings."
       },
       "create": "Create connection",
       "createFailed": "Couldn’t create the connection. Try again.",
@@ -2429,7 +2429,7 @@
         "body": "Paste this text into a chat with the assistant. When it asks for a credential, paste the connection password.",
         "notPublic": "The assistant can’t reach the address you’re using now. Open the https address your family uses away from home and create the connection again.",
         "prompt": "Text for the chat",
-        "promptText": "Please create a custom connector named “Home inventory”. It is a remote MCP server over Streamable HTTP at {url} and requires an Authorization header. Ask me for the header value in your secure credential prompt, not in the chat.",
+        "promptText": "Create a custom connector named “Home inventory”. It is a remote MCP server over Streamable HTTP at {url} and requires an Authorization header. Ask me for the header value in your secure credential prompt, not in the chat.",
         "token": "Connection password (shown only once)",
         "tokenHint": "Paste it only into the assistant’s credential prompt, never into the chat. Anyone who has it can look things up or record as you.",
         "done": "Done"
@@ -2734,6 +2734,14 @@
           "used": "Mark voucher used",
           "unused": "Mark voucher unused",
           "deleted": "Delete voucher"
+        },
+        "assistant": {
+          "record_use": "AI assistant: recorded use",
+          "record_restock": "AI assistant: restocked",
+          "undo_change": "AI assistant: undid a stock change",
+          "add_item": "AI assistant: added an item",
+          "move_item": "AI assistant: moved an item",
+          "add_to_shopping": "AI assistant: added to the shopping list"
         }
       },
       "resources": {

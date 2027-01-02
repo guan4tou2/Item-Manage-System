@@ -95,6 +95,37 @@ async def test_disconnecting_or_disabling_the_account_stops_the_assistant_at_onc
     assert (await _rpc(client, _bearer(second), "tools/list")).status_code == 401
 
 
+@pytest.mark.parametrize("how", ["logout_all", "password"])
+async def test_changing_the_password_or_signing_out_everywhere_disconnects_it(client, how):
+    headers, _ = await _user(client, "ai_signout")
+    ai, full = _bearer(await _connect(client, headers)), _bearer(await _connect(client, headers, "full"))
+    assert (await _rpc(client, ai, "tools/list")).status_code == 200
+    if how == "logout_all":
+        done = await client.post("/api/auth/logout-all", headers=headers)
+    else:
+        done = await client.post("/api/users/me/change-password", headers=headers, json={
+            "current_password": "secret1234", "new_password": "another5678",
+        })
+    assert done.status_code < 300, done.text
+    assert (await _rpc(client, ai, "tools/list")).status_code == 401
+    # 個人存取權杖維持原本的行為；失效的連接不再顯示為已連接
+    left = (await client.get("/api/users/me/tokens", headers=full)).json()
+    assert [row["access"] for row in left] == ["full"]
+
+
+async def test_searching_cannot_be_used_to_guess_notes_or_barcodes(client):
+    headers, _ = await _user(client, "ai_oracle")
+    await _item(
+        client, headers, name="保險箱 100%", notes="密碼 4821", description="說明文字", barcode="4710088412345",
+        tag_names=["秘密標籤"],
+    )
+    ai = _bearer(await _connect(client, headers))
+    for guess in ("密碼", "4821", "%密碼 4%", "4710088412345", "4710%", "說明", "秘密標籤", "保_箱", "%%"):
+        assert (await _ok(client, ai, "search_items", keyword=guess))["total"] == 0, guess
+    for name in ("保險", "100%", ""):
+        assert (await _ok(client, ai, "search_items", keyword=name))["total"] == 1, name
+
+
 @pytest.mark.parametrize("mode", ["legacy", "2026-07-28", "auto"])
 async def test_the_official_client_connects_with_old_and_new_protocol(client, mode):
     headers, _ = await _user(client, "ai_client")
@@ -168,12 +199,15 @@ async def test_use_restock_and_undo_follow_the_same_rules_as_the_website(client,
     assert "不要填到期日" in error
 
     actions = (await db_session.execute(
-        select(AuditLog.action, AuditLog.resource_id).where(AuditLog.action.startswith("assistant."))
+        select(AuditLog.action, AuditLog.resource_id, AuditLog.meta).where(AuditLog.action.startswith("assistant."))
     )).all()
-    assert {action for action, _ in actions} == {
+    assert all(meta == {"item_id": item["id"]} for _, _, meta in actions)
+    connected = (await db_session.scalars(select(AuditLog).where(AuditLog.action == "token.created"))).one()
+    assert connected.meta == {"name": "Muse", "access": "assistant_write"}
+    assert {action for action, _, _ in actions} == {
         "assistant.record_use", "assistant.undo_change", "assistant.record_restock",
     }
-    assert {token for _, token in actions} == {made["id"]}
+    assert {token for _, token, _ in actions} == {made["id"]}
 
 
 async def test_add_move_and_shopping(client, db_session):

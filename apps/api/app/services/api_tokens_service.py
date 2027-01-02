@@ -5,7 +5,7 @@ import secrets
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import _utcnow
@@ -25,7 +25,11 @@ def _hash(token: str) -> str:
 
 
 async def list_tokens(session: AsyncSession, user_id: UUID) -> list[ApiTokenRead]:
-    stmt = select(ApiToken).where(ApiToken.user_id == user_id).order_by(ApiToken.created_at.desc())
+    """已經因為改密碼或登出所有裝置而失效的 AI 助理連接不列出來。"""
+    version = select(User.token_version).where(User.id == user_id).scalar_subquery()
+    stmt = select(ApiToken).where(
+        ApiToken.user_id == user_id, or_(ApiToken.access == "full", ApiToken.session_version == version),
+    ).order_by(ApiToken.created_at.desc())
     rows = (await session.execute(stmt)).scalars().all()
     return [ApiTokenRead.model_validate(r) for r in rows]
 
@@ -36,6 +40,8 @@ async def create_token(
     prefix = TOKEN_PREFIX if body.access == "full" else ASSISTANT_PREFIX
     raw = prefix + secrets.token_urlsafe(32)
     t = ApiToken(user_id=user_id, name=body.name, token_hash=_hash(raw), access=body.access)
+    if body.access != "full":
+        t.session_version = await session.scalar(select(User.token_version).where(User.id == user_id))
     session.add(t)
     await session.commit()
     await session.refresh(t)
@@ -101,6 +107,8 @@ async def _resolve(
         return None
     user = await session.get(User, token_row.user_id)
     if user is None or not user.is_active:
+        return None
+    if token_row.access != "full" and token_row.session_version != user.token_version:
         return None
     token_row.last_used_at = _utcnow()
     await session.commit()
