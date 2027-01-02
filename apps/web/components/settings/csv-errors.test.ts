@@ -77,6 +77,11 @@ describe("classifyCsvError", () => {
     expect(kind("invalid_boolean", "is_favorite")).toBe("boolean")
   })
 
+  it("treats the row limit as a file-level problem and keeps the limit the server reports", () => {
+    const view = classifyCsvError({ row: 0, code: "too_many_rows", value: "5000", reason: "file has more than 5000 rows" })
+    expect(view).toMatchObject({ kind: "tooManyRows", fileLevel: true, value: "5000" })
+  })
+
   it("keeps the account currency from the reason for a currency mismatch", () => {
     expect(classifyCsvError({ row: 2, field: "currency", code: "currency_mismatch", value: "USD", reason: "currency mismatch: row uses USD but account currency is TWD" }))
       .toMatchObject({ kind: "currency", value: "USD", expected: "TWD" })

@@ -1696,6 +1696,10 @@
       "movedToTop": "已將{name}移到最上層。",
       "deleted": "已刪除分類「{name}」",
       "deleteTitle": "要刪除分類「{name}」嗎？",
+      "errors": {
+        "sharedNotEmpty": "「{name}」是家庭共用的分類，還有物品或子分類在用。先把它們移到別的分類，再刪除。",
+        "ownerOrAdminOnly": "家庭共用的最上層分類，只有家庭群組的擁有者或管理員可以刪除。"
+      },
       "deleteItems": "有{count}件物品使用這個分類，刪除後它們會變成未分類。",
       "deleteNoItems": "沒有物品使用這個分類。",
       "deleteItemsUnknown": "使用這個分類的物品會變成未分類。",
@@ -2592,6 +2596,8 @@
       "errors": {
         "nameRequired": "沒有填物品名稱（name）。",
         "missingNameColumn": "檔案第一列沒有name欄，所以沒有匯入任何物品。請對照範例檔的欄名。",
+        "tooManyRows": "這個檔案超過{max, number}列，沒有匯入任何物品。請分成幾個較小的檔案再匯入。",
+        "tooManyRowsUnknown": "這個檔案的列數太多，沒有匯入任何物品。請分成幾個較小的檔案再匯入。",
         "encoding": "檔案不是UTF-8或Big5編碼，所以沒有匯入任何物品。在Excel另存新檔時選「CSV UTF-8（逗號分隔）」。",
         "currency": "幣別{value}和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
         "currencyUnknown": "幣別和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",

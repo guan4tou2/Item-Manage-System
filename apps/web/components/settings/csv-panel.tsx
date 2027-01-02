@@ -99,6 +99,8 @@ export function CsvPanel() {
     } else if (view.kind === "negative" || view.kind === "tooLarge") message = t(`errors.${view.kind}`, { column })
     else if (view.kind === "tooLong" || view.kind === "date" || view.kind === "boolean") {
       message = view.value ? t(`errors.${view.kind}`, { column, value: view.value }) : t("errors.genericField", { column })
+    } else if (view.kind === "tooManyRows") {
+      message = view.value ? t("errors.tooManyRows", { max: Number(view.value) }) : t("errors.tooManyRowsUnknown")
     } else if (view.kind === "generic") message = view.field ? t("errors.genericField", { column }) : t("errors.generic")
     else message = t(`errors.${view.kind}`)
     return view.fileLevel ? message : t("summary.errorRow", { row: error.row, reason: message })
