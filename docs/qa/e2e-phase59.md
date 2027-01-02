@@ -4,6 +4,9 @@
 原因分四類：**改版**（規格還在找舊的文字或版面）、**程式錯誤**（規格抓到真的問題）、**環境**、**待決定**。
 行為依據是 [DESIGN.md](../../DESIGN.md) 與 [redesign-notes](../design/redesign-notes)。
 
+**修復後的結果（2027-01-02，已合併第二輪前端修正）**：`chromium` 128 通過、0 失敗、1 略過；`ai-stub` 5 通過。
+略過的是 `locations-tree`「真實遷移後」，需要另外準備的 `phase26_demo` 資料，改版前就略過。
+
 ## 執行方式
 
 服務以 `REGISTRATION_MODE=open` 啟動。報表與提醒規格會以 SQL 預置前置狀態，一定要指定受測的 Compose 專案：
