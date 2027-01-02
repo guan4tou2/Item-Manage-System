@@ -62,12 +62,16 @@ test("登出所有裝置：導回登入頁，舊 token 打 API 回401", async ({
   await page.getByRole("button", { name: "登出所有裝置" }).click()
   // AlertDialog 確認
   await page.getByRole("alertdialog").getByRole("button", { name: "登出" }).click()
-  await page.waitForURL("**/login")
+  // 自己按的登出：登入頁不帶 next
+  await page.waitForURL((url) => url.pathname === "/login")
+  expect(new URL(page.url()).search).toBe("")
 
   const stale = await request.get("/api/users/me", { headers: { Authorization: `Bearer ${token}` } })
   expect(stale.status()).toBe(401)
 
-  // 再進受保護頁面仍被導回登入頁
+  // 再進受保護頁面仍被導回登入頁（被擋下的頁面帶在 next）
   await page.goto("/dashboard")
-  await page.waitForURL("**/login")
+  await page.waitForURL((url) => url.pathname === "/login")
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/dashboard")
+  await expect(page.getByLabel("使用者名稱")).toBeVisible()
 })

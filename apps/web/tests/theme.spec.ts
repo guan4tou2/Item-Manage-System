@@ -8,7 +8,7 @@ test.describe("Theme persistence", () => {
     await expect(page.getByRole("heading", { name: "UI 元件展示" })).toBeVisible()
 
     const before = await page.locator("html").getAttribute("class")
-    await page.getByRole("button", { name: /切換/ }).click()
+    await page.getByRole("button", { name: /^切換到.+模式$/ }).click()
     const after = await page.locator("html").getAttribute("class")
     expect(after).not.toBe(before)
 
@@ -89,7 +89,7 @@ test.describe("Theme persistence", () => {
       (r) =>
         r.url().endsWith("/api/users/me/preferences") && r.request().method() === "PUT",
     )
-    await page.getByRole("button", { name: /切換/ }).click()
+    await page.getByRole("button", { name: /^切換到.+模式$/ }).click()
     await putResponse
 
     // Verify server-side state via fresh GET

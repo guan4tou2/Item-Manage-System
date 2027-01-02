@@ -23,7 +23,8 @@ async function setup(page: Page, request: APIRequestContext) {
 }
 
 async function openForm(page: Page) {
-  await page.getByRole("link", { name: "新增物品" }).first().click()
+  // 還沒有物品時只有空白狀態的建立入口
+  await page.getByRole("link", { name: "新增第一件物品" }).click()
   await page.waitForURL("**/items/new")
   await expect(page.getByLabel("名稱")).toBeVisible()
   await expect(page.getByRole("button", { name: "儲存物品" })).toBeEnabled()
