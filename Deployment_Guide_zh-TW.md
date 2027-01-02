@@ -52,7 +52,7 @@ Copy-Item .env.example .env
 
 **升級家庭版前請先做完整備份。** 遷移 `0035` 將既有物品的家庭欄位留空。升級後，家人看不到先前依群組自動顯示的物品，擁有者須在物品詳情的「分享範圍」逐件指定家庭。後續遷移加入庫存異動、採買和家庭提醒。降版會移除新欄位及紀錄，請用升級前的完整備份復原。
 
-`up` 執行 `docker compose up -d --build`；修改過 API schema 的開發者需先執行 `gen-types` 並提交（見[開發指南](docs/DEVELOPMENT.md)）。API 容器會先執行 `alembic upgrade head`（目前到 `0049`），成功後才啟動 uvicorn。
+`up` 執行 `docker compose up -d --build`；修改過 API schema 的開發者需先執行 `gen-types` 並提交（見[開發指南](docs/DEVELOPMENT.md)）。API 容器會先執行 `alembic upgrade head`（目前到 `0050`），成功後才啟動 uvicorn。
 
 ### 建立第一個帳號
 
@@ -377,7 +377,7 @@ make backup-verify   # 驗證最新一份
 1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`）。重大升級前建議另做一次[停機完整備份](docs/operations/service-backup.md)，並把備份複製到另一台裝置。
 2. 取得新版程式碼（`git pull` 或 checkout 指定的 tag）。
 3. 對照新的 [`.env.example`](.env.example)，把需要的新變數加進 `.env`。沒有加也能啟動：註冊會是邀請制、條碼外查關閉、LINE 與 Google 登入不啟用。
-4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0048`、`0049`。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0048`、`0049`、`0050`。
 5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
 
 這次升級會改變的行為：

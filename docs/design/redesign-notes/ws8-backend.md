@@ -1,0 +1,258 @@
+# WS-8 後端：實際操作驗收（real-ops）缺陷修正
+
+分支 `fix/real-ops-backend`（由 `feat/phase53-58-family-deploy` 切出）。只動 `apps/api/**`、文件與 `.env.example`；
+沒有動 `apps/web/**`、`packages/api-types/**`、`nginx/**`。
+
+**Migration：新增 `0050_household_taxonomy`（head 由 `0049` 變 `0050`）。** 合併後需要重新產生 api-types。
+
+| 發現 | 狀態 | commit |
+| --- | --- | --- |
+| RO-03 批次物品多一筆數量 1 | 已修 | `3924baf` |
+| RO-02 成員的儀表板是空的 | 已修 | `488ff90` |
+| RO-10 超大數字 500、RO-23 空白名稱 | 已修 | `82892d1` |
+| RO-01 家庭共用位置／分類／標籤 | 已修（有待決事項） | `f9b727d` |
+| RO-07 編輯者不能改、不能借出共享物品 | 已修（規則變更，請擁有者確認） | `f9b727d` |
+| RO-04 過期分頁覆蓋 | 物品原本就有、清單補上；位置／分類未做 | `5e669ef` |
+| RO-11 通知不會更新 | 已修 | `822076f` |
+| RO-12 CSV | 已修 | `845f8ed`、`737a800` |
+| RO-06 上傳錯誤、multipart 500 | 已修 | `de8ae74` |
+| RO-13／14／16／17／18（WS-3 列的後端缺口） | 已修（錯字與同義詞搜尋除外） | `53c74f0`、`737a800` |
+| RO-29 麥克風標頭 | 只回報，未改 | — |
+| RO-26 登入鎖定 | 只回報，未改 | — |
+| SMTP 隱含 TLS（465） | 已加 | `a959a4b` |
+
+---
+
+## RO-03 批次追蹤物品從建立起就多 1
+
+- **原因**：`POST /api/items` 不認得批次，網頁先建立物品（數量預設 1），再呼叫 `POST /batches {}`，
+  後者把「現有數量」併成第一批，於是多出一筆沒有到期日的 1。
+- **修正**：`ItemCreate` 新增 `track_batches`、`expiry_date`。`track_batches=true` 且沒送 `quantity` → 數量 0、不建批次；
+  有送數量 → 建一筆該數量的批次（可帶 `expiry_date`）。尚未進貨的批次物品不發庫存不足通知。
+  新增 `POST /api/items/{id}/batches/enable`（冪等）：把既有物品改成批次追蹤，數量 0 時不產生批次。
+- **測試**：`tests/test_ro03_batch_tracked_create.py`（8）。
+- **網頁要做**：建立時直接送 `track_batches: true`，使用者沒填數量就不要送 `quantity`；不要再補一個 `POST /batches {}`。
+  編輯頁打開「追蹤批次」改呼叫 `/batches/enable`。（WS-3 的 `firstBatchBody()` 若仍走兩段式，第一批帶數量即可，不會再多 1。）
+
+## RO-02 受邀成員的儀表板與統計是空的
+
+- **原因**：`stats_repository` 全部用 `Item.owner_id == 使用者`，物品列表用的是可見範圍（自己的＋家庭分享的）。
+- **修正**：統計改用 `household_service.visible_item`。金額類另外排除「別人的、且對檢視者隱藏成本」的物品。
+  倉庫仍是個人的，維持只算自己的。
+- **改了範圍的端點**（回應欄位不變，只是內容包含家人分享的物品）：
+  `GET /api/stats/overview`（`total_items`、`total_quantity`、`low_stock_items`、`active_loans`、`total_categories`、`total_locations` 等）、
+  `/api/stats/by-category`、`/by-location`、`/by-tag`、`/recent`、`/low-stock`、`/active-loans`、`/trend`、`/activity`、`/expiry`、
+  `/value`（總值與分類／位置分布）。`/by-warehouse` 與倉庫價值不變。
+  `/by-location` 的標籤現在是完整路徑；`/by-tag` 以名稱合併各人的同名標籤。
+- **測試**：`tests/test_ro02_member_stats.py`（編輯者與檢視者都看得到家庭物品的低庫存、借出、動態；看不到私人物品；隱藏成本不計入）。
+- **驗證方式**：以受邀的編輯者與檢視者登入首頁，低庫存、借出明細、動態三區應有家庭資料。
+
+## RO-10、RO-23 輸入界線
+
+- **原因**：整數欄位沒有上限，超過 int32 時資料庫丟錯變 500；名稱沒有去空白。
+- **修正**：`app/schemas/types.py`（`INT32_MAX`、`TrimmedStr`、`DbId`、`TagName`）套用到物品、批次、清單、盤點、
+  位置、分類、標籤、群組、倉庫、採買、AI 草稿與各路由的查詢參數。`app/errors.py` 另有最後防線：
+  資料庫因輸入值不合法（SQLSTATE 22 類）拒絕時回 `422 {"detail":{"code":"value_out_of_range"}}`。
+- **契約**：名稱會去頭尾空白；全空白 → 422；數量／門檻／id／頁碼超出範圍 → 422（原本是 500）。
+- **測試**：`tests/test_ro10_ro23_input_bounds.py`（31）。
+
+## RO-01 家庭共用的位置、分類、標籤
+
+- **原因**：位置與分類只屬於個人（`owner_id`），成員看不到擁有者建好的樹，只能各建一套。
+- **設計（最小、不破壞既有資料）**：
+  - `locations`、`categories` 新增可為空的 `household_id`（FK `groups`，`ON DELETE SET NULL`）。**既有資料全部維持私人，沒有自動合併。**
+  - 一棵樹只有一個擁有者與一個共用範圍；在根節點設定，整棵樹一起變。
+  - 成員看得到共用的樹。家庭的擁有者／管理員／編輯者可以新增子節點、改名、搬移、排序、刪除；
+    只有樹的擁有者能改共用範圍。檢視者唯讀。
+  - 在共用的樹下新增的節點屬於那棵樹（`owner_id` 是樹的擁有者），不是建立者的私人節點。
+  - 物品的位置與分類可以用任何看得到的節點。位置篩選、位置標籤、盤點分工、統計、CSV 匯入、
+    設定精靈都改用可見範圍；盤點分工顯示完整路徑。
+  - **標籤不加欄位**：標籤仍是個人的。標籤清單另外列出家人共享物品上的標籤（同名合併），篩選以名稱比對。
+  - 成員退出家庭、或家庭解散時，該成員共用出去的樹回到私人。
+- **契約變更**：
+  - `LocationRead`、`CategoryRead` 新增 `owner_id`、`household_id`、`can_edit`。`ItemRead.location` 也帶 `owner_id`、`household_id`。
+  - `POST /api/locations`、`/api/categories` 接受 `household_id`（只有根節點；子節點沿用父節點）。
+    `PATCH` 根節點可改 `household_id`（`null`＝收回）。
+  - 新的錯誤：`403 {code: location_read_only | category_read_only}`、`403 {code: owner_only}`、
+    `422 {code: not_root | household_mismatch | cross_tree_move}`、
+    `409 {code: in_use_by_members, items: n}`（家人還有物品放在裡面，不能收回共用）、
+    `409 {code: duplicate_name, name}`（原本是字串 detail）、刪除時 `409 {code: has_items | has_children}`。
+  - `GET /api/locations`、`/tree`、`/api/categories`、`/api/tags` 現在含家庭共用的節點／家人的標籤。
+  - 盤點分工的 `location_name` 是完整路徑。
+- **測試**：`tests/test_ro01_household_taxonomy.py`（11），`tests/test_ro12_csv_roundtrip.py` 的匯入重用案例。
+- **Migration**：`alembic/versions/0050_household_taxonomy.py`，有 downgrade。已用離線模式產生 PostgreSQL SQL 檢查
+  （新增欄位、索引、外鍵；downgrade 反向）。**這台機器沒有 Docker，沒有對真的 PostgreSQL 跑過 upgrade → downgrade → upgrade**，
+  CI 的 migration 步驟會跑。
+- **網頁要做**：位置／分類管理頁顯示「家庭共用」與擁有者，`can_edit=false` 時隱藏編輯控制；
+  根節點提供「與家庭共用／收回」；新增根節點時可選共用範圍。
+- **待擁有者決定**：
+  1. **既有的兩套樹怎麼合併**。目前不會自動合併。選項：(a) 擁有者把自己的根節點設為共用，成員用批次移動把物品搬過去，再刪掉自己的空樹（現在就能做）；
+     (b) 做一個「依名稱合併」的端點；(c) 維持現狀。建議 (a)。
+  2. **擁有者現有的樹要不要自動共用**。目前要手動在根節點設定。設定精靈新建的根節點會自動與精靈建立的家庭共用。
+  3. 新增根節點預設私人還是共用（目前私人）。
+  4. 個人備份不含別人擁有的共用樹：成員的備份裡，放在家庭位置的物品帶著位置 id 但沒有位置資料，
+     還原時位置會是空的；備份也不記錄 `household_id`，擁有者還原後樹是私人的。這次沒有處理。
+
+## RO-07 編輯者不能修改、不能借出家人分享的物品
+
+- **原因**：`PATCH /api/items/{id}`、借出與歸還都只認擁有者，但 FEATURES 與家庭頁的說明寫「編輯者可新增與修改內容」。
+- **修正（規則變更）**：物品所屬家庭的擁有者／管理員／編輯者可以 PATCH 共享物品的內容，並借出、歸還。
+  只有擁有者能改：分享範圍 `household_id`、`hide_cost`、`hide_notes`、`warehouse_id`、`image_id`；
+  刪除、批次操作、加入最愛、刪除借用紀錄也仍限擁有者。
+  對編輯者隱藏的成本與備註，表單送回空值時不會蓋掉擁有者的資料。歷史紀錄記的是實際操作的人；通知仍發給擁有者。
+- **契約變更**：`ItemRead.can_edit`；非擁有者改擁有者專屬欄位 → `403 {code: owner_only_fields, fields: [...]}`
+  （欄位值沒變則放行，整張表單原樣送回可以儲存）。家庭擁有者 PATCH 成員分享的物品原本是 404，現在是 200
+  （`tests/test_household_access.py` 的斷言已跟著改）。檢視者 403，家庭以外的人 404。
+- **測試**：`tests/test_ro07_editor_edits_shared_item.py`（6）。
+- **請擁有者確認**：這是放寬寫入權限。如果希望共享物品只能由擁有者修改，回復 `f9b727d` 裡 `items_service.update_item`
+  與 `loans_service` 的部分即可，其他不受影響。
+
+## RO-04 過期分頁覆蓋別人的儲存
+
+- **現況**：API 早就有檢查，是網頁的編輯表單沒送。
+  `PATCH`／`DELETE /api/items/{id}` 帶 `If-Match: <讀到的 updated_at>`；版本不同回
+  `412 {"detail":{"code":"item_modified","current": ItemRead}}`；格式錯 422；沒帶＝後寫入者覆蓋。
+  PATCH 只寫有送的欄位。庫存調整、批次、借出都會推進 `updated_at`，所以中途有人取用，表單的儲存也會被擋下。
+- **這次補的**：`PATCH /api/lists/{id}`、`PATCH /api/lists/{id}/entries/{entry_id}` 接受同樣的標頭
+  （`412 {code: list_modified | list_entry_modified}`）。共用邏輯在 `services/versioning.py`。
+- **各資源的涵蓋**：物品 ✔（If-Match）；清單與條目 ✔（這次）；採買項目 ✔（既有的 `version`）；
+  盤點記錄 ✔（既有的 `base_scanned_at`／`base_updated_at`）；**位置、分類 ✘**——沒有版本欄位，改名是後寫入者覆蓋。
+  要做需要加欄位與 migration，影響小，這次沒做。
+- **測試**：`tests/test_ro04_stale_writes.py`（4），既有 `tests/test_items_if_match.py`。
+
+## RO-11 通知的生命週期
+
+- **原因**：通知只在跨過門檻時新增，之後沒有任何東西會更新或移除；到期檢查只有每日排程。
+- **修正**：
+  - 數量回到門檻以上、或門檻被移除／調低：撤下這件物品的庫存不足通知。仍不足但數量變了：更新通知上的數字。
+  - 物品進回收站、批次刪除、被合併、永久刪除：移除指向它的通知。還原時若仍不足，補一則站內通知（不重發外部推播）。
+  - 建立帶到期日的物品或批次、修改批次到期日、補貨或採購入庫帶到期日：立刻用每日掃描的同一套判級與去重檢查那件物品
+    （`expiry_scan.check_item`）。排程之後不會重複通知。
+- **沒有改**：只調高門檻不發新通知（既有測試明訂的行為）；d30／d7／d0 的門檻是固定的（報告提到「Thresholds are fixed」，屬功能需求）。
+- **既有測試跟著改**：`test_low_stock_refires_after_refill`（補貨後舊通知撤下，再次不足是 1 則不是 2 則）、
+  `test_inventory.py` 的一個計數（復原後庫存回到門檻以上，通知為 0）。
+- **請擁有者知悉**：「撤下」是刪除那一則通知（通知沒有「已解決」狀態）。若想保留歷史，需要加欄位。
+- **測試**：`tests/test_ro11_notification_lifecycle.py`（6）。
+
+## RO-12 物品 CSV
+
+- **修正**：
+  - 匯出加 UTF-8 BOM、CRLF；以 `= + - @` 開頭的文字加單引號（匯入時還原）。
+  - 欄位：原有欄位順序不變，新增 `unit`、`owner`（在 `is_favorite` 之後）。預設仍是英文欄名（機器穩定）；
+    `?lang=zh-TW` 輸出中文欄名；`?scope=visible` 含家人分享的物品（隱藏的成本與備註留空）。
+  - 新增 `GET /api/items/import-template.csv[?lang=]`：只有標題列，欄位＝匯出欄位去掉 `id`、`owner`、`created_at`、`updated_at`。
+  - 匯入：中英文欄名都收；UTF-8 或 Big5（台灣版 Excel 另存 CSV）；新讀 `unit`、`is_favorite`、`expiry_date`（建立批次）；
+    數量 `0` 不再變成 1；略過只有逗號的空白列；長度與整數範圍先驗證（不再 500）；重用家庭共用且可修改的位置與分類。
+  - 每個錯誤：`{row, field, code, value, reason}`。`reason` 保留英文說明，不再有 Python 例外文字。
+- **錯誤代碼**（已對齊 WS-6 `csv-errors.ts` 的 `fromCode()` 分類）：
+
+  | code | field | WS-6 分類 |
+  | --- | --- | --- |
+  | `required` | `name` | nameRequired |
+  | `missing_column`（row 1） | `name` | missingNameColumn |
+  | `invalid_encoding`（row 0） | — | encoding |
+  | `currency_mismatch` | `currency` | currency（`reason` 格式不變，幣別仍可用原本的正規表示式取出） |
+  | `invalid_integer` | `quantity`、`min_quantity` | integer |
+  | `negative` | 同上 | negative |
+  | `invalid_cost` | `cost` | cost |
+  | `too_large` | 整數欄 | generic |
+  | `too_long` | `name`、`barcode`、`unit`、`category_name`、`location_path`、`tag_names`、`warehouse_name` | generic |
+  | `invalid_date`、`expiry_needs_quantity` | `expiry_date` | generic |
+  | `invalid_boolean` | `is_favorite` | generic |
+
+- **與 WS-6 的差異**：
+  1. `csv-errors.ts` 從舊的 `reason` 用正規表示式取出使用者填的值（`invalid literal for int()…`）。新的 `reason` 是
+     `quantity must be a whole number`，取不到；請改讀新欄位 `value`。`CsvRowError` 型別可加上 `value`。
+  2. `too_large`、`too_long`、`invalid_date`、`expiry_needs_quantity`、`invalid_boolean` 目前落在 generic，可以各加文案。
+  3. `IMPORT_COLUMNS` 用的是舊的 `location_floor`／`location_room`／`location_zone`（匯入仍然接受），少了
+     `barcode`、`location_path`、`tag_names`、`unit`、`is_favorite`、`expiry_date`。建議範例檔改用
+     `/api/items/import-template.csv` 的欄位（或直接下載它），說明文字也一併更新，這樣匯出檔與範本一致。
+  4. 檔案層級的 HTTP 錯誤改為物件：`415 {code: unsupported_media_type, received, allowed}`、`400 {code: empty_file}`、
+     `413 {code: file_too_large, max_bytes}`（原本是字串）。
+- **API 使用者注意**：匯出檔現在以 BOM 開頭，用 `utf-8-sig` 解碼，否則第一個欄名會是 `\ufeffid`。
+  位置名稱裡有 `/` 時，匯回會被拆成兩層（既有限制）。
+- **測試**：`tests/test_ro12_csv_roundtrip.py`（8），既有 `test_items_bulk.py`、`test_csv_batches.py`、`test_csv_cost.py`。
+
+## RO-06 上傳錯誤與 multipart 500
+
+- **原因**：(1) 413／415 的 detail 是沒有上限數字的字串。(2) 把二進位內容（照片本身或 multipart）送到只收 JSON 的端點
+  （`/api/ai/drafts`、`/api/ai/receipts`、`/api/items`…）時，FastAPI 預設的驗證錯誤處理器把位元組當 UTF-8 解碼，
+  丟出 `UnicodeDecodeError` 變成 500。
+- **修正**：
+  - `POST /api/images`、`/api/living/attachments`：`413 {"detail":{"code":"file_too_large","max_bytes":10485760}}`
+    （數字來自 `MAX_IMAGE_BYTES`）、`415 {"detail":{"code":"unsupported_media_type","received":…,"allowed":[…]}}`、
+    `400 {"detail":{"code":"empty_file"}}`。已知大小時不先把整個檔案讀進記憶體。
+  - 全站 `RequestValidationError` 處理器（`app/errors.py`）：422 的格式不變，`input`／`ctx` 裡不能序列化的值換成描述
+    （例如 `<268 bytes>`）。
+- **沒有處理**：超過 nginx `client_max_body_size 32m` 的請求仍是 nginx 自己的 HTML 413。可以在 nginx 加 JSON 的 `error_page`，
+  但這裡沒辦法跑 `nginx -t`，沒有改。上傳類型只看用戶端宣告的 Content-Type，沒有檢查檔案內容（回應有 `nosniff`）。
+- **網頁要做**：413 用 `max_bytes` 顯示「超過 10 MB」；415 顯示可接受的格式。
+- **測試**：`tests/test_ro06_upload_errors.py`（11）。
+
+## WS-3 列出的後端缺口
+
+- **RO-14 單一物品的異動紀錄**：`GET /api/items/{id}/quantity-logs`（既有）每列新增 `username`、`delta`、
+  `reason_code`（`inventory:use`、`inventory:restock`、`batch:add`、`stocktake`…）、`detail`。家庭成員可讀。
+- **RO-16 搜尋**：`q` 另外比對標籤名稱與備註（對檢視者隱藏的備註不參與）。
+  **沒做**：錯字容忍（衛生子→衛生紙）需要 `pg_trgm` 之類的擴充與索引；同義詞（鮮乳→鮮奶）可用既有的物品別名功能。
+- **RO-17**：`GET /api/items` 新增 `low_stock=true|false`（與儀表板同定義）與排序
+  `name_desc`、`updated_desc`、`quantity_asc`、`quantity_desc`。
+- **RO-18**：新增 `DELETE /api/items/{id}/permanent` → 204。只有擁有者，且物品必須已在回收站（否則 404）；
+  附屬資料由外鍵 cascade 刪除；寫入稽核 `item.purged`。照片檔不刪。沒有「清空回收站」。
+- **RO-13**：`ItemRead` 新增 `loans_active`、`loan_due`（最早的預計歸還日）、`loan_overdue`，清單與物品頁都有。
+  `GET /api/stats/activity` 每筆新增 `delta`、`reason`（穩定代碼，不含批次 id）、`detail`（借用人、盤點名稱）；`summary` 不變。
+- **測試**：`tests/test_ws3_item_list_gaps.py`（5）、`tests/test_ro02_member_stats.py` 的動態案例。
+
+## RO-29 麥克風（只回報，未改）
+
+- 標頭在 `nginx/snippets/ims-app.conf` 第 35 行：
+  `add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;`
+  Next 設定與 API 都沒有另外設。相機維持 `camera=(self)`。
+- 文件（`Deployment_Guide_zh-TW.md` 第 279 行、`docs/ARCHITECTURE.md`）的立場是「只開同源需要的能力」。
+  `microphone=(self)` 與 `camera=(self)` 是同一種寫法，標頭層面不違背這個立場。
+- 但要注意：語音搜尋用的是瀏覽器的 Web Speech API（`household-search.tsx`），Chrome 會把錄音送到 Google 的語音服務辨識。
+  CSP 的 `connect-src 'self'` 管不到瀏覽器自己的這條連線，所以這是隱私上的決定，不只是標頭。
+- **建議**：維持 `microphone=()`（WS-2 已在麥克風不可用時隱藏按鈕）。若要開，把該行改成 `microphone=(self)`，
+  並在部署文件註明語音會經過瀏覽器廠商的服務。
+
+## RO-26 登入鎖定（只回報，未改）
+
+- **鎖定的鍵**（`services/login_throttle_service.py`）：兩個互相獨立的計數。
+  帳號：以使用者名稱為鍵，**不分來源 IP**——5 次／15 分 → 鎖 15 分，10 次／1 時 → 30 分，15 次／24 時 → 1 時。
+  IP：10 次／1 分 → 1 分，30 次／15 分 → 15 分。被鎖時連正確密碼也不驗證。成功登入清除帳號計數。
+- **結論**：是的，知道使用者名稱的人可以從任何 IP 每 15 分鐘送 5 次錯誤密碼，讓那個人一直登不進去。
+- **`Retry-After`**：429 已經帶了（剩餘秒數），登入、邀請註冊、OAuth 都有；UI 可以直接顯示。沒有需要改的。
+- **為什麼沒改鍵**：改成「帳號＋IP」會讓分散來源的暴力猜測每個 IP 都拿到 5 次，等於降低保護。
+- **建議的做法（未實作）**：OWASP 的 device cookie——成功登入後發一個簽章的長效 cookie，
+  帶著該帳號有效 cookie 的裝置不受帳號層級鎖定影響（另計），其他來源照舊。不降低保護，但要動登入流程與 cookie，需要另外排。
+  在那之前的緩解：鎖定只有 15 分鐘；`scripts/reset_password.py` 可由管理者重設；站台是邀請制且在 Cloudflare 後面。
+
+## SMTP 連線加密（`a959a4b`）
+
+- 新設定 `SMTP_SECURITY=auto|starttls|ssl`，預設 `auto`：連接埠 465 用隱含 TLS，其餘用 STARTTLS（既有設定行為不變）。
+  兩種都驗證伺服器憑證，不會退回明文。Cloudflare 的 `smtp.mx.cloudflare.net` 設 `SMTP_PORT=465` 即可。
+- 文件：`.env.example`、`Deployment_Guide_zh-TW.md`、`README.md`、`README_EN.md`。
+- 測試：`tests/test_smtp_security.py`（11）。沒有對真的 SMTP 伺服器寄信。
+
+## 契約變更總表（重新產生 api-types 時會出現）
+
+- **新端點**：`POST /api/items/{id}/batches/enable`、`GET /api/items/import-template.csv`、`DELETE /api/items/{id}/permanent`。
+- **新請求欄位／參數**：`ItemCreate.track_batches`、`ItemCreate.expiry_date`；`LocationCreate/Update.household_id`、
+  `CategoryCreate/Update.household_id`；`GET /api/items` 的 `low_stock` 與四個新排序；`export.csv` 的 `lang`、`scope`；
+  清單與條目 PATCH 的 `If-Match`。
+- **新回應欄位**：`ItemRead.can_edit`、`loans_active`、`loan_due`、`loan_overdue`；`ItemRead.location.owner_id／household_id`；
+  `LocationRead`／`CategoryRead` 的 `owner_id`、`household_id`、`can_edit`；`QuantityLogRead` 的 `username`、`delta`、
+  `reason_code`、`detail`；`ActivityEntry` 的 `delta`、`reason`、`detail`；`BulkImportRowError` 的 `field`、`code`、`value`。
+- **狀態碼或 detail 改變**：見各節（RO-01、RO-07、RO-10、RO-06、RO-12、RO-04）。
+- **行為改變、格式不變**：統計端點的範圍（RO-02）、`/api/locations`、`/api/categories`、`/api/tags` 的內容（RO-01）、
+  搜尋 `q` 的比對範圍、通知會被撤下（RO-11）、CSV 匯出以 BOM 開頭。
+
+## 測試
+
+- 新增的測試檔：`test_ro01_household_taxonomy`、`test_ro02_member_stats`、`test_ro03_batch_tracked_create`、
+  `test_ro04_stale_writes`、`test_ro06_upload_errors`、`test_ro07_editor_edits_shared_item`、
+  `test_ro10_ro23_input_bounds`、`test_ro11_notification_lifecycle`、`test_ro12_csv_roundtrip`、
+  `test_ws3_item_list_gaps`、`test_smtp_security`（共 106 個案例）。
+- 完整測試與 ruff 的結果見交付回報。
+- **沒有驗證的**：migration `0050` 沒有對真的 PostgreSQL 執行；沒有對 `ims-prodqa` 或任何執行中的服務重現或驗證，
+  全部以 pytest（SQLite 記憶體資料庫）確認；永久刪除的 cascade 在測試中以 SQLite 開啟外鍵檢查確認。
