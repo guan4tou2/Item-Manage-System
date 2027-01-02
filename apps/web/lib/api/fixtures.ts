@@ -19,6 +19,7 @@ export function itemFixture(overrides: Partial<ItemRead> = {}): ItemRead {
     owner_id: "owner-1",
     owner_username: "owner",
     can_edit: true,
+    can_delete: true,
     loans_active: 0,
     loan_due: null,
     loan_overdue: false,

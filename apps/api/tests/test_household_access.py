@@ -56,7 +56,7 @@ async def test_share_scope_revokes_search_barcode_image_and_history(client, monk
     assert (await client.patch(base, headers=owner, json={"name": "Changed"})).status_code == 200
     assert (await client.patch(base, headers=owner, json={"household_id": None})).status_code == 403
     assert (await client.patch(base, headers=outsider, json={"name": "Nope"})).status_code == 404
-    assert (await client.delete(base, headers=owner)).status_code == 404
+    assert (await client.delete(base, headers=outsider)).status_code == 404
     assert (await client.delete(f"/api/groups/{group}/members/{editor_id}", headers=editor)).status_code == 204
     assert (await client.get(base, headers=owner)).status_code == 404
     assert (await client.get(image, headers=owner)).status_code == 404

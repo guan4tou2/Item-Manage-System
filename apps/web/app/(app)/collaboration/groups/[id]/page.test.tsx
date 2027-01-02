@@ -177,17 +177,19 @@ describe("GroupDetailPage role management (Phase 30)", () => {
     expect(screen.getByText("carol")).toHaveTextContent("(you)")
   })
 
-  it("links to site sign-up invites only for site administrators", () => {
+  it("says who can use the link: anyone for site administrators, existing accounts otherwise", () => {
     hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
     signIn("owner-1", { is_admin: true })
     const view = renderPage()
-    expect(screen.getByRole("link", { name: "Manage sign-up invites" })).toHaveAttribute("href", "/settings/invites")
+    expect(screen.getByRole("link", { name: "View or revoke invites" })).toHaveAttribute("href", "/settings/invites")
+    expect(screen.getByText(/People without an account can use it to create one/)).toBeInTheDocument()
+    expect(screen.getByRole("combobox", { name: "Role after joining" })).toHaveTextContent("Editor")
     view.unmount()
 
     signIn("owner-1", { is_admin: false })
     renderPage()
-    expect(screen.queryByRole("link", { name: "Manage sign-up invites" })).not.toBeInTheDocument()
-    expect(screen.getByText(/Sign-up invites come from the site administrator/)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "View or revoke invites" })).not.toBeInTheDocument()
+    expect(screen.getByText(/They need an account first/)).toBeInTheDocument()
   })
 
   it("confirms removing a member by name with a destructive action", async () => {

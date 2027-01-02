@@ -1378,7 +1378,9 @@
       "purgeConfirm": "永久刪除",
       "purgeCancel": "保留在垃圾桶",
       "purged": "已永久刪除「{name}」",
-      "purgeFailed": "無法永久刪除，請再試一次。"
+      "purgeFailed": "無法永久刪除，請再試一次。",
+      "sharedBy": "由{username}建立",
+      "separator": "，"
     },
     "new": {
       "batchEntry": {
@@ -1611,9 +1613,10 @@
       "notFoundBack": "回到物品清單",
       "copy": "複製成新物品",
       "loanOverdue": "借出逾期未還",
-      "sharedEditable": "這件物品由{username}分享。你可以修改內容、取用、補貨、借出與歸還；照片、批次、分享設定與刪除由{username}處理。",
+      "sharedEditable": "這件物品由{username}分享。你可以修改內容、換照片、管理批次、取用、補貨、借出與歸還；分享設定由{username}處理，要刪除請找{username}或管理員。",
       "onLoan": "借出中",
-      "onLoanDue": "借出中，預計{date}歸還"
+      "onLoanDue": "借出中，預計{date}歸還",
+      "sharedManageable": "這件物品由{username}分享。你可以修改、管理批次，也可以移到垃圾桶；分享設定由{username}處理。"
     },
     "batches": {
       "title": "批次",
@@ -1671,7 +1674,7 @@
         "useTheirs": "放棄我的修改，改用目前的內容"
       },
       "notEditable": "這件物品由{username}分享，你只能檢視。要修改請找{username}，或請家庭群組的擁有者或管理員把你設為編輯者。",
-      "sharedEditor": "這件物品由{username}分享。你改的內容所有家人都會看到；照片、批次追蹤、自訂欄位與分享設定由{username}管理。"
+      "sharedEditor": "這件物品由{username}分享。你改的內容所有家人都會看到；自訂欄位與分享設定由{username}管理。"
     },
     "upload": {
       "tooLarge": "這個檔案超過伺服器的上限{limit}，請換一個較小的。",
@@ -1913,9 +1916,9 @@
       "editor": "編輯者",
       "viewer": "檢視者",
       "can": {
-        "owner": "管理成員與邀請，可以移交擁有權或刪除家庭群組。物品方面與編輯者相同。",
-        "admin": "邀請與移除成員、調整角色。物品方面與編輯者相同。",
-        "editor": "可以修改、取用、補貨、借出與歸還家人共用的物品，參與採買與盤點，也能把自己的物品設為家人共用。物品的照片、分享設定與刪除由建立它的人處理。",
+        "owner": "家裡共用的物品都能管理，包括移到垃圾桶與還原；也能邀請家人、調整每個人的角色，以及移交擁有權或刪除家庭群組。",
+        "admin": "家裡共用的物品都能管理，包括移到垃圾桶與還原；也能邀請家人、移除成員、調整每個人的角色。",
+        "editor": "可以修改、換照片、管理批次、取用、補貨、借出與歸還家人共用的物品，也能參與採買與盤點。不能刪除別人建立的物品。",
         "viewer": "只能查看家人共用的物品，不能取用、補貨或修改。"
       },
       "heading": "各角色可以做什麼"
@@ -2024,8 +2027,6 @@
     "invite": {
       "title": "邀請家人",
       "role": "加入後的角色",
-      "viewer": "檢視者",
-      "editor": "編輯者",
       "duration": "檢視期限",
       "unlimited": "不限時間",
       "hours": "{hours, select, 1 {加入後1小時} 24 {加入後1天} 168 {加入後7天} other {加入後{hours}小時}}",
@@ -2038,10 +2039,17 @@
       "qrFailed": "無法產生QR Code，仍可複製邀請連結。",
       "failed": "無法產生邀請連結，請再試一次。",
       "existingAccount": "對方已經有帳號的話，也可以直接加入，不必傳連結。",
-      "signupInviteNeeded": "還沒有帳號的家人要先用註冊邀請連結建立帳號，這個網站不開放自行註冊。",
-      "manageSignupInvites": "管理註冊邀請",
-      "askSiteAdmin": "註冊邀請由網站管理員提供。",
-      "managersOnly": "只有擁有者和管理員可以邀請或移除成員。需要的話請找{owner}。"
+      "manageSignupInvites": "查看或撤銷已建立的邀請",
+      "managersOnly": "只有擁有者和管理員可以邀請或移除成員。需要的話請找{owner}。",
+      "summary": {
+        "admin": "管理員能管理共用的物品，也能調整其他人的角色。",
+        "editor": "編輯者能修改、取用、補貨，不能刪除別人的物品，適合家裡的大人。",
+        "viewer": "檢視者只能看，不能修改，適合小孩或來幫忙的人。"
+      },
+      "rulesSignup": "連結7天內有效，只能用一次。還沒有帳號的家人也能用它建立帳號。",
+      "needsAccount": "對方要先有帳號；還沒有的話，請網站管理員邀請。",
+      "limitedNeedsAccount": "有檢視期限的連結只能給已經有帳號的人。",
+      "share": "分享連結"
     }
   },
   "reports": {
@@ -3905,7 +3913,8 @@
     "viewGroup": "查看家庭群組",
     "goFamily": "前往家人共用",
     "failed": "無法加入家庭群組，請再試一次。",
-    "joined": "已加入「{name}」"
+    "joined": "已加入「{name}」",
+    "chooseAccount": "還沒有帳號的話，建立帳號就會直接加入；已經有帳號請登入。"
   },
   "dailyUse": {
     "title": "每日用量",

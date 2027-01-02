@@ -304,21 +304,31 @@ describe("ItemDetailPage shared item (RO-07)", () => {
 
   it("lets a family editor edit, adjust and lend, but keeps owner-only actions hidden", async () => {
     authState.user = { id: "editor-1", is_read_only: false }
-    itemState.overrides = { can_edit: true, household_id: "group-1" }
+    itemState.overrides = { can_edit: true, can_delete: false, household_id: "group-1" }
     renderPage()
 
     expect(await screen.findByRole("link", { name: "Edit" })).toBeInTheDocument()
-    expect(screen.getByTestId("shared-item-notice")).toHaveTextContent("owner shared this item")
+    expect(screen.getByTestId("shared-item-notice")).toHaveTextContent("Shared by owner")
     expect(screen.getByTestId("loan-card")).toHaveAttribute("data-can-delete", "false")
     expect(screen.queryByRole("button", { name: "Favorite" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Move to Trash" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Transfer" })).not.toBeInTheDocument()
-    expect(screen.getByTestId("batch-section")).toHaveAttribute("data-can-edit", "false")
+    expect(screen.getByTestId("batch-section")).toHaveAttribute("data-can-edit", "true")
+  })
+
+  it("lets a family admin move a shared item to Trash but not transfer it", async () => {
+    authState.user = { id: "admin-1", is_read_only: false }
+    itemState.overrides = { can_edit: true, can_delete: true, household_id: "group-1" }
+    renderPage()
+
+    expect(await screen.findByRole("button", { name: "Move to Trash" })).toBeInTheDocument()
+    expect(screen.getByTestId("loan-card")).toHaveAttribute("data-can-delete", "true")
+    expect(screen.queryByRole("button", { name: "Transfer" })).not.toBeInTheDocument()
   })
 
   it("is read-only for a member the server says cannot edit", async () => {
     authState.user = { id: "viewer-1", is_read_only: false }
-    itemState.overrides = { can_edit: false, household_id: "group-1" }
+    itemState.overrides = { can_edit: false, can_delete: false, household_id: "group-1" }
     renderPage()
 
     await screen.findByTestId("batch-section")

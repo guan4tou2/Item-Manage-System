@@ -9,6 +9,7 @@ from sqlalchemy import delete as sa_delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.db.base import Base
 from app.models.image import Image
 from app.models.item import Item
 from app.models.location import Location
@@ -97,6 +98,17 @@ async def get_visible(
         visible_taxonomy(Location, viewer_id),
     ).limit(1))
     return image if plan is not None else None
+
+
+async def is_used(session: AsyncSession, image_id: UUID) -> bool:
+    """有沒有任何資料（物品、位置平面圖、附件…）用到這張照片：查所有指向 `images.id` 的外鍵。"""
+    for table in Base.metadata.tables.values():
+        for column in table.columns:
+            if any(key.column is Image.__table__.c.id for key in column.foreign_keys) and await session.scalar(
+                select(column).where(column == image_id).limit(1)
+            ):
+                return True
+    return False
 
 
 async def delete(session: AsyncSession, owner_id: UUID, image_id: UUID) -> bool:

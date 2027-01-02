@@ -58,7 +58,7 @@ class GroupMemberRoleUpdate(BaseModel):
 
 
 class GroupInviteCreate(BaseModel):
-    role: Literal["editor", "viewer"] = "viewer"
+    role: MemberRole = "viewer"
     viewer_hours: int | None = Field(default=None, ge=1, le=168)
 
     @model_validator(mode="after")
@@ -71,6 +71,8 @@ class GroupInviteCreate(BaseModel):
 class GroupInviteRead(BaseModel):
     token: str
     expires_at: datetime
+    #: 沒有帳號的人也可以用這條連結建立帳號（邀請制網站，由網站管理員產生時）。
+    can_sign_up: bool = False
 
 
 class GroupInviteAccept(BaseModel):
@@ -84,9 +86,11 @@ class GroupInvitePreview(BaseModel):
     group_name: str
     owner_username: str
     member_count: int
-    role: Literal["editor", "viewer"]
+    role: MemberRole
     viewer_hours: int | None = None
     expires_at: datetime
+    #: 這條連結也能用來建立帳號。
+    can_sign_up: bool = False
 
 
 class GroupOwnershipTransfer(BaseModel):

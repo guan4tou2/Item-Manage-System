@@ -130,6 +130,8 @@ class ItemRead(BaseModel):
     owner_username: str
     #: 目前使用者能不能修改這件物品（擁有者，或所屬家庭的擁有者／管理員／編輯者）。
     can_edit: bool = True
+    #: 可以移到垃圾桶與還原：擁有者，或物品所屬家庭的擁有者／管理員。永久刪除只有擁有者。
+    can_delete: bool = True
     #: 未歸還的借出筆數、最早的預計歸還日、是否已逾期（清單與物品頁標示用）。
     loans_active: int = 0
     loan_due: Optional[date] = None

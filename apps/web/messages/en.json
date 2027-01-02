@@ -1378,7 +1378,9 @@
       "purgeConfirm": "Delete forever",
       "purgeCancel": "Keep in trash",
       "purged": "“{name}” was deleted forever",
-      "purgeFailed": "Could not delete the item. Try again."
+      "purgeFailed": "Could not delete the item. Try again.",
+      "sharedBy": "created by {username}",
+      "separator": ", "
     },
     "new": {
       "batchEntry": {
@@ -1611,9 +1613,10 @@
       "notFoundBack": "Back to items",
       "copy": "Copy to a new item",
       "loanOverdue": "Loan overdue",
-      "sharedEditable": "{username} shared this item. You can edit its details, use it, restock it, and lend or return it. The photo, batches, sharing settings and deletion stay with {username}.",
+      "sharedEditable": "Shared by {username}. You can edit it, change the photo, manage batches, use, restock, lend and return it. {username} controls sharing; to delete it, ask {username} or an admin.",
       "onLoan": "On loan",
-      "onLoanDue": "On loan, due back {date}"
+      "onLoanDue": "On loan, due back {date}",
+      "sharedManageable": "Shared by {username}. You can edit it, manage batches and move it to the trash. {username} controls sharing."
     },
     "batches": {
       "title": "Batches",
@@ -1671,7 +1674,7 @@
         "useTheirs": "Discard my changes and use the current values"
       },
       "notEditable": "{username} shared this item and you can only view it. Ask {username} to change it, or ask the family group owner or an admin to make you an editor.",
-      "sharedEditor": "{username} shared this item. Your changes are visible to the whole family. The photo, batch tracking, custom fields and sharing settings are managed by {username}."
+      "sharedEditor": "Shared by {username}. Everyone in the family sees your changes. {username} manages custom fields and sharing."
     },
     "upload": {
       "tooLarge": "This file is over the server's {limit} limit. Choose a smaller one.",
@@ -1913,9 +1916,9 @@
       "editor": "Editor",
       "viewer": "Viewer",
       "can": {
-        "owner": "Manages members and invitations, and can transfer ownership or delete the family group. For items, the same as an editor.",
-        "admin": "Invites and removes members and changes roles. For items, the same as an editor.",
-        "editor": "Can edit, use, restock, lend and return items the family shares, take part in shopping and stocktakes, and share their own items. An item's photo, sharing settings and deletion stay with the person who created it.",
+        "owner": "Manage all shared items, including moving them to the trash and restoring them. Invite family, change anyone’s role, transfer ownership or delete the household.",
+        "admin": "Manage all shared items, including moving them to the trash and restoring them. Invite family, remove members and change anyone’s role.",
+        "editor": "Edit, change photos, manage batches, use, restock, lend and return shared items, and take part in shopping and stocktakes. Cannot delete items created by others.",
         "viewer": "Can only look at shared items; cannot take, restock or change them."
       },
       "heading": "What each role can do"
@@ -2024,13 +2027,11 @@
     "invite": {
       "title": "Invite family",
       "role": "Role after joining",
-      "viewer": "Viewer",
-      "editor": "Editor",
       "duration": "Access duration",
       "unlimited": "No limit",
       "hours": "{hours, select, 1 {1 hour after joining} 24 {1 day after joining} 168 {7 days after joining} other {{hours} hours after joining}}",
       "create": "Create invitation link",
-      "rules": "The link works for 24 hours and only once. Creating a new link cancels the previous one.",
+      "rules": "The link works once, for 24 hours. Creating a new link cancels the previous one.",
       "link": "Invitation link",
       "copy": "Copy link",
       "copied": "Invitation link copied",
@@ -2038,10 +2039,17 @@
       "qrFailed": "Could not generate a QR code. You can still copy the link.",
       "failed": "Could not create an invitation link. Try again.",
       "existingAccount": "If they already have an account you can add them directly, without sending a link.",
-      "signupInviteNeeded": "Family without an account need a sign-up invite link first. This site does not allow open registration.",
-      "manageSignupInvites": "Manage sign-up invites",
-      "askSiteAdmin": " Sign-up invites come from the site administrator.",
-      "managersOnly": "Only the owner and admins can invite or remove members. Ask {owner} if you need this."
+      "manageSignupInvites": "View or revoke invites",
+      "managersOnly": "Only the owner and admins can invite or remove members. Ask {owner} if you need this.",
+      "summary": {
+        "admin": "Admins manage shared items and can change other people’s roles. ",
+        "editor": "Editors can edit, use and restock, but cannot delete other people’s items. A good fit for adults. ",
+        "viewer": "Viewers can only look, not change anything. A good fit for children or helpers. "
+      },
+      "rulesSignup": "The link works once, for 7 days. People without an account can use it to create one.",
+      "needsAccount": " They need an account first; if they don’t have one, ask the site administrator to invite them.",
+      "limitedNeedsAccount": " Links with a viewing period only work for people who already have an account.",
+      "share": "Share link"
     }
   },
   "reports": {
@@ -3905,7 +3913,8 @@
     "viewGroup": "View family group",
     "goFamily": "Go to Family sharing",
     "failed": "Could not join the family group. Try again.",
-    "joined": "Joined “{name}”"
+    "joined": "Joined “{name}”",
+    "chooseAccount": "New here? Create an account and you’ll join right away. Otherwise, sign in."
   },
   "dailyUse": {
     "title": "Daily use",

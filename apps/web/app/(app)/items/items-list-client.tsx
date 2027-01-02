@@ -107,13 +107,23 @@ export function ItemsListClient() {
   )
 
   useEffect(() => {
-    const h = setTimeout(() => {
-      if (searchInput !== (filters.q ?? "")) {
-        writeFilters({ ...filters, q: searchInput || undefined, page: 1 })
-      }
-    }, 300)
-    return () => clearTimeout(h)
-  }, [searchInput, filters, writeFilters])
+    if (searchInput === (filters.q ?? "")) return
+    const next = { ...filters, q: searchInput || undefined, page: 1 }
+    const h = setTimeout(() => writeFilters(next), 300)
+    // 打完字馬上點連結：換頁途中才寫回網址會把換頁蓋掉，那一下就像沒有反應。
+    // 改在點下去的當下先記好搜尋文字，返回時也還在。
+    const beforeLeaving = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("a[href]")) return
+      clearTimeout(h)
+      const qs = filtersToSearchParams(next).toString()
+      window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname)
+    }
+    document.addEventListener("click", beforeLeaving, true)
+    return () => {
+      clearTimeout(h)
+      document.removeEventListener("click", beforeLeaving, true)
+    }
+  }, [searchInput, filters, writeFilters, pathname])
 
   const { data, error, isError, isFetching, isLoading, refetch } = useItems(filters)
   const [selectedIds, setSelectedIds] = useState<string[]>([])

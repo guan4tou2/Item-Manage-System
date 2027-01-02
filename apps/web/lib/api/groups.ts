@@ -1,4 +1,4 @@
-import type { paths } from "@ims/api-types"
+import type { components, paths } from "@ims/api-types"
 import { apiFetch } from "./client"
 
 export type GroupSummary = paths["/api/groups"]["get"]["responses"]["200"]["content"]["application/json"][number]
@@ -45,9 +45,11 @@ export async function removeGroupMember(groupId: string, userId: string, token: 
   await apiFetch(`/groups/${groupId}/members/${userId}`, { method: "DELETE", accessToken: token })
 }
 
+export type GroupInvitation = components["schemas"]["GroupInviteRead"]
+
 export async function createGroupInvitation(
-  groupId: string, role: "editor" | "viewer", token: string | null, viewerHours?: number,
-): Promise<{ token: string; expires_at: string }> {
+  groupId: string, role: GroupAssignableRole, token: string | null, viewerHours?: number,
+): Promise<GroupInvitation> {
   return (await apiFetch(`/groups/${groupId}/invitation`, {
     method: "POST", accessToken: token, body: JSON.stringify({ role, viewer_hours: viewerHours }),
   })).json()
@@ -65,19 +67,8 @@ export async function transferGroupOwnership(groupId: string, userId: string, to
   })).json()
 }
 
-/**
- * 邀請連結的內容（`POST /groups/join/preview`，不需登入、不消耗邀請）。
- * 型別手寫：`packages/api-types` 尚未重新產生。
- */
-export interface GroupInvitePreview {
-  group_id: string
-  group_name: string
-  owner_username: string
-  member_count: number
-  role: "editor" | "viewer"
-  viewer_hours: number | null
-  expires_at: string
-}
+/** 邀請連結的內容（`POST /groups/join/preview`，不需登入、不消耗邀請）。 */
+export type GroupInvitePreview = components["schemas"]["GroupInvitePreview"]
 
 /** 邀請 token 放在 body，不進網址。 */
 export async function previewGroupInvitation(inviteToken: string): Promise<GroupInvitePreview> {

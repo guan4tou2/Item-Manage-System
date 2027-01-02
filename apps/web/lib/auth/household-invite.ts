@@ -5,6 +5,11 @@
  * - 同一個分頁裡換了帳號，前一個人留下的邀請不會跟著新帳號跑到 `/join`。
  * - 邀請本身 24 小時失效，暫存超過這個時間就丟掉。
  */
+/** 家庭邀請連結：token 放在網址片段，不會送到伺服器，也不會進 log。 */
+export function householdInviteLink(origin: string, token: string): string {
+  return `${origin}/join#${token}`
+}
+
 export const HOUSEHOLD_INVITE_KEY = "ims.householdInvite"
 const META_KEY = "ims.householdInvite.meta"
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/

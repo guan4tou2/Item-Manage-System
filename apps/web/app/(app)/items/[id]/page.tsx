@@ -273,7 +273,7 @@ export default function ItemDetailPage() {
   const i = item.data
   // 能不能改由伺服器決定（can_edit）：擁有者，或物品所屬家庭的擁有者／管理員／編輯者（RO-07）
   const canEdit = i.can_edit && !readOnly && !pending
-  // 分享範圍、隱藏設定、倉庫、照片、批次與刪除只有擁有者能動
+  // 分享範圍與隱藏設定只有擁有者能動；移到垃圾桶還包含家庭的擁有者與管理員（can_delete）
   const canManage = isOwner && !readOnly && !pending
   const lowStock = i.min_quantity != null && i.quantity < i.min_quantity
   const tags = i.tags.map((tag) => tag.name).join(t("items.form.listSeparator"))
@@ -324,7 +324,7 @@ export default function ItemDetailPage() {
       ) : !isOwner && i.can_edit ? (
         // 別人分享的物品：直接說能做什麼、不能做什麼，不留會失敗的按鈕（RO-07）
         <p role="status" data-testid="shared-item-notice" className="max-w-measure text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {t("items.detail.sharedEditable", { username: i.owner_username })}
+          {t(i.can_delete ? "items.detail.sharedManageable" : "items.detail.sharedEditable", { username: i.owner_username })}
         </p>
       ) : null}
 
@@ -342,7 +342,7 @@ export default function ItemDetailPage() {
           </div>
 
           {i.track_batches ? (
-            <BatchSection itemId={i.id} itemName={i.name} canEdit={isOwner && !readOnly && pending?.kind !== "delete"} defaultCost={i.cost} currency={currency} />
+            <BatchSection itemId={i.id} itemName={i.name} canEdit={i.can_edit && !readOnly && pending?.kind !== "delete"} defaultCost={i.cost} currency={currency} />
           ) : null}
 
           {/* 只列出有內容的欄位；空的欄位不佔版面，要補請按「編輯」 */}
@@ -404,8 +404,8 @@ export default function ItemDetailPage() {
             />
           ) : null}
 
-          {/* 借出與歸還：擁有者與家庭的編輯者都可以；刪除借用紀錄只有擁有者 */}
-          {i.can_edit && !readOnly && pending?.kind !== "delete" ? <LoanCard itemId={i.id} quantity={i.quantity} canDeleteRecords={isOwner} /> : null}
+          {/* 借出與歸還：擁有者與家庭的編輯者都可以；刪除借用紀錄要能刪除物品的人 */}
+          {i.can_edit && !readOnly && pending?.kind !== "delete" ? <LoanCard itemId={i.id} quantity={i.quantity} canDeleteRecords={i.can_delete} /> : null}
           {isOwner && !pending && <LastVerified id={i.id} />}
         </div>
 
@@ -443,6 +443,19 @@ export default function ItemDetailPage() {
         {canManage ? <AssetPanel id={i.id} /> : null}
       </div>
 
+      {!isOwner && i.can_delete && !readOnly && pending?.kind !== "delete" ? (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            disabled={del.isPending}
+            onClick={() => void handleDelete()}
+          >
+            {t("items.detail.delete")}
+          </Button>
+        </div>
+      ) : null}
       {isOwner && pending?.kind !== "delete" && (
         <div className="flex flex-wrap items-center gap-2">
           {/* 列印標籤為讀取性操作，viewer 維持可用（登錄決策） */}

@@ -5795,7 +5795,7 @@ export interface components {
              * @default viewer
              * @enum {string}
              */
-            role: "editor" | "viewer";
+            role: "admin" | "editor" | "viewer";
             /** Viewer Hours */
             viewer_hours?: number | null;
         };
@@ -5819,7 +5819,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "editor" | "viewer";
+            role: "admin" | "editor" | "viewer";
             /** Viewer Hours */
             viewer_hours?: number | null;
             /**
@@ -5827,6 +5827,11 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /**
+             * Can Sign Up
+             * @default false
+             */
+            can_sign_up: boolean;
         };
         /** GroupInviteRead */
         GroupInviteRead: {
@@ -5837,6 +5842,11 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /**
+             * Can Sign Up
+             * @default false
+             */
+            can_sign_up: boolean;
         };
         /** GroupMemberRead */
         GroupMemberRead: {
@@ -6485,6 +6495,11 @@ export interface components {
              * @default true
              */
             can_edit: boolean;
+            /**
+             * Can Delete
+             * @default true
+             */
+            can_delete: boolean;
             /**
              * Loans Active
              * @default 0

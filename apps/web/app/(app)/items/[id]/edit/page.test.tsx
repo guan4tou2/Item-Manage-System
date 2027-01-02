@@ -258,8 +258,8 @@ describe("EditItemPage shared item (RO-07)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
 
-    expect(screen.getByTestId("shared-edit-notice")).toHaveTextContent("owner shared this item")
-    expect(screen.getByTestId("hidden-fields")).toHaveTextContent("image,tracking,cost")
+    expect(screen.getByTestId("shared-edit-notice")).toHaveTextContent("Shared by owner")
+    expect(screen.getByTestId("hidden-fields")).toHaveTextContent(/^cost$/)
     expect(screen.getByTestId("custom-field-count")).toHaveTextContent("0")
     await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
     expect(updateMock).toHaveBeenCalledWith({ body: { name: "Spare batteries" }, ifMatch: "2026-06-19T00:00:00Z" })

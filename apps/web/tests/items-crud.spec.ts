@@ -79,6 +79,28 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await expect(page.getByText("臥室用", { exact: true })).toBeVisible()
 })
 
+test("opening a result right after typing works, and going back keeps the search", async ({ page, request }) => {
+  const { username, password } = await register(request, `fast_${unique()}`)
+  await loginUi(page, username, password)
+  await page.goto("/items/new")
+  await page.getByLabel("名稱").fill("燈泡")
+  await page.getByRole("button", { name: "儲存物品" }).click()
+  await expect(page.getByRole("heading", { name: "燈泡" })).toBeVisible()
+  await page.goto("/items")
+  const link = page.getByRole("link", { name: "燈泡" })
+  await expect(link).toBeVisible()
+  // 網路慢時換頁要等，這段時間內搜尋文字不能再搶著改網址
+  await page.route(/_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    await route.continue()
+  })
+  await page.getByPlaceholder("搜尋名稱、條碼、標籤或備註…").fill("燈")
+  await link.click()
+  await expect(page.getByRole("link", { name: "編輯" })).toBeVisible({ timeout: 10_000 })
+  await page.goBack()
+  await expect(page.getByPlaceholder("搜尋名稱、條碼、標籤或備註…")).toHaveValue("燈")
+})
+
 test("filtering by tag narrows results", async ({ page, request }) => {
   const u = `filter_${unique()}`
   const { username, password } = await register(request, u)

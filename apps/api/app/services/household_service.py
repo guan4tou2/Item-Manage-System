@@ -23,21 +23,25 @@ def active_membership():
     return or_(GroupMember.expires_at.is_(None), GroupMember.expires_at > _utcnow())
 
 
-def group_id_query(user_id: UUID, *, write: bool = False):
+def group_id_query(user_id: UUID, *, write: bool = False, admin: bool = False):
+    """看得到的家庭；`write` 限可以編輯的，`admin` 限擁有者與管理員。"""
     membership = select(GroupMember.group_id).where(GroupMember.user_id == user_id, active_membership())
-    if write:
-        membership = membership.where(GroupMember.role.in_(("admin", "editor")))
+    if write or admin:
+        membership = membership.where(GroupMember.role.in_(("admin",) if admin else ("admin", "editor")))
     return select(Group.id).where(or_(Group.owner_id == user_id, Group.id.in_(membership)))
 
 
 async def group_ids(
-    session: AsyncSession, user_id: UUID, *, write: bool = False
+    session: AsyncSession, user_id: UUID, *, write: bool = False, admin: bool = False
 ) -> set[UUID]:
-    return set(await session.scalars(group_id_query(user_id, write=write)))
+    return set(await session.scalars(group_id_query(user_id, write=write, admin=admin)))
 
 
-def visible_item(user_id: UUID, *, write: bool = False):
-    return or_(Item.owner_id == user_id, Item.household_id.in_(group_id_query(user_id, write=write)))
+def visible_item(user_id: UUID, *, write: bool = False, admin: bool = False):
+    """本人的物品，加上家人共用的。`admin`：可以移到垃圾桶與還原的（擁有者，或家庭的管理員）。"""
+    return or_(
+        Item.owner_id == user_id, Item.household_id.in_(group_id_query(user_id, write=write, admin=admin)),
+    )
 
 
 def visible_taxonomy(model, user_id: UUID, *, write: bool = False):
@@ -168,11 +172,11 @@ def visible_cost_and_notes(
 
 async def get_item(
     session: AsyncSession, user_id: UUID, item_id: UUID, *,
-    write: bool = False, for_update: bool = False
+    write: bool = False, admin: bool = False, for_update: bool = False
 ) -> Item:
     from app.repositories.items_repository import _load_options
 
-    criteria = (Item.id == item_id, Item.is_deleted.is_(False), visible_item(user_id, write=write))
+    criteria = (Item.id == item_id, Item.is_deleted.is_(False), visible_item(user_id, write=write, admin=admin))
     stmt = select(Item).where(*criteria).options(*_load_options())
     if for_update:
         if session.get_bind().dialect.name == "sqlite":

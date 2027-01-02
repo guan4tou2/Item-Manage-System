@@ -32,7 +32,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `GET /api/items` — 列表 + 搜尋（`q`、`category_id`、`location_id`、`location_scope`、`warehouse_id`、`tag_ids[]`、`favorite`、`expiry`、`loan`、`low_stock`、數量上下限、`sort`、`page`、`per_page`）。`q` 比對名稱、描述、條碼、標籤名稱與備註（對檢視者隱藏的備註不參與）；`sort` 可為 `expiry_asc`、`name_asc`、`name_desc`、`created_desc`、`updated_desc`、`quantity_asc`、`quantity_desc`
 - `POST /api/items` / `GET|PATCH|DELETE /api/items/{id}`
 - `POST /api/items/{id}/favorite` 切換收藏
-- `GET /api/items/trash` 查看本人已刪除物品、`POST /api/items/{id}/restore` 還原原筆資料、`DELETE /api/items/{id}/permanent` 永久刪除（限擁有者，物品必須已在垃圾桶；附屬資料一併刪除，照片檔不刪；寫入稽核 `item.purged`）。沒有「清空垃圾桶」
+- `GET /api/items/trash` 查看本人已刪除的物品，以及自己擔任擁有者或管理員的家庭裡已刪除的共用物品（隱藏的成本與備註仍不顯示）、`POST /api/items/{id}/restore` 還原原筆資料、`DELETE /api/items/{id}/permanent` 永久刪除（限擁有者，物品必須已在垃圾桶；附屬資料一併刪除，照片檔不刪；寫入稽核 `item.purged`）。沒有「清空垃圾桶」
 - `GET /api/items/{id}/history` 觀看 quantity log + version snapshot 合併時序；`GET /api/items/{id}/quantity-logs` 每列含 `username`、`delta`、`reason_code`、`detail`，家庭成員可讀
 - `ItemRead` 另有 `can_edit`（目前使用者能否修改內容）、`loans_active`、`loan_due`、`loan_overdue`
 
@@ -169,7 +169,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 可分借多人。借出量扣除已歸還量為在外數量，總和不能超過庫存。歸還時用 `?quantity=` 指定部分歸還，省略則歸還該筆餘額。
 - `POST /api/items/{id}/loans` 開借出，`POST /api/items/{id}/loans/{loan_id}/return` 歸還
 - 首頁的「借出中」把逾期的排最前並標示「逾期未還」；物品清單與物品頁以 `loans_active`、`loan_due`、`loan_overdue` 標示借出中與逾期
-- 物品所屬家庭的擁有者、管理員與編輯者可以借出與歸還家人共用的物品；刪除借用紀錄限物品擁有者
+- 物品所屬家庭的擁有者、管理員與編輯者可以借出與歸還家人共用的物品；刪除借用紀錄限物品擁有者與家庭的擁有者、管理員
 
 ### 群組（Groups）
 - 每件物品透過 `household_id` 指定一個家庭，留空代表私人。舊資料亦預設私人。支援單次邀請連結及 QR、移交擁有權及退出。退出者分享的物品回到私人範圍。
@@ -177,8 +177,11 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 群組角色：擁有者、`admin`（管理員）、`editor`（編輯者）、`viewer`（檢視者）。擁有者與管理員可管理成員與邀請；擁有者另可移交擁有權或刪除家庭群組
 - **新物品給誰看，跟著位置走**：沒帶 `household_id` 時，放在共用位置就給那個家庭，放在私人位置只有自己；沒有位置時先給家庭看（只有一個能編輯的家庭，或偏好 `default_household_id` 指定的那一個；有好幾個又沒指定就是私人）。表單、拍照與收據草稿、電子發票、CSV 匯入與 API 都用同一條規則；明確帶 `household_id`（包含 `null`）永遠算數。表單在儲存按鈕旁寫出誰看得到，不再逐件確認。之後改位置不會自動改分享範圍，兩邊不一致時物品頁會說明。既有物品不變
 - `GET /api/items?unplaced=true` 只列還沒有位置的物品；首頁會顯示件數，家人可以幫忙補上
-- **編輯者可修改家人共用的物品**：擁有者、管理員與編輯者可以 `PATCH` 共用物品的內容、取用、補貨、借出與歸還。只有物品擁有者能改分享範圍（`household_id`）、`hide_cost`、`hide_notes`、`warehouse_id`、`image_id`；刪除、批次操作、加入最愛、轉移也限擁有者。非擁有者改這些欄位回 `403 {code: owner_only_fields}`；檢視者 `403`，家庭以外的人 `404`。對編輯者隱藏的成本與備註不會被表單的空值蓋掉
-- 家庭邀請連結 24 小時內有效、只能用一次，產生新連結後舊的失效。`POST /api/groups/join/preview` 讓 `/join` 在接受前顯示家庭群組、擁有者、人數、角色與期限，不消耗邀請；邀請碼讀取後立即從網址列移除
+- **編輯者可修改家人共用的物品**：擁有者、管理員與編輯者可以 `PATCH` 共用物品的內容、取用、補貨、借出與歸還。編輯者也能換照片與管理批次：新照片必須是自己剛上傳、沒有用在別處的，儲存後歸物品擁有者。只有物品擁有者能改分享範圍（`household_id`）、`hide_cost`、`hide_notes`、`warehouse_id`；自訂欄位、多選批次操作、加入最愛、轉移、永久刪除也限擁有者。
+- **家庭的擁有者與管理員可刪除共用物品**：可移到垃圾桶與還原，物品擁有者收到 `item.trashed` 通知，稽核記在操作的人名下；編輯者刪除別人的物品回 `404`。`ItemRead.can_delete` 告訴畫面能不能刪除。沒有共用的物品不受影響
+- **調整角色**：`PATCH /api/groups/{id}/members/{user_id}` 立即生效，對方收到 `group.role` 通知
+- 共用物品的權限細節：非擁有者改分享範圍、隱藏設定或倉庫回 `403 {code: owner_only_fields}`；檢視者 `403`，家庭以外的人 `404`。對編輯者隱藏的成本與備註不會被表單的空值蓋掉
+- **一條邀請連結**：邀請制網站的管理員在群組頁產生的連結就是指定了群組的註冊邀請（7 天、一次），沒有帳號的人可建立帳號並加入，有帳號的人登入後加入（`can_sign_up: true`）。其他人產生的、或有檢視期限的連結只給已有帳號的人：24 小時內有效、只能用一次，產生新連結後舊的失效。移交擁有權會撤銷該群組所有未用完的連結。`POST /api/groups/join/preview` 讓 `/join` 在接受前顯示家庭群組、擁有者、人數、角色與期限，不消耗邀請；邀請碼讀取後立即從網址列移除
 - 轉移紀錄：位置 / 倉庫變更進 `item_transfers` 表
 
 ### 清單分享唯讀連結（Phase 50）

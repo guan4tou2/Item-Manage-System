@@ -18754,6 +18754,7 @@
           "role": {
             "type": "string",
             "enum": [
+              "admin",
               "editor",
               "viewer"
             ],
@@ -18799,6 +18800,7 @@
           "role": {
             "type": "string",
             "enum": [
+              "admin",
               "editor",
               "viewer"
             ],
@@ -18819,6 +18821,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "can_sign_up": {
+            "type": "boolean",
+            "title": "Can Sign Up",
+            "default": false
           }
         },
         "type": "object",
@@ -18843,6 +18850,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "can_sign_up": {
+            "type": "boolean",
+            "title": "Can Sign Up",
+            "default": false
           }
         },
         "type": "object",
@@ -20813,6 +20825,11 @@
           "can_edit": {
             "type": "boolean",
             "title": "Can Edit",
+            "default": true
+          },
+          "can_delete": {
+            "type": "boolean",
+            "title": "Can Delete",
             "default": true
           },
           "loans_active": {

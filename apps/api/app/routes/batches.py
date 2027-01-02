@@ -29,6 +29,18 @@ router = APIRouter(route_class=WriterGuardRoute, prefix="/api/items/{item_id}/ba
 item_consume_router = APIRouter(prefix="/api/items/{item_id}", tags=["batches"])
 
 
+async def _hidden(session: AsyncSession, item_id: UUID, user: User) -> dict[str, None]:
+    """物品擁有者對家人隱藏的批次欄位。"""
+    item = await session.get(Item, item_id)
+    hidden: dict[str, None] = {}
+    if item is not None and item.owner_id != user.id:
+        if not can_read_cost(item, user.id):
+            hidden["unit_cost"] = None
+        if item.hide_notes:
+            hidden["note"] = None
+    return hidden
+
+
 @router.get("", response_model=list[BatchRead])
 async def list_batches(
     item_id: UUID,
@@ -36,13 +48,7 @@ async def list_batches(
     session: AsyncSession = Depends(get_db),
 ):
     batches = await svc.list_batches(session, user.id, item_id)
-    item = await session.get(Item, item_id)
-    hidden = {}
-    if item is not None and item.owner_id != user.id:
-        if not can_read_cost(item, user.id):
-            hidden["unit_cost"] = None
-        if item.hide_notes:
-            hidden["note"] = None
+    hidden = await _hidden(session, item_id, user)
     return [BatchRead.from_batch(batch).model_copy(update=hidden) for batch in batches]
 
 
@@ -63,7 +69,7 @@ async def create_batch(
         note=body.note,
         unit_cost=body.unit_cost,
     )
-    return BatchRead.from_batch(batch)
+    return BatchRead.from_batch(batch).model_copy(update=await _hidden(session, item_id, user))
 
 
 @router.post("/enable", response_model=ItemRead)
@@ -73,8 +79,8 @@ async def enable_tracking(
     session: AsyncSession = Depends(get_db),
 ):
     """開啟批次追蹤（冪等）。數量為 0 的物品不會多出一筆批次。"""
-    item = await svc.enable_tracking(session, user.id, item_id)
-    return items_service._to_read(item)
+    await svc.enable_tracking(session, user.id, item_id)
+    return await items_service.get_item(session, user.id, item_id)
 
 
 @router.post("/disable", response_model=ItemRead)
@@ -83,8 +89,8 @@ async def disable_tracking(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    item = await svc.disable_tracking(session, user.id, item_id)
-    return items_service._to_read(item)
+    await svc.disable_tracking(session, user.id, item_id)
+    return await items_service.get_item(session, user.id, item_id)
 
 
 @router.patch("/{batch_id}", response_model=BatchRead)
@@ -97,7 +103,7 @@ async def update_batch(
 ):
     fields = body.model_dump(exclude_unset=True)
     batch = await svc.update_batch(session, user.id, item_id, batch_id, **fields)
-    return BatchRead.from_batch(batch)
+    return BatchRead.from_batch(batch).model_copy(update=await _hidden(session, item_id, user))
 
 
 @router.delete("/{batch_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -120,7 +126,7 @@ async def consume_from_batch(
     session: AsyncSession = Depends(get_db),
 ):
     batch = await svc.consume_from_batch(session, user.id, item_id, batch_id, body.quantity)
-    return BatchRead.from_batch(batch)
+    return BatchRead.from_batch(batch).model_copy(update=await _hidden(session, item_id, user))
 
 
 @item_consume_router.post("/consume", response_model=BatchConsumeResult)

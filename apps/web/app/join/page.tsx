@@ -20,6 +20,7 @@ import {
   clearHouseholdInvite,
   pendingHouseholdInvite,
 } from "@/lib/auth/household-invite"
+import { startSignupWith } from "@/lib/auth/signup-invite"
 import { formatDateTime } from "@/lib/format/date"
 
 const UNAVAILABLE = "invitation unavailable"
@@ -213,18 +214,30 @@ export default function JoinHouseholdPage() {
           </>
         ) : (
           <>
-            <p className="text-sm">{t("join.signInFirst")}</p>
+            <p className="text-sm">{t(details?.can_sign_up ? "join.chooseAccount" : "join.signInFirst")}</p>
             <div className="flex flex-wrap gap-2">
-              <Button asChild>
+              {details?.can_sign_up ? (
+                <Button
+                  onClick={() => {
+                    // 建立帳號時就會加入，登入後不必再回到這一頁
+                    startSignupWith(invite)
+                    clearHouseholdInvite()
+                    router.push("/signup")
+                  }}
+                >
+                  {t("join.signUp")}
+                </Button>
+              ) : null}
+              <Button asChild variant={details?.can_sign_up ? "outline" : "default"}>
                 <Link href="/login">{t("join.signIn")}</Link>
               </Button>
-              {options && !options.invite_required ? (
+              {options && !options.invite_required && !details?.can_sign_up ? (
                 <Button asChild variant="outline">
                   <Link href="/signup">{t("join.signUp")}</Link>
                 </Button>
               ) : null}
             </div>
-            {options?.invite_required ? (
+            {options?.invite_required && !details?.can_sign_up ? (
               <p className="text-sm text-muted-foreground">{t("join.inviteOnly")}</p>
             ) : null}
           </>
