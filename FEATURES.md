@@ -58,7 +58,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 - **分類（Categories）** — `parent_id` 組成分類樹，在「設定 › 分類與標籤」（`/settings/taxonomy`）管理：可改名、移到其他分類底下；同一層重複名稱由前端擋下。刪除後物品變成未分類、子分類移到最上層
 - **位置（Locations）** — `parent_id` 組成任意深度的位置樹，可用樓層 / 房間 / 區域命名；`sort_order` 支援手動排序；可附樓層平面圖並在圖上標示子位置的區域（Phase 47）：`/locations/{id}/plan` 檢視時點區域即可看到該位置（含子孫）的物品；編輯時拖曳畫矩形或用鍵盤調整。區域存於子位置的 `plan_region`（相對父位置圖片的 0–1 矩形），搬移位置或移除圖片時由伺服器自動清除。`/locations` 輸入 `廚房/冰箱/冷凍層` 可一次建立多層（`/`、`／`、`>`、`›` 都是分隔）；每列的選單可新增下一層、改名、搬移、上移、下移與刪除，桌面另支援拖曳與鍵盤。刪除前必須清空，對話框可直接把物品搬到別的位置
-- **家庭共用的位置與分類（Migration 0050）** — `locations`、`categories` 有可為空的 `household_id`。預設私人；在**最上層**設定共用後整棵樹一起共用，子節點沿用父節點。家庭的擁有者、管理員與編輯者可在共用的樹下新增、改名、搬移、排序與刪除，檢視者唯讀；只有樹的擁有者能改共用範圍。家人還有物品放在裡面時不能收回（`409 in_use_by_members`）。成員離開或家庭群組解散時，該成員共用的樹回到私人。既有資料不會自動共用或合併；不同擁有者的樹不能互相搬移。`LocationRead`、`CategoryRead` 帶 `owner_id`、`household_id`、`can_edit`。位置與分類的改名沒有版本檢查，兩人同時改時後寫入者覆蓋
+- **家庭共用的位置與分類（Migration 0050、0051）** — `locations`、`categories` 有可為空的 `household_id`。在**最上層**設定共用後整棵樹一起共用，子節點沿用父節點。**新建根節點的預設**：建立者是剛好一個家庭的擁有者或管理員、而且請求沒有帶 `household_id` 時，新節點共用給那個家庭；其他人預設私人；明確帶 `household_id: null` 是私人。全站開關為 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`（預設 `true`）。CSV 匯入自動建立的根節點仍是私人。根節點的名稱在「擁有者的私人根」與「同一家庭的共用根」兩個範圍內各自唯一（0051）。家庭的擁有者、管理員與編輯者可在共用的樹下新增、改名、搬移、排序與刪除，檢視者唯讀；只有樹的擁有者能改共用範圍。家人還有物品放在裡面時不能收回（`409 in_use_by_members`）。成員離開或家庭群組解散時，該成員共用的樹回到私人（與私人根同名時名稱後加「 (2)」）；物品擁有者已經看不到的位置與分類會從物品上解除，檢視期限到期的成員由每日排程收尾。共用的分類要先清空才能刪除（`409 has_items`／`has_children`），共用的根分類只有樹的擁有者或家庭的擁有者、管理員能刪（`403 owner_or_admin_only`）；私人分類刪除後物品變成未分類。既有資料不會自動共用或合併；不同擁有者的樹不能互相搬移。`LocationRead`、`CategoryRead` 帶 `owner_id`、`household_id`、`can_edit`。位置與分類的改名沒有版本檢查，兩人同時改時後寫入者覆蓋
 - **倉庫（Warehouses）** — 跨實體場所隔離，`(owner_id, name)` 唯一
 - **標籤（Tags）** — 多對多，屬於各自的帳號，不能設為家庭共用。標籤清單另外列出家人共用物品上的標籤，同名合併，篩選以名稱比對。可改名、合併、刪除與清理沒有使用的標籤
 - **自訂欄位（Custom Fields）** — `item_types` 定義某類物品有哪些自訂欄位；`item_templates` 定義預設值組合；每件物品可在 `custom_values` JSON 存值
@@ -371,6 +371,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
   - 成功登入**不**清除 IP 計數（避免用已知密碼反覆重置）
 - 被鎖時回 `429 too many login attempts`＋`Retry-After: <seconds>`；不執行密碼驗證。既有／未知帳號、帳號／IP 鎖定對外一致；既有錯誤仍為 `401 invalid credentials`
 - 被封鎖的請求**不再寫入**，避免攻擊者持續延長受害者鎖定
+- 邀請檢查與 OAuth 開始的節流鍵使用獨立的命名空間，不會與登入的使用者名稱相同
 - `login_attempts`（Migration 0027）：每次失敗寫 account／ip 兩列；`key_hash = HMAC-SHA256(jwt_secret, "kind:value")`，不保存原始名稱或 IP；每次失敗清理 24 小時前紀錄
 - 未知帳號仍對固定 dummy Argon2 hash 驗一次密碼，降低 timing 帳號列舉
 - 節流查詢／寫入／重置失敗採 fail-soft（log warning＋rollback），不讓登入變成 500
@@ -421,12 +422,13 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 欄位對應：`name`（必）、`description`、`barcode`、`quantity`、`min_quantity`、`cost`、`currency`、`category_name`、`location_path`（以 `/` 分層；舊的 `location_floor` · `location_room` · `location_zone` 仍接受）、`warehouse_name`、`tag_names`、`notes`、`is_favorite`、`unit`、`expiry_date`（有值時以批次追蹤建立）
 - 欄名中英文都接受；檔案可為 UTF-8（含 BOM）或 Big5（台灣版 Excel 另存 CSV）
 - 每個錯誤回 `row`、`field`、`code`、`value`、`reason`；範本 `GET /api/items/import-template.csv`（`?lang=zh-TW` 為中文欄名）
+- 一個檔案最多 5000 列（不含標題與空白列）；超過時整個檔案拒收，錯誤代碼 `too_many_rows`
 - 家庭共用且可修改的位置與分類會被重用，不另建平行的樹
 
 ### 匯出
 - `GET /api/items/export.csv` 串流 CSV（`text/csv; charset=utf-8`，含 UTF-8 BOM，Excel 直接開啟不亂碼）
-- `?lang=zh-TW` 輸出中文欄名；`?scope=visible` 另含家人分享的物品（隱藏的成本與備註留空）
-- 以 `= + - @` 開頭的文字加單引號，避免被試算表當成公式；匯入時還原
+- `?lang=zh-TW` 輸出中文欄名；`?scope=visible` 另含家人分享的物品（隱藏的成本與備註留空，別人物品的倉庫名稱也留空）
+- 所有文字欄位（含條碼）以 `= + - @` 開頭時加單引號，避免被試算表當成公式；匯入時還原
 - 尊重 query 篩選，同 `GET /api/items` 規則
 - `tag_names` 欄位輸出字母排序後、以 `|` 分隔
 - 完整 round-trip：export → 新 owner import 會重建所有關聯（見 `test_import_roundtrip_preserves_tags`）
@@ -497,7 +499,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ## 🧪 測試
 
-家庭版（Migration 0047 為止）在隔離環境的測試紀錄和驗收步驟見[驗收清單](docs/qa/acceptance.md)；Phase 53–59 各自的測試範圍與未驗證項目見 [CHANGELOG.md](CHANGELOG.md)。Phase 59 與實測修正合併後：API pytest 2121 passed、Web vitest 209 個檔 1593 個測試通過、`next build` 通過；端到端測試的結果以 CHANGELOG 為準。API 使用 pytest、HTTPX 與 SQLite，整站驗證使用 PostgreSQL 16。Web 元件使用 Vitest 和 Testing Library，瀏覽器流程使用 Playwright。AI 成功路徑採 stub。
+家庭版（Migration 0047 為止）在隔離環境的測試紀錄和驗收步驟見[驗收清單](docs/qa/acceptance.md)；Phase 53–59 各自的測試範圍與未驗證項目見 [CHANGELOG.md](CHANGELOG.md)。Phase 59 與實測修正合併後：API pytest 2150 passed、Web vitest 209 個檔 1595 個測試通過、`next build` 通過；端到端測試的結果以 CHANGELOG 為準。API 使用 pytest、HTTPX 與 SQLite，整站驗證使用 PostgreSQL 16。Web 元件使用 Vitest 和 Testing Library，瀏覽器流程使用 Playwright。AI 成功路徑採 stub。
 
 ---
 

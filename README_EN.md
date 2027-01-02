@@ -45,7 +45,7 @@ On a new install, "Set up household spaces" on Home previews location and catego
 - 🗑 **Trash** — deleted items can be restored, or deleted forever after confirmation
 - 🏷 **Categories / tags / custom fields** — the category tree and tags are managed under Settings → Categories and tags; plus item types, custom fields and templates
 - 📍 **Location hierarchy** — any depth; typing `廚房/冰箱/冷凍層` creates all three levels at once; reorder, move, and floor-plan images
-- 👪 **Shared locations and categories** — share a top-level entry and the whole family uses one tree; private by default, and existing trees are not merged automatically
+- 👪 **Shared locations and categories** — share a top-level entry and the whole family uses one tree; new top-level entries are shared by default for a family group's owner and admins and private for everyone else; existing trees are never shared or merged automatically
 - 🏢 **Warehouses** — isolation across physical sites (garage, office, storage unit)
 - ⭐ **Favorites** — quick access to items you use often
 
