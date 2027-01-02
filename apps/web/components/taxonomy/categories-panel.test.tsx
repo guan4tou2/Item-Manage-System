@@ -206,10 +206,10 @@ describe("CategoriesPanel", () => {
     expect(refetch).toHaveBeenCalled()
   })
 
-  it("explains sharing to a family member: private by default, share a top-level category", () => {
+  it("explains sharing to a family member: share a top-level category, and who shares by default", () => {
     hooks.groups.mockReturnValue({ data: [family] })
     renderPanel()
-    expect(screen.getByText(/Categories are private by default\. Share a top-level category/)).toBeInTheDocument()
+    expect(screen.getByText(/Share a top-level category with your family.*shared by default when the family.s owner or an admin adds them/)).toBeInTheDocument()
     expect(screen.getByText(/not merged automatically/)).toBeInTheDocument()
   })
 

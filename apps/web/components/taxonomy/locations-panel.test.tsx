@@ -483,7 +483,7 @@ describe("LocationsPanel", () => {
   it("explains sharing when the account is in a family group", () => {
     hooks.groups.mockReturnValue({ data: [family] })
     renderPanel()
-    expect(screen.getByText(/Locations are private by default\. Share a top-level location/)).toBeInTheDocument()
+    expect(screen.getByText(/Share a top-level location with your family.*shared by default when the family.s owner or an admin adds them/)).toBeInTheDocument()
     expect(screen.getByText(/not merged automatically/)).toBeInTheDocument()
   })
 
