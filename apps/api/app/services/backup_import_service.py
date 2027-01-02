@@ -25,6 +25,7 @@ from app.schemas.living import AssetData
 from app.models.category import Category
 from app.models.consolidate import ItemAlias, ItemMerge
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
+from app.models.daily_use import DailyUse
 from app.models.group import Group, GroupMember
 from app.models.home import HomeRecord
 from app.models.inventory import InventoryMovement
@@ -42,6 +43,7 @@ from app.models.user import User
 from app.models.warehouse import Warehouse
 from app.models.webhook import Webhook, WebhookDelivery
 from app.repositories.item_aliases_repository import name_key
+from app.schemas.daily_use import DailyUseBackup
 from app.schemas.backup import (
     BackupImportEntitySummary,
     BackupImportError,
@@ -599,6 +601,7 @@ def _wipe_statements(
 
     return [
         ("item_aliases", ItemAlias, ItemAlias.item_id.in_(item_ids)),
+        ("item_daily_uses", DailyUse, DailyUse.item_id.in_(item_ids)),
         ("item_merges", ItemMerge, or_(ItemMerge.source_id.in_(item_ids), ItemMerge.target_id.in_(item_ids))),
         ("shopping_events", ShoppingEvent, ShoppingEvent.entry_id.in_(own_shopping)),
         ("shopping_entries", ShoppingEntry, shopping_scope),
@@ -1402,6 +1405,12 @@ async def build_plan(
                 asset = AssetData.model_validate(row["asset"]) if row.get("asset") is not None else None
             except ValueError as exc:
                 raise _RowError("資產資料格式錯誤", field="asset") from exc
+            try:
+                daily_use = (
+                    DailyUseBackup.model_validate(row["daily_use"]) if row.get("daily_use") is not None else None
+                )
+            except ValueError as exc:
+                raise _RowError("每日用量格式錯誤", field="daily_use") from exc
             src = _str_(row, "id", required=True)
             name = ctx.row_name("items", index, row, max_len=200)
             description = _str_(row, "description")
@@ -1474,6 +1483,7 @@ async def build_plan(
                 "barcode": barcode,
                 "quantity": quantity if quantity is not None else 1,
                 "asset": asset,
+                "daily_use": daily_use,
                 "min_quantity": min_quantity,
                 "unit": unit,
                 "pack_size": pack_size,
@@ -2207,6 +2217,8 @@ async def _insert_items(
                 str(item_id_by_src[src]) for src in payload["linked"] if src in item_id_by_src and src != rec["src_id"]
             ])
             session.add(AssetFile(item_id=rec["new_id"], owner_id=owner_id, data=payload))
+        if daily_use := rec.get("daily_use"):
+            session.add(DailyUse(item_id=rec["new_id"], **daily_use.model_dump()))
         for tag_name in rec["tag_names"]:
             tag_id = tag_id_by_name.get(tag_name)
             if tag_id is None:

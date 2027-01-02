@@ -77,6 +77,7 @@
 ### 盤點與庫存
 - 📋 **盤點** — 一列一件、依位置分組，數量相同按「相同」、不同才改數字；完成時套用差額並寫入數量紀錄
 - 🧺 **批次與到期** — 新增時填到期日即分批管理；到期前 30 天、7 天、當天提醒
+- 💊 **每日用量** — 保健品、飼料填每天用多少，粗估哪一天用完；兩週內會用完的列在首頁
 - 🚨 **低庫存警示** — `quantity < min_quantity` 列在首頁（依缺少的數量排序）；補足後通知自動撤下
 - 📊 **數量歷史** — 每次變動記錄 old → new + reason + user
 - 📸 **版本快照** — 關鍵變更前自動 snapshot 完整狀態
@@ -200,7 +201,7 @@ Copy-Item .env.example .env
 
 - **資料庫**：PostgreSQL 16（正式環境）/ SQLite（測試）。跨後端欄位用自訂 `GUID`、`JSONType` decorator 統一抽象
 - **驗證**：JWT access token（15 min）+ httpOnly refresh cookie（7 day）；選用 LINE／Google OAuth 登入
-- **遷移**：Alembic（目前在 `0051`）
+- **遷移**：Alembic（目前在 `0052`）
 - **OpenAPI**：FastAPI 自動產生，TS 型別由 `packages/api-types` 每次 regen 同步
 - **測試**：pytest-asyncio + FastAPI TestClient、vitest + jsdom、Playwright；各版本的結果記錄在 [CHANGELOG](CHANGELOG.md)
 

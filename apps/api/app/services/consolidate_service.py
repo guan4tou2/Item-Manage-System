@@ -20,7 +20,7 @@ from app.models.shopping import ShoppingEntry
 from app.models.stocktake import Stocktake, StocktakeItem
 from app.models.transfer import ItemTransfer
 from app.repositories.item_aliases_repository import name_key
-from app.services import item_history_service, loans_service, low_stock_service
+from app.services import daily_use_service, item_history_service, loans_service, low_stock_service
 from app.services.inventory_service import MAX_QUANTITY
 
 
@@ -206,6 +206,7 @@ async def configure_measure(
             if cost != cost.quantize(Decimal("0.01")):
                 raise HTTPException(409, "rescale_cost_precision")
             item.cost = cost
+        daily = await daily_use_service.rescale(session, item, factor)
         previous = item.quantity
         for field in fields:
             value = getattr(item, field)
@@ -214,6 +215,9 @@ async def configure_measure(
         old_unit = item.unit
         item.unit = base_unit
         log_quantity(session, item, actor_id, previous, f"measure:{old_unit}->{base_unit}; x{factor}")
+        if daily is not None:
+            await session.flush()
+            daily.counted_at = _utcnow()
     item.measure_label = label
     item.measure_factor = factor
     advance(item)

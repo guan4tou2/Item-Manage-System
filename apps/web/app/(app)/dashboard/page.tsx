@@ -13,6 +13,7 @@ import { ExpiryCard } from '@/components/dashboard/expiry-card'
 import { FirstRun } from '@/components/dashboard/first-run'
 import { LowStockCard } from '@/components/dashboard/low-stock-card'
 import { DashboardReturnSummary } from '@/components/dashboard/return-summary'
+import { RunningOutCard } from '@/components/dashboard/running-out-card'
 import { DashboardTools } from '@/components/home/dashboard-tools'
 import { Reminders } from '@/components/home/reminders'
 import { Button } from '@/components/ui/button'
@@ -59,6 +60,7 @@ export default function DashboardPage() {
           <div className="grid gap-x-10 gap-y-6 md:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="min-w-0 space-y-6">
               <ExpiryCard />
+              <RunningOutCard />
               <LowStockCard />
             </div>
             <div className="min-w-0 space-y-6">

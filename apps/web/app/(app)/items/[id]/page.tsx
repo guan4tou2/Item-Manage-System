@@ -21,6 +21,7 @@ import { AssetPanel } from "@/components/home/asset-panel"
 import { ItemHandoff } from "@/components/home/handoff"
 import { LastVerified } from "@/components/home/inventory-review"
 import { Reminders } from "@/components/home/reminders"
+import { DailyUse } from "@/components/inventory/daily-use"
 import { InventoryActions } from "@/components/inventory/inventory-actions"
 import { InventoryInsights } from "@/components/inventory/inventory-insights"
 import { BatchSection } from "@/components/items/batch-section"
@@ -337,6 +338,7 @@ export default function ItemDetailPage() {
             </p>
             <InventoryActions key={i.id} item={i} disabled={!canEdit} />
             {canEdit && <ItemShoppingAction itemId={i.id} />}
+            <DailyUse key={`daily-${i.id}`} item={i} editable={canEdit} />
           </div>
 
           {i.track_batches ? (

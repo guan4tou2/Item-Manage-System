@@ -10,6 +10,15 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 
 **整合後的測試結果（含第二輪實測修正）**：API pytest 2171 passed（第一輪修正前為 2015），還原與匯入的 51 項另在 PostgreSQL 16 上通過；端對端測試的第一次執行有 54 項失敗，逐項處理後的結果見 [`docs/qa/e2e-phase59.md`](docs/qa/e2e-phase59.md)；`next build` 通過；Migration `0050` 與 `0051` 已在 PostgreSQL 16 上以還原的實際測試資料副本驗證（`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變）。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。合併後的最終結果：Web vitest 215 個檔、1633 個測試通過；Playwright `chromium` 129 passed、1 skipped，`ai-stub` 5 passed。以正式模式的測試站逐頁巡檢（桌面 33 頁、手機 29 頁）沒有壞連結、水平溢出或主控台錯誤。CI 尚未在這個分支上執行。
 
+### 每日用量與預估用完日
+
+**新增**
+
+- 保健品、飼料等每天固定用的物品可以填每日用量，物品頁會粗估哪一天用完，首頁「快用完」列出兩週內會用完的。補貨、減少數量與復原都會反映在估算上；到期前用不完時會提醒
+- 新增 `GET|PUT|DELETE /api/items/{id}/daily-use` 與 `GET /api/daily-use/running-out`；備份與還原包含每日用量
+
+**升級注意**：Migration `0052_item_daily_uses` 新增一個資料表，既有資料不變。降回 `0051` 會刪除已填的每日用量。
+
 ### Cloudflare AI 與拍照建立房間
 
 **新增**
@@ -36,7 +45,7 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 
 - LINE 群組與使用者 ID 放進 API 網址前先檢查格式，寫入紀錄前移除換行
 
-沒有資料庫變更。既有的 `GEMINI_API_KEY` 設定不用改。
+這一段沒有資料庫變更。既有的 `GEMINI_API_KEY` 設定不用改。
 
 ### 升級注意（Phase 59 與實測修正）
 
