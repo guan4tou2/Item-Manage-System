@@ -307,3 +307,20 @@ async def test_stale_links_from_ended_sharing_do_not_keep_rows(client, db_sessio
     assert after["location"] is None and after["updated_at"] == before["updated_at"]
 
 
+
+
+async def test_create_only_reuses_the_household_and_extends_the_shared_tree(client):
+    """「只新增」匯回自己的備份：同名家庭沿用（原本撞唯一鍵而 500），補在共用樹下的節點也跟著共用。"""
+    owner, member, group = await _family(client, "n02_create")
+    kitchen = await _post(client, owner, "locations", name="廚房", household_id=group)
+    shelf = await _post(client, owner, "locations", name="層架", parent_id=kitchen["id"])
+    backup = await _export(client, owner)
+    assert (await client.delete(f"/api/locations/{shelf['id']}", headers=owner)).status_code == 204
+    response = await client.post(
+        "/api/backup/import", headers=owner,
+        files={"file": ("backup.json", json.dumps(backup).encode(), "application/json")},
+        data={"mode": "create_only", "dry_run": "false"},
+    )
+    assert response.status_code == 200, response.text
+    assert _entity(response.json(), "groups_owned")["reused"] == 1
+    assert await _paths(client, member) == ["廚房", "廚房 / 層架"]

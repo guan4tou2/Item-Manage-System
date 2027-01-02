@@ -904,7 +904,7 @@ async def test_replace_isolation_other_account(client, auth, db_session):
 
 async def test_replace_row_error_aborts_without_writes(client, auth, db_session):
     await client.post("/api/items", headers=auth, json={"name": "原本"})
-    doc = {"format_version": 4, "items": [_item("新"), {"id": "bad", "name": "  "}]}
+    doc = {"format_version": 4, "items": [_item("新"), {"id": "bad", "name": "壞", "quantity": -1}]}
     r = await _post(client, auth, doc=doc, mode="replace", dry_run=False, confirm="REPLACE")
     assert r.status_code == 200
     body = r.json()
