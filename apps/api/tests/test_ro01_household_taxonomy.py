@@ -313,3 +313,30 @@ async def test_single_user_setup_is_unchanged(client):
     listed = await client.get("/api/items", headers=solo, params={"location_id": kitchen["id"]})
     assert listed.json()["total"] == 1
     assert (await client.delete(f"/api/locations/{kitchen['id']}", headers=solo)).status_code == 409
+
+
+async def test_tag_filter_does_not_reveal_other_households_tag_names(client):
+    """安全複查 3：拿別人的標籤 id 來篩選，不能靠「我那件同名物品有沒有出現」猜出名稱。"""
+    owner, editor, _viewer, outsider, group, *_ = await _family(client, "tagleak")
+    await client.post("/api/items", headers=outsider, json={"name": "帳本", "tag_names": ["機密"]})
+    (secret,) = (await client.get("/api/tags", headers=outsider)).json()
+    await client.post("/api/items", headers=owner, json={"name": "我的東西", "tag_names": ["機密", "冷藏"]})
+
+    leaked = await client.get("/api/items", headers=owner, params={"tag_ids": secret["id"]})
+    assert leaked.status_code == 200 and leaked.json()["items"] == []
+    # 自己的標籤、家人共享物品上的標籤照常可用。
+    mine = {tag["name"]: tag["id"] for tag in (await client.get("/api/tags", headers=owner)).json()}
+    own = await client.get("/api/items", headers=owner, params={"tag_ids": mine["機密"]})
+    assert [row["name"] for row in own.json()["items"]] == ["我的東西"]
+    await client.post("/api/items", headers=editor, json={
+        "name": "優格", "household_id": group, "tag_names": ["冷藏"],
+    })
+    editor_tag = next(
+        tag["id"] for tag in (await client.get("/api/tags", headers=editor)).json() if tag["name"] == "冷藏"
+    )
+    assert editor_tag != mine["冷藏"]
+    shared = await client.get("/api/items", headers=owner, params={"tag_ids": editor_tag})
+    assert sorted(row["name"] for row in shared.json()["items"]) == ["優格", "我的東西"]
+    # 編輯者看不到擁有者的私人物品，所以擁有者私人標籤的 id 對他沒有作用。
+    private_only = await client.get("/api/items", headers=editor, params={"tag_ids": mine["機密"]})
+    assert private_only.json()["items"] == []
