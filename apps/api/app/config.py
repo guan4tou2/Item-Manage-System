@@ -7,7 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEFAULT_JWT_SECRET = "change-me-in-production-please"
 
-#: AI 執行模式（Phase 35）：`live` 走真實 Gemini；`stub` 走確定性 stub 供應器。
+#: AI 執行模式（Phase 35）：`live` 走真實供應商；`stub` 走確定性 stub 供應器。
+AiProvider = Literal["auto", "gemini", "cloudflare"]
 AiMode = Literal["live", "stub"]
 
 #: 註冊模式（Phase 54）：`open` 任何人可註冊；`invite` 需要有效邀請（第一個帳號例外）。
@@ -37,6 +38,12 @@ class Settings(BaseSettings):
     # 模型代號不寫死：Google 會定期停用舊模型（gemini-2.0-flash 已於 2026-06-01 關閉），
     # 以 GEMINI_MODEL 覆寫即可換代，不必改程式。預設為官方停用頁建議的替代模型。
     gemini_model: str = Field(default="gemini-3.6-flash")
+    # AI 供應商：auto＝有 GEMINI_API_KEY 用 Gemini，否則用 Cloudflare Workers AI
+    ai_provider: AiProvider = Field(default="auto")
+    cloudflare_ai_account_id: str = Field(default="")
+    cloudflare_ai_api_token: str = Field(default="")
+    # 需要能看圖、讀得懂繁體中文的模型；比較結果見 docs/ai.md
+    cloudflare_ai_model: str = Field(default="@cf/google/gemma-4-26b-a4b-it")
     # Phase 35：AI 模式開關（live/stub）；非 dev 環境不得啟用 stub
     ai_mode: AiMode = Field(default="live")
     # AI 每日配額（per-user，Asia/Taipei 換日；<= 0 表示不設限）

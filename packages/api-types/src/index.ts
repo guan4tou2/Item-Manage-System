@@ -588,6 +588,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/locations/from-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Photo
+         * @description 把確認過的照片標示寫成一個房間（或既有位置）的下一層位置，照片成為它的平面圖。
+         */
+        post: operations["create_from_photo_api_locations_from_photo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/locations/reorder": {
         parameters: {
             query?: never;
@@ -2582,6 +2602,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/daily-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Daily Use
+         * @description 每日用量與預估用完日；沒有設定時回 `null`。
+         */
+        get: operations["get_daily_use_api_items__item_id__daily_use_get"];
+        /** Put Daily Use */
+        put: operations["put_daily_use_api_items__item_id__daily_use_put"];
+        post?: never;
+        /** Delete Daily Use */
+        delete: operations["delete_daily_use_api_items__item_id__daily_use_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/daily-use/running-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Running Out
+         * @description 預估幾天內會用完的物品，最急的在前。
+         */
+        get: operations["running_out_api_daily_use_running_out_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transfers": {
         parameters: {
             query?: never;
@@ -2827,6 +2889,26 @@ export interface paths {
         put?: never;
         /** Suggest From Image */
         post: operations["suggest_from_image_api_ai_suggest_from_image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/room-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Detect Room Photo
+         * @description 從房間照片列出收納位置；只回建議，不寫入（寫入見 `POST /api/locations/from-photo`）。
+         */
+        post: operations["detect_room_photo_api_ai_room_photo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4169,6 +4251,8 @@ export interface components {
             mode: "live" | "stub";
             /** Enabled */
             enabled: boolean;
+            /** Provider */
+            provider?: ("gemini" | "cloudflare") | null;
         };
         /** AiSuggestRequest */
         AiSuggestRequest: {
@@ -4190,6 +4274,8 @@ export interface components {
             category_suggestion?: string | null;
             /** Tag Suggestions */
             tag_suggestions?: string[];
+            /** Expiry Date */
+            expiry_date?: string | null;
         };
         /** AliasInput */
         AliasInput: {
@@ -5168,6 +5254,72 @@ export interface components {
              */
             created_at: string;
         };
+        /** DailyUseRead */
+        DailyUseRead: {
+            /** Per Day */
+            per_day: number;
+            /** Dose Unit */
+            dose_unit: string;
+            /** Unit Amount */
+            unit_amount: number;
+            /** Remaining */
+            remaining: number;
+            /** Days Left */
+            days_left: number;
+            /**
+             * Runs Out On
+             * Format: date
+             */
+            runs_out_on: string;
+            /**
+             * Counted On
+             * Format: date
+             */
+            counted_on: string;
+            unfinished?: components["schemas"]["UnfinishedRead"] | null;
+        };
+        /** DailyUseRow */
+        DailyUseRow: {
+            /** Per Day */
+            per_day: number;
+            /** Dose Unit */
+            dose_unit: string;
+            /** Unit Amount */
+            unit_amount: number;
+            /** Remaining */
+            remaining: number;
+            /** Days Left */
+            days_left: number;
+            /**
+             * Runs Out On
+             * Format: date
+             */
+            runs_out_on: string;
+            /**
+             * Counted On
+             * Format: date
+             */
+            counted_on: string;
+            unfinished?: components["schemas"]["UnfinishedRead"] | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+        };
+        /** DailyUseWrite */
+        DailyUseWrite: {
+            /** Per Day */
+            per_day: number | string;
+            /** Dose Unit */
+            dose_unit: string;
+            /** Unit Amount */
+            unit_amount: number;
+            /** Remaining */
+            remaining: number | string;
+        };
         /** DismissSummary */
         DismissSummary: {
             /**
@@ -5195,6 +5347,8 @@ export interface components {
             cost?: number | string | null;
             /** Tag Names */
             tag_names?: string[];
+            /** Expiry Date */
+            expiry_date?: string | null;
         };
         /** DraftAcceptResponse */
         DraftAcceptResponse: {
@@ -8156,6 +8310,63 @@ export interface components {
             quantity_anomalies: ("stock_settings" | "batch_mismatch" | "loan_overstock")[];
             verification: components["schemas"]["Verification"];
         };
+        /**
+         * RoomPhotoApply
+         * @description `name`（建立新房間）與 `location_id`（套用到既有位置）二選一。
+         */
+        RoomPhotoApply: {
+            /**
+             * Image Id
+             * Format: uuid
+             */
+            image_id: string;
+            /** Name */
+            name?: string | null;
+            /** Location Id */
+            location_id?: number | null;
+            /** Household Id */
+            household_id?: string | null;
+            /** Places */
+            places: components["schemas"]["RoomPlace"][];
+        };
+        /** RoomPhotoRequest */
+        RoomPhotoRequest: {
+            /**
+             * Image Id
+             * Format: uuid
+             */
+            image_id: string;
+        };
+        /** RoomPhotoResult */
+        RoomPhotoResult: {
+            /** Location Id */
+            location_id: number;
+            /** Name */
+            name: string;
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+        };
+        /** RoomPhotoSuggestion */
+        RoomPhotoSuggestion: {
+            /** Room */
+            room?: string | null;
+            /** Places */
+            places: components["schemas"]["RoomPlaceSuggestion"][];
+        };
+        /** RoomPlace */
+        RoomPlace: {
+            /** Name */
+            name: string;
+            plan_region?: components["schemas"]["PlanRegion"] | null;
+        };
+        /** RoomPlaceSuggestion */
+        RoomPlaceSuggestion: {
+            /** Name */
+            name: string;
+            plan_region?: components["schemas"]["PlanRegion"] | null;
+        };
         /** RunState */
         RunState: {
             /** Name */
@@ -8627,6 +8838,8 @@ export interface components {
             min_quantity: number | null;
             /** Suggested Quantity */
             suggested_quantity: number;
+            /** Days Left */
+            days_left?: number | null;
             /** Active */
             active: boolean;
             /** Can Add */
@@ -8958,6 +9171,19 @@ export interface components {
             day: string;
             /** Count */
             count: number;
+        };
+        /**
+         * UnfinishedRead
+         * @description 照這個速度，到期前會剩下的量。
+         */
+        UnfinishedRead: {
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** Amount */
+            amount: number;
         };
         /** Unpack */
         Unpack: {
@@ -10346,6 +10572,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationTreeNode"][];
+                };
+            };
+        };
+    };
+    create_from_photo_api_locations_from_photo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPhotoApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomPhotoResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -14592,6 +14851,132 @@ export interface operations {
             };
         };
     };
+    get_daily_use_api_items__item_id__daily_use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyUseRead"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_daily_use_api_items__item_id__daily_use_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DailyUseWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyUseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_daily_use_api_items__item_id__daily_use_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    running_out_api_daily_use_running_out_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyUseRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_transfers_api_transfers_get: {
         parameters: {
             query?: {
@@ -15065,6 +15450,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiSuggestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detect_room_photo_api_ai_room_photo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomPhotoSuggestion"];
                 };
             };
             /** @description Validation Error */

@@ -76,7 +76,7 @@ export function LocationSelect({
     )
   }, [value, flat])
 
-  const noneLabel = noneText ?? t("items.form.noneOption")
+  const noneLabel = noneText ?? t("items.form.locationNone")
   const selected = value !== null ? flat.find((node) => node.id === value) : undefined
   const selectedPath = selected?.path ?? null
   const status = loading ? (

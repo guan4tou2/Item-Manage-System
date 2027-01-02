@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -216,7 +216,30 @@ describe("DraftCard 建議預設與編輯", () => {
       tag_names: ["coffee"],
       quantity: 1,
       cost: null,
+      expiry_date: null,
     })
+  })
+
+  it("fills the expiry date read from the package and asks to check it", async () => {
+    const user = userEvent.setup()
+    const { onAccept } = renderCard({
+      draft: {
+        ...readyDraft,
+        payload: { ...readyDraft.payload, ai: { ...readyDraft.payload.ai!, name: "Fish oil", expiry_date: "2029-03-14" } },
+      },
+    })
+    const expiry = screen.getByLabelText("Expiry date")
+    expect(expiry).toHaveValue("2029-03-14")
+    expect(expiry).toHaveAccessibleDescription("Read from the photo. Check it against the package.")
+
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "0" } })
+    expect(expiry).toHaveAccessibleDescription("No expiry date is recorded when the quantity is 0.")
+
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } })
+    fireEvent.change(expiry, { target: { value: "2029-04-14" } })
+    expect(expiry).not.toHaveAccessibleDescription()
+    await user.click(screen.getByRole("button", { name: "Accept" }))
+    expect(onAccept).toHaveBeenCalledWith("draft-1", expect.objectContaining({ quantity: 2, expiry_date: "2029-04-14" }))
   })
 
   it("sends edited values and drops blank optional fields", async () => {

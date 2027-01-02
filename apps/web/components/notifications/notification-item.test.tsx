@@ -81,10 +81,10 @@ describe("NotificationItem", () => {
     expect(screen.getByText(/minutes ago|yesterday/)).toBeInTheDocument()
   })
 
-  it("shows a restock action only for low-stock notifications", () => {
+  it.each(["low_stock", "running_out"])("shows a restock action for %s notifications", (type) => {
     render(
       <NotificationItem
-        row={{ ...baseRow, type: "low_stock", title: "Low stock", link: "/items/2d34dfdc-0fe8-4af5-949a-55305f1d04e8" }}
+        row={{ ...baseRow, type, title: "Low stock", link: "/items/2d34dfdc-0fe8-4af5-949a-55305f1d04e8" }}
         onOpen={vi.fn()}
         onDelete={vi.fn()}
       />,

@@ -5,6 +5,7 @@ import json
 from datetime import timedelta
 from uuid import UUID
 
+import pytest
 from sqlalchemy import select, update
 
 from app.db.base import _utcnow
@@ -484,3 +485,16 @@ async def test_webhook_rejects_oversized_body(client, line_calls):
         "/api/line/webhook", content=body, headers={"X-Line-Signature": sign(body)},
     )
     assert response.status_code == 413
+
+
+@pytest.mark.parametrize("group_id", ["../../message/quota", "C1/summary?x=", "C1\nforged log line", ""])
+async def test_odd_group_ids_never_reach_the_line_api(monkeypatch, group_id):
+    """群組 ID 會放進網址：不像 LINE ID 的內容一律不送出請求。"""
+    from app.services import line_api
+
+    async def unexpected(path, **_kwargs):
+        raise AssertionError(path)
+
+    monkeypatch.setattr(line_api, "_get", unexpected)
+    assert await line_api.group_name(group_id) is None
+    assert await line_api.group_member_count(group_id) is None

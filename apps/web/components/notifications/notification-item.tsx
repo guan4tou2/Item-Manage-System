@@ -37,7 +37,8 @@ export function NotificationItem({ row, stale, onOpen, onDelete }: Props) {
   const t = useTranslations()
   const locale = useLocale()
   const unread = row.read_at === null
-  const restockItemId = row.type === 'low_stock' && !stale ? notificationItemId(row) : undefined
+  const needsRestock = row.type === 'low_stock' || row.type === 'running_out'
+  const restockItemId = needsRestock && !stale ? notificationItemId(row) : undefined
   const link = stale?.kind === 'deleted' ? null : row.link
   const body = (
     <>

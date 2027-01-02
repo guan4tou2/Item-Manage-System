@@ -52,7 +52,7 @@ Copy-Item .env.example .env
 
 **升級家庭版前請先做完整備份。** 遷移 `0035` 將既有物品的家庭欄位留空。升級後，家人看不到先前依群組自動顯示的物品，擁有者須在物品詳情的「分享範圍」逐件指定家庭。後續遷移加入庫存異動、採買和家庭提醒。降版會移除新欄位及紀錄，請用升級前的完整備份復原。
 
-`up` 執行 `docker compose up -d --build`；修改過 API schema 的開發者需先執行 `gen-types` 並提交（見[開發指南](docs/DEVELOPMENT.md)）。API 容器會先執行 `alembic upgrade head`（目前到 `0051`），成功後才啟動 uvicorn。
+`up` 執行 `docker compose up -d --build`；修改過 API schema 的開發者需先執行 `gen-types` 並提交（見[開發指南](docs/DEVELOPMENT.md)）。API 容器會先執行 `alembic upgrade head`（目前到 `0053`），成功後才啟動 uvicorn。
 
 ### 建立第一個帳號
 
@@ -115,7 +115,9 @@ Copy-Item .env.example .env
 | `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM` | 選填；寄送密碼重設信與 Email 通知。主機與寄件地址都有值才會寄信 |
 | `SMTP_SECURITY` | 選填，預設 `auto`：連接埠 465 用隱含 TLS，其餘用 STARTTLS。也可明確指定 `starttls` 或 `ssl`。只開 465 的服務（例如 Cloudflare `smtp.mx.cloudflare.net`）把 `SMTP_PORT` 設為 465 即可；兩種方式都會驗證伺服器憑證 |
 | `AI_MODE` | 正式環境使用 `live`；`stub` 僅允許 dev，非 dev 會拒絕啟動 |
-| `GEMINI_API_KEY`、`GEMINI_MODEL` | 選填；live AI 辨識需要 key。模型預設 `gemini-3.6-flash`，被 Google 停用時改這裡 |
+| `AI_PROVIDER` | 預設 `auto`：有 `GEMINI_API_KEY` 用 Gemini，否則用 Cloudflare。指定 `gemini` 或 `cloudflare` 時只用那一家 |
+| `GEMINI_API_KEY`、`GEMINI_MODEL` | 選填；使用 Gemini 時需要 key。模型預設 `gemini-3.6-flash`，被 Google 停用時改這裡 |
+| `CLOUDFLARE_AI_ACCOUNT_ID`、`CLOUDFLARE_AI_API_TOKEN`、`CLOUDFLARE_AI_MODEL` | 選填；使用 Cloudflare Workers AI 時前兩個都要填（見[用 Cloudflare 的 AI](#用-cloudflare-的-ai免費額度)） |
 | `NEXT_PUBLIC_API_BASE` | Web 呼叫 API 的路徑，Compose 部署維持 `/api` |
 | `WEBHOOK_ALLOW_PRIVATE_HOSTS` | 預設 `false`；只有需要 LAN webhook 時才設為 `true`，仍限制 http／https 且不跟隨 redirect |
 | `HTTP_BIND`、`HTTP_PORT` | 主機上的 HTTP 入口，預設 `0.0.0.0`、`80`。以通道對外時設 `HTTP_BIND=127.0.0.1` |
@@ -164,6 +166,17 @@ SMTP_FROM=ims@example.com
 3. 填入 `.env`：`SMTP_HOST=smtp.mx.cloudflare.net`、`SMTP_PORT=465`、`SMTP_USER=api_token`、`SMTP_PASSWORD=（API 權杖）`、`SMTP_FROM=noreply@ims.example.com`。
 
 改完 `.env` 重新 `up`。確認方式：在登入頁按「忘記密碼？」寄一封重設信給自己；沒收到時看 `docker compose logs api`。主機需要能連出該 SMTP 伺服器的連接埠。
+
+## 用 Cloudflare 的 AI（免費額度）
+
+照片辨識、收據、拍照建立房間、AI 搜尋與問答可以用 Cloudflare Workers AI，不需要另外申請 Google 金鑰。免費方案每天有 10,000 Neurons，用完當天就停止回應，台灣時間早上 8 點重置。
+
+1. 登入 Cloudflare 儀表板，開啟 **Workers AI** → **Use REST API**。
+2. 按 **Create a Workers AI API Token**，確認權限後建立並複製權杖。權杖只會顯示一次。
+3. 複製同一頁的 **Account ID**。
+4. 在主機的 `.env` 填入 `CLOUDFLARE_AI_ACCOUNT_ID` 與 `CLOUDFLARE_AI_API_TOKEN`，再執行一次 `up`。
+
+權杖只給這個用途，不要沿用 Tunnel 或寄信的權杖。確認方式：登入後到「位置」按「拍照建立房間」，頁面會寫出照片會傳給 Cloudflare。失敗時看 `docker compose logs api`，主機需要能連出 `api.cloudflare.com` 的 443 port。送出的內容與兩家的差異見[AI 功能](docs/ai.md#供應商)。
 
 ## 沒有 SMTP 時復原帳號
 
@@ -558,7 +571,7 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`）。重大升級前建議另做一次[停機完整備份](docs/operations/service-backup.md)，並把備份複製到另一台裝置。
 2. 取得新版程式碼（`git pull` 或 checkout 指定的 tag）。
 3. 對照新的 [`.env.example`](.env.example)，把需要的新變數加進 `.env`。沒有加也能啟動：註冊會是邀請制、條碼外查關閉、LINE 與 Google 登入不啟用。
-4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0048`、`0049`、`0050`、`0051`。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0048`、`0049`、`0050`、`0051`、`0052`、`0053`。
 5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
 
 這次升級會改變的行為：
@@ -591,16 +604,18 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`），並把備份複製到另一台裝置。這次升級會改資料庫結構，建議另做一次[停機完整備份](docs/operations/service-backup.md)。
 2. 取得新版程式碼。
 3. 對照新的 [`.env.example`](.env.example)。新增的變數只有 `SMTP_SECURITY`（預設 `auto`）與 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`（預設 `true`），沒有加也能啟動。
-4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy` 與 `0051_scoped_root_names`。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy`、`0051_scoped_root_names`、`0052_item_daily_uses` 與 `0053_reminder_marks`。
 5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
 6. 請家人重新整理頁面；已安裝到主畫面的裝置出現「有新版本可用」時按「查看更新」。
 
-兩個 migration 做的事：
+各個 migration 做的事：
 
 - `0050`：在 `locations` 與 `categories` 加上可為空的 `household_id`。既有資料列的值是空的，也就是維持私人。
 - `0051`：把最上層位置與分類的名稱唯一索引拆成「私人」與「共用」兩條。只換索引，不搬動也不改名任何資料列。
+- `0052`：新增每日用量的資料表 `item_daily_uses`，既有資料不變。降回 `0051` 會刪除已填的每日用量。
+- `0053`：在 `item_loans` 與 `item_daily_uses` 各加一個可為空的提醒日期，既有資料不變。升級後第一次掃描會對所有已逾期的借出各提醒一次。
 
-兩者已在 PostgreSQL 16 上以還原的實際測試資料副本驗證：`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。
+`0050` 與 `0051` 已在 PostgreSQL 16 上以還原的實際測試資料副本驗證：`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。
 
 ### 既有的位置與分類：不需要做任何事
 

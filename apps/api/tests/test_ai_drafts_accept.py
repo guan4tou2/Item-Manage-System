@@ -177,6 +177,30 @@ async def test_accept_creates_item_with_edited_fields(client, monkeypatch):
     assert [i["name"] for i in items.json()["items"]] == ["咖啡濾杯"]
 
 
+async def test_expiry_read_from_the_package_becomes_the_first_batch(client, monkeypatch):
+    _configure(monkeypatch, key="fake-key")
+    _mock_gemini(monkeypatch, '{"name":"魚油","category_suggestion":"保健品","expiry_text":"2035/03/14"}')
+    auth = await _login(client, "acc_expiry")
+    draft = await _ready_draft(client, auth)
+    assert draft["payload"]["ai"]["expiry_date"] == "2035-03-14"
+    url = f"/api/ai/drafts/{draft['id']}/accept"
+
+    empty = await client.post(
+        url, headers=auth, json={"name": "魚油", "quantity": 0, "expiry_date": "2035-03-14"}
+    )
+    assert empty.status_code == 422
+    r = await client.post(
+        url, headers=auth, json={"name": "魚油", "quantity": 2, "expiry_date": "2035-03-14"}
+    )
+
+    assert r.status_code == 200, r.text
+    item = r.json()["item"]
+    assert (item["quantity"], item["track_batches"], item["soonest_expiry"]) == (2, True, "2035-03-14")
+    batches = (await client.get(f"/api/items/{item['id']}/batches", headers=auth)).json()
+    rows = batches["items"] if isinstance(batches, dict) else batches
+    assert [(b["quantity"], b["expiry_date"]) for b in rows] == [(2, "2035-03-14")]
+
+
 async def test_accept_from_failed_allows_manual_completion(client, monkeypatch):
     _configure(monkeypatch, key=None)
     auth = await _login(client, "acc_b")

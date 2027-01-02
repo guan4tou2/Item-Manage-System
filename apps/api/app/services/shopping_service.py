@@ -31,6 +31,7 @@ from app.schemas.shopping import (
 )
 from app.services.visibility_service import is_read_only
 from app.services import (
+    daily_use_service,
     expiry_scan,
     household_service,
     inventory_service,
@@ -189,6 +190,14 @@ async def view(
         _scoped_item(), ShoppingEntry.status.not_in(TERMINAL),
     ).correlate(Item).exists()
     below_min = Item.quantity < Item.min_quantity
+    shortage = case((below_min, Item.min_quantity - Item.quantity), else_=0).desc()
+    # 每日用量估算快用完的也要補，不必等到低於最低庫存量（瓶數可能一直是 1）。
+    days_left = {
+        row.item_id: row.days_left
+        for row in await daily_use_service.running_out(session, user.id, daily_use_service.SOON_DAYS)
+    }
+    if days_left:
+        below_min = or_(below_min, Item.id.in_(days_left))
     suggestion_order = []
     if focus_item:
         below_min = or_(below_min, Item.id == focus_item)
@@ -196,14 +205,14 @@ async def view(
     suggestion_rows = (await session.execute(
         select(Item, Group.name, has_entry.label("active")).outerjoin(Group, Item.household_id == Group.id)
         .where(item_scope, Item.is_deleted.is_(False), below_min)
-        .order_by(*suggestion_order, has_entry, (Item.min_quantity - Item.quantity).desc(), Item.id)
+        .order_by(*suggestion_order, has_entry, shortage, Item.id)
         .offset(suggestions_offset).limit(limit + 1)
     )).all()
     suggestions = [
         ShoppingSuggestion(
             item_id=item.id, item_name=item.name, unit=item.unit, scope_name=name,
             quantity=item.quantity, min_quantity=item.min_quantity, suggested_quantity=_suggested_quantity(item),
-            active=active,
+            days_left=days_left.get(item.id), active=active,
             can_add=not read_only and (item.household_id is None or item.household_id in write_groups),
         )
         for item, name, active in suggestion_rows[:limit]

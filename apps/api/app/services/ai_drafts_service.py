@@ -5,7 +5,7 @@
 - `process`：非終態皆可進入（`processing` 可重入＝卡住復原）；終態 409；
   `source='receipt'` 於建立時即抽取完成 → process 一律 409
 - `accept`：`ready` 或 `failed`（手動完成）可接受；`pending`／`processing` 409
-- payload（version=1）：`ai`（Gemini 建議）＋ `history`（本人歷史規則建議）；
+- payload（version=1）：`ai`（AI 建議）＋ `history`（本人歷史規則建議）；
   收據草稿另有 `receipt`／`receipt_item` 快照
 """
 from __future__ import annotations
@@ -139,7 +139,7 @@ async def create_receipt_drafts(
         pages.append((path, image.mime_type))
 
     try:
-        extraction = await ai_service.call_gemini_receipt(pages)
+        extraction = await ai_service.call_ai_receipt(pages)
     except ai_service.AiUpstreamError as exc:
         logger.warning("receipt extraction failed: %s", exc)
         if "no usable items" in str(exc) or "no items" in str(exc):
@@ -294,7 +294,7 @@ async def counts(session: AsyncSession, owner_id: UUID) -> dict[str, int]:
 async def process_draft(
     session: AsyncSession, owner_id: UUID, draft_id: UUID
 ) -> AiDraftItem:
-    """辨識單張草稿：配額 → Gemini → 歷史建議 → `ready`／`failed`（一律 200 回狀態）。"""
+    """辨識單張草稿：配額 → AI → 歷史建議 → `ready`／`failed`（一律 200 回狀態）。"""
     draft = await get_owned(session, owner_id, draft_id)
     if draft.source == "receipt":
         # 收據草稿於建立時即抽取完成；重跑 process 會把收據當單品照片再抽取
@@ -330,13 +330,13 @@ async def process_draft(
         error_code = "quota_exhausted"
     else:
         try:
-            ai = await ai_service.call_gemini_suggest(image_path, image.mime_type)
+            ai = await ai_service.call_ai_suggest(image_path, image.mime_type)
         except ai_service.AiUpstreamError as exc:
             logger.warning("draft %s AI call failed: %s", draft_id, exc)
             error_code = "upstream_error"
 
     if ai is not None:
-        payload["ai"] = ai.model_dump()
+        payload["ai"] = ai.model_dump(mode="json")
         history = await classification_service.suggest_for_name(
             session, owner_id, ai.name
         )
@@ -400,6 +400,9 @@ async def accept_draft(
             location_id=body.location_id,
             quantity=body.quantity,
             cost=body.cost,
+            # 有到期日就分批管理，這次入庫的數量是第一批。
+            track_batches=body.expiry_date is not None,
+            expiry_date=body.expiry_date,
             image_id=None if draft.source == "receipt" else draft.image_id,
             tag_names=body.tag_names,
         ),

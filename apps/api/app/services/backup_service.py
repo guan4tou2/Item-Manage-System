@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 from app.models.asset import AssetFile
 from app.models.category import Category
 from app.models.consolidate import ItemAlias
+from app.models.daily_use import DailyUse
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
 from app.models.group import Group
 from app.models.home import HomeRecord
@@ -75,6 +76,12 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
     assets = {str(asset.item_id): {
         **asset.data, "files": [], "pin": None, "location_id": None,
     } for asset in await session.scalars(select(AssetFile).where(AssetFile.owner_id == owner_id))}
+    daily_uses = {plan.item_id: {
+        "per_day": str(plan.per_day), "dose_unit": plan.dose_unit, "unit_amount": plan.unit_amount,
+        "remaining": str(plan.remaining), "counted_at": _serialize(plan.counted_at),
+    } for plan in await session.scalars(
+        select(DailyUse).join(Item, Item.id == DailyUse.item_id).where(Item.owner_id == owner_id)
+    )}
     aliases: dict[UUID, list[str]] = {}
     for row in await session.scalars(
         select(ItemAlias).join(Item, Item.id == ItemAlias.item_id)
@@ -93,6 +100,7 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
             "tag_names": sorted(t.name for t in i.tags),
             "aliases": aliases.get(i.id, []),
             "asset": assets.get(str(i.id)),
+            "daily_use": daily_uses.get(i.id),
         }
         for i in items
     ]

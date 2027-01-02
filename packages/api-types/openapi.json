@@ -1415,6 +1415,53 @@
         ]
       }
     },
+    "/api/locations/from-photo": {
+      "post": {
+        "tags": [
+          "locations"
+        ],
+        "summary": "Create From Photo",
+        "description": "把確認過的照片標示寫成一個房間（或既有位置）的下一層位置，照片成為它的平面圖。",
+        "operationId": "create_from_photo_api_locations_from_photo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomPhotoApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomPhotoResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/locations/reorder": {
       "post": {
         "tags": [
@@ -8602,6 +8649,213 @@
         }
       }
     },
+    "/api/items/{item_id}/daily-use": {
+      "get": {
+        "tags": [
+          "daily-use"
+        ],
+        "summary": "Get Daily Use",
+        "description": "每日用量與預估用完日；沒有設定時回 `null`。",
+        "operationId": "get_daily_use_api_items__item_id__daily_use_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DailyUseRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Daily Use Api Items  Item Id  Daily Use Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "daily-use"
+        ],
+        "summary": "Put Daily Use",
+        "operationId": "put_daily_use_api_items__item_id__daily_use_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyUseWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyUseRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "daily-use"
+        ],
+        "summary": "Delete Daily Use",
+        "operationId": "delete_daily_use_api_items__item_id__daily_use_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/daily-use/running-out": {
+      "get": {
+        "tags": [
+          "daily-use"
+        ],
+        "summary": "Running Out",
+        "description": "預估幾天內會用完的物品，最急的在前。",
+        "operationId": "running_out_api_daily_use_running_out_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 0,
+              "default": 14,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DailyUseRow"
+                  },
+                  "title": "Response Running Out Api Daily Use Running Out Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transfers": {
       "get": {
         "tags": [
@@ -9512,6 +9766,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AiSuggestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/ai/room-photo": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Detect Room Photo",
+        "description": "從房間照片列出收納位置；只回建議，不寫入（寫入見 `POST /api/locations/from-photo`）。",
+        "operationId": "detect_room_photo_api_ai_room_photo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomPhotoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomPhotoSuggestion"
                 }
               }
             }
@@ -14185,6 +14486,21 @@
           "enabled": {
             "type": "boolean",
             "title": "Enabled"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "gemini",
+                  "cloudflare"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
           }
         },
         "additionalProperties": false,
@@ -14256,6 +14572,18 @@
             },
             "type": "array",
             "title": "Tag Suggestions"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date"
           }
         },
         "type": "object",
@@ -16767,6 +17095,177 @@
         ],
         "title": "CustomFieldRead"
       },
+      "DailyUseRead": {
+        "properties": {
+          "per_day": {
+            "type": "number",
+            "title": "Per Day"
+          },
+          "dose_unit": {
+            "type": "string",
+            "title": "Dose Unit"
+          },
+          "unit_amount": {
+            "type": "integer",
+            "title": "Unit Amount"
+          },
+          "remaining": {
+            "type": "number",
+            "title": "Remaining"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "runs_out_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Runs Out On"
+          },
+          "counted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Counted On"
+          },
+          "unfinished": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnfinishedRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "per_day",
+          "dose_unit",
+          "unit_amount",
+          "remaining",
+          "days_left",
+          "runs_out_on",
+          "counted_on"
+        ],
+        "title": "DailyUseRead"
+      },
+      "DailyUseRow": {
+        "properties": {
+          "per_day": {
+            "type": "number",
+            "title": "Per Day"
+          },
+          "dose_unit": {
+            "type": "string",
+            "title": "Dose Unit"
+          },
+          "unit_amount": {
+            "type": "integer",
+            "title": "Unit Amount"
+          },
+          "remaining": {
+            "type": "number",
+            "title": "Remaining"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "runs_out_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Runs Out On"
+          },
+          "counted_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Counted On"
+          },
+          "unfinished": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnfinishedRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "per_day",
+          "dose_unit",
+          "unit_amount",
+          "remaining",
+          "days_left",
+          "runs_out_on",
+          "counted_on",
+          "item_id",
+          "item_name"
+        ],
+        "title": "DailyUseRow"
+      },
+      "DailyUseWrite": {
+        "properties": {
+          "per_day": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Per Day"
+          },
+          "dose_unit": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Dose Unit"
+          },
+          "unit_amount": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Unit Amount"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Remaining"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "per_day",
+          "dose_unit",
+          "unit_amount",
+          "remaining"
+        ],
+        "title": "DailyUseWrite"
+      },
       "DismissSummary": {
         "properties": {
           "until": {
@@ -16855,6 +17354,18 @@
             },
             "type": "array",
             "title": "Tag Names"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date"
           }
         },
         "additionalProperties": false,
@@ -25847,6 +26358,188 @@
         ],
         "title": "ReviewItem"
       },
+      "RoomPhotoApply": {
+        "properties": {
+          "image_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Image Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/RoomPlace"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Places"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "image_id",
+          "places"
+        ],
+        "title": "RoomPhotoApply",
+        "description": "`name`（建立新房間）與 `location_id`（套用到既有位置）二選一。"
+      },
+      "RoomPhotoRequest": {
+        "properties": {
+          "image_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Image Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "image_id"
+        ],
+        "title": "RoomPhotoRequest"
+      },
+      "RoomPhotoResult": {
+        "properties": {
+          "location_id": {
+            "type": "integer",
+            "title": "Location Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location_id",
+          "name",
+          "created",
+          "updated"
+        ],
+        "title": "RoomPhotoResult"
+      },
+      "RoomPhotoSuggestion": {
+        "properties": {
+          "room": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/RoomPlaceSuggestion"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "places"
+        ],
+        "title": "RoomPhotoSuggestion"
+      },
+      "RoomPlace": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "plan_region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanRegion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "RoomPlace"
+      },
+      "RoomPlaceSuggestion": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "plan_region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanRegion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "RoomPlaceSuggestion"
+      },
       "RunState": {
         "properties": {
           "name": {
@@ -27330,6 +28023,17 @@
             "type": "integer",
             "title": "Suggested Quantity"
           },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
           "active": {
             "type": "boolean",
             "title": "Active"
@@ -28258,6 +28962,26 @@
           "count"
         ],
         "title": "TrendPoint"
+      },
+      "UnfinishedRead": {
+        "properties": {
+          "expiry_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Expiry Date"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expiry_date",
+          "amount"
+        ],
+        "title": "UnfinishedRead",
+        "description": "照這個速度，到期前會剩下的量。"
       },
       "Unpack": {
         "properties": {

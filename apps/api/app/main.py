@@ -33,6 +33,7 @@ from app.routes import (
     lists,
     living,
     inventory_review,
+    daily_use,
     welcome,
     share_preview,
     consolidate,
@@ -106,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(settlement.router)
     app.include_router(handoff.router)
     app.include_router(loans.router)
+    app.include_router(daily_use.router)
     app.include_router(transfers.router)
     app.include_router(admin.router)
     app.include_router(images.router)

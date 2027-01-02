@@ -112,6 +112,8 @@ export function RemindersPanel() {
                   {data.thresholds.expired_stop_days != null ? (
                     <li>{t("thresholdExpiredStop", { days: data.thresholds.expired_stop_days })}</li>
                   ) : null}
+                  <li>{t("thresholdLoanOverdue")}</li>
+                  <li>{t("thresholdRunningOut")}</li>
                 </ul>
               </SettingsSection>
 

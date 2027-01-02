@@ -15,7 +15,7 @@ import { LocationSelect } from "@/components/locations/location-select"
 
 import { showAiEntry } from "@/components/ai/ai-availability"
 import { useAiStatus } from "@/components/ai/use-ai-status"
-import { CategorySelect } from "@/components/categories/category-select"
+import { CategorySelect, findCategoryByName } from "@/components/categories/category-select"
 import { ErrorSummary, type SummaryError } from "@/components/common/error-summary"
 import { BarcodeSourceNote } from "@/components/scan/barcode-source-note"
 import { SharePreviewDialog, type SharePreview } from "./share-preview-dialog"
@@ -417,6 +417,8 @@ export function ItemForm({
     setLookupCode(canonical)
   }
 
+  /** 從照片讀到的到期日；使用者改過就不再提示核對。 */
+  const [aiExpiry, setAiExpiry] = useState<string | null>(null)
   const runAiSuggest = async () => {
     const imageId = form.getValues("image_id")
     if (!imageId) return
@@ -428,8 +430,19 @@ export function ItemForm({
       const existing = form.getValues("tag_names") ?? []
       const merged = Array.from(new Set([...existing, ...result.tag_suggestions]))
       form.setValue("tag_names", merged, { shouldDirty: true })
+      // 已經選好的分類與填好的到期日不覆蓋
+      const category = result.category_suggestion ? findCategoryByName(categories, result.category_suggestion) : null
+      if (category !== null && form.getValues("category_id") === null) {
+        form.setValue("category_id", category, { shouldDirty: true })
+      }
+      const expiry = allowExpiryDate && !disableEnableTracking && !form.getValues("expiry_date") ? result.expiry_date : null
+      if (expiry) {
+        form.setValue("expiry_date", expiry, { shouldDirty: true })
+        setAiExpiry(expiry)
+      }
       reveal(["description", "tag_names"])
-      toast.success(t("items.form.aiSuggested"))
+      // 到期日欄位在表單上方，按鈕這裡看不到，所以在提示裡說明。
+      toast.success(expiry ? t("items.form.aiSuggestedExpiry", { date: expiry.replaceAll("-", "/") }) : t("items.form.aiSuggested"))
     } catch (e: unknown) {
       toast.error(describe(e, t("items.form.aiFailed")))
     } finally {
@@ -852,6 +865,7 @@ export function ItemForm({
             {...form.register("expiry_date")}
           />
           <p id={`${uid}-expiry-hint`} className="max-w-measure text-xs text-muted-foreground">
+            {aiExpiry && expiryDate === aiExpiry ? `${t("items.form.aiExpiryCheck")} ` : null}
             {t(disableEnableTracking ? "offline.trackingRequiresConnection" : "items.form.expiryDateHint")}
           </p>
           {fieldError("expiry_date")}

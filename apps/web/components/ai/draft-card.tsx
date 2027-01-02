@@ -143,6 +143,14 @@ export function DraftCard({
     onAccept(draft.id, acceptBodyFrom(values))
   }
 
+  const expiryNote = !values.expiryDate
+    ? null
+    : values.quantity < 1
+      ? t("ai.drafts.card.expiryNeedsQuantity")
+      : values.expiryDate === ai?.expiry_date
+        ? t("items.form.aiExpiryCheck")
+        : null
+
   const historyTagNames = history.tags.filter((tag) => values.tags.includes(tag))
   const showHistoryCategory =
     history.category !== null && values.categoryId === history.category.id
@@ -280,6 +288,23 @@ export function DraftCard({
             }
           />
         </div>
+      </div>
+
+      <div>
+        <Label htmlFor={`draft-expiry-${draft.id}`}>{t("items.form.expiryDate")}</Label>
+        <Input
+          id={`draft-expiry-${draft.id}`}
+          type="date"
+          className="sm:max-w-56"
+          value={values.expiryDate}
+          aria-describedby={expiryNote ? `draft-expiry-note-${draft.id}` : undefined}
+          onChange={(event) => setValues((prev) => ({ ...prev, expiryDate: event.target.value }))}
+        />
+        {expiryNote ? (
+          <p id={`draft-expiry-note-${draft.id}`} className="mt-1 text-xs text-muted-foreground">
+            {expiryNote}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

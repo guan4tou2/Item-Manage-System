@@ -309,7 +309,7 @@ async def search(
         return await _fallback(session, owner_id, query, catalog, "quota_exhausted", **scope)
 
     try:
-        payload = await ai_service.call_gemini_search_filters(query, catalog)
+        payload = await ai_service.call_ai_search_filters(query, catalog)
     except ai_service.AiUpstreamError as exc:
         logger.info("ai search translation failed: %s", exc)
         reason = "unparsed" if "JSON" in str(exc) or "empty" in str(exc) else "upstream_error"
@@ -361,7 +361,7 @@ async def ask(
         raise HTTPException(status_code=429, detail="quota_exhausted")
 
     try:
-        answer, grounded = await ai_service.call_gemini_ask(question, context)
+        answer, grounded = await ai_service.call_ai_ask(question, context)
     except ai_service.AiUpstreamError as exc:
         logger.warning("ai ask failed: %s", exc)
         raise HTTPException(status_code=502, detail="upstream_error") from exc
@@ -369,5 +369,7 @@ async def ask(
     if not grounded or not answer:
         return AskResponse(answer=INSUFFICIENT_ANSWER, citations=[], grounded=False)
 
+    # 有些模型把引用寫成 [1] 而不是要求的 [#1]；統一格式，出處才連得到物品。
+    answer = re.sub(r"\[(\d{1,3})\]", r"[#\1]", answer)
     citations = _citations_from_answer(answer, context)
     return AskResponse(answer=answer, citations=citations, grounded=True)

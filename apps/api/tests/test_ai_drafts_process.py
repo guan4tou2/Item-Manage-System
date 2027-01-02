@@ -122,6 +122,7 @@ async def test_process_success_sets_ready_with_ai_and_history(client, monkeypatc
         "description": "陶瓷馬克杯",
         "category_suggestion": "廚房用品",
         "tag_suggestions": ["咖啡", "陶瓷"],
+        "expiry_date": None,
     }
     assert body["payload"]["history"]["category"]["name"] == "廚房用品"
     assert body["payload"]["history"]["tags"] == []

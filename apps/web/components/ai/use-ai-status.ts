@@ -8,7 +8,12 @@ import { useAccessToken } from "@/lib/auth/use-auth"
 interface AiStatus {
   mode: string
   enabled: boolean
+  /** 資料會送到哪一家；測試模式或沒有設定時是 null。 */
+  provider?: "gemini" | "cloudflare" | null
 }
+
+/** 供應商的對外名稱；用在告訴使用者資料會送到哪裡。 */
+export const AI_PROVIDER_NAMES = { gemini: "Google Gemini", cloudflare: "Cloudflare Workers AI" } as const
 
 /**
  * 這個部署有沒有設定 AI（`GET /ai/status`）。
@@ -17,7 +22,11 @@ interface AiStatus {
  * 「尚未設定」的說明，不顯示會失敗的按鈕。查不到狀態（`undefined`）時維持原樣，
  * 讓個別功能自己回報錯誤。
  */
-export function useAiStatus(): { enabled: boolean | undefined; isPending: boolean } {
+export function useAiStatus(): {
+  enabled: boolean | undefined
+  isPending: boolean
+  provider: string | null
+} {
   const token = useAccessToken()
   const status = useQuery({
     queryKey: ["ai", "status"],
@@ -25,5 +34,10 @@ export function useAiStatus(): { enabled: boolean | undefined; isPending: boolea
     enabled: token !== null,
     staleTime: 5 * 60_000,
   })
-  return { enabled: status.data?.enabled, isPending: status.isPending }
+  const provider = status.data?.provider
+  return {
+    enabled: status.data?.enabled,
+    isPending: status.isPending,
+    provider: provider ? AI_PROVIDER_NAMES[provider] : null,
+  }
 }

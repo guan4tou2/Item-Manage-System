@@ -58,7 +58,8 @@
 - 🔎 **條碼查商品資料** — 掃到家中沒有的條碼時，先用家中紀錄帶入；外部查詢（Open Food Facts／Open Library）預設關閉，台灣商品收錄不完整
 
 ### AI 輔助
-- 🤖 **Gemini 圖像辨識** — 上傳物品照片後一鍵建議名稱 / 描述 / 分類 / 標籤
+- 🤖 **圖像辨識** — 上傳物品照片後一鍵建議名稱 / 描述 / 分類 / 標籤；可用 Gemini 或 Cloudflare Workers AI
+- 📷 **拍照建立房間** — 拍一張房間照片，列出櫃子與抽屜，確認後建立位置並標在照片上
 - 🗣 **繁中提示** — 提示語為繁體中文，結果就是繁中
 
 ### 借出 / 流動追蹤
@@ -76,7 +77,9 @@
 ### 盤點與庫存
 - 📋 **盤點** — 一列一件、依位置分組，數量相同按「相同」、不同才改數字；完成時套用差額並寫入數量紀錄
 - 🧺 **批次與到期** — 新增時填到期日即分批管理；到期前 30 天、7 天、當天提醒
+- 💊 **每日用量** — 保健品、飼料填每天用多少，粗估哪一天用完；兩週內會用完的列在首頁與補貨建議，剩 7 天時通知
 - 🚨 **低庫存警示** — `quantity < min_quantity` 列在首頁（依缺少的數量排序）；補足後通知自動撤下
+- 👪 **提醒家人** — 共用物品的低庫存、到期、快用完與借出逾期會通知每位家人，各自可以關掉
 - 📊 **數量歷史** — 每次變動記錄 old → new + reason + user
 - 📸 **版本快照** — 關鍵變更前自動 snapshot 完整狀態
 
@@ -177,7 +180,8 @@ Copy-Item .env.example .env
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` | （選）LINE 官方帳號 webhook 與推播 |
 | `BARCODE_EXTERNAL_LOOKUP_ENABLED` | （選）條碼外部查詢，預設關閉 |
 | `SCHEDULER_*`、`BACKUP_*` | 內建排程與自動備份，預設啟用 |
-| `GEMINI_API_KEY` | （選）啟用 AI 辨識 |
+| `GEMINI_API_KEY` | （選）用 Gemini 啟用 AI 辨識 |
+| `CLOUDFLARE_AI_ACCOUNT_ID`、`CLOUDFLARE_AI_API_TOKEN` | （選）改用 Cloudflare Workers AI 啟用 AI 辨識 |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | （選）Email 通知與密碼重設 |
 | `SMTP_PORT` / `SMTP_SECURITY` | （選）預設 587 與 `auto`：465 用隱含 TLS，其餘用 STARTTLS；可指定 `starttls`、`ssl` |
 | `TELEGRAM_BOT_TOKEN` | （選）Telegram 推播 |
@@ -198,7 +202,7 @@ Copy-Item .env.example .env
 
 - **資料庫**：PostgreSQL 16（正式環境）/ SQLite（測試）。跨後端欄位用自訂 `GUID`、`JSONType` decorator 統一抽象
 - **驗證**：JWT access token（15 min）+ httpOnly refresh cookie（7 day）；選用 LINE／Google OAuth 登入
-- **遷移**：Alembic（目前在 `0051`）
+- **遷移**：Alembic（目前在 `0053`）
 - **OpenAPI**：FastAPI 自動產生，TS 型別由 `packages/api-types` 每次 regen 同步
 - **測試**：pytest-asyncio + FastAPI TestClient、vitest + jsdom、Playwright；各版本的結果記錄在 [CHANGELOG](CHANGELOG.md)
 
@@ -228,7 +232,8 @@ Copy-Item .env.example .env
 | `/api/notifications` | 站內通知 |
 | `/api/webhooks` | 自訂 HTTP hooks + HMAC 簽章 |
 | `/api/images` | 上傳 / 取得 / 刪除 |
-| `/api/ai/suggest-from-image` | Gemini 辨識 |
+| `/api/ai/suggest-from-image` | 物品照片辨識 |
+| `/api/ai/room-photo` | 房間照片辨識收納位置 |
 | `/api/barcodes/{code}` · `/api/einvoice` | 條碼查詢、電子發票 QR 解析與匯入 |
 | `/api/line/webhook` · `/api/groups/{id}/line` | LINE 官方帳號 webhook、家庭 LINE 群組 |
 | `/api/asset-inventory` | 財產清冊 PDF／CSV |

@@ -190,6 +190,8 @@ test("批次入庫成功路徑：辨識完成 → 接受入庫", async ({ page, 
     timeout: 15_000,
   })
   await expect(card.getByLabel("名稱")).toHaveValue("測試物品")
+  await expect(card.getByLabel("到期日")).toHaveValue("2035-12-31")
+  await expect(card.getByText("由照片讀到，請對照包裝確認。")).toBeVisible()
 
   await card.getByRole("button", { name: "接受" }).click()
   await expect(page.getByText("已接受「測試物品」")).toBeVisible()
@@ -246,4 +248,49 @@ test("收據人工核對：標記 → 整張收據 → 入庫去向 → 取消�
   await expect(page.getByTestId("receipt-group-header")).not.toContainText("已人工核對")
   await expect(page.getByRole("button", { name: "標記為已核對" })).toBeVisible()
   await expect(page.getByTestId("receipt-group-header")).toContainText("與收據總額相符")
+})
+
+test("拍照建立房間：辨識、補標一個位置、建立後照片上看得到框", async ({ page, request }) => {
+  const { token } = await signIn(request, page)
+  await requireStubMode(request, token)
+  await page.goto("/locations")
+  await page.getByRole("link", { name: "拍照建立房間" }).click()
+  await expect(page.getByRole("heading", { name: "拍照建立房間" })).toBeVisible()
+
+  // 用看得到大小的圖：1×1 的圖沒有地方可以拖曳
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 800
+    canvas.height = 600
+    canvas.getContext("2d")!.fillRect(0, 0, 800, 600)
+    return canvas.toDataURL("image/png").split(",")[1]!
+  })
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "拍照或選照片" }).click()
+  await (await chooser).setFiles({ name: "room.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64") })
+
+  await expect(page.getByLabel("房間名稱")).toHaveValue("測試房間")
+  await expect(page.getByLabel("第3個位置的名稱")).toHaveValue("上層層板")
+  await expect(page.getByRole("button", { name: "1，左側櫃子" })).toBeVisible()
+
+  // 第三個沒有框：自己在照片上拖曳
+  await page.getByRole("button", { name: "在照片上標示上層層板" }).click()
+  const box = (await page.getByTestId("room-photo-canvas").boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.05)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.25, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.getByRole("button", { name: "完成標示" })).toHaveCount(0)
+  await page.getByLabel("第2個位置的名稱").fill("工具抽屜")
+  await page.getByRole("button", { name: "建立房間" }).click()
+
+  await page.waitForURL(/\/locations\/\d+\/plan$/)
+  for (const name of ["左側櫃子", "工具抽屜", "上層層板"]) {
+    await expect(page.getByTestId("floor-plan-canvas").getByRole("link", { name: `${name}，0件物品` })).toBeVisible()
+  }
+  const [room] = await (await request.get("/api/locations/tree", { headers: auth(token) })).json()
+  expect(room.children).toHaveLength(3)
+  const shelf = room.children.find((child: { name: string }) => child.name === "上層層板")
+  expect(shelf.plan_region.x).toBeCloseTo(0.5, 1)
+  expect(shelf.plan_region.w).toBeCloseTo(0.4, 1)
 })

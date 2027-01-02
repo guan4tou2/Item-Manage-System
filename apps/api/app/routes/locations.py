@@ -14,8 +14,10 @@ from app.schemas.location import (
     LocationReorder,
     LocationTreeNode,
     LocationUpdate,
+    RoomPhotoApply,
+    RoomPhotoResult,
 )
-from app.services import locations_service
+from app.services import locations_service, room_photo_service
 
 router = APIRouter(route_class=WriterGuardRoute, prefix="/api/locations", tags=["locations"])
 
@@ -45,6 +47,16 @@ async def create_location(
     session: AsyncSession = Depends(get_db),
 ) -> dict:
     return await locations_service.create(session, user.id, body)
+
+
+@router.post("/from-photo", response_model=RoomPhotoResult, status_code=status.HTTP_201_CREATED)
+async def create_from_photo(
+    body: RoomPhotoApply,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> RoomPhotoResult:
+    """把確認過的照片標示寫成一個房間（或既有位置）的下一層位置，照片成為它的平面圖。"""
+    return await room_photo_service.apply(session, user.id, body)
 
 
 @router.post("/reorder", response_model=list[LocationRead])

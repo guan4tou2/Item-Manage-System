@@ -269,7 +269,8 @@ async def handle_events(session: AsyncSession, events: list) -> list[Reply]:
             if text and isinstance(token, str) and token:
                 replies.append(Reply(token, text))
         except Exception:  # noqa: BLE001 — 單一事件失敗不得影響其他事件與 HTTP 回應
-            logger.exception("line webhook event failed: %s", event.get("type"))
+            kind = str(event.get("type"))[:40].replace("\r", " ").replace("\n", " ")
+            logger.exception("line webhook event failed: %s", kind)
             try:
                 await session.rollback()
             except Exception:  # noqa: BLE001

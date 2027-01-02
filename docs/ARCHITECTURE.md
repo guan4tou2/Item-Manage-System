@@ -1,6 +1,6 @@
 # 系統架構（v2）
 
-IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、Tailwind CSS 與 next-intl；API 使用 Python 3.13、FastAPI、Pydantic v2 與 SQLAlchemy async。正式資料庫為 PostgreSQL 16，Alembic migration 目前到 `0051`。
+IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、Tailwind CSS 與 next-intl；API 使用 Python 3.13、FastAPI、Pydantic v2 與 SQLAlchemy async。正式資料庫為 PostgreSQL 16，Alembic migration 目前到 `0053`。
 
 ## 程式碼分工
 
@@ -54,7 +54,7 @@ Web 路徑以 `apps/web/` 為起點。設計規則見根目錄的 [DESIGN.md](..
 | 條碼查商品資料 | `components/scan/` | `routes/barcodes.py`；`barcode_history`（家中紀錄）、`barcode_service`（外查與快取）、`barcode_guard`（出站限制與節流） |
 | 財產清冊匯出 | `components/asset-export/`（設定 › 匯入與匯出） | `routes/asset_inventory.py`；`asset_inventory_service` 選取與估值、`asset_inventory_pdf` 產生 PDF |
 
-上表的 Web 路徑以 `apps/web/` 為起點，API 路徑以 `apps/api/app/` 為起點。家庭版依序套用 `0039` 共同盤點與分享、`0040` 採買、`0041` 食品、`0042` 資產與借還、`0043` 別名與份量、`0044` 家庭交接、`0045` 分帳與通知時段、`0046` 盤點時間與來源、`0047` 首次設定及回訪狀態。升級前請備份資料庫與媒體，多件借出無法直接降回舊的單筆結構。之後 `0048` 新增 `user_identities`（第三方登入連結）與 `invites`（註冊邀請），`0049` 新增 `line_binding_codes`、`line_group_links`、`line_webhook_events` 並在 `line_user_links` 加上 `verified_at`，`0050` 在 `locations` 與 `categories` 加上 `household_id`（家庭共用的位置與分類樹；既有資料維持私人），`0051` 把根位置／根分類的名稱唯一性拆成「私人」與「共用」兩個範圍（只換索引，不動資料列）；電子發票、條碼查詢與財產清冊沒有新增資料表。
+上表的 Web 路徑以 `apps/web/` 為起點，API 路徑以 `apps/api/app/` 為起點。家庭版依序套用 `0039` 共同盤點與分享、`0040` 採買、`0041` 食品、`0042` 資產與借還、`0043` 別名與份量、`0044` 家庭交接、`0045` 分帳與通知時段、`0046` 盤點時間與來源、`0047` 首次設定及回訪狀態。升級前請備份資料庫與媒體，多件借出無法直接降回舊的單筆結構。之後 `0048` 新增 `user_identities`（第三方登入連結）與 `invites`（註冊邀請），`0049` 新增 `line_binding_codes`、`line_group_links`、`line_webhook_events` 並在 `line_user_links` 加上 `verified_at`，`0050` 在 `locations` 與 `categories` 加上 `household_id`（家庭共用的位置與分類樹；既有資料維持私人），`0051` 把根位置／根分類的名稱唯一性拆成「私人」與「共用」兩個範圍（只換索引，不動資料列），`0052` 新增 `item_daily_uses`（每日用量，用來估算用完日），`0053` 在 `item_loans` 與 `item_daily_uses` 加上提醒日期，避免逾期與快用完每天重複通知；電子發票、條碼查詢與財產清冊沒有新增資料表。
 
 ### 家庭資料一致性
 
@@ -103,7 +103,7 @@ nginx 有兩個 listener，能連到哪一個就是信任邊界：
 | `access.line.me` | LINE 登入授權頁（使用者的瀏覽器前往） | 設定 LINE Login |
 | `accounts.google.com`、`oauth2.googleapis.com`、`www.googleapis.com` | Google 登入授權、換發 token 與公鑰 | 設定 Google OAuth |
 | `world.openfoodfacts.org`、`openlibrary.org` | 條碼查商品資料 | `BARCODE_EXTERNAL_LOOKUP_ENABLED=true` |
-| Gemini API | AI 辨識 | 設定 `GEMINI_API_KEY` |
+| Gemini API 或 Cloudflare Workers AI | AI 辨識 | 設定 `GEMINI_API_KEY`，或 `CLOUDFLARE_AI_ACCOUNT_ID` 與 `CLOUDFLARE_AI_API_TOKEN` |
 | SMTP、`api.telegram.org`、Web Push 端點 | 通知 | 各自設定後 |
 | 使用者自訂的 webhook 網址 | Webhook 投遞 | 預設只允許公網位址 |
 
@@ -124,7 +124,7 @@ API 啟動時執行 `alembic upgrade head`。PostgreSQL 與圖片分別使用 `p
 - Personal Access Token 用於 API 整合與外部排程；權限隨所屬使用者，但不能變更帳號的電子郵件。
 - 通知可透過 SMTP、LINE、Telegram 與 Web Push 發送；設定集中於 `apps/api/app/config.py`。
 - Webhook 預設限制公網目的地；內網例外由 `WEBHOOK_ALLOW_PRIVATE_HOSTS` 明確開啟。
-- AI 預設使用 `AI_MODE=live`；需要 Gemini key。`stub` 僅允許在 `ENVIRONMENT=dev` 使用。
+- AI 預設使用 `AI_MODE=live`；需要其中一家供應商的憑證。`stub` 僅允許在 `ENVIRONMENT=dev` 使用。
 
 ## 排程與 API 規格
 

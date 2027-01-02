@@ -6,6 +6,7 @@ from app.models.welcome import WelcomeState
 from app.models.barcode_lookup import BarcodeLookup
 from app.models.category import Category
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
+from app.models.daily_use import DailyUse
 from app.models.expiry_alert import ExpiryAlert
 from app.models.external_channels import LineUserLink, TelegramUserLink, WebPushSubscription
 from app.models.favorite_audit_token import ApiToken, AuditLog
@@ -93,6 +94,7 @@ __all__ = [
     "LineBindingCode",
     "LineGroupLink",
     "LineWebhookEvent",
+    "DailyUse",
     "ExpiryAlert",
     "BarcodeLookup",
     "Report",
