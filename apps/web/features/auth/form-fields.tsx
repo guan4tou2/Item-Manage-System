@@ -15,6 +15,7 @@ import { ErrorSummary, type SummaryError } from "@/components/common/error-summa
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useHydrated } from "@/lib/hooks/use-hydrated"
 import { cn } from "@/lib/utils"
 
 /**
@@ -134,10 +135,15 @@ export function FormAlert({ children, id }: { children: ReactNode; id?: string }
   )
 }
 
-/** 送出按鈕：送出中停用並顯示進度，標籤文字不變。 */
+/**
+ * 送出按鈕：送出中停用並顯示進度，標籤文字不變。
+ * 程式還沒載入完時也停用：那時送出會變成瀏覽器原生的 POST，拿回一張空白表單（N-06）。
+ * 預設按鈕停用時，在欄位裡按 Enter 也不會送出。
+ */
 export function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
+  const hydrated = useHydrated()
   return (
-    <Button type="submit" disabled={pending} aria-busy={pending}>
+    <Button type="submit" disabled={pending || !hydrated} aria-busy={pending}>
       {pending ? <LoaderCircle aria-hidden className="animate-spin" /> : null}
       {children}
     </Button>

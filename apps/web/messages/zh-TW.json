@@ -3716,7 +3716,8 @@
     "showPassword": "顯示密碼",
     "throttled": "嘗試次數過多，請稍後再試。",
     "throttledSeconds": "嘗試次數過多，請在{seconds}秒後再試。",
-    "throttledMinutes": "嘗試次數過多，請在{minutes}分鐘後再試。"
+    "throttledMinutes": "嘗試次數過多，請在{minutes}分鐘後再試。",
+    "needsJavaScript": "這個網站需要JavaScript才能登入。請在瀏覽器設定開啟JavaScript，再重新載入。"
   },
   "join": {
     "title": "加入家庭群組",

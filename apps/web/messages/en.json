@@ -3716,7 +3716,8 @@
     "showPassword": "Show password",
     "throttled": "Too many attempts. Try again later.",
     "throttledSeconds": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
-    "throttledMinutes": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}."
+    "throttledMinutes": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+    "needsJavaScript": "This site needs JavaScript to sign you in. Turn it on in your browser settings, then reload."
   },
   "join": {
     "title": "Join a family group",
