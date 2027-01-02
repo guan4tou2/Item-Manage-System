@@ -224,3 +224,20 @@
 改寫 `items.list.searchPlaceholder`、`items.form.validation.trackQuantityMin`、`locations.tree.emptyMember`、`collab.roles.can.editor`、
 `settings.csv.exportDescription`／`sampleRow`／`requirements.format`／`errors.encoding`。
 `locations.*`、`taxonomy.*`、`collab.*`、`settings.csv.*` 原本屬於 WS-5／WS-6，這一輪依協調者指示修改。
+
+## 11. 第二輪實際操作的修正（`output/real-ops/round2/report.md`）
+
+| 項目 | 做法 | 主要檔案 |
+| --- | --- | --- |
+| N-01 | 選檔後先以 `dry_run=true` 檢查，列出會新增的件數、略過的列與錯誤，按「匯入N件物品」才寫入。伺服器沒有回 `would_create`（舊版，已直接匯入）時照實說明，不再送第二次 | `components/settings/csv-panel.tsx`、`lib/api/items-bulk.ts` |
+| N-03 | 位置與分類選單、搬移、財產清冊標示「某人共用」，同名的兩棵樹分得出來 | `components/taxonomy/sharing.tsx`（`SharedMark`）、`location-select.tsx`、`category-select.tsx` |
+| N-04 | 新物品放進家庭共用的位置時，預設分享給那個家庭並說明原因；自己選過分享範圍後不再改動 | `item-form.tsx`、`new-item-sharing.tsx` |
+| N-06 | 登入、註冊、重設密碼的送出鈕在程式載入完成前停用；沒有JavaScript時顯示說明 | `features/auth/form-fields.tsx`、`app/(auth)/layout.tsx` |
+| N-07、N-08 | 位置選單分開顯示載入中、讀取失敗、沒有位置；選單與永久刪除確認關閉後焦點回到原處，刪除後到頁面標題 | `location-select.tsx`、`items/trash/page.tsx` |
+| RO-31 | 連線橫幅顯示時，整頁只有「全部重試」，區塊只說「暫時讀不到。」 | `connection-banner.tsx`、`block-state.tsx`、`connection-state.ts` |
+| 通知 | 以物品清單核對現況（最多10頁、每頁100件），不逐件讀取，已刪除的物品不再產生404。超過1000件而讀不完時不標示已刪除 | `app/(app)/notifications/page.tsx` |
+| 稽核記錄 | 動作與資源顯示名稱，篩選值仍是代碼；未知代碼顯示「其他動作（代碼）」。測試對照API原始碼，新動作沒有名稱會失敗。搜尋比對的是代碼，不是顯示的名稱 | `audit-log-panel.tsx` |
+| 抽屜、篩選 | 抽屜入口是連結；手機的位置篩選與其他欄位同寬 | `nav-group.tsx`、`items-filter-panel.tsx` |
+
+在375與1280用模擬的API回應看過以上畫面。還沒有在真的API上操作：CSV預覽（等後端的 `dry_run`）、N-04的分享預設。
+`tests/reports.spec.ts` 以 `button` 找抽屜的「報表」，要改成 `link`。

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useQueries } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useLocale, useTranslations } from 'next-intl'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -16,8 +16,7 @@ import {
   type StaleNotice,
 } from '@/components/notifications/notification-item'
 import { Button } from '@/components/ui/button'
-import { ApiError } from '@/lib/api/client'
-import { getItem } from '@/lib/api/items'
+import { listItems, type ItemRead } from '@/lib/api/items'
 import type { NotificationRead } from '@/lib/api/notifications'
 import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import { useAccessToken } from '@/lib/auth/use-auth'
@@ -29,8 +28,25 @@ import {
 } from '@/lib/hooks/use-notifications'
 
 const PAGE = 50
-/** 最多核對這麼多件物品的現況，避免一次發出太多請求。 */
-const CHECKED = 20
+/** 核對物品現況時最多讀這麼多頁（每頁 100 件）。 */
+const STATUS_PAGES = 10
+
+type ItemStatus = Pick<ItemRead, 'quantity' | 'min_quantity' | 'unit'>
+
+/**
+ * 一次讀物品清單來核對，不逐件讀：已刪除的物品逐件讀會是 404，每次打開通知都在主控台留一筆錯誤（N-09）。
+ * 整份清單都讀過仍找不到才算已刪除；物品多到讀不完時寧可不標示。
+ */
+async function readItemStatus(ids: string[], token: string | null) {
+  const found = new Map<string, ItemStatus>()
+  const missing = new Set(ids)
+  for (let page = 1; page <= STATUS_PAGES && missing.size > 0; page += 1) {
+    const { items, total } = await listItems({ sort: 'created_desc', page, perPage: 100 }, token)
+    for (const item of items) if (missing.delete(item.id)) found.set(item.id, item)
+    if (page * 100 >= total) return { found, deleted: missing }
+  }
+  return { found, deleted: new Set<string>() }
+}
 
 /**
  * 通知的內文是產生當下的快照。這裡讀物品現在的狀態，標出已經補足或物品已刪除的通知，
@@ -38,31 +54,19 @@ const CHECKED = 20
  */
 function useStaleNotices(rows: NotificationRead[]) {
   const token = useAccessToken()
-  const ids = [...new Set(rows.map(notificationItemId).filter((id) => id !== undefined))].slice(
-    0,
-    CHECKED,
-  )
-  const states = useQueries({
-    queries: ids.map((id) => ({
-      queryKey: ['items', id],
-      queryFn: () => getItem(id, token),
-      enabled: token !== null,
-      retry: false,
-      staleTime: 30_000,
-    })),
+  const ids = [...new Set(rows.map(notificationItemId).filter((id) => id !== undefined))]
+  const status = useQuery({
+    queryKey: ['items', 'notice-status', ids],
+    queryFn: () => readItemStatus(ids, token),
+    enabled: token !== null && ids.length > 0,
+    retry: false,
+    staleTime: 30_000,
   })
   const stale = new Map<string, StaleNotice>()
-  ids.forEach((id, index) => {
-    const state = states[index]
-    if (state?.error instanceof ApiError && state.error.status === 404) {
-      stale.set(id, { kind: 'deleted' })
-    } else if (state?.data) {
-      const { quantity, min_quantity: minimum, unit } = state.data
-      if (minimum == null || quantity > minimum) {
-        stale.set(id, { kind: 'restocked', quantity, unit: unit ?? '' })
-      }
-    }
-  })
+  for (const id of status.data?.deleted ?? []) stale.set(id, { kind: 'deleted' })
+  for (const [id, { quantity, min_quantity: minimum, unit }] of status.data?.found ?? []) {
+    if (minimum == null || quantity > minimum) stale.set(id, { kind: 'restocked', quantity, unit: unit ?? '' })
+  }
   return (row: NotificationRead) => {
     const id = notificationItemId(row)
     const state = id ? stale.get(id) : undefined

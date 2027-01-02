@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { formatQuantity } from "@/lib/format/quantity"
 import { useTranslations } from "next-intl"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { BackLink } from "@/components/common/back-link"
@@ -57,9 +57,20 @@ export default function ItemTrashPage() {
   })
   /** 要永久刪除的物品；有值時開著確認對話框。 */
   const [purging, setPurging] = useState<{ id: string; name: string } | null>(null)
+  // 關閉確認後：取消時回到那一列的按鈕；刪掉之後那一列不在了，改到頁面標題（N-08）
+  const purgeTrigger = useRef<HTMLButtonElement | null>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
+  const focusTitle = () => {
+    const title = pageRef.current?.querySelector("h1")
+    if (!title) return
+    title.tabIndex = -1
+    title.classList.add("outline-hidden")
+    title.focus({ preventScroll: true })
+  }
   const purge = useMutation({
     mutationFn: (item: { id: string; name: string }) => purgeItem(item.id, token),
     onSuccess: async (_data, item) => {
+      purgeTrigger.current = null
       setPurging(null)
       if (page > 1 && trash.data?.items.length === 1) setPage(page - 1)
       await client.invalidateQueries({ queryKey: ["items"] })
@@ -81,7 +92,9 @@ export default function ItemTrashPage() {
   return (
     <PageFrame width="reading">
       <BackLink href="/items">{navT("items")}</BackLink>
-      <PageHeading title={t("title")} />
+      <div ref={pageRef}>
+        <PageHeading title={t("title")} />
+      </div>
       {trash.isPending ? (
         <BlockLoading rows={4} label={t("loading")} />
       ) : !trash.data ? (
@@ -124,7 +137,10 @@ export default function ItemTrashPage() {
                         className="text-destructive hover:text-destructive"
                         aria-label={t("purgeNamed", { name: item.name })}
                         disabled={busy}
-                        onClick={() => setPurging({ id: item.id, name: item.name })}
+                        onClick={(event) => {
+                          purgeTrigger.current = event.currentTarget
+                          setPurging({ id: item.id, name: item.name })
+                        }}
                       >
                         {t("purge")}
                       </Button>
@@ -156,7 +172,14 @@ export default function ItemTrashPage() {
         </>
       )}
       <AlertDialog open={purging !== null} onOpenChange={(open) => { if (!open && !purge.isPending) setPurging(null) }}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const trigger = purgeTrigger.current
+            if (trigger?.isConnected && !trigger.disabled) trigger.focus()
+            else focusTitle()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle className="[overflow-wrap:anywhere]">{t("purgeTitle", { name: purging?.name ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>{t("purgeBody")}</AlertDialogDescription>

@@ -99,19 +99,105 @@ describe("CsvPanel", () => {
     expect(sampleCsv("TWD", example, "a,b,c").replace("\uFEFF", "").split("\r\n")[0]).toBe(IMPORT_COLUMNS.join(","))
   })
 
-  it("imports a csv file and shows the summary", async () => {
-    const { container } = renderPanel()
-
+  function choose(container: HTMLElement) {
     const file = new File(["name\n"], "items.csv", { type: "text/csv" })
-    const input = container.querySelector('input[type="file"]') as HTMLInputElement
-    fireEvent.change(input, { target: { files: [file] } })
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } })
+    return file
+  }
 
-    await waitFor(() => {
-      expect(vi.mocked(api.importItemsCsv)).toHaveBeenCalledWith(file, "jwt")
-    })
-    expect(await screen.findByText("2 rows: 2 imported, 0 not imported.")).toBeInTheDocument()
-    // toast 由 next-intl 內插 count 後以單一引數呼叫。
+  it("checks the file first and imports only after the numbered confirm button", async () => {
+    vi.mocked(api.importItemsCsv)
+      .mockResolvedValueOnce({
+        total_rows: 5,
+        created_count: 0,
+        would_create: 2,
+        skipped_existing: 2,
+        skipped_rows: [
+          { row: 2, code: "already_exists", name: "Rice 2kg" },
+          { row: 3, code: "not_yours", name: "Milk" },
+        ],
+        errors: [{ row: 4, field: "name", code: "required" }],
+      } as never)
+      .mockResolvedValueOnce({
+        total_rows: 5,
+        created_count: 2,
+        would_create: 2,
+        skipped_existing: 2,
+        skipped_rows: [],
+        errors: [],
+      } as never)
+    const { container } = renderPanel()
+    const file = choose(container)
+
+    const title = await screen.findByRole("heading", { name: /Check before importing/ })
+    expect(title).toHaveTextContent("items.csv")
+    expect(title).toHaveFocus()
+    expect(vi.mocked(api.importItemsCsv).mock.calls).toEqual([[file, "jwt", { dryRun: true }]])
+    expect(screen.getByText("2 items will be added.")).toBeInTheDocument()
+    const skipped = screen.getByRole("list", { name: t.preview.skippedLabel })
+    expect(skipped).toHaveTextContent("Row 2: Rice 2kg (already exists)")
+    expect(skipped).toHaveTextContent("Row 3: Milk (belongs to a family member)")
+    expect(screen.getByText("1 row has an error and will not be imported:")).toBeInTheDocument()
+    expect(screen.getByText("Row 4: The item name (name) is missing.")).toBeInTheDocument()
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: "Import 2 items" }))
+    expect(await screen.findByText("5 rows: 2 added, 2 skipped, 0 with errors.")).toBeInTheDocument()
+    expect(vi.mocked(api.importItemsCsv)).toHaveBeenLastCalledWith(file, "jwt")
+    expect(screen.queryByRole("button", { name: "Import 2 items" })).not.toBeInTheDocument()
     expect(vi.mocked(toast.success)).toHaveBeenCalledTimes(1)
+  })
+
+  it("writes nothing when the preview is cancelled", async () => {
+    vi.mocked(api.importItemsCsv).mockResolvedValue({ total_rows: 1, created_count: 0, would_create: 1, errors: [] } as never)
+    const { container } = renderPanel()
+    choose(container)
+
+    fireEvent.click(await screen.findByRole("button", { name: t.preview.cancel }))
+    expect(screen.queryByRole("heading", { name: /Check before importing/ })).not.toBeInTheDocument()
+    expect(vi.mocked(api.importItemsCsv)).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("button", { name: t.selectCsvImport })).toHaveFocus()
+  })
+
+  it("offers no import when every row already exists, and lists at most 50 names", async () => {
+    vi.mocked(api.importItemsCsv).mockResolvedValue({
+      total_rows: 60,
+      created_count: 0,
+      would_create: 0,
+      skipped_existing: 60,
+      skipped_rows: Array.from({ length: 60 }, (_, i) => ({ row: i + 2, code: "already_exists", name: `Item ${i}` })),
+      errors: [],
+    } as never)
+    const { container } = renderPanel()
+    choose(container)
+
+    expect(await screen.findByText(t.preview.nothing)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Import \d/ })).not.toBeInTheDocument()
+    expect(screen.getByText("Row 51: Item 49 (already exists)")).toBeInTheDocument()
+    expect(screen.queryByText("Row 52: Item 50 (already exists)")).not.toBeInTheDocument()
+    expect(screen.getByText("10 more rows are not listed.")).toBeInTheDocument()
+  })
+
+  it("keeps the preview when the import itself fails, so it can be confirmed again", async () => {
+    vi.mocked(api.importItemsCsv)
+      .mockResolvedValueOnce({ total_rows: 1, created_count: 0, would_create: 1, errors: [] } as never)
+      .mockRejectedValueOnce(new Error("boom"))
+    const { container } = renderPanel()
+    choose(container)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Import 1 item" }))
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Import 1 item" })).toBeEnabled()
+  })
+
+  it("says so when an older server imported at once, and does not offer a second import", async () => {
+    const { container } = renderPanel()
+    choose(container)
+
+    expect(await screen.findByText(t.summary.noPreview)).toBeInTheDocument()
+    expect(screen.getByText("2 rows: 2 added, 0 skipped, 0 with errors.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Import \d/ })).not.toBeInTheDocument()
+    expect(vi.mocked(api.importItemsCsv)).toHaveBeenCalledTimes(1)
   })
 
   it("offers a sample file instead of printing the column list", () => {

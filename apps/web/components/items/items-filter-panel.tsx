@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslations } from 'next-intl'
 
+import { CategorySelect } from '@/components/categories/category-select'
 import { LocationSelect } from '@/components/locations/location-select'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -56,16 +57,6 @@ export function ItemsFilterPanel({ id, filters, onChange, expanded, remember }: 
   const tags = useTags()
   const groups = useGroups()
 
-  const flatCats: Array<{ id: number; label: string }> = []
-  const walk = (nodes: typeof cats.data, depth = 0) => {
-    if (!nodes) return
-    for (const n of nodes) {
-      flatCats.push({ id: n.id, label: `${'— '.repeat(depth)}${n.name}` })
-      walk(n.children ?? [], depth + 1)
-    }
-  }
-  walk(cats.data)
-
   const selectedTags = filters.tagIds ?? []
   const scope = filters.householdId ?? filters.ownerScope ?? 'visible'
   // 沒有加入任何家庭群組的人只有一種範圍，不顯示這個選單
@@ -89,24 +80,13 @@ export function ItemsFilterPanel({ id, filters, onChange, expanded, remember }: 
     >
       <div className="min-w-0 space-y-1 lg:w-44">
         <Label htmlFor={`${fieldId}-category`} className="block">{t('items.form.category')}</Label>
-        <Select
-          value={filters.categoryId?.toString() ?? 'all'}
-          onValueChange={(v) =>
-            onChange({ ...filters, categoryId: v === 'all' ? undefined : Number(v), page: 1 })
-          }
-        >
-          <SelectTrigger id={`${fieldId}-category`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('interface.allCategories')}</SelectItem>
-            {flatCats.map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>
-                {c.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <CategorySelect
+          id={`${fieldId}-category`}
+          noneText={t('interface.allCategories')}
+          value={filters.categoryId ?? null}
+          onChange={(next) => onChange({ ...filters, categoryId: next ?? undefined, page: 1 })}
+          categories={cats.data ?? []}
+        />
       </div>
 
       <div className="min-w-0 space-y-1" role="group" aria-labelledby={`${fieldId}-location`}>
@@ -114,14 +94,17 @@ export function ItemsFilterPanel({ id, filters, onChange, expanded, remember }: 
           {t('items.form.location')}
         </p>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <LocationSelect
-            noneText={t('interface.allLocations')}
-            value={filters.locationId ?? null}
-            onChange={(next) => onChange({ ...filters, locationId: next ?? undefined, page: 1 })}
-            nodes={locs.data ?? []}
-            label={t('items.form.location')}
-            testId="filter-location-select"
-          />
+          {/* 寬度固定：只隨文字長短縮放時，按鈕只有幾個字寬，不好按也看不到路徑 */}
+          <div className="w-full min-w-0 lg:w-44">
+            <LocationSelect
+              noneText={t('interface.allLocations')}
+              value={filters.locationId ?? null}
+              onChange={(next) => onChange({ ...filters, locationId: next ?? undefined, page: 1 })}
+              nodes={locs.data ?? []}
+              label={t('items.form.location')}
+              testId="filter-location-select"
+            />
+          </div>
           {filters.locationId != null ? (
             <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9">
               <Checkbox

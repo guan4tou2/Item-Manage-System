@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 
+import { CategorySelect } from "@/components/categories/category-select"
 import { LocationSelect } from "@/components/locations/location-select"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -19,13 +20,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   DEFAULT_ASSET_EXPORT_FILTERS,
   getAssetInventoryFile,
@@ -78,15 +72,6 @@ export function AssetExportDialog({ open, onOpenChange }: Props) {
     queryFn: () => getAssetInventorySummary(queryFilters, token),
     enabled: open && token !== null && minValueValid,
   })
-
-  const flatCategories: Array<{ id: number; label: string }> = []
-  const walk = (nodes: typeof categories.data, depth = 0) => {
-    for (const node of nodes ?? []) {
-      flatCategories.push({ id: node.id, label: `${"— ".repeat(depth)}${node.name}` })
-      walk(node.children ?? [], depth + 1)
-    }
-  }
-  walk(categories.data)
 
   const patch = (next: Partial<AssetExportFilters>) => {
     setFilters((current) => ({ ...current, ...next }))
@@ -156,24 +141,13 @@ export function AssetExportDialog({ open, onOpenChange }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-2">
               <Label htmlFor={`${id}-category`}>{t("category")}</Label>
-              <Select
-                value={filters.categoryId?.toString() ?? "all"}
-                onValueChange={(value) =>
-                  patch({ categoryId: value === "all" ? null : Number(value) })
-                }
-              >
-                <SelectTrigger id={`${id}-category`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("allCategories")}</SelectItem>
-                  {flatCategories.map((category) => (
-                    <SelectItem key={category.id} value={String(category.id)}>
-                      {category.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <CategorySelect
+                id={`${id}-category`}
+                noneText={t("allCategories")}
+                value={filters.categoryId}
+                onChange={(categoryId) => patch({ categoryId })}
+                categories={categories.data ?? []}
+              />
             </div>
             <div className="min-w-0 space-y-2">
               <Label>{t("location")}</Label>

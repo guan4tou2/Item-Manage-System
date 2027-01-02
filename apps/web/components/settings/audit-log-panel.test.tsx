@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { resolve } from "node:path"
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -6,6 +9,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { apiFetch } from "@/lib/api/client"
 import enMessages from "@/messages/en.json"
+import zhMessages from "@/messages/zh-TW.json"
 
 import { AuditLogPanel } from "./audit-log-panel"
 
@@ -21,7 +25,7 @@ const row = {
   id: "a1",
   user_id: "u12345678-0000-0000-0000-000000000000",
   user_email: "alice@test.io" as string | null,
-  action: "item.create",
+  action: "item.deleted",
   resource_type: "item",
   resource_id: "r12345678-0000-0000-0000-000000000000",
   meta: null as Record<string, unknown> | null,
@@ -36,7 +40,7 @@ function envelope(overrides: Record<string, unknown> = {}) {
     offset: 0,
     facets: {
       actions: [
-        { value: "item.create", count: 1 },
+        { value: "item.deleted", count: 1 },
         { value: "admin.user.set_active", count: 3 },
       ],
       resource_types: [
@@ -113,10 +117,32 @@ describe("AuditLogPanel", () => {
   it("loads the first page with default paging", async () => {
     renderPanel()
 
-    expect(await findInTable("item.create")).toBeInTheDocument()
+    expect(await findInTable("Moved an item to Trash")).toBeInTheDocument()
     expect(vi.mocked(apiFetch)).toHaveBeenCalledWith(FIRST_PAGE, { accessToken: "jwt" })
     expect(screen.getByText("1 record(s)")).toBeInTheDocument()
     expect(screen.getByText("Page 1 of 1")).toBeInTheDocument()
+  })
+
+  it("has a name in both languages for every action and resource the API records", () => {
+    const root = resolve(__dirname, "../../../api/app")
+    const source = readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".py"))
+      .map((file) => readFileSync(resolve(root, file), "utf8"))
+      .join("\n")
+    const actions = new Set([
+      ...[...source.matchAll(/action="([a-z_]+(?:\.[a-z_]+)+)"/g)].map((match) => match[1]!),
+      // 清單分享經過自己的 _audit()
+      ...[...source.matchAll(/_audit\([^)]*"([a-z_]+\.[a-z_]+)"\)/g)].map((match) => match[1]!),
+    ])
+    const resources = new Set([...source.matchAll(/resource_type="([a-z_]+)"/g)].map((match) => match[1]!))
+    expect(actions.size).toBeGreaterThan(25)
+    for (const catalogue of [enMessages, zhMessages]) {
+      const { actions: names, resources: types } = catalogue.settings.audit
+      const label = (code: string) =>
+        code.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], names)
+      expect([...actions].filter((code) => typeof label(code) !== "string")).toEqual([])
+      expect([...resources].filter((code) => !(code in types))).toEqual([])
+    }
   })
 
   it("shows the user email instead of the raw id", async () => {
@@ -141,7 +167,7 @@ describe("AuditLogPanel", () => {
     )
 
     await user.click(screen.getByRole("combobox", { name: "Action" }))
-    await user.click(await screen.findByRole("option", { name: /admin\.user\.set_active/ }))
+    await user.click(await screen.findByRole("option", { name: "Enabled or disabled an account" }))
 
     await waitFor(() =>
       expect(vi.mocked(apiFetch)).toHaveBeenCalledWith(
@@ -154,7 +180,7 @@ describe("AuditLogPanel", () => {
   it("debounces the keyword search", async () => {
     const user = userEvent.setup()
     renderPanel()
-    await findInTable("item.create")
+    await findInTable("Moved an item to Trash")
 
     await user.type(screen.getByLabelText("Search"), "alice")
 
@@ -202,7 +228,7 @@ describe("AuditLogPanel", () => {
   it("hides the meta toggle when the row has no meta", async () => {
     renderPanel()
 
-    await findInTable("item.create")
+    await findInTable("Moved an item to Trash")
     const table = await screen.findByTestId("audit-table")
     expect(within(table).queryByRole("button", { name: "Details" })).not.toBeInTheDocument()
   })
@@ -210,7 +236,7 @@ describe("AuditLogPanel", () => {
   it("exports the current filters as csv", async () => {
     const user = userEvent.setup()
     renderPanel()
-    await findInTable("item.create")
+    await findInTable("Moved an item to Trash")
 
     await user.click(screen.getByRole("button", { name: "Export CSV" }))
 
@@ -229,10 +255,10 @@ describe("AuditLogPanel", () => {
       url.includes("action=") ? envelope({ items: [], total: 0 }) : envelope(),
     )
     renderPanel()
-    await findInTable("item.create")
+    await findInTable("Moved an item to Trash")
 
     await user.click(screen.getByRole("combobox", { name: "Action" }))
-    await user.click(await screen.findByRole("option", { name: /item\.create/ }))
+    await user.click(await screen.findByRole("option", { name: "Moved an item to Trash" }))
 
     expect(await screen.findByText("No records match the filters")).toBeInTheDocument()
   })
@@ -249,7 +275,7 @@ describe("AuditLogPanel", () => {
   it("renders mobile cards alongside the table", async () => {
     renderPanel()
 
-    await findInTable("item.create")
+    await findInTable("Moved an item to Trash")
     expect(screen.getAllByTestId("audit-card").length).toBeGreaterThan(0)
   })
 
@@ -261,17 +287,17 @@ describe("AuditLogPanel", () => {
         : envelope(),
     )
     renderPanel()
-    await findInTable("item.create")
+    await findInTable("Moved an item to Trash")
 
     const input = screen.getByLabelText("Search")
     await user.type(input, "alice")
-    expect(await findInTable("search.result")).toBeInTheDocument()
+    expect(await findInTable("Other action (search.result)")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }))
 
     expect(input).toHaveValue("")
     // 第一頁資料仍在 staleTime 內 → 直接回快取，不重新請求
-    expect(await findInTable("item.create")).toBeInTheDocument()
+    expect(await findInTable("Moved an item to Trash")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeDisabled()
   })
 
