@@ -1,6 +1,7 @@
 'use client'
 
 import type { components } from '@ims/api-types'
+import { formatQuantity } from '@/lib/format/quantity'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, MapPin, Paperclip } from 'lucide-react'
 import Link from 'next/link'
@@ -226,7 +227,7 @@ function AssetEditor({
                 }}
               >
                 <span className="truncate">
-                  {i.name} · {i.quantity} {i.unit}
+                  {i.name} · {formatQuantity(i.quantity, i.unit, locale)}
                 </span>
               </Button>
             ))}

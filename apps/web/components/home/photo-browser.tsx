@@ -1,5 +1,6 @@
 'use client'
 import { useTranslations } from 'next-intl'
+import { formatQuantity } from '@/lib/format/quantity'
 import Link from 'next/link'
 import { useState } from 'react'
 import { BlockEmpty, BlockError, BlockLoading } from '@/components/common/block-state'
@@ -41,7 +42,7 @@ function Gallery({ favorites }: { favorites: ItemRead[] }) {
             const fallback = (
               <span className="flex h-24 w-full items-center justify-center rounded-md bg-muted p-2 text-center text-sm text-muted-foreground tabular-nums">
                 <span className="line-clamp-3 [overflow-wrap:anywhere]">
-                  {i.quantity.toLocaleString('en-US')} {i.unit}
+                  {formatQuantity(i.quantity, i.unit)}
                 </span>
               </span>
             )

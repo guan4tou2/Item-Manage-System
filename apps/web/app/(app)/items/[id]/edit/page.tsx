@@ -1,6 +1,7 @@
 "use client"
 
 import { BackLink } from "@/components/common/back-link"
+import { formatQuantity } from "@/lib/format/quantity"
 import { BlockError, BlockLoading } from "@/components/common/block-state"
 import { PageFrame, PageHeading } from "@/components/common/page-frame"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -240,7 +241,7 @@ export default function EditItemPage() {
   const none = t("items.edit.conflict.empty")
   const conflictFields: Array<[string, (value: ItemRead) => string]> = [
     [t("items.form.name"), (value) => value.name],
-    [t("items.form.quantity"), (value) => `${value.quantity.toLocaleString(locale)}${value.unit ? ` ${value.unit}` : ""}`],
+    [t("items.form.quantity"), (value) => formatQuantity(value.quantity, value.unit, locale)],
     [t("items.form.location"), (value) => value.location?.path ?? none],
     [t("items.form.category"), (value) => value.category?.name ?? none],
     [t("items.form.barcode"), (value) => value.barcode ?? none],
