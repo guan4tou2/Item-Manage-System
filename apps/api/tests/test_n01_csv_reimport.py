@@ -132,7 +132,7 @@ async def test_dry_run_matches_the_real_run_and_writes_nothing(client, db_sessio
 async def test_an_id_the_caller_cannot_see_is_just_a_new_row(client):
     """不能拿編號探測別人有沒有這件物品：看不到的與不存在的回應相同，也不沿用那個編號。"""
     owner, member, group = await _family(client, "n01_oracle")
-    private = await _item(client, member, "私人日記")
+    private = await _item(client, member, "私人日記", household_id=None)
     shared_trash = await _item(client, member, "丟掉的", household_id=group)
     assert (await client.delete(f"/api/items/{shared_trash}", headers=member)).status_code == 204
     missing = str(uuid4())

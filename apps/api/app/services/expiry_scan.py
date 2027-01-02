@@ -5,7 +5,7 @@
 過期 14 天止）→ 冪等寫入 `expiry_alerts`（UNIQUE 為最後防線）→ 每用戶每
 類型最多一則摘要 `emit()`（Phase 23 偏好自動過濾）。共用物品通知擁有者與
 看得到它的家人；有共同通知對象的物品一起處理、一起提交，單一家庭失敗不阻斷
-其他人；重跑依 dedupe 只補差額。同一個 job 也處理家庭提醒、借出逾期與快用完。
+其他人；重跑依 dedupe 只補差額。同一個 job 也處理家庭提醒、借出逾期、快用完與票券到期。
 """
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ from app.services import (
     jobs_service,
     loan_notices,
     notifications_service,
+    vouchers_service,
 )
 
 logger = logging.getLogger(__name__)
@@ -222,7 +223,10 @@ async def scan(
         await session.rollback()
         logger.exception("家庭提醒掃描失敗")
         result.errors.append(f"home: {type(exc).__name__}")
-    for label, notify in (("loans", loan_notices.notify_overdue), ("daily-use", daily_use_service.notify_running_out)):
+    for label, notify in (
+        ("loans", loan_notices.notify_overdue), ("daily-use", daily_use_service.notify_running_out),
+        ("vouchers", vouchers_service.notify_expiring),
+    ):
         try:
             processed, emitted = await notify(session, day)
             result.processed += processed

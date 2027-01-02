@@ -628,7 +628,8 @@
     "settings": "Settings",
     "stocktakes": "Stocktake",
     "statistics": "Statistics",
-    "taxonomy": "Categories and tags"
+    "taxonomy": "Categories and tags",
+    "vouchers": "Vouchers"
   },
   "dashboard": {
     "title": "Home",
@@ -675,7 +676,9 @@
       "memberTitle": "No shared items yet",
       "memberBody": "Items appear here once a family member shares them. You can also add your own.",
       "addItem": "Add item"
-    }
+    },
+    "unplaced": "{count, plural, one {# item has} other {# items have}} no location",
+    "unplacedAction": "Add it"
   },
   "stocktakes": {
     "offlineTitle": "Offline stocktake",
@@ -1376,7 +1379,9 @@
       "purgeConfirm": "Delete forever",
       "purgeCancel": "Keep in trash",
       "purged": "“{name}” was deleted forever",
-      "purgeFailed": "Could not delete the item. Try again."
+      "purgeFailed": "Could not delete the item. Try again.",
+      "sharedBy": "created by {username}",
+      "separator": ", "
     },
     "new": {
       "batchEntry": {
@@ -1441,7 +1446,8 @@
       "selectDone": "Done selecting",
       "draftPending": "You have an unsaved new item: {name}",
       "draftUntitled": "(untitled)",
-      "draftDiscard": "Discard"
+      "draftDiscard": "Discard",
+      "unplaced": "No location"
     },
     "bulk": {
       "selectedCount": "{count} selected",
@@ -1608,9 +1614,10 @@
       "notFoundBack": "Back to items",
       "copy": "Copy to a new item",
       "loanOverdue": "Loan overdue",
-      "sharedEditable": "{username} shared this item. You can edit its details, use it, restock it, and lend or return it. The photo, batches, sharing settings and deletion stay with {username}.",
+      "sharedEditable": "Shared by {username}. You can edit it, change the photo, manage batches, use, restock, lend and return it. {username} controls sharing; to delete it, ask {username} or an admin.",
       "onLoan": "On loan",
-      "onLoanDue": "On loan, due back {date}"
+      "onLoanDue": "On loan, due back {date}",
+      "sharedManageable": "Shared by {username}. You can edit it, manage batches and move it to the trash. {username} controls sharing."
     },
     "batches": {
       "title": "Batches",
@@ -1668,7 +1675,7 @@
         "useTheirs": "Discard my changes and use the current values"
       },
       "notEditable": "{username} shared this item and you can only view it. Ask {username} to change it, or ask the family group owner or an admin to make you an editor.",
-      "sharedEditor": "{username} shared this item. Your changes are visible to the whole family. The photo, batch tracking, custom fields and sharing settings are managed by {username}."
+      "sharedEditor": "Shared by {username}. Everyone in the family sees your changes. {username} manages custom fields and sharing."
     },
     "upload": {
       "tooLarge": "This file is over the server's {limit} limit. Choose a smaller one.",
@@ -1910,9 +1917,9 @@
       "editor": "Editor",
       "viewer": "Viewer",
       "can": {
-        "owner": "Manages members and invitations, and can transfer ownership or delete the family group. For items, the same as an editor.",
-        "admin": "Invites and removes members and changes roles. For items, the same as an editor.",
-        "editor": "Can edit, use, restock, lend and return items the family shares, take part in shopping and stocktakes, and share their own items. An item's photo, sharing settings and deletion stay with the person who created it.",
+        "owner": "Manage all shared items, including moving them to the trash and restoring them. Invite family, change anyone’s role, transfer ownership or delete the household.",
+        "admin": "Manage all shared items, including moving them to the trash and restoring them. Invite family, remove members and change anyone’s role.",
+        "editor": "Edit, change photos, manage batches, use, restock, lend and return shared items, and take part in shopping and stocktakes. Cannot delete items created by others.",
         "viewer": "Can only look at shared items; cannot take, restock or change them."
       },
       "heading": "What each role can do"
@@ -2021,13 +2028,11 @@
     "invite": {
       "title": "Invite family",
       "role": "Role after joining",
-      "viewer": "Viewer",
-      "editor": "Editor",
       "duration": "Access duration",
       "unlimited": "No limit",
       "hours": "{hours, select, 1 {1 hour after joining} 24 {1 day after joining} 168 {7 days after joining} other {{hours} hours after joining}}",
       "create": "Create invitation link",
-      "rules": "The link works for 24 hours and only once. Creating a new link cancels the previous one.",
+      "rules": "The link works once, for 24 hours. Creating a new link cancels the previous one.",
       "link": "Invitation link",
       "copy": "Copy link",
       "copied": "Invitation link copied",
@@ -2035,10 +2040,17 @@
       "qrFailed": "Could not generate a QR code. You can still copy the link.",
       "failed": "Could not create an invitation link. Try again.",
       "existingAccount": "If they already have an account you can add them directly, without sending a link.",
-      "signupInviteNeeded": "Family without an account need a sign-up invite link first. This site does not allow open registration.",
-      "manageSignupInvites": "Manage sign-up invites",
-      "askSiteAdmin": " Sign-up invites come from the site administrator.",
-      "managersOnly": "Only the owner and admins can invite or remove members. Ask {owner} if you need this."
+      "manageSignupInvites": "View or revoke invites",
+      "managersOnly": "Only the owner and admins can invite or remove members. Ask {owner} if you need this.",
+      "summary": {
+        "admin": "Admins manage shared items and can change other people’s roles. ",
+        "editor": "Editors can edit, use and restock, but cannot delete other people’s items. A good fit for adults. ",
+        "viewer": "Viewers can only look, not change anything. A good fit for children or helpers. "
+      },
+      "rulesSignup": "The link works once, for 7 days. People without an account can use it to create one.",
+      "needsAccount": " They need an account first; if they don’t have one, ask the site administrator to invite them.",
+      "limitedNeedsAccount": " Links with a viewing period only work for people who already have an account.",
+      "share": "Share link"
     }
   },
   "reports": {
@@ -2674,6 +2686,11 @@
           "user_linked": "Linked a LINE account",
           "group_bound": "Linked a LINE group",
           "group_unbound": "Unlinked a LINE group"
+        },
+        "voucher": {
+          "used": "Mark voucher used",
+          "unused": "Mark voucher unused",
+          "deleted": "Delete voucher"
         }
       },
       "resources": {
@@ -2685,7 +2702,8 @@
         "list_share": "List share link",
         "backup": "Backup",
         "asset_inventory": "Asset inventory",
-        "notification": "Notification"
+        "notification": "Notification",
+        "voucher": "Voucher"
       }
     },
     "csv": {
@@ -2775,7 +2793,8 @@
         "errors": "{count, plural, one {# row has an error} other {# rows have errors}} and will not be imported:",
         "confirm": "Import {count, plural, one {# item} other {# items}}",
         "cancel": "Cancel",
-        "close": "Close"
+        "close": "Close",
+        "sharing": "Items in shared places, and items without a location, are visible to your household. Items in your private places stay private."
       }
     },
     "backup": {
@@ -2855,7 +2874,8 @@
         "shopping_budgets": "Personal shopping budgets",
         "shopping_entries": "Personal shopping history",
         "groups_owned": "Groups",
-        "preferences": "Preferences"
+        "preferences": "Preferences",
+        "vouchers": "Vouchers"
       }
     },
     "bootstrap": {
@@ -3076,7 +3096,16 @@
     "failed": "Could not update sharing",
     "retry": "Retry",
     "manage": "Manage households",
-    "fromLocation": "This location is shared with “{group}”, so the item is shared there by default."
+    "fromLocation": "This location is shared with “{group}”, so the item is shared there by default.",
+    "fromUnplaced": "No location yet, so “{group}” can see it and help place it.",
+    "placeMismatch": "It is in a place shared with the family, but only you can see this item.",
+    "audience": {
+      "shared": "“{group}” can see this",
+      "unplaced": "No location yet, so “{group}” can see this",
+      "private": "Only you can see this",
+      "change": "Change"
+    },
+    "placePrivate": "It is in a place only you can see, but the family can see this item."
   },
   "familyPlus": {
     "hideCost": "Hide cost from household members",
@@ -3335,15 +3364,13 @@
     "sharedRecords": "Access to shared batches, loans, handoffs, and reminders depends on the household role.",
     "cancel": "Back to editing",
     "share": "Confirm sharing",
-    "create": "Create and share",
     "close": "Close preview",
     "savePrivate": "Save as private",
     "loadFailed": "Could not load the sharing preview.",
     "retry": "Retry",
     "saveFailed": "Could not save sharing.",
     "changed": "An item changed. Refresh the preview before sharing.",
-    "refresh": "Refresh preview",
-    "offline": "This preview uses your offline draft. Sharing syncs when you reconnect."
+    "refresh": "Refresh preview"
   },
   "inventoryReview": {
     "title": "Inventory review",
@@ -3855,7 +3882,12 @@
       "ai_opt_in_required": "Turn on “AI data sharing” in Settings first.",
       "quota_exhausted": "Today’s AI quota is used up. Try again tomorrow.",
       "upstream_error": "The AI service is unavailable right now. Try again shortly.",
-      "data_changed": "Someone just changed data this uses. Refresh and save again."
+      "data_changed": "Someone just changed data this uses. Refresh and save again.",
+      "no_spare_bottle": "There are no spares to open. Restock or update what is left first.",
+      "daily_use_changed": "The daily use was just changed. Check the latest version and try again.",
+      "more_opened_than_stock": "More people have one open than there are in stock. Check the quantity.",
+      "remaining_exceeds_bottle": "What is left cannot be more than a full one.",
+      "remaining_exceeds_stock": "What is left cannot be more than the total stock."
     }
   },
   "auth": {
@@ -3889,7 +3921,8 @@
     "viewGroup": "View family group",
     "goFamily": "Go to Family sharing",
     "failed": "Could not join the family group. Try again.",
-    "joined": "Joined “{name}”"
+    "joined": "Joined “{name}”",
+    "chooseAccount": "New here? Create an account and you’ll join right away. Otherwise, sign in."
   },
   "dailyUse": {
     "title": "Daily use",
@@ -3919,7 +3952,33 @@
     "soonTitle": "Running out",
     "left": "About {amount} left",
     "soonDate": "Around {date}",
-    "finishedShort": "Probably finished"
+    "finishedShort": "Probably finished",
+    "people": {
+      "how": "How it is used",
+      "shared": "Everyone shares one {unit}",
+      "own": "Each person has their own {unit}",
+      "name": "Who uses it",
+      "nth": "Person {n}",
+      "remaining": "Left in this {unit}",
+      "remainingHint": "Leave empty for a new {unit}. Enter 0 if they have none; a spare is used right away.",
+      "remainingHintFull": "Leave empty for a new {unit} ({amount}). Enter 0 if they have none; a spare is used right away.",
+      "add": "Add a person",
+      "remove": "Remove this person",
+      "removeNth": "Remove {name}",
+      "spareCount": "Spares not given to anyone: {amount}",
+      "tooMany": "There are only {stock}, so fewer people can have one open.",
+      "buyBefore": "Buy more before about {date} ({days, plural, one {# day} other {# days}} left)",
+      "finished": "By daily use, {name} should have run out, and there are no spares",
+      "spares": "{amount} spare, given to whoever runs out first",
+      "noSpares": "No spares",
+      "runsOut": "This {unit} lasts until about {date} ({days, plural, one {# day} other {# days}} left)",
+      "out": "Should be used up",
+      "previousFinished": "The last {unit} should be empty. Tap when opening a new one to keep the count right.",
+      "open": "Open a new {unit}",
+      "openFor": "Open a new {unit} for {name}",
+      "opened": "{name} opened a new {unit}",
+      "undone": "Undone"
+    }
   },
   "frequentUse": {
     "title": "Used often",
@@ -3929,5 +3988,95 @@
     "useLabel": "Use {amount}: {name}",
     "recorded": "Used {amount} of {name}",
     "undone": "Restored the quantity of {name}"
+  },
+  "vouchers": {
+    "title": "Vouchers",
+    "add": "Add voucher",
+    "editTitle": "Edit voucher",
+    "edit": "Edit",
+    "empty": "No vouchers yet. Add coupons, gift vouchers and member cards so anyone in the family can show them at checkout.",
+    "noneActive": "No vouchers are available to use.",
+    "past": "Used or expired ({count})",
+    "separator": " · ",
+    "from": "Added by {username}",
+    "onlyMe": "Only you can see it",
+    "sharedWith": "Family in {group}",
+    "usesLeft": "{count, plural, one {# use left} other {# uses left}}",
+    "used": "Used",
+    "usedBy": "Used by {username}",
+    "expiredOn": "Expired {date}",
+    "expiresToday": "Expires today",
+    "expiresIn": "Expires {date}, {days, plural, one {# day left} other {# days left}}",
+    "soonTitle": "Vouchers expiring soon",
+    "viewAll": "All vouchers",
+    "imageHeading": "Screenshot or photo",
+    "imageHint": "Upload a screenshot, or take a photo of a paper voucher. Barcodes on it are read automatically and the original is kept.",
+    "reading": "Reading barcodes…",
+    "readFound": "{count, plural, one {Found # barcode. Check the number below.} other {Found # barcodes. Check the numbers below.}}",
+    "readNone": "No barcode found. The original is still kept, and you can type the number yourself.",
+    "readFailed": "Barcodes can’t be read right now. The original is uploaded, so you can save it or type the number yourself.",
+    "codesHeading": "Barcodes and numbers",
+    "codeLabel": "Number {number}",
+    "codeFormat": "How to show number {number}",
+    "removeCode": "Remove number {number}",
+    "addCode": "Add a number",
+    "format": {
+      "code128": "Barcode",
+      "qrcode": "QR code",
+      "text": "Number only",
+      "original": "Same as the original"
+    },
+    "codeImage": "Barcode for {value}",
+    "codeFailed": "This number can’t be drawn as a barcode. Show the original, or ask staff to type the number.",
+    "detailsHeading": "Details",
+    "name": "Name",
+    "namePlaceholder": "For example: buy one coffee, get one free",
+    "nameRequired": "Enter a name.",
+    "store": "Store",
+    "expiresOn": "Expires on",
+    "pastDate": "This date has passed.",
+    "remind": "Expiry reminder",
+    "remindLastDay": "On the last day",
+    "remindAhead": "{days, plural, one {# day before} other {# days before}}, and on the last day",
+    "remindOff": "No reminder",
+    "uses": "Uses",
+    "usesKind": {
+      "once": "One use",
+      "many": "Several uses",
+      "unlimited": "Unlimited (member card)"
+    },
+    "usesTotal": "Total uses",
+    "usesTotalInvalid": "Enter a whole number from 2 to 999.",
+    "audience": "Who can see it",
+    "note": "Notes",
+    "notePlaceholder": "For example: weekdays only, minimum spend 100",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "The voucher couldn’t be saved. Try again.",
+    "viewOnly": "This voucher belongs to {username}. You can only view it.",
+    "markUsed": "Mark as used",
+    "useOne": "Use once",
+    "markUnused": "Mark as unused",
+    "undoOne": "Take back one use",
+    "undo": "Undo",
+    "markedUsed": "Marked “{name}” as used",
+    "markedUnused": "Changed back",
+    "alreadyUsed": "{username} used it on {time}.",
+    "changedElsewhere": "Someone in the family just changed this voucher. It now shows the latest state.",
+    "useFailed": "The voucher couldn’t be updated. Try again.",
+    "copy": "Copy number",
+    "copied": "Number copied",
+    "copyFailed": "The number couldn’t be copied. Press and hold it to select.",
+    "original": "Original",
+    "originalAlt": "Original of “{name}”",
+    "originalLoading": "Loading the original…",
+    "originalFailed": "The original couldn’t be loaded.",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteBody": "The voucher and its original picture are deleted. This can’t be undone.",
+    "deleteFailed": "The voucher couldn’t be deleted. Try again.",
+    "deleted": "Deleted “{name}”",
+    "notFound": "This voucher wasn’t found. It may have been deleted, or is no longer shared with you."
   }
 }

@@ -10,7 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import _utcnow
+from app.config import get_settings
 from app.models.group import Group, GroupMember
+from app.models.oauth import Invite
 from app.models.user import User
 from app.repositories import groups_repository
 from app.schemas.group import (
@@ -23,7 +25,10 @@ from app.schemas.group import (
     GroupSummary,
     GroupUpdate,
 )
-from app.services import audit_service, visibility_service
+from app.schemas.invite import InviteCreate
+from app.services import audit_service, invite_service, notifications_service, visibility_service
+
+ROLE_NAMES = {"admin": "管理員", "editor": "編輯者", "viewer": "檢視者"}
 
 
 async def _user_by_username(session: AsyncSession, username: str) -> User | None:
@@ -215,6 +220,12 @@ async def change_member_role(
             resource_id=str(group_id),
             meta={"username": target_user.username, "from": old_role, "to": role},
         )
+        if target_user_id != user_id:
+            await notifications_service.emit(
+                session, user_id=target_user_id, type="group.role",
+                title=f"你在「{g.name}」的角色改為{ROLE_NAMES[role]}",
+                body="可以做什麼，請看家庭群組頁的說明。", link=f"/collaboration/groups/{group_id}",
+            )
     return GroupMemberRead(
         user_id=target_user_id,
         username=target_user.username,
@@ -256,7 +267,13 @@ async def remove_member(
 async def create_invitation(
     session: AsyncSession, user_id: UUID, group_id: UUID, role: str, viewer_hours: int | None = None,
 ) -> GroupInviteRead:
+    """邀請連結。邀請制網站的管理員產生的連結，沒有帳號的人也能直接拿來建立帳號並加入；
+    其他人（以及有檢視期限的）產生的只能讓已經有帳號的人加入。"""
     group = await _ensure_managed(session, user_id, group_id)
+    creator = await session.get(User, user_id)
+    if creator.is_admin and viewer_hours is None and get_settings().registration_mode == "invite":
+        invite = await invite_service.create_invite(session, creator, InviteCreate(group_id=group_id, group_role=role))
+        return GroupInviteRead(token=invite.token, expires_at=invite.expires_at, can_sign_up=True)
     token = token_urlsafe(32)
     expires = _utcnow() + timedelta(days=1)
     group.invitation_digest = sha256(token.encode()).hexdigest()
@@ -273,20 +290,24 @@ async def preview_invitation(session: AsyncSession, token: str) -> GroupInvitePr
         Group.invitation_digest == sha256(token.encode()).hexdigest(),
         Group.invitation_expires_at > _utcnow(),
     ))).scalar_one_or_none()
+    signup = None
+    if group is None:
+        signup = await invite_service.find_usable(session, token)
+        group = await session.get(Group, signup.group_id) if signup and signup.group_id else None
     if group is None:
         raise HTTPException(404, "invitation unavailable")
     owner = (await session.execute(select(User).where(User.id == group.owner_id))).scalar_one()
+    expires = signup.expires_at if signup else group.invitation_expires_at
     return GroupInvitePreview(
         group_id=group.id,
         group_name=group.name,
         owner_username=owner.username,
         member_count=await groups_repository.member_count(session, group.id),
-        role=group.invitation_role,
-        viewer_hours=group.invitation_viewer_hours,
+        role=(signup.group_role or "editor") if signup else group.invitation_role,
+        viewer_hours=None if signup else group.invitation_viewer_hours,
+        can_sign_up=signup is not None,
         # SQLite 讀回的時間不帶時區；一律以 UTC 回傳，前端才不會當成本地時間。
-        expires_at=group.invitation_expires_at.replace(
-            tzinfo=group.invitation_expires_at.tzinfo or timezone.utc
-        ),
+        expires_at=expires.replace(tzinfo=expires.tzinfo or timezone.utc),
     )
 
 
@@ -300,15 +321,24 @@ async def accept_invitation(
     invitation = (await session.execute(
         select(Group.id, Group.invitation_role, Group.invitation_viewer_hours).where(*criteria)
     )).one_or_none()
+    signup = None
     if invitation is None:
-        raise HTTPException(404, "invitation unavailable")
+        signup = await invite_service.find_usable(session, token)
+        if signup is None or signup.group_id is None:
+            raise HTTPException(404, "invitation unavailable")
+        invitation = signup.group_id, signup.group_role or "editor", None
     group_id, role, viewer_hours = invitation
     if await groups_repository.get_member(session, group_id, user_id) is not None:
         raise HTTPException(409, "already a member")
-    consumed = await session.scalar(update(Group).where(*criteria).values(
+    if signup is not None:
+        signup_id = signup.id
+        try:
+            await invite_service.claim(session, signup_id)  # 還沒 commit：加入失敗時次數一起還原
+        except invite_service.InviteInvalid:
+            raise HTTPException(404, "invitation unavailable") from None
+    elif await session.scalar(update(Group).where(*criteria).values(
         invitation_digest=None, invitation_expires_at=None, invitation_role=None, invitation_viewer_hours=None,
-    ).returning(Group.id))
-    if consumed is None:
+    ).returning(Group.id)) is None:
         raise HTTPException(404, "invitation unavailable")
     member = await groups_repository.get_member(session, group_id, user_id, include_expired=True)
     expires_at = _utcnow() + timedelta(hours=viewer_hours) if viewer_hours is not None else None
@@ -323,6 +353,11 @@ async def accept_invitation(
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(409, "already a member") from exc
+    if signup is not None:
+        await audit_service.log(
+            session, user_id=user_id, action="invite.used", resource_type="invite", resource_id=str(signup_id),
+            meta={"method": "existing_account", "group_id": str(group_id)},
+        )
     group = await session.get(Group, group_id)
     return await _summary(session, group, user_id)
 
@@ -351,6 +386,10 @@ async def transfer_ownership(
         previous_owner = await groups_repository.get_member(session, group_id, user_id)
         if previous_owner is not None:
             previous_owner.role = "admin"
+        # 上面清掉的是群組自己的連結；可以建立帳號的那一種記在 invites，一起失效。
+        await session.execute(update(Invite).where(
+            Invite.group_id == group_id, Invite.revoked_at.is_(None), Invite.use_count < Invite.max_uses,
+        ).values(revoked_at=_utcnow()).execution_options(synchronize_session=False))
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()

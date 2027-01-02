@@ -36,7 +36,7 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [retry, setRetry] = useState<InventoryAdjustment | null>(null)
-  const writing = useRef(false)
+  const writing = useRef<Promise<void> | null>(null)
   const invalidate = async () => {
     await Promise.all(["items", "batches", "home", "stats", "shopping", "inventory", "notifications", "locations", "categories", "tags", "tags-with-counts"].map(
       (key) => queryClient.invalidateQueries({ queryKey: [key] }),
@@ -49,7 +49,7 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
       const updated = t("actions.updated", { quantity: result.quantity })
       setMessage(updated)
       // 復原放在 toast 裡：不在按鈕列插入新按鈕，版面不會跳動
-      showUndoToast(updated, { undoLabel: ts("undo"), onUndo: () => run(result.id) })
+      showUndoToast(updated, { undoLabel: ts("undo"), onUndo: () => undoWhenReady(result.id) })
       return invalidate()
     },
     onError: (err, body) => {
@@ -70,7 +70,8 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
 
   async function run(body: InventoryAdjustment | string) {
     if (writing.current || disabled || !online || !token) return
-    writing.current = true
+    let finished = () => {}
+    writing.current = new Promise((resolve) => { finished = resolve })
     setError("")
     setMessage("")
     try {
@@ -79,8 +80,15 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
     } catch {
       // The mutation renders the outcome beside the controls.
     } finally {
-      writing.current = false
+      writing.current = null
+      finished()
     }
+  }
+
+  /** 剛記錄完、畫面還在重新讀取時就按復原：等它結束再送，不能默默忽略（提示已經關掉，沒有第二次機會）。 */
+  async function undoWhenReady(movementId: string) {
+    while (writing.current) await writing.current
+    await run(movementId)
   }
 
   const busy = adjustment.isPending || undo.isPending

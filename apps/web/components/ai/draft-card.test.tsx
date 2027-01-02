@@ -18,6 +18,9 @@ vi.mock("@/lib/hooks/use-ai-drafts", () => ({
   useSuggestClassification: () => ({ mutateAsync: mocks.suggest }),
 }))
 
+const audience = vi.hoisted(() => ({ groups: [] as unknown[] }))
+vi.mock("@/lib/hooks/use-groups", () => ({ useGroups: () => ({ data: audience.groups }) }))
+vi.mock("@/lib/preferences/use-preferences", () => ({ usePreferences: () => ({ data: undefined }) }))
 vi.mock("@/lib/hooks/use-locations", () => ({ useLocations: () => ({ data: [] }) }))
 vi.mock("@/lib/hooks/use-is-mobile", () => ({ useIsMobile: () => false }))
 
@@ -419,5 +422,15 @@ describe("DraftCard 建議預設與編輯", () => {
         expect.objectContaining({ name: "V60" }),
       ),
     )
+  })
+})
+
+describe("DraftCard 分享範圍", () => {
+  it("接受前說明誰看得到：跟著位置走", () => {
+    audience.groups = [{ id: "h1", name: "Our home", my_role: "editor" }]
+    renderCard({ draft: readyDraft })
+    // 位置是自己的私人位置
+    expect(screen.getByTestId("item-audience")).toHaveTextContent("Only you can see this")
+    audience.groups = []
   })
 })

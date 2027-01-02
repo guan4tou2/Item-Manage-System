@@ -17,7 +17,7 @@ from app.models.inventory import InventoryMovement as Movement
 from app.models.item import Item
 from app.models.user import User
 from app.routes.living import stock_details
-from app.services import expiry_scan, household_service, inventory_service, low_stock_service
+from app.services import daily_use_service, expiry_scan, household_service, inventory_service, low_stock_service
 
 #: 首頁「常取用」：這段期間內至少記錄過幾次取用、最多列幾件
 FREQUENT_DAYS = 60
@@ -33,12 +33,16 @@ class Adjustment(BaseModel):
     amount: int = Field(1, ge=1, le=inventory_service.MAX_QUANTITY)
     measure: Literal["unit", "pack"] = "unit"
     expiry_date: date | None = None
+    #: 一人一罐：替誰開新的一罐（`DailyUseRead.people[].id`）
+    daily_use_person_id: UUID | None = None
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
     def validate_expiry(self) -> Adjustment:
         if self.expiry_date is not None and self.reason not in ("fill", "restock"):
             raise ValueError("expiry date is only valid for restocking")
+        if self.daily_use_person_id is not None and (self.reason, self.amount, self.measure) != ("use", 1, "unit"):
+            raise ValueError("opening a bottle for someone uses exactly one unit")
         return self
 
 
@@ -88,6 +92,8 @@ async def adjust(
 ) -> AdjustmentResult:
     item = await household_service.get_item(session, user.id, item_id, write=True, for_update=True)
     request_payload = body.model_dump(mode="json", exclude={"request_id"})
+    if body.daily_use_person_id is None:
+        del request_payload["daily_use_person_id"]  # 與加入這個欄位之前的紀錄相同，重送時才對得上
     previous = await session.scalar(select(Movement).where(
         Movement.item_id == item.id, Movement.actor_id == user.id, Movement.request_id == body.request_id,
     ))
@@ -102,9 +108,12 @@ async def adjust(
     else:
         amount = body.amount * (item.pack_size if body.measure == "pack" else 1)
         delta = -amount if body.reason in ("use", "expired", "damaged", "waste", "correction_remove") else amount
+    if body.daily_use_person_id is not None:
+        await daily_use_service.check_can_open(session, item, body.daily_use_person_id)
     old_quantity = item.quantity
     movement = await inventory_service.adjust_locked(
         session, item, user.id, delta, body.reason, expiry_date=body.expiry_date,
+        daily_use_person_id=body.daily_use_person_id,
     )
     movement.request_id = body.request_id
     movement.request_payload = request_payload

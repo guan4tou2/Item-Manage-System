@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import today_taipei
 from app.db.base import _utcnow
 from app.models.idempotency_key import IdempotencyKey
-from app.models.image import Image
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.loan import ItemLoan
+from app.models.user import User
 from app.models.warehouse import Warehouse
 from app.repositories import (
     categories_repository,
@@ -38,10 +38,11 @@ from app.services import (
     expiry_scan,
     household_service,
     food_service,
+    images_service,
     loans_service,
-    preferences_service,
     item_history_service,
     low_stock_service,
+    notifications_service,
     versioning,
     webhooks_service,
 )
@@ -75,6 +76,7 @@ def _to_read(
     soonest_expiry: date | None = None,
     location_path: str | None = None,
     write_groups: set[UUID] | None = None,
+    admin_groups: set[UUID] | None = None,
     loan: tuple[int, date | None] | None = None,
 ) -> ItemRead:
     household_view = viewer_id not in (None, item.owner_id)
@@ -109,6 +111,8 @@ def _to_read(
         "owner_username": item.owner.username,
         # 擁有者，或物品所屬家庭的擁有者／管理員／編輯者。
         "can_edit": not household_view or item.household_id in (write_groups or ()),
+        # 擁有者，或物品所屬家庭的擁有者／管理員：可以移到垃圾桶與還原。
+        "can_delete": not household_view or item.household_id in (admin_groups or ()),
         "created_at": item.created_at,
         "updated_at": item.updated_at,
         "category": item.category,
@@ -126,12 +130,14 @@ async def _read_with_location(
 ) -> ItemRead:
     paths = await paths_for_items(session, [item])
     path = paths.get(item.location_id) if item.location_id is not None else None
-    write_groups = None
+    write_groups = admin_groups = None
     if viewer_id is not None and viewer_id != item.owner_id:
         write_groups = await household_service.group_ids(session, viewer_id, write=True)
+        admin_groups = await household_service.group_ids(session, viewer_id, admin=True)
     return _to_read(
         item, viewer_id=viewer_id, soonest_expiry=soonest_expiry, location_path=path,
-        write_groups=write_groups, loan=(await _loan_summaries(session, [item.id])).get(item.id),
+        write_groups=write_groups, admin_groups=admin_groups,
+        loan=(await _loan_summaries(session, [item.id])).get(item.id),
     )
 
 
@@ -202,6 +208,7 @@ async def list_items(
     owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
     household_id: UUID | None = None,
     low_stock: bool | None = None,
+    unplaced: bool | None = None,
     item_ids: list[UUID] | None = None,
 ) -> ItemListResponse:
     criteria = [household_service.visible_item(owner_id)]
@@ -247,10 +254,12 @@ async def list_items(
         page=page,
         per_page=per_page,
         low_stock=low_stock,
+        unplaced=unplaced,
         viewer_id=owner_id,
     )
     paths = await paths_for_items(session, [row[0] for row in rows])
     write_groups = await household_service.group_ids(session, owner_id, write=True)
+    admin_groups = await household_service.group_ids(session, owner_id, admin=True)
     loans = await _loan_summaries(session, [row[0].id for row in rows])
     return ItemListResponse(
         items=[
@@ -258,6 +267,7 @@ async def list_items(
                 row[0],
                 viewer_id=owner_id,
                 write_groups=write_groups,
+                admin_groups=admin_groups,
                 loan=loans.get(row[0].id),
                 soonest_expiry=row[1],
                 location_path=(
@@ -275,13 +285,17 @@ async def list_items(
 
 
 async def list_deleted_items(
-    session: AsyncSession, owner_id: UUID, *, page: int, per_page: int
+    session: AsyncSession, user_id: UUID, *, page: int, per_page: int
 ) -> ItemListResponse:
-    items, total = await items_repository.list_deleted(session, owner_id, page=page, per_page=per_page)
+    items, total = await items_repository.list_deleted(session, user_id, page=page, per_page=per_page)
     paths = await paths_for_items(session, items)
+    managed = await household_service.group_ids(session, user_id, admin=True)
     return ItemListResponse(
         items=[
-            _to_read(item, location_path=paths.get(item.location_id) if item.location_id is not None else None)
+            _to_read(
+                item, viewer_id=user_id, write_groups=managed, admin_groups=managed,
+                location_path=paths.get(item.location_id) if item.location_id is not None else None,
+            )
             for item in items
         ],
         total=total,
@@ -312,15 +326,15 @@ async def purge_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> No
     )
 
 
-async def restore_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> None:
-    if not await items_repository.restore_deleted(session, owner_id, item_id):
+async def restore_item(session: AsyncSession, actor_id: UUID, item_id: UUID) -> None:
+    if not await items_repository.restore_deleted(session, actor_id, item_id):
         raise HTTPException(status_code=404, detail="deleted item not found")
     # 刪除時通知已撤下；還原回來仍低於門檻就補一則站內通知（不重發外部推播）。
-    item = await items_repository.get_owned(session, owner_id, item_id)
-    if item is not None and await low_stock_service.stage_current(session, item):
+    item = await household_service.get_item(session, actor_id, item_id)
+    if await low_stock_service.stage_current(session, item):
         await session.commit()
     await audit_service.log(
-        session, user_id=owner_id, action="item.restored", resource_type="item", resource_id=str(item_id)
+        session, user_id=actor_id, action="item.restored", resource_type="item", resource_id=str(item_id)
     )
 
 
@@ -384,13 +398,6 @@ async def _validate_warehouse(session: AsyncSession, owner_id: UUID, warehouse_i
             raise HTTPException(404, "warehouse not found")
 
 
-async def _validate_image(session: AsyncSession, owner_id: UUID, image_id: UUID | None) -> None:
-    if image_id is not None:
-        image = await session.get(Image, image_id)
-        if image is None or image.owner_id != owner_id:
-            raise HTTPException(404, "image not found")
-
-
 async def create_item(
     session: AsyncSession, owner_id: UUID, body: ItemCreate, *, idempotency_key: str | None = None
 ) -> ItemRead:
@@ -399,10 +406,8 @@ async def create_item(
     if "household_id" in body.model_fields_set:
         await _validate_household(session, owner_id, household_id)
     else:
-        preferred = (await preferences_service.get_preferences(session, user_id=owner_id)).default_household_id
-        if preferred and preferred in await household_service.group_ids(session, owner_id, write=True):
-            household_id = preferred
-    await _validate_image(session, owner_id, body.image_id)
+        household_id = await household_service.default_household_for_item(session, owner_id, body.location_id)
+    await images_service.claim(session, owner_id, body.image_id)
     await _validate_warehouse(session, owner_id, body.warehouse_id)
     tags = await tags_repository.get_or_create_many(session, owner_id, body.tag_names)
     # 批次追蹤的物品只有在用戶端明確送出數量時才有第一批；表單的隱藏預設值 1
@@ -483,8 +488,8 @@ async def _check_if_match(
         )
 
 
-#: 只有物品擁有者可以改的欄位：分享範圍與隱藏設定是擁有者的決定；倉庫與圖片屬於個人。
-OWNER_ONLY_FIELDS = ("household_id", "hide_cost", "hide_notes", "warehouse_id", "image_id")
+#: 只有物品擁有者可以改的欄位：分享範圍與隱藏設定是擁有者的決定；倉庫屬於個人。
+OWNER_ONLY_FIELDS = ("household_id", "hide_cost", "hide_notes", "warehouse_id")
 
 
 async def update_item(
@@ -492,7 +497,7 @@ async def update_item(
     *, if_match: str | None = None,
 ) -> ItemRead:
     """修改物品。擁有者可改全部欄位；物品分享到家庭後，該家庭的擁有者、管理員與
-    編輯者可以改內容（名稱、位置、分類、數量、門檻、標籤…），但不能改分享設定。"""
+    編輯者可以改內容（名稱、照片、位置、分類、數量、門檻、標籤…），但不能改分享設定。"""
     item = await household_service.get_item(session, actor_id, item_id, write=True, for_update=True)
     owner_id = item.owner_id
     is_owner = owner_id == actor_id
@@ -511,8 +516,8 @@ async def update_item(
             fields.pop(name, None)
     if "household_id" in fields:
         await _validate_household(session, owner_id, fields["household_id"])
-    if "image_id" in fields:
-        await _validate_image(session, owner_id, fields["image_id"])
+    if "image_id" in fields and fields["image_id"] != item.image_id:
+        await images_service.claim(session, owner_id, fields["image_id"], actor_id=actor_id)
     if "warehouse_id" in fields:
         await _validate_warehouse(session, owner_id, fields["warehouse_id"])
     if "barcode" in fields:
@@ -687,24 +692,31 @@ async def bulk_delete_items(
 
 
 async def delete_item(
-    session: AsyncSession, owner_id: UUID, item_id: UUID, *, if_match: str | None = None
+    session: AsyncSession, actor_id: UUID, item_id: UUID, *, if_match: str | None = None
 ) -> None:
-    item = await items_repository.get_owned(session, owner_id, item_id, for_update=True)
-    if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
-    await _check_if_match(session, item, if_match)
+    """移到垃圾桶：物品擁有者，或物品所屬家庭的擁有者／管理員。別人刪的會通知擁有者。"""
+    item = await household_service.get_item(session, actor_id, item_id, admin=True, for_update=True)
+    owner_id, name = item.owner_id, item.name
+    await _check_if_match(session, item, if_match, viewer_id=actor_id)
     await low_stock_service.dismiss_for_items(session, [item.id])
     await items_repository.soft_delete(session, item)
     # 刪除後名稱就查不到了，留在稽核；webhook 之前寫，避免等外部 HTTP
     await audit_service.log(
         session,
-        user_id=owner_id,
+        user_id=actor_id,
         action="item.deleted",
         resource_type="item",
-        resource_id=str(item.id),
-        meta={"name": item.name},
+        resource_id=str(item_id),
+        meta={"name": name},
     )
+    if owner_id != actor_id:
+        actor = await session.get(User, actor_id)
+        await notifications_service.emit(
+            session, user_id=owner_id, type="item.trashed",
+            title=f"{actor.username if actor else '家人'} 把你的「{name}」移到垃圾桶",
+            body="需要的話可以從垃圾桶還原。", link="/items/trash",
+        )
     await webhooks_service.dispatch(
         session, owner_id, "item.deleted",
-        {"id": str(item.id), "name": item.name},
+        {"id": str(item_id), "name": name},
     )

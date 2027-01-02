@@ -14,7 +14,7 @@
 
 併發：SQLite 測試環境的 `FOR UPDATE` 會被 SQLAlchemy 方言省略，正確性由
 `decrement_guarded` 的條件式 UPDATE＋rowcount 檢查承擔；PG 生產環境另以
-`get_owned(..., for_update=True)` 鎖 item 列序列化寫入。
+`household_service.get_item(..., for_update=True)` 鎖 item 列序列化寫入。
 
 首次建立批次（決策 3）：未開啟追蹤的物品建立第一批時自動開啟；`quantity`
 省略＝沿用當前 `items.quantity`（當前數量併入一筆無到期日批次）。若帶明確
@@ -34,7 +34,7 @@ from app.clock import today_taipei
 from app.models.inventory import InventoryMovement
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
-from app.repositories import batches_repository, items_repository
+from app.repositories import batches_repository
 from app.services import (
     expiry_scan,
     food_service,
@@ -48,18 +48,16 @@ from app.services import (
 UNSET: Any = object()
 
 
-async def _get_owned_for_update(session: AsyncSession, owner_id: UUID, item_id: UUID) -> Item:
-    item = await items_repository.get_owned(session, owner_id, item_id, for_update=True)
-    if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
-    return item
+async def _get_editable_for_update(session: AsyncSession, user_id: UUID, item_id: UUID) -> Item:
+    """鎖住物品；擁有者，以及可以編輯的家人都能管理批次。"""
+    return await household_service.get_item(session, user_id, item_id, write=True, for_update=True)
 
 
 async def _recalc_and_log(
     session: AsyncSession,
     *,
     item: Item,
-    owner_id: UUID,
+    user_id: UUID,
     old_quantity: int,
     reason: str,
 ) -> low_stock_service.LowStockAlert | None:
@@ -69,25 +67,25 @@ async def _recalc_and_log(
         await loans_service.ensure_available(session, item.id, new_quantity)
     item.quantity = new_quantity
     item_history_service.record_quantity_change(
-        session, item_id=item.id, user_id=owner_id, old_quantity=old_quantity,
+        session, item_id=item.id, user_id=user_id, old_quantity=old_quantity,
         new_quantity=new_quantity, reason=reason,
     )
     if new_quantity < old_quantity and (reason.startswith("batch:consume:") or reason == "batch:fefo"):
         session.add(InventoryMovement(
-            item_id=item.id, actor_id=owner_id, household_id=item.household_id, reason="use",
+            item_id=item.id, actor_id=user_id, household_id=item.household_id, reason="use",
             delta=new_quantity - old_quantity, quantity=new_quantity, tracked=True, batches={},
         ))
     return await low_stock_service.stage_transition(session, item, old_quantity)
 
 
-async def list_batches(session: AsyncSession, owner_id: UUID, item_id: UUID) -> list[ItemBatch]:
-    await household_service.get_item(session, owner_id, item_id)
+async def list_batches(session: AsyncSession, user_id: UUID, item_id: UUID) -> list[ItemBatch]:
+    await household_service.get_item(session, user_id, item_id)
     return await batches_repository.list_by_item(session, item_id)
 
 
 async def create_batch(
     session: AsyncSession,
-    owner_id: UUID,
+    user_id: UUID,
     item_id: UUID,
     *,
     quantity: int | None = None,
@@ -96,7 +94,7 @@ async def create_batch(
     note: str | None = None,
     unit_cost: Decimal | None = None,
 ) -> ItemBatch:
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
     first_batch = not item.track_batches
     if quantity is None:
         if not first_batch:
@@ -126,7 +124,7 @@ async def create_batch(
     alert = await _recalc_and_log(
         session,
         item=item,
-        owner_id=owner_id,
+        user_id=user_id,
         old_quantity=old_quantity,
         reason=f"batch:add:{batch.id}",
     )
@@ -140,7 +138,7 @@ async def create_batch(
 
 async def update_batch(
     session: AsyncSession,
-    owner_id: UUID,
+    user_id: UUID,
     item_id: UUID,
     batch_id: UUID,
     *,
@@ -149,7 +147,11 @@ async def update_batch(
     note: Any = UNSET,
     unit_cost: Any = UNSET,
 ) -> ItemBatch:
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
+    if item.owner_id != user_id:
+        # 對這位家人隱藏的欄位：他看到的是空值，整張表單送回來時不得把真正的值蓋掉。
+        unit_cost = UNSET if item.hide_cost else unit_cost
+        note = UNSET if item.hide_notes else note
     batch = await batches_repository.get(session, item_id, batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="batch not found")
@@ -176,7 +178,7 @@ async def update_batch(
     alert = await _recalc_and_log(
         session,
         item=item,
-        owner_id=owner_id,
+        user_id=user_id,
         old_quantity=old_quantity,
         reason=f"batch:update:{batch.id}",
     )
@@ -189,9 +191,9 @@ async def update_batch(
 
 
 async def delete_batch(
-    session: AsyncSession, owner_id: UUID, item_id: UUID, batch_id: UUID
+    session: AsyncSession, user_id: UUID, item_id: UUID, batch_id: UUID
 ) -> None:
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
     batch = await batches_repository.get(session, item_id, batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="batch not found")
@@ -207,7 +209,7 @@ async def delete_batch(
     alert = await _recalc_and_log(
         session,
         item=item,
-        owner_id=owner_id,
+        user_id=user_id,
         old_quantity=old_quantity,
         reason=f"batch:delete:{batch.id}",
     )
@@ -216,11 +218,11 @@ async def delete_batch(
 
 
 async def consume_from_batch(
-    session: AsyncSession, owner_id: UUID, item_id: UUID, batch_id: UUID, quantity: int
+    session: AsyncSession, user_id: UUID, item_id: UUID, batch_id: UUID, quantity: int
 ) -> ItemBatch:
     if quantity < 1:
         raise HTTPException(status_code=422, detail="quantity must be >= 1")
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
     if not item.track_batches:
         raise HTTPException(status_code=409, detail="item does not track batches")
     batch = await batches_repository.get(session, item_id, batch_id)
@@ -240,7 +242,7 @@ async def consume_from_batch(
     alert = await _recalc_and_log(
         session,
         item=item,
-        owner_id=owner_id,
+        user_id=user_id,
         old_quantity=old_quantity,
         reason=f"batch:consume:{batch_id}",
     )
@@ -283,11 +285,11 @@ async def _consume_fefo_locked(
 
 
 async def consume_fefo(
-    session: AsyncSession, owner_id: UUID, item_id: UUID, quantity: int
+    session: AsyncSession, user_id: UUID, item_id: UUID, quantity: int
 ) -> list[tuple[UUID, int]]:
     if quantity < 1:
         raise HTTPException(status_code=422, detail="quantity must be >= 1")
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
     if not item.track_batches:
         raise HTTPException(status_code=409, detail="item does not track batches")
 
@@ -297,29 +299,28 @@ async def consume_fefo(
         raise HTTPException(status_code=409, detail="insufficient quantity")
 
     alert = await _recalc_and_log(
-        session, item=item, owner_id=owner_id, old_quantity=old_quantity, reason="batch:fefo"
+        session, item=item, user_id=user_id, old_quantity=old_quantity, reason="batch:fefo"
     )
     await session.commit()
     await low_stock_service.deliver(session, alert)
     return split
 
 
-async def enable_tracking(session: AsyncSession, owner_id: UUID, item_id: UUID) -> Item:
+async def enable_tracking(session: AsyncSession, user_id: UUID, item_id: UUID) -> Item:
     """開啟追蹤而不憑空增加數量：現有數量併入一筆無到期日批次，數量為 0 時不建立批次。"""
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
     if not item.track_batches:
         if item.quantity > 0:
-            await create_batch(session, owner_id, item_id)
+            await create_batch(session, user_id, item_id)
         else:
             item.track_batches = True
             await session.commit()
-    fresh = await items_repository.get_owned(session, owner_id, item_id)
-    return fresh if fresh is not None else item
+    return item
 
 
-async def disable_tracking(session: AsyncSession, owner_id: UUID, item_id: UUID) -> Item:
+async def disable_tracking(session: AsyncSession, user_id: UUID, item_id: UUID) -> Item:
     """關閉追蹤（決策 4）：批次合併回單一數量——items.quantity 維持不變。"""
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
     for opening in await food_service.active_openings(session, [item.id]):
         if opening.batch_id is not None:
             batch = await batches_repository.get(session, item_id, opening.batch_id)
@@ -331,21 +332,19 @@ async def disable_tracking(session: AsyncSession, owner_id: UUID, item_id: UUID)
     await batches_repository.delete_all_for_item(session, item_id)
     item.track_batches = False
     await session.commit()
-    # commit 後重新載入（含 relationships），確保回傳物件可直接轉 ItemRead
-    fresh = await items_repository.get_owned(session, owner_id, item_id)
-    return fresh if fresh is not None else item
+    return item
 
 
 async def adjust_for_stocktake(
     session: AsyncSession,
-    owner_id: UUID,
+    user_id: UUID,
     item_id: UUID,
     *,
     stocktake_id: UUID,
     actual_quantity: int,
 ) -> None:
     """單獨調整一件批次物品至指定數量。"""
-    item = await _get_owned_for_update(session, owner_id, item_id)
+    item = await _get_editable_for_update(session, user_id, item_id)
     if actual_quantity == item.quantity:
         return
     alert = await apply_stocktake_delta(session, item, stocktake_id, actual_quantity - item.quantity)
@@ -382,5 +381,5 @@ async def apply_stocktake_delta(
             raise HTTPException(status_code=409, detail="insufficient quantity")
 
     return await _recalc_and_log(
-        session, item=item, owner_id=item.owner_id, old_quantity=old_quantity, reason=reason,
+        session, item=item, user_id=item.owner_id, old_quantity=old_quantity, reason=reason,
     )

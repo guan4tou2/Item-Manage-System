@@ -8,13 +8,14 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useGroups } from "@/lib/hooks/use-groups"
+import type { AudienceReason } from "@/lib/hooks/use-item-audience"
 import { usePreferences, useUpdatePreferences } from "@/lib/preferences/use-preferences"
 
 interface SharingProps {
   /** 目前的分享對象：使用者選的，或表單依位置與偏好算出的預設。 */
   householdId: string | null
-  /** 對象來自位置的共用範圍，不是使用者選的：在控制項旁說明。 */
-  fromLocation?: boolean
+  /** 為什麼是這個對象；不是使用者自己選的時候在控制項旁說明。 */
+  reason: AudienceReason
   hideCost: boolean
   hideNotes: boolean
   onHousehold: (value: string | null) => void
@@ -22,7 +23,7 @@ interface SharingProps {
   onHideNotes: (value: boolean) => void
 }
 
-export function NewItemSharing({ householdId: selected, fromLocation = false, hideCost, hideNotes, onHousehold, onHideCost, onHideNotes }: SharingProps) {
+export function NewItemSharing({ householdId: selected, reason, hideCost, hideNotes, onHousehold, onHideCost, onHideNotes }: SharingProps) {
   const t = useTranslations()
   const describe = useApiErrorMessage()
   const groups = useGroups()
@@ -30,7 +31,10 @@ export function NewItemSharing({ householdId: selected, fromLocation = false, hi
   const update = useUpdatePreferences()
   const writable = groups.data?.filter((group) => group.my_role !== "viewer") ?? []
   const preference = preferences.data?.default_household_id
-  const sharedGroup = fromLocation ? writable.find((group) => group.id === selected)?.name : undefined
+  const group = writable.find((entry) => entry.id === selected)?.name
+  const explanation = group && reason === "place"
+    ? t("household.fromLocation", { group })
+    : group && reason === "unplaced" ? t("household.fromUnplaced", { group }) : undefined
 
   return (
     <div className="space-y-2">
@@ -41,7 +45,7 @@ export function NewItemSharing({ householdId: selected, fromLocation = false, hi
             id="create-item-household"
             className="block min-h-11 min-w-40 rounded-md border border-input bg-background px-3 text-base sm:text-sm"
             value={selected ?? "private"}
-            aria-describedby={sharedGroup ? "create-item-household-reason" : undefined}
+            aria-describedby={explanation ? "create-item-household-reason" : undefined}
             onChange={(event) => onHousehold(event.target.value === "private" ? null : event.target.value)}
           >
             <option value="private">{t("household.private")}</option>
@@ -51,7 +55,8 @@ export function NewItemSharing({ householdId: selected, fromLocation = false, hi
             {writable.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select>
         </div>
-        {fromLocation || selected === (preference ?? null) ? null : (
+        {/* 只有一個家庭時不必選預設；有好幾個時，沒選位置的物品會用這裡存的 */}
+        {writable.length < 2 || reason === "place" || selected === (preference ?? null) ? null : (
           <Button
             type="button"
             variant="ghost"
@@ -65,9 +70,9 @@ export function NewItemSharing({ householdId: selected, fromLocation = false, hi
           </Button>
         )}
       </div>
-      {sharedGroup ? (
+      {explanation ? (
         <p id="create-item-household-reason" className="max-w-measure text-sm text-muted-foreground">
-          {t("household.fromLocation", { group: sharedGroup })}
+          {explanation}
         </p>
       ) : null}
       {selected ? (

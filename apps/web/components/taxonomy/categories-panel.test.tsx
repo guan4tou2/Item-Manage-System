@@ -279,7 +279,8 @@ describe("CategoriesPanel", () => {
     renderPanel()
     await user.click(screen.getByRole("button", { name: "Add category" }))
     await user.type(screen.getByRole("textbox", { name: "Category name" }), "Medicine")
-    await user.click(screen.getByRole("checkbox", { name: "Share with family" }))
+    // 能編輯的家人預設就是共用，不必勾
+    expect(screen.getByRole("checkbox", { name: "Share with family" })).toBeChecked()
     await user.click(screen.getByRole("button", { name: "Add" }))
     await waitFor(() =>
       expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith({

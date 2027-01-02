@@ -38,6 +38,8 @@ export interface ItemFilters {
   maxQuantity?: number
   /** 只看低庫存（與儀表板同定義）；`false` 是只看不低的。 */
   lowStock?: boolean
+  /** 還沒選位置的物品。 */
+  unplaced?: boolean
   /** 只要這幾件（最多 100 件）；看不到或已刪除的不會回來。 */
   ids?: string[]
   sort?: "expiry_asc" | "name_asc" | "created_desc" | "quantity_asc" | "quantity_desc"
@@ -65,6 +67,7 @@ function buildQuery(filters: ItemFilters): string {
   if (filters.minQuantity != null) params.set("min_quantity", String(filters.minQuantity))
   if (filters.maxQuantity != null) params.set("max_quantity", String(filters.maxQuantity))
   if (filters.lowStock != null) params.set("low_stock", String(filters.lowStock))
+  if (filters.unplaced != null) params.set("unplaced", String(filters.unplaced))
   for (const id of filters.ids ?? []) params.append("ids", id)
   if (filters.sort) params.set("sort", filters.sort)
   if (filters.householdId) params.set("household_id", filters.householdId)

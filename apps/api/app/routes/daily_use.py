@@ -39,6 +39,14 @@ async def delete_daily_use(
     await svc.remove(session, user.id, item_id)
 
 
+@router.get("/daily-use/names", response_model=list[str])
+async def names(
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> list[str]:
+    """家裡用過的名字，填一人一罐時可以直接選。"""
+    return await svc.names(session, user.id)
+
+
 @router.get("/daily-use/running-out", response_model=list[DailyUseRow])
 async def running_out(
     days: int = Query(svc.SOON_DAYS, ge=0, le=365),

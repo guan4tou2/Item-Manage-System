@@ -12,7 +12,7 @@ from app.models.image import Image
 from app.models.user import User
 from app.repositories import categories_repository, items_repository, locations_repository, tags_repository
 from app.schemas.share_preview import SharedItemPreview, SharePreviewRead, SharePreviewRequest
-from app.services import barcode_service, household_service, items_service
+from app.services import barcode_service, household_service, images_service, items_service
 
 router = APIRouter(prefix="/api/share-preview", tags=["share-preview"], route_class=WriterGuardRoute)
 Actor = Annotated[User, Depends(get_current_user)]
@@ -31,7 +31,7 @@ async def preview_share(body: SharePreviewRequest, session: Db, user: Actor, res
     if draft := body.draft:
         await items_service._validate_refs(session, user.id, draft.category_id, draft.location_id)
         await items_service._validate_warehouse(session, user.id, draft.warehouse_id)
-        await items_service._validate_image(session, user.id, draft.image_id)
+        await images_service.claim(session, user.id, draft.image_id)
         category = await categories_repository.get_visible(session, user.id, draft.category_id) if draft.category_id is not None else None
         location = None
         if draft.location_id is not None:

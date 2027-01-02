@@ -9,10 +9,21 @@ os.environ["JWT_SECRET"] = "test-secret-do-not-use-in-prod-hs256-32b"
 # 預設是邀請制；既有測試大量自由註冊帳號，測試環境明確改為公開註冊。
 os.environ.setdefault("REGISTRATION_MODE", "open")
 
+from app.config import get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
 import app.models  # noqa: F401, E402 — 將所有 ORM model 註冊至 Base.metadata
+
+
+@pytest.fixture(autouse=True)
+def _media_in_tmp(monkeypatch, tmp_path):
+    """上傳的檔案一律寫到暫存資料夾：預設的 `/app/media` 在 CI 不能寫，
+    開發機上則會把測試圖片留在真的資料夾裡。"""
+    monkeypatch.setenv("MEDIA_DIR", str(tmp_path / "media"))
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture

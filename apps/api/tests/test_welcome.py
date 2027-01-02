@@ -75,7 +75,7 @@ async def test_return_summary_does_not_disappear_on_me_sync_or_leak_private_item
     })
     assert shared.status_code == 201, shared.text
     assert (await client.post("/api/items", headers=owner, json={
-        "name": "私人不可見", "quantity": 0, "min_quantity": 2,
+        "name": "私人不可見", "household_id": None, "quantity": 0, "min_quantity": 2,
     })).status_code == 201
 
     future = now + timedelta(seconds=5)

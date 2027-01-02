@@ -628,7 +628,8 @@
     "settings": "設定",
     "stocktakes": "盤點",
     "statistics": "統計",
-    "taxonomy": "分類與標籤"
+    "taxonomy": "分類與標籤",
+    "vouchers": "票券"
   },
   "dashboard": {
     "title": "首頁",
@@ -675,7 +676,9 @@
       "memberTitle": "家裡還沒有共用物品",
       "memberBody": "家人把物品設為共用後會出現在這裡，你也可以先新增自己的物品。",
       "addItem": "新增物品"
-    }
+    },
+    "unplaced": "{count}件物品還沒選位置",
+    "unplacedAction": "去補上"
   },
   "stocktakes": {
     "offlineTitle": "離線盤點",
@@ -1376,7 +1379,9 @@
       "purgeConfirm": "永久刪除",
       "purgeCancel": "保留在垃圾桶",
       "purged": "已永久刪除「{name}」",
-      "purgeFailed": "無法永久刪除，請再試一次。"
+      "purgeFailed": "無法永久刪除，請再試一次。",
+      "sharedBy": "由{username}建立",
+      "separator": "，"
     },
     "new": {
       "batchEntry": {
@@ -1441,7 +1446,8 @@
       "selectDone": "完成選取",
       "draftPending": "有一筆還沒儲存的新增物品：{name}",
       "draftUntitled": "（尚未命名）",
-      "draftDiscard": "捨棄"
+      "draftDiscard": "捨棄",
+      "unplaced": "還沒選位置"
     },
     "bulk": {
       "selectedCount": "已選取{count}件",
@@ -1608,9 +1614,10 @@
       "notFoundBack": "回到物品清單",
       "copy": "複製成新物品",
       "loanOverdue": "借出逾期未還",
-      "sharedEditable": "這件物品由{username}分享。你可以修改內容、取用、補貨、借出與歸還；照片、批次、分享設定與刪除由{username}處理。",
+      "sharedEditable": "這件物品由{username}分享。你可以修改內容、換照片、管理批次、取用、補貨、借出與歸還；分享設定由{username}處理，要刪除請找{username}或管理員。",
       "onLoan": "借出中",
-      "onLoanDue": "借出中，預計{date}歸還"
+      "onLoanDue": "借出中，預計{date}歸還",
+      "sharedManageable": "這件物品由{username}分享。你可以修改、管理批次，也可以移到垃圾桶；分享設定由{username}處理。"
     },
     "batches": {
       "title": "批次",
@@ -1668,7 +1675,7 @@
         "useTheirs": "放棄我的修改，改用目前的內容"
       },
       "notEditable": "這件物品由{username}分享，你只能檢視。要修改請找{username}，或請家庭群組的擁有者或管理員把你設為編輯者。",
-      "sharedEditor": "這件物品由{username}分享。你改的內容所有家人都會看到；照片、批次追蹤、自訂欄位與分享設定由{username}管理。"
+      "sharedEditor": "這件物品由{username}分享。你改的內容所有家人都會看到；自訂欄位與分享設定由{username}管理。"
     },
     "upload": {
       "tooLarge": "這個檔案超過伺服器的上限{limit}，請換一個較小的。",
@@ -1910,9 +1917,9 @@
       "editor": "編輯者",
       "viewer": "檢視者",
       "can": {
-        "owner": "管理成員與邀請，可以移交擁有權或刪除家庭群組。物品方面與編輯者相同。",
-        "admin": "邀請與移除成員、調整角色。物品方面與編輯者相同。",
-        "editor": "可以修改、取用、補貨、借出與歸還家人共用的物品，參與採買與盤點，也能把自己的物品設為家人共用。物品的照片、分享設定與刪除由建立它的人處理。",
+        "owner": "家裡共用的物品都能管理，包括移到垃圾桶與還原；也能邀請家人、調整每個人的角色，以及移交擁有權或刪除家庭群組。",
+        "admin": "家裡共用的物品都能管理，包括移到垃圾桶與還原；也能邀請家人、移除成員、調整每個人的角色。",
+        "editor": "可以修改、換照片、管理批次、取用、補貨、借出與歸還家人共用的物品，也能參與採買與盤點。不能刪除別人建立的物品。",
         "viewer": "只能查看家人共用的物品，不能取用、補貨或修改。"
       },
       "heading": "各角色可以做什麼"
@@ -2021,8 +2028,6 @@
     "invite": {
       "title": "邀請家人",
       "role": "加入後的角色",
-      "viewer": "檢視者",
-      "editor": "編輯者",
       "duration": "檢視期限",
       "unlimited": "不限時間",
       "hours": "{hours, select, 1 {加入後1小時} 24 {加入後1天} 168 {加入後7天} other {加入後{hours}小時}}",
@@ -2035,10 +2040,17 @@
       "qrFailed": "無法產生QR Code，仍可複製邀請連結。",
       "failed": "無法產生邀請連結，請再試一次。",
       "existingAccount": "對方已經有帳號的話，也可以直接加入，不必傳連結。",
-      "signupInviteNeeded": "還沒有帳號的家人要先用註冊邀請連結建立帳號，這個網站不開放自行註冊。",
-      "manageSignupInvites": "管理註冊邀請",
-      "askSiteAdmin": "註冊邀請由網站管理員提供。",
-      "managersOnly": "只有擁有者和管理員可以邀請或移除成員。需要的話請找{owner}。"
+      "manageSignupInvites": "查看或撤銷已建立的邀請",
+      "managersOnly": "只有擁有者和管理員可以邀請或移除成員。需要的話請找{owner}。",
+      "summary": {
+        "admin": "管理員能管理共用的物品，也能調整其他人的角色。",
+        "editor": "編輯者能修改、取用、補貨，不能刪除別人的物品，適合家裡的大人。",
+        "viewer": "檢視者只能看，不能修改，適合小孩或來幫忙的人。"
+      },
+      "rulesSignup": "連結7天內有效，只能用一次。還沒有帳號的家人也能用它建立帳號。",
+      "needsAccount": "對方要先有帳號；還沒有的話，請網站管理員邀請。",
+      "limitedNeedsAccount": "有檢視期限的連結只能給已經有帳號的人。",
+      "share": "分享連結"
     }
   },
   "reports": {
@@ -2674,6 +2686,11 @@
           "user_linked": "綁定LINE帳號",
           "group_bound": "綁定LINE群組",
           "group_unbound": "解除綁定LINE群組"
+        },
+        "voucher": {
+          "used": "標示票券已使用",
+          "unused": "把票券改回未使用",
+          "deleted": "刪除票券"
         }
       },
       "resources": {
@@ -2685,7 +2702,8 @@
         "list_share": "清單分享連結",
         "backup": "備份",
         "asset_inventory": "財產清冊",
-        "notification": "通知"
+        "notification": "通知",
+        "voucher": "票券"
       }
     },
     "csv": {
@@ -2775,7 +2793,8 @@
         "errors": "{count}列有錯，不會匯入：",
         "confirm": "匯入{count}件物品",
         "cancel": "取消",
-        "close": "關閉"
+        "close": "關閉",
+        "sharing": "放在家庭共用位置和還沒有位置的物品，家人看得到；放在你私人位置的只有你看得到。"
       }
     },
     "backup": {
@@ -2855,7 +2874,8 @@
         "shopping_budgets": "個人採買預算",
         "shopping_entries": "個人採買紀錄",
         "groups_owned": "群組",
-        "preferences": "偏好設定"
+        "preferences": "偏好設定",
+        "vouchers": "票券"
       }
     },
     "bootstrap": {
@@ -3076,7 +3096,16 @@
     "failed": "無法儲存分享範圍",
     "retry": "重試",
     "manage": "管理家庭",
-    "fromLocation": "這個位置和「{group}」共用，所以物品也預設分享給他們。"
+    "fromLocation": "這個位置和「{group}」共用，所以物品也預設分享給他們。",
+    "fromUnplaced": "還沒選位置，先讓「{group}」看得到，家人也能幫忙補上。",
+    "placeMismatch": "放在家庭共用的位置，但只有你看得到這件物品。",
+    "audience": {
+      "shared": "「{group}」看得到",
+      "unplaced": "還沒選位置，先讓「{group}」看得到",
+      "private": "只有你看得到",
+      "change": "更改"
+    },
+    "placePrivate": "放在只有你看得到的位置，但家人看得到這件物品。"
   },
   "familyPlus": {
     "hideCost": "對家庭成員隱藏成本",
@@ -3335,15 +3364,13 @@
     "sharedRecords": "共用批次、借還、交接與提醒仍依家庭角色提供。",
     "cancel": "返回編輯",
     "share": "確認分享",
-    "create": "確認建立並分享",
     "close": "關閉預覽",
     "savePrivate": "儲存私人設定",
     "loadFailed": "無法載入分享預覽。",
     "retry": "重試",
     "saveFailed": "無法儲存分享設定。",
     "changed": "物品已更新。請重新預覽再分享。",
-    "refresh": "更新預覽",
-    "offline": "這是依草稿產生的離線預覽。重新連線後才會同步分享。"
+    "refresh": "更新預覽"
   },
   "inventoryReview": {
     "title": "庫存整理助手",
@@ -3855,7 +3882,12 @@
       "ai_opt_in_required": "請先到設定開啟「AI資料分享」。",
       "quota_exhausted": "今天的AI用量已達上限，請明天再試。",
       "upstream_error": "AI服務暫時無法使用，請稍後再試。",
-      "data_changed": "有人剛好改了這裡用到的資料，請重新整理後再存一次。"
+      "data_changed": "有人剛好改了這裡用到的資料，請重新整理後再存一次。",
+      "no_spare_bottle": "沒有備用的可以開了，請先補貨或更新剩餘量。",
+      "daily_use_changed": "每日用量剛被改過，請看過最新內容再試一次。",
+      "more_opened_than_stock": "手上有的人比庫存還多，請確認數量。",
+      "remaining_exceeds_bottle": "剩餘量不能超過全新的一份。",
+      "remaining_exceeds_stock": "剩餘量不能超過全部庫存。"
     }
   },
   "auth": {
@@ -3889,7 +3921,8 @@
     "viewGroup": "查看家庭群組",
     "goFamily": "前往家人共用",
     "failed": "無法加入家庭群組，請再試一次。",
-    "joined": "已加入「{name}」"
+    "joined": "已加入「{name}」",
+    "chooseAccount": "還沒有帳號的話，建立帳號就會直接加入；已經有帳號請登入。"
   },
   "dailyUse": {
     "title": "每日用量",
@@ -3919,7 +3952,33 @@
     "soonTitle": "快用完",
     "left": "約剩{amount}",
     "soonDate": "約{date}用完",
-    "finishedShort": "應已用完"
+    "finishedShort": "應已用完",
+    "people": {
+      "how": "怎麼用",
+      "shared": "大家用同一{unit}",
+      "own": "每個人各用一{unit}",
+      "name": "誰在用",
+      "nth": "第{n}個人",
+      "remaining": "這{unit}還剩多少",
+      "remainingHint": "還沒開的新{unit}可以留空；填0表示手上沒有，會直接用備用的。",
+      "remainingHintFull": "還沒開的新{unit}可以留空（{amount}）；填0表示手上沒有，會直接用備用的。",
+      "add": "加一個人",
+      "remove": "移除這個人",
+      "removeNth": "移除{name}",
+      "spareCount": "沒分給人的算備用：{amount}",
+      "tooMany": "目前只有{stock}，手上有的人不能比這個多。",
+      "buyBefore": "約{date}前要補貨（還有{days, number}天）",
+      "finished": "依每日用量推算，{name}的應該已經用完，也沒有備用的了",
+      "spares": "備用{amount}，誰先用完就算給誰",
+      "noSpares": "沒有備用的",
+      "runsOut": "這{unit}約{date}用完（還有{days, number}天）",
+      "out": "應該已經用完",
+      "previousFinished": "上一{unit}應該用完了，開新的時按一下，數量才會對。",
+      "open": "開新的一{unit}",
+      "openFor": "替{name}開新的一{unit}",
+      "opened": "{name}開了新的一{unit}",
+      "undone": "已復原"
+    }
   },
   "frequentUse": {
     "title": "常取用",
@@ -3929,5 +3988,95 @@
     "useLabel": "用{amount}：{name}",
     "recorded": "已記錄「{name}」用了{amount}",
     "undone": "已復原「{name}」的數量"
+  },
+  "vouchers": {
+    "title": "票券",
+    "add": "新增票券",
+    "editTitle": "編輯票券",
+    "edit": "編輯",
+    "empty": "還沒有票券。折價券、超商禮券和會員卡都可以放進來，家人結帳時打開就能用。",
+    "noneActive": "目前沒有可以用的票券。",
+    "past": "用過或過期（{count}）",
+    "separator": "・",
+    "from": "{username}的票券",
+    "onlyMe": "只有自己看得到",
+    "sharedWith": "「{group}」的家人",
+    "usesLeft": "還可以用{count}次",
+    "used": "已使用",
+    "usedBy": "{username}已使用",
+    "expiredOn": "{date}已過期",
+    "expiresToday": "今天到期",
+    "expiresIn": "{date}到期，還有{days}天",
+    "soonTitle": "快到期的票券",
+    "viewAll": "全部票券",
+    "imageHeading": "截圖或照片",
+    "imageHint": "上傳票券的截圖，或直接拍下紙本。上面的條碼會自動讀出來，原圖也會保存。",
+    "reading": "正在讀取條碼…",
+    "readFound": "讀到{count}個條碼，請確認下面的號碼。",
+    "readNone": "沒有讀到條碼。原圖還是會保存，也可以自己輸入號碼。",
+    "readFailed": "暫時無法讀取條碼。原圖已經上傳，可以直接儲存或自己輸入號碼。",
+    "codesHeading": "條碼與號碼",
+    "codeLabel": "號碼{number}",
+    "codeFormat": "號碼{number}的顯示方式",
+    "removeCode": "移除號碼{number}",
+    "addCode": "加一個號碼",
+    "format": {
+      "code128": "一維條碼",
+      "qrcode": "QR Code",
+      "text": "只顯示號碼",
+      "original": "和原圖相同"
+    },
+    "codeImage": "條碼，號碼{value}",
+    "codeFailed": "這個號碼畫不出條碼，請出示原圖，或請店員輸入號碼。",
+    "detailsHeading": "票券資料",
+    "name": "名稱",
+    "namePlaceholder": "例如：咖啡買一送一",
+    "nameRequired": "請輸入名稱。",
+    "store": "店家",
+    "expiresOn": "到期日",
+    "pastDate": "這個日期已經過了。",
+    "remind": "到期提醒",
+    "remindLastDay": "到期當天",
+    "remindAhead": "{days}天前，當天再提醒一次",
+    "remindOff": "不提醒",
+    "uses": "使用次數",
+    "usesKind": {
+      "once": "用一次",
+      "many": "可以用多次",
+      "unlimited": "不限次數（會員卡）"
+    },
+    "usesTotal": "總共可以用幾次",
+    "usesTotalInvalid": "請輸入2到999的整數。",
+    "audience": "誰看得到",
+    "note": "備註",
+    "notePlaceholder": "例如：限平日使用、滿百才能折",
+    "cancel": "取消",
+    "save": "儲存",
+    "saving": "儲存中…",
+    "saveFailed": "無法儲存票券，請再試一次。",
+    "viewOnly": "這張票券是{username}的，你只能查看。",
+    "markUsed": "標示為已使用",
+    "useOne": "用掉一次",
+    "markUnused": "改回未使用",
+    "undoOne": "少算一次",
+    "undo": "復原",
+    "markedUsed": "已把「{name}」標示為使用過",
+    "markedUnused": "已改回",
+    "alreadyUsed": "{username}在{time}用過了。",
+    "changedElsewhere": "家人剛剛改過這張票券，已更新成最新狀態。",
+    "useFailed": "無法更新，請再試一次。",
+    "copy": "複製號碼",
+    "copied": "已複製號碼",
+    "copyFailed": "無法複製，請長按號碼選取。",
+    "original": "原圖",
+    "originalAlt": "「{name}」的原圖",
+    "originalLoading": "正在載入原圖…",
+    "originalFailed": "無法載入原圖。",
+    "delete": "刪除",
+    "deleteTitle": "要刪除「{name}」嗎？",
+    "deleteBody": "票券和原圖會一起刪除，無法復原。",
+    "deleteFailed": "無法刪除，請再試一次。",
+    "deleted": "已刪除「{name}」",
+    "notFound": "找不到這張票券，可能已經刪除，或不再分享給你。"
   }
 }

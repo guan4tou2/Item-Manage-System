@@ -11,7 +11,6 @@ from sqlalchemy.orm import selectinload
 from app.models.asset import AssetFile
 from app.models.category import Category
 from app.models.consolidate import ItemAlias
-from app.models.daily_use import DailyUse
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
 from app.models.group import Group
 from app.models.home import HomeRecord
@@ -27,9 +26,11 @@ from app.models.shopping import ShoppingBudget, ShoppingEntry, ShoppingEvent
 from app.models.stocktake import Stocktake, StocktakeItem
 from app.models.tag import Tag
 from app.models.user import User
+from app.models.voucher import Voucher
 from app.models.warehouse import Warehouse
 from app.models.webhook import Webhook
 from app.schemas.preferences import currency_from_raw
+from app.services import daily_use_service
 
 #: 備份格式版本：新增可選欄位/實體 +1、破壞性變更 +1（匯入端相容矩陣見
 #: `docs/plans/2026-10-17-phase29-backup-restore.md`）。
@@ -39,6 +40,10 @@ from app.schemas.preferences import currency_from_raw
 #: v4 → v5：庫存單位、包裝、目標量、家庭物品紀錄與個人採買紀錄。
 #: v5 → v6：私人資產紀錄及分次歸還。
 FORMAT_VERSION = 6
+#: 票券除了識別與時間之外的內容；匯入時用同一份
+VOUCHER_FIELDS = (
+    "name", "store", "codes", "note", "expires_on", "remind_days", "uses_total", "uses_count", "last_used_at",
+)
 
 
 def _serialize(value: Any) -> Any:
@@ -76,12 +81,7 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
     assets = {str(asset.item_id): {
         **asset.data, "files": [], "pin": None, "location_id": None,
     } for asset in await session.scalars(select(AssetFile).where(AssetFile.owner_id == owner_id))}
-    daily_uses = {plan.item_id: {
-        "per_day": str(plan.per_day), "dose_unit": plan.dose_unit, "unit_amount": plan.unit_amount,
-        "remaining": str(plan.remaining), "counted_at": _serialize(plan.counted_at),
-    } for plan in await session.scalars(
-        select(DailyUse).join(Item, Item.id == DailyUse.item_id).where(Item.owner_id == owner_id)
-    )}
+    daily_uses = await daily_use_service.backup(session, owner_id)
     aliases: dict[UUID, list[str]] = {}
     for row in await session.scalars(
         select(ItemAlias).join(Item, Item.id == ItemAlias.item_id)
@@ -240,6 +240,14 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
         for lst in lists
     ]
 
+    # 照片不在這份檔案裡（跟物品照片一樣），條碼本身會保留。
+    vouchers_data = [
+        _row_to_dict(v, ["id", *VOUCHER_FIELDS, "created_at", "updated_at"])
+        for v in await session.scalars(
+            select(Voucher).where(Voucher.owner_id == owner_id).order_by(Voucher.created_at, Voucher.id)
+        )
+    ]
+
     stocktakes = (await session.execute(
         select(Stocktake).where(Stocktake.owner_id == owner_id, Stocktake.household_id.is_(None))
         .order_by(Stocktake.started_at, Stocktake.id)
@@ -379,6 +387,7 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
             for v in versions
         ],
         "lists": lists_data,
+        "vouchers": vouchers_data,
         "stocktakes": stocktakes_data,
         "webhooks": [
             _row_to_dict(

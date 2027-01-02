@@ -55,6 +55,23 @@ it("retries a lost response with the same request ID and undoes the adjustment",
   expect(api.undoAdjustment).toHaveBeenCalledWith(item.id, "movement-id", "token")
 })
 
+it("still undoes when pressed while the page is refreshing", async () => {
+  vi.mocked(api.adjustInventory).mockResolvedValue({ id: "movement-id", quantity: 3, delta: 1 })
+  vi.mocked(api.undoAdjustment).mockResolvedValue({ id: "undo-id", quantity: 2, delta: -1 })
+  let refreshed = () => {}
+  const refresh = vi.spyOn(QueryClient.prototype, "invalidateQueries")
+    .mockReturnValue(new Promise<void>((resolve) => { refreshed = resolve }))
+  renderActions()
+
+  await userEvent.click(screen.getByRole("button", { name: "Add 1" }))
+  await waitFor(() => expect(undoToast.show).toHaveBeenCalled())
+  const undone = undoToast.show.mock.calls[0]![1].onUndo()
+  expect(api.undoAdjustment).not.toHaveBeenCalled()
+  refresh.mockRestore()
+  await act(async () => { refreshed(); await undone })
+  expect(api.undoAdjustment).toHaveBeenCalledWith(item.id, "movement-id", "token")
+})
+
 it("shows multi-location stock to a read-only household viewer", async () => {
   vi.mocked(api.getStockLocations).mockResolvedValue({
     total: 5, unit: "bottle", current_location_id: 1, can_relocate: false,

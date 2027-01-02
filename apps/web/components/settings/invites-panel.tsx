@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select"
 import type { InviteGroupRole, InviteRead } from "@/lib/api/invites"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
+import { householdInviteLink } from "@/lib/auth/household-invite"
 import { signupInviteLink } from "@/lib/auth/signup-invite"
 import { formatDateTime } from "@/lib/format/date"
 import { useAuthOptions } from "@/features/auth/use-auth-options"
@@ -82,7 +83,9 @@ export function InvitesPanel() {
         ...(groupId !== NO_GROUP ? { group_id: groupId, group_role: role } : {}),
       })
       // 連結只在這裡組一次：token 放在 `#` 之後，不會送到伺服器。
-      setLink(signupInviteLink(window.location.origin, created.token))
+      // 指定了家庭群組的，已經有帳號的家人也能用同一條加入。
+      const toLink = created.group_id ? householdInviteLink : signupInviteLink
+      setLink(toLink(window.location.origin, created.token))
       setCopied(false)
       setNote("")
     } catch (error) {

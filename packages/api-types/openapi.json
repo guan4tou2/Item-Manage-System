@@ -2496,6 +2496,22 @@
             }
           },
           {
+            "name": "unplaced",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unplaced"
+            }
+          },
+          {
             "name": "ids",
             "in": "query",
             "required": false,
@@ -8853,6 +8869,37 @@
         }
       }
     },
+    "/api/daily-use/names": {
+      "get": {
+        "tags": [
+          "daily-use"
+        ],
+        "summary": "Names",
+        "description": "家裡用過的名字，填一人一罐時可以直接選。",
+        "operationId": "names_api_daily_use_names_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Names Api Daily Use Names Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/daily-use/running-out": {
       "get": {
         "tags": [
@@ -13686,6 +13733,388 @@
         }
       }
     },
+    "/api/vouchers": {
+      "get": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "List Vouchers",
+        "description": "自己的與家人共用的票券；可以用的在前，快到期的最前面。",
+        "operationId": "list_vouchers_api_vouchers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VoucherRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Vouchers Api Vouchers Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "Create Voucher",
+        "operationId": "create_voucher_api_vouchers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoucherCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/vouchers/read-image": {
+      "post": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "Read Image",
+        "description": "讀出截圖或照片上的所有條碼；在這台伺服器上讀，圖片不會送到別的服務。",
+        "operationId": "read_image_api_vouchers_read_image_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoucherImage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherImageCodes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/vouchers/{voucher_id}": {
+      "get": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "Get Voucher",
+        "operationId": "get_voucher_api_vouchers__voucher_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "Update Voucher",
+        "operationId": "update_voucher_api_vouchers__voucher_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoucherUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "Delete Voucher",
+        "operationId": "delete_voucher_api_vouchers__voucher_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vouchers/{voucher_id}/use": {
+      "post": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "Use Voucher",
+        "description": "標示用了一次。家人剛用過時回 409 `voucher_changed`，附上是誰、什麼時候。",
+        "operationId": "use_voucher_api_vouchers__voucher_id__use_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoucherUse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vouchers/{voucher_id}/unuse": {
+      "post": {
+        "tags": [
+          "vouchers"
+        ],
+        "summary": "Unuse Voucher",
+        "operationId": "unuse_voucher_api_vouchers__voucher_id__unuse_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoucherUse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/asset-inventory/summary": {
       "get": {
         "tags": [
@@ -14408,6 +14837,18 @@
               }
             ],
             "title": "Expiry Date"
+          },
+          "daily_use_person_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Use Person Id"
           }
         },
         "additionalProperties": false,
@@ -17188,6 +17629,36 @@
                 "type": "null"
               }
             ]
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRead"
+            },
+            "type": "array",
+            "title": "People",
+            "default": []
+          },
+          "spares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spares"
+          },
+          "first_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Out"
           }
         },
         "type": "object",
@@ -17244,6 +17715,36 @@
               }
             ]
           },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRead"
+            },
+            "type": "array",
+            "title": "People",
+            "default": []
+          },
+          "spares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spares"
+          },
+          "first_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Out"
+          },
           "item_id": {
             "type": "string",
             "format": "uuid",
@@ -17279,6 +17780,9 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Per Day"
@@ -17303,20 +17807,30 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Remaining"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonWrite"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "People"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "per_day",
           "dose_unit",
-          "unit_amount",
-          "remaining"
+          "unit_amount"
         ],
-        "title": "DailyUseWrite"
+        "title": "DailyUseWrite",
+        "description": "大家用同一份時填 `per_day` 與 `remaining`；一人一罐時改填 `people`。"
       },
       "DismissSummary": {
         "properties": {
@@ -18622,6 +19136,7 @@
           "role": {
             "type": "string",
             "enum": [
+              "admin",
               "editor",
               "viewer"
             ],
@@ -18667,6 +19182,7 @@
           "role": {
             "type": "string",
             "enum": [
+              "admin",
               "editor",
               "viewer"
             ],
@@ -18687,6 +19203,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "can_sign_up": {
+            "type": "boolean",
+            "title": "Can Sign Up",
+            "default": false
           }
         },
         "type": "object",
@@ -18711,6 +19232,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "can_sign_up": {
+            "type": "boolean",
+            "title": "Can Sign Up",
+            "default": false
           }
         },
         "type": "object",
@@ -20681,6 +21207,11 @@
           "can_edit": {
             "type": "boolean",
             "title": "Can Edit",
+            "default": true
+          },
+          "can_delete": {
+            "type": "boolean",
+            "title": "Can Delete",
             "default": true
           },
           "loans_active": {
@@ -24229,6 +24760,99 @@
           "amount"
         ],
         "title": "PaymentWrite"
+      },
+      "PersonRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "per_day": {
+            "type": "number",
+            "title": "Per Day"
+          },
+          "remaining": {
+            "type": "number",
+            "title": "Remaining"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "runs_out_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Runs Out On"
+          },
+          "previous_finished": {
+            "type": "boolean",
+            "title": "Previous Finished"
+          },
+          "can_open": {
+            "type": "boolean",
+            "title": "Can Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "per_day",
+          "remaining",
+          "days_left",
+          "runs_out_on",
+          "previous_finished",
+          "can_open"
+        ],
+        "title": "PersonRead"
+      },
+      "PersonWrite": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "per_day": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Per Day"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Remaining"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "per_day",
+          "remaining"
+        ],
+        "title": "PersonWrite"
       },
       "PlanRegion": {
         "properties": {
@@ -29408,6 +30032,517 @@
           "stale_days"
         ],
         "title": "Verification"
+      },
+      "VoucherCode": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "code128",
+              "code39",
+              "code93",
+              "rationalizedCodabar",
+              "ean13",
+              "ean8",
+              "upca",
+              "interleaved2of5",
+              "qrcode",
+              "datamatrix",
+              "pdf417",
+              "azteccode",
+              "text"
+            ],
+            "title": "Format",
+            "default": "code128"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "VoucherCode"
+      },
+      "VoucherCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/VoucherCode"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Codes"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "remind_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind Days",
+            "default": 7
+          },
+          "uses_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses Total",
+            "default": 1
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "VoucherCreate"
+      },
+      "VoucherImage": {
+        "properties": {
+          "image_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Image Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_id"
+        ],
+        "title": "VoucherImage"
+      },
+      "VoucherImageCodes": {
+        "properties": {
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/VoucherCode"
+            },
+            "type": "array",
+            "title": "Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "VoucherImageCodes"
+      },
+      "VoucherRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Owner Id"
+          },
+          "owner_username": {
+            "type": "string",
+            "title": "Owner Username"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/VoucherCode"
+            },
+            "type": "array",
+            "title": "Codes"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "remind_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind Days"
+          },
+          "uses_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses Total"
+          },
+          "uses_count": {
+            "type": "integer",
+            "title": "Uses Count"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "last_used_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used By"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "used",
+              "expired"
+            ],
+            "title": "Status"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
+          "can_delete": {
+            "type": "boolean",
+            "title": "Can Delete"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "owner_id",
+          "owner_username",
+          "household_id",
+          "name",
+          "store",
+          "codes",
+          "image_id",
+          "note",
+          "expires_on",
+          "days_left",
+          "remind_days",
+          "uses_total",
+          "uses_count",
+          "last_used_at",
+          "last_used_by",
+          "status",
+          "can_edit",
+          "can_delete",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "VoucherRead"
+      },
+      "VoucherUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/VoucherCode"
+                },
+                "type": "array",
+                "maxItems": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codes"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "remind_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind Days"
+          },
+          "uses_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses Total"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          }
+        },
+        "type": "object",
+        "title": "VoucherUpdate"
+      },
+      "VoucherUse": {
+        "properties": {
+          "uses_count": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Uses Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uses_count"
+        ],
+        "title": "VoucherUse",
+        "description": "`uses_count` 是畫面上看到的已用次數：別人剛用過就會對不起來，回 409。"
       },
       "WarehouseBucket": {
         "properties": {

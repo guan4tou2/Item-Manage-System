@@ -27,12 +27,12 @@ const preview: SharePreview = {
   }],
 }
 
-function renderDialog(confirm: (data: SharePreview) => Promise<void> | void, offlineDraft?: SharePreview) {
+function renderDialog(confirm: (data: SharePreview) => Promise<void> | void) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale="en" messages={enMessages}>
-        <SharePreviewDialog request={{ household_id: "group", item_ids: ["item"] }} offlineDraft={offlineDraft}
+        <SharePreviewDialog request={{ household_id: "group", item_ids: ["item"] }}
           onClose={() => {}} onConfirm={confirm} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -75,14 +75,10 @@ describe("SharePreviewDialog", () => {
     expect(confirm).toHaveBeenLastCalledWith(refreshed)
   })
 
-  it("previews an offline draft without requesting a server preview", () => {
+  it("cannot confirm while offline", () => {
     online.mockReturnValue(false)
-    const confirm = vi.fn()
-    renderDialog(confirm, preview)
-    expect(screen.getByText("This preview uses your offline draft. Sharing syncs when you reconnect.")).toBeInTheDocument()
+    renderDialog(vi.fn())
     expect(apiFetch).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: "Confirm sharing" }))
-    expect(confirm).toHaveBeenCalledWith(preview)
+    expect(screen.getByRole("button", { name: "Confirm sharing" })).toBeDisabled()
   })
-
 })

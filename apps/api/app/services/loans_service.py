@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
-from app.repositories import items_repository, loans_repository
+from app.repositories import loans_repository
 from app.schemas.loan import LoanCreate, LoanRead
 from app.services import loan_notices, low_stock_service
 from app.services.handoff_service import reserved_quantity
@@ -36,13 +36,6 @@ async def ensure_available(session: AsyncSession, item_id: UUID, quantity: int) 
         raise HTTPException(409, "quantity_reserved_by_loans")
     if quantity < outstanding + await reserved_quantity(session, item_id):
         raise HTTPException(409, "quantity_reserved_by_handoff")
-
-
-async def _ensure_owner(session, user_id, item_id):
-    item = await items_repository.get_owned(session, user_id, item_id, for_update=True)
-    if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
-    return item
 
 
 async def list_loans(session, user_id, item_id) -> list[LoanRead]:
@@ -116,6 +109,6 @@ async def mark_returned(
 async def delete_loan(
     session: AsyncSession, user_id: UUID, item_id: UUID, loan_id: UUID
 ) -> None:
-    await _ensure_owner(session, user_id, item_id)
+    await get_item(session, user_id, item_id, admin=True, for_update=True)
     if not await loans_repository.delete(session, item_id, loan_id):
         raise HTTPException(status_code=404, detail="loan not found")

@@ -12,44 +12,46 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAuthOptions } from "@/features/auth/use-auth-options"
-import { createGroupInvitation } from "@/lib/api/groups"
+import { createGroupInvitation, type GroupAssignableRole } from "@/lib/api/groups"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAuthStore } from "@/lib/auth/auth-store"
+import { householdInviteLink } from "@/lib/auth/household-invite"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
-type InviteRole = "editor" | "viewer"
+const ROLES: readonly GroupAssignableRole[] = ["editor", "admin", "viewer"]
 const VIEWER_HOURS = [0, 1, 24, 168] as const
 
 /**
  * 邀請家人加入家庭群組（只給擁有者與管理員）：
- * 產生一次性的邀請連結與 QR Code；對方已有帳號時可直接用使用者名稱加入；
- * 網站採邀請制時另外說明「沒有帳號的人要先拿到註冊邀請」。
+ * 產生一次性的邀請連結與 QR Code。網站管理員產生的連結，對方有沒有帳號都能用；
+ * 其他人產生的只能給已經有帳號的家人，畫面會說明。
  */
 export function HouseholdInvite({ groupId }: { groupId: string }) {
   const t = useTranslations("collab.invite")
+  const roles = useTranslations("collab.roles")
   const describe = useApiErrorMessage()
   const token = useAccessToken()
   const options = useAuthOptions()
   const isSiteAdmin = useAuthStore((state) => state.user?.is_admin ?? false)
   const baseId = useId()
   const [viewerHours, setViewerHours] = useState<number>(0)
-  const [role, setRole] = useState<InviteRole>("viewer")
+  const [role, setRole] = useState<GroupAssignableRole>("editor")
   const [link, setLink] = useState("")
   const [qr, setQr] = useState("")
+  const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function")
   const input = useRef<HTMLInputElement>(null)
 
   const invitation = useMutation({
     mutationFn: () =>
       createGroupInvitation(groupId, role, token, role === "viewer" && viewerHours ? viewerHours : undefined),
     onSuccess: async (data) => {
-      const url = new URL("/join", window.location.origin)
-      url.hash = data.token
-      setLink(url.href)
+      const url = householdInviteLink(window.location.origin, data.token)
+      setLink(url)
       setQr("")
       try {
         const { default: bwip } = await import("bwip-js")
         const svg = bwip.toSVG({
-          bcid: "qrcode", text: url.href, scale: 4, padding: 4, backgroundcolor: "FFFFFF",
+          bcid: "qrcode", text: url, scale: 4, padding: 4, backgroundcolor: "FFFFFF",
         })
         setQr(`data:image/svg+xml,${encodeURIComponent(svg)}`)
       } catch {
@@ -75,6 +77,19 @@ export function HouseholdInvite({ groupId }: { groupId: string }) {
     }
   }
 
+  const share = async () => {
+    try {
+      await navigator.share({ url: link })
+    } catch {
+      // 使用者取消分享不算錯誤
+    }
+  }
+
+  const inviteOnly = options?.registration_mode === "invite"
+  const limited = role === "viewer" && viewerHours > 0
+  // 一條連結就能建立帳號並加入：與伺服器的規則一致
+  const opensAccount = inviteOnly && isSiteAdmin && !limited
+
   return (
     <section className="space-y-3" aria-labelledby={`${baseId}-heading`}>
       <h2 id={`${baseId}-heading`} className="text-base font-semibold">{t("title")}</h2>
@@ -83,15 +98,16 @@ export function HouseholdInvite({ groupId }: { groupId: string }) {
           <Label htmlFor={`${baseId}-role`}>{t("role")}</Label>
           <Select
             value={role}
-            onValueChange={(value: InviteRole) => {
+            onValueChange={(value: GroupAssignableRole) => {
               setRole(value)
               reset()
             }}
           >
             <SelectTrigger id={`${baseId}-role`} className="min-h-11"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="viewer">{t("viewer")}</SelectItem>
-              <SelectItem value="editor">{t("editor")}</SelectItem>
+              {ROLES.map((value) => (
+                <SelectItem key={value} value={value}>{roles(value)}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -120,7 +136,11 @@ export function HouseholdInvite({ groupId }: { groupId: string }) {
           {t("create")}
         </Button>
       </div>
-      <p className="max-w-measure text-sm text-muted-foreground">{t("rules")}</p>
+      <p className="max-w-measure text-sm text-muted-foreground">
+        {t(`summary.${role}`)}
+        {t(opensAccount ? "rulesSignup" : "rules")}
+        {inviteOnly && !opensAccount ? t(isSiteAdmin ? "limitedNeedsAccount" : "needsAccount") : null}
+      </p>
 
       {link ? (
         <div className="space-y-2">
@@ -135,6 +155,7 @@ export function HouseholdInvite({ groupId }: { groupId: string }) {
               onFocus={(event) => event.currentTarget.select()}
             />
             <Button variant="outline" onClick={() => void copy()}>{t("copy")}</Button>
+            {canShare ? <Button variant="outline" onClick={() => void share()}>{t("share")}</Button> : null}
           </div>
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element -- generated locally as a data URL
@@ -148,19 +169,11 @@ export function HouseholdInvite({ groupId }: { groupId: string }) {
         <AddMemberDialog groupId={groupId} />
       </div>
 
-      {options?.registration_mode === "invite" ? (
-        <p className="max-w-measure text-sm text-muted-foreground">
-          {t("signupInviteNeeded")}
-          {isSiteAdmin ? (
-            <>
-              {" "}
-              <Link href="/settings/invites" className="text-primary underline underline-offset-4">
-                {t("manageSignupInvites")}
-              </Link>
-            </>
-          ) : (
-            t("askSiteAdmin")
-          )}
+      {inviteOnly && isSiteAdmin ? (
+        <p className="text-sm">
+          <Link href="/settings/invites" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
+            {t("manageSignupInvites")}
+          </Link>
         </p>
       ) : null}
     </section>

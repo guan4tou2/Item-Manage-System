@@ -16,7 +16,7 @@ export interface HouseholdSharing {
   /** 你可以把東西分享進去的家庭群組（擁有者、管理員、編輯者）。 */
   writable: GroupSummary[]
   /**
-   * 新增最上層位置／分類時預設的共用對象：你是擁有者或管理員的那一個家庭群組。
+   * 新增最上層位置／分類時預設的共用對象：你能編輯的那一個家庭群組。
    * 沒有、或不只一個時是 null（預設只有自己）。與伺服器省略 `household_id` 時的預設一致。
    */
   defaultShare: string | null
@@ -53,11 +53,11 @@ export function useHouseholdSharing(): HouseholdSharing {
     combine: memberNames,
   })
   return useMemo(() => {
-    const managed = (groups ?? []).filter((group) => group.my_role === "owner" || group.my_role === "admin")
+    const writable = (groups ?? []).filter((group) => group.my_role !== "viewer")
     return {
       me,
-      defaultShare: managed.length === 1 ? (managed[0] as GroupSummary).id : null,
-      writable: (groups ?? []).filter((group) => group.my_role !== "viewer"),
+      defaultShare: writable.length === 1 ? (writable[0] as GroupSummary).id : null,
+      writable,
       groupName: (householdId) => (groups ?? []).find((group) => group.id === householdId)?.name,
       memberName: (userId) => (userId ? names.get(userId) : undefined),
     }

@@ -14,7 +14,9 @@ import { FirstRun } from '@/components/dashboard/first-run'
 import { FrequentUseCard } from '@/components/dashboard/frequent-use-card'
 import { LowStockCard } from '@/components/dashboard/low-stock-card'
 import { DashboardReturnSummary } from '@/components/dashboard/return-summary'
+import { UnplacedRow } from '@/components/dashboard/unplaced-row'
 import { RunningOutCard } from '@/components/dashboard/running-out-card'
+import { VouchersCard } from '@/components/dashboard/vouchers-card'
 import { DashboardTools } from '@/components/home/dashboard-tools'
 import { Reminders } from '@/components/home/reminders'
 import { Button } from '@/components/ui/button'
@@ -53,7 +55,11 @@ export default function DashboardPage() {
       {checking ? (
         <BlockLoading rows={4} />
       ) : firstRun ? (
-        <FirstRun />
+        <>
+          {/* 家人可能先分享了禮券，還沒登記任何物品 */}
+          <VouchersCard />
+          <FirstRun />
+        </>
       ) : (
         <>
           <DashboardReturnSummary />
@@ -61,9 +67,13 @@ export default function DashboardPage() {
           <div className="grid gap-x-10 gap-y-6 md:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="min-w-0 space-y-6">
               <ExpiryCard />
+              <VouchersCard />
               <FrequentUseCard />
               <RunningOutCard />
               <LowStockCard />
+              <EditableOnly>
+                <UnplacedRow />
+              </EditableOnly>
             </div>
             <div className="min-w-0 space-y-6">
               <ActiveLoansCard />

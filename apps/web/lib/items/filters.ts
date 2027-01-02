@@ -5,7 +5,7 @@ export function hasStructuredFilters(filters: ItemFilters): boolean {
   return filters.categoryId != null || filters.locationId != null ||
     Boolean(filters.tagIds?.length) || filters.expiry != null || filters.loan != null ||
     filters.favorite != null || filters.minQuantity != null || filters.maxQuantity != null ||
-    filters.lowStock != null
+    filters.lowStock != null || filters.unplaced != null
 }
 
 export function filtersFromSearchParams(params: URLSearchParams): ItemFilters {
@@ -47,6 +47,7 @@ export function filtersFromSearchParams(params: URLSearchParams): ItemFilters {
   }
   const lowStock = params.get("low_stock")
   if (lowStock === "true" || lowStock === "false") f.lowStock = lowStock === "true"
+  if (params.get("unplaced") === "true") f.unplaced = true
   const ownerScope = params.get("owner_scope")
   if (ownerScope === "mine" || ownerScope === "private" || ownerScope === "household") f.ownerScope = ownerScope
   const householdId = params.get("household_id")
@@ -76,6 +77,7 @@ export function filtersToSearchParams(f: ItemFilters): URLSearchParams {
   if (f.minQuantity != null) p.set("min_quantity", String(f.minQuantity))
   if (f.maxQuantity != null) p.set("max_quantity", String(f.maxQuantity))
   if (f.lowStock != null) p.set("low_stock", String(f.lowStock))
+  if (f.unplaced) p.set("unplaced", "true")
   if (f.ownerScope && f.ownerScope !== "visible") p.set("owner_scope", f.ownerScope)
   if (f.householdId) p.set("household_id", f.householdId)
   if (f.sort) p.set("sort", f.sort)

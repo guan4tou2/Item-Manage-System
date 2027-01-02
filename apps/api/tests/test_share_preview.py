@@ -20,7 +20,7 @@ async def _setup(client):
 async def test_preview_is_read_only_and_matches_household_permissions(client):
     owner, member, outsider, group = await _setup(client)
     item = (await client.post("/api/items", headers=owner, json={
-        "name": "Private blanket", "cost": "25.05", "notes": "Private receipt number",
+        "name": "Private blanket", "household_id": None, "cost": "25.05", "notes": "Private receipt number",
         "description": "Wool", "quantity": 2, "tag_names": ["Warm"],
     })).json()
     item_id = item["id"]
@@ -72,7 +72,7 @@ async def test_bulk_preview_preserves_each_items_default_and_rejects_changed_sna
     for hide_cost in (False, True):
         created = await client.post("/api/items", headers=owner, json={
             "name": f"Lamp {hide_cost}", "cost": "11", "notes": "Confidential both",
-            "hide_cost": hide_cost,
+            "hide_cost": hide_cost, "household_id": None,
         })
         items.append(created.json()["id"])
     response = await client.post("/api/share-preview", headers=owner, json={

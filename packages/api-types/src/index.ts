@@ -2644,6 +2644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/daily-use/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Names
+         * @description 家裡用過的名字，填一人一罐時可以直接選。
+         */
+        get: operations["names_api_daily_use_names_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/daily-use/running-out": {
         parameters: {
             query?: never;
@@ -4020,6 +4040,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Vouchers
+         * @description 自己的與家人共用的票券；可以用的在前，快到期的最前面。
+         */
+        get: operations["list_vouchers_api_vouchers_get"];
+        put?: never;
+        /** Create Voucher */
+        post: operations["create_voucher_api_vouchers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vouchers/read-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Image
+         * @description 讀出截圖或照片上的所有條碼；在這台伺服器上讀，圖片不會送到別的服務。
+         */
+        post: operations["read_image_api_vouchers_read_image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vouchers/{voucher_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Voucher */
+        get: operations["get_voucher_api_vouchers__voucher_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Voucher */
+        delete: operations["delete_voucher_api_vouchers__voucher_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Voucher */
+        patch: operations["update_voucher_api_vouchers__voucher_id__patch"];
+        trace?: never;
+    };
+    "/api/vouchers/{voucher_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Voucher
+         * @description 標示用了一次。家人剛用過時回 409 `voucher_changed`，附上是誰、什麼時候。
+         */
+        post: operations["use_voucher_api_vouchers__voucher_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vouchers/{voucher_id}/unuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unuse Voucher */
+        post: operations["unuse_voucher_api_vouchers__voucher_id__unuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/asset-inventory/summary": {
         parameters: {
             query?: never;
@@ -4210,6 +4327,8 @@ export interface components {
             measure: "unit" | "pack";
             /** Expiry Date */
             expiry_date?: string | null;
+            /** Daily Use Person Id */
+            daily_use_person_id?: string | null;
         };
         /** AdjustmentResult */
         AdjustmentResult: {
@@ -5297,6 +5416,15 @@ export interface components {
              */
             counted_on: string;
             unfinished?: components["schemas"]["UnfinishedRead"] | null;
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["PersonRead"][];
+            /** Spares */
+            spares?: number | null;
+            /** First Out */
+            first_out?: string | null;
         };
         /** DailyUseRow */
         DailyUseRow: {
@@ -5322,6 +5450,15 @@ export interface components {
             counted_on: string;
             unfinished?: components["schemas"]["UnfinishedRead"] | null;
             /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["PersonRead"][];
+            /** Spares */
+            spares?: number | null;
+            /** First Out */
+            first_out?: string | null;
+            /**
              * Item Id
              * Format: uuid
              */
@@ -5329,16 +5466,21 @@ export interface components {
             /** Item Name */
             item_name: string;
         };
-        /** DailyUseWrite */
+        /**
+         * DailyUseWrite
+         * @description 大家用同一份時填 `per_day` 與 `remaining`；一人一罐時改填 `people`。
+         */
         DailyUseWrite: {
             /** Per Day */
-            per_day: number | string;
+            per_day?: number | string | null;
             /** Dose Unit */
             dose_unit: string;
             /** Unit Amount */
             unit_amount: number;
             /** Remaining */
-            remaining: number | string;
+            remaining?: number | string | null;
+            /** People */
+            people?: components["schemas"]["PersonWrite"][];
         };
         /** DismissSummary */
         DismissSummary: {
@@ -5750,7 +5892,7 @@ export interface components {
              * @default viewer
              * @enum {string}
              */
-            role: "editor" | "viewer";
+            role: "admin" | "editor" | "viewer";
             /** Viewer Hours */
             viewer_hours?: number | null;
         };
@@ -5774,7 +5916,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "editor" | "viewer";
+            role: "admin" | "editor" | "viewer";
             /** Viewer Hours */
             viewer_hours?: number | null;
             /**
@@ -5782,6 +5924,11 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /**
+             * Can Sign Up
+             * @default false
+             */
+            can_sign_up: boolean;
         };
         /** GroupInviteRead */
         GroupInviteRead: {
@@ -5792,6 +5939,11 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /**
+             * Can Sign Up
+             * @default false
+             */
+            can_sign_up: boolean;
         };
         /** GroupMemberRead */
         GroupMemberRead: {
@@ -6440,6 +6592,11 @@ export interface components {
              * @default true
              */
             can_edit: boolean;
+            /**
+             * Can Delete
+             * @default true
+             */
+            can_delete: boolean;
             /**
              * Loans Active
              * @default 0
@@ -7591,6 +7748,40 @@ export interface components {
             request_id: string;
             /** Amount */
             amount: string;
+        };
+        /** PersonRead */
+        PersonRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Per Day */
+            per_day: number;
+            /** Remaining */
+            remaining: number;
+            /** Days Left */
+            days_left: number;
+            /**
+             * Runs Out On
+             * Format: date
+             */
+            runs_out_on: string;
+            /** Previous Finished */
+            previous_finished: boolean;
+            /** Can Open */
+            can_open: boolean;
+        };
+        /** PersonWrite */
+        PersonWrite: {
+            /** Name */
+            name: string;
+            /** Per Day */
+            per_day: number | string;
+            /** Remaining */
+            remaining: number | string;
         };
         /**
          * PlanRegion
@@ -9336,6 +9527,146 @@ export interface components {
             days_since: number | null;
             /** Stale Days */
             stale_days: number;
+        };
+        /** VoucherCode */
+        VoucherCode: {
+            /** Value */
+            value: string;
+            /**
+             * Format
+             * @default code128
+             * @enum {string}
+             */
+            format: "code128" | "code39" | "code93" | "rationalizedCodabar" | "ean13" | "ean8" | "upca" | "interleaved2of5" | "qrcode" | "datamatrix" | "pdf417" | "azteccode" | "text";
+        };
+        /** VoucherCreate */
+        VoucherCreate: {
+            /** Name */
+            name: string;
+            /** Store */
+            store?: string | null;
+            /** Codes */
+            codes?: components["schemas"]["VoucherCode"][];
+            /** Image Id */
+            image_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Expires On */
+            expires_on?: string | null;
+            /**
+             * Remind Days
+             * @default 7
+             */
+            remind_days: number | null;
+            /**
+             * Uses Total
+             * @default 1
+             */
+            uses_total: number | null;
+            /** Household Id */
+            household_id?: string | null;
+        };
+        /** VoucherImage */
+        VoucherImage: {
+            /**
+             * Image Id
+             * Format: uuid
+             */
+            image_id: string;
+        };
+        /** VoucherImageCodes */
+        VoucherImageCodes: {
+            /** Codes */
+            codes: components["schemas"]["VoucherCode"][];
+        };
+        /** VoucherRead */
+        VoucherRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /** Owner Username */
+            owner_username: string;
+            /** Household Id */
+            household_id: string | null;
+            /** Name */
+            name: string;
+            /** Store */
+            store: string | null;
+            /** Codes */
+            codes: components["schemas"]["VoucherCode"][];
+            /** Image Id */
+            image_id: string | null;
+            /** Note */
+            note: string | null;
+            /** Expires On */
+            expires_on: string | null;
+            /** Days Left */
+            days_left: number | null;
+            /** Remind Days */
+            remind_days: number | null;
+            /** Uses Total */
+            uses_total: number | null;
+            /** Uses Count */
+            uses_count: number;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Last Used By */
+            last_used_by: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "used" | "expired";
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** VoucherUpdate */
+        VoucherUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Store */
+            store?: string | null;
+            /** Codes */
+            codes?: components["schemas"]["VoucherCode"][] | null;
+            /** Image Id */
+            image_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Expires On */
+            expires_on?: string | null;
+            /** Remind Days */
+            remind_days?: number | null;
+            /** Uses Total */
+            uses_total?: number | null;
+            /** Household Id */
+            household_id?: string | null;
+        };
+        /**
+         * VoucherUse
+         * @description `uses_count` 是畫面上看到的已用次數：別人剛用過就會對不起來，回 409。
+         */
+        VoucherUse: {
+            /** Uses Count */
+            uses_count: number;
         };
         /** WarehouseBucket */
         WarehouseBucket: {
@@ -11169,6 +11500,7 @@ export interface operations {
                 min_quantity?: number | null;
                 max_quantity?: number | null;
                 low_stock?: boolean | null;
+                unplaced?: boolean | null;
                 ids?: string[] | null;
                 sort?: ("expiry_asc" | "name_asc" | "name_desc" | "created_desc" | "updated_desc" | "quantity_asc" | "quantity_desc") | null;
                 owner_scope?: "visible" | "mine" | "private" | "household";
@@ -15005,6 +15337,26 @@ export interface operations {
             };
         };
     };
+    names_api_daily_use_names_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
     running_out_api_daily_use_running_out_get: {
         parameters: {
             query?: {
@@ -17985,6 +18337,257 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vouchers_api_vouchers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRead"][];
+                };
+            };
+        };
+    };
+    create_voucher_api_vouchers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_image_api_vouchers_read_image_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherImage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherImageCodes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_voucher_api_vouchers__voucher_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_voucher_api_vouchers__voucher_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_voucher_api_vouchers__voucher_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_voucher_api_vouchers__voucher_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unuse_voucher_api_vouchers__voucher_id__unuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voucher_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherRead"];
                 };
             };
             /** @description Validation Error */

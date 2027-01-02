@@ -9,7 +9,8 @@ import pytest
 from app.clock import today_taipei
 from app.models.daily_use import DailyUse
 from app.services import daily_use_service as svc
-from app.services.daily_use_service import Change, amount_left, first_unfinished
+from app.services.daily_use_bottles import Change
+from app.services.daily_use_service import amount_left, first_unfinished
 
 START = date(2027, 1, 1)
 
@@ -119,6 +120,7 @@ async def test_set_read_correct_and_remove(client, monkeypatch):
     assert saved.json() == {
         "per_day": 2, "dose_unit": "粒", "unit_amount": 60, "remaining": 90, "days_left": 45,
         "runs_out_on": str(today + timedelta(days=45)), "counted_on": str(today), "unfinished": None,
+        "people": [], "spares": None, "first_out": None,
     }
     _later(monkeypatch, 10)
     later = (await client.get(_path(item), headers=auth)).json()

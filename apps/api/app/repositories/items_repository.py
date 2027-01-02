@@ -139,6 +139,7 @@ async def list_paginated(
     per_page: int,
     visibility=None,
     low_stock: bool | None = None,
+    unplaced: bool | None = None,
     viewer_id: UUID | None = None,
 ) -> tuple[list[tuple[Item, date | None]], int]:
     base = (
@@ -218,6 +219,8 @@ async def list_paginated(
                 ItemLoan.expected_return < today_taipei(),
             )
         base = base.where(Item.id.in_(active))
+    if unplaced is not None:
+        base = base.where(Item.location_id.is_(None) if unplaced else Item.location_id.is_not(None))
     if low_stock is not None:
         # 與儀表板「庫存不足」同一個定義：有設門檻且數量低於門檻。
         below = and_(Item.min_quantity.is_not(None), Item.quantity < Item.min_quantity)
@@ -293,9 +296,10 @@ async def soft_delete(session: AsyncSession, item: Item) -> None:
 
 
 async def list_deleted(
-    session: AsyncSession, owner_id: UUID, *, page: int, per_page: int
+    session: AsyncSession, user_id: UUID, *, page: int, per_page: int
 ) -> tuple[list[Item], int]:
-    criteria = (Item.owner_id == owner_id, Item.is_deleted.is_(True), Item.merged_into_id.is_(None))
+    """回收站：自己的，加上自己管理的家庭共用的。"""
+    criteria = (visible_item(user_id, admin=True), Item.is_deleted.is_(True), Item.merged_into_id.is_(None))
     total = await session.scalar(select(func.count()).select_from(Item).where(*criteria))
     rows = await session.scalars(
         select(Item).where(*criteria).options(*_load_options())
@@ -305,15 +309,16 @@ async def list_deleted(
     return list(rows), total or 0
 
 
-async def restore_deleted(session: AsyncSession, owner_id: UUID, item_id: UUID) -> bool:
+async def restore_deleted(session: AsyncSession, user_id: UUID, item_id: UUID) -> bool:
     restored = await session.scalar(
         update(Item)
         .where(
-            Item.id == item_id, Item.owner_id == owner_id,
+            Item.id == item_id, visible_item(user_id, admin=True),
             Item.is_deleted.is_(True), Item.merged_into_id.is_(None),
         )
         .values(is_deleted=False)
         .returning(Item.id)
+        .execution_options(synchronize_session=False)
     )
     await session.commit()
     return restored is not None

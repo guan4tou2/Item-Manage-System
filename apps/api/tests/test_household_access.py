@@ -28,7 +28,7 @@ async def test_share_scope_revokes_search_barcode_image_and_history(client, monk
         "file": ("sample.png", _tiny_png(), "image/png"),
     })).json()["id"]
     item = (await client.post("/api/items", headers=editor, json={
-        "name": "Pantry flour", "barcode": "1234", "image_id": image_id,
+        "name": "Pantry flour", "barcode": "1234", "image_id": image_id, "household_id": None,
     })).json()
     assert item["household_id"] is None
     base = f"/api/items/{item['id']}"
@@ -56,7 +56,7 @@ async def test_share_scope_revokes_search_barcode_image_and_history(client, monk
     assert (await client.patch(base, headers=owner, json={"name": "Changed"})).status_code == 200
     assert (await client.patch(base, headers=owner, json={"household_id": None})).status_code == 403
     assert (await client.patch(base, headers=outsider, json={"name": "Nope"})).status_code == 404
-    assert (await client.delete(base, headers=owner)).status_code == 404
+    assert (await client.delete(base, headers=outsider)).status_code == 404
     assert (await client.delete(f"/api/groups/{group}/members/{editor_id}", headers=editor)).status_code == 204
     assert (await client.get(base, headers=owner)).status_code == 404
     assert (await client.get(image, headers=owner)).status_code == 404
@@ -141,7 +141,7 @@ async def test_family_stocktake_partitions_and_concurrent_counts(client):
     other = (await client.post("/api/items", headers=member, json={
         "name": "Spare salt", "quantity": 5, "household_id": group,
     })).json()
-    private = (await client.post("/api/items", headers=owner, json={"name": "Personal item"})).json()
+    private = (await client.post("/api/items", headers=owner, json={"name": "Personal item", "household_id": None})).json()
     created = await client.post("/api/stocktakes", headers=owner, json={"name": "Family count", "household_id": group})
     assert created.status_code == 201
     path = f"/api/stocktakes/{created.json()['id']}"

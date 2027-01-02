@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "@/lib/api/client"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import { HOUSEHOLD_INVITE_KEY } from "@/lib/auth/household-invite"
+import { SIGNUP_INVITE_KEY } from "@/lib/auth/signup-invite"
 import enMessages from "@/messages/en.json"
 
 import JoinHouseholdPage from "./page"
@@ -92,6 +93,17 @@ describe("JoinHouseholdPage", () => {
     expect(screen.getByText(/needs a sign-up invite link/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Join family group" })).not.toBeInTheDocument()
     expect(sessionStorage.getItem(HOUSEHOLD_INVITE_KEY)).toBe(TOKEN)
+  })
+
+  it("lets someone without an account use the same link to create one", async () => {
+    api.previewGroupInvitation.mockResolvedValue({ ...details, role: "editor", viewer_hours: null, can_sign_up: true })
+    renderPage()
+    await userEvent.click(await screen.findByRole("button", { name: "Create an account" }))
+    expect(router.push).toHaveBeenCalledWith("/signup")
+    expect(sessionStorage.getItem(SIGNUP_INVITE_KEY)).toBe(TOKEN)
+    // 建立帳號時就會加入，之後不再被帶回邀請頁
+    expect(sessionStorage.getItem(HOUSEHOLD_INVITE_KEY)).toBeNull()
+    expect(screen.queryByText(/needs a sign-up invite link/)).not.toBeInTheDocument()
   })
 
   it("offers account creation when the site allows open sign-up", async () => {

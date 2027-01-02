@@ -250,6 +250,17 @@ describe("ItemsListClient bulk actions", () => {
     expect(await screen.findByPlaceholderText("Search by name, barcode, tag or notes…")).toBeInTheDocument()
   })
 
+  it("lets a link opened right after typing win over writing the search to the URL", async () => {
+    const keep = vi.spyOn(window.history, "replaceState")
+    renderClient()
+    const link = await screen.findByRole("link", { name: "Router" })
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Rou" } })
+    fireEvent.click(link)
+    expect(keep).toHaveBeenCalledWith(null, "", "/items?q=Rou")
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   it("writes the expiry filter and sort when a chip is chosen", async () => {
     renderClient()
 

@@ -22,6 +22,11 @@ export function captureSignupInvite(): string | null {
   return stored && TOKEN_PATTERN.test(stored) ? stored : null
 }
 
+/** 從家庭邀請頁改走「建立帳號」：同一條邀請帶到註冊頁。 */
+export function startSignupWith(token: string): void {
+  if (TOKEN_PATTERN.test(token)) sessionStorage.setItem(SIGNUP_INVITE_KEY, token)
+}
+
 export function clearSignupInvite(): void {
   sessionStorage.removeItem(SIGNUP_INVITE_KEY)
 }

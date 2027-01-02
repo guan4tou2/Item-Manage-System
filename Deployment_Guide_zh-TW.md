@@ -107,7 +107,7 @@ Copy-Item .env.example .env
 | `CORS_ORIGINS` | JSON 陣列，例如 `["https://ims.example.com"]` |
 | `PUBLIC_WEB_URL` | 實際對外網址，用於 QR、通知信連結、邀請連結與第三方登入回呼；必須是 https 才能啟用 LINE／Google 登入 |
 | `REGISTRATION_MODE` | `invite`（預設，未設定也是）或 `open`。家用部署維持 `invite` |
-| `SHARE_NEW_ROOTS_WITH_HOUSEHOLD` | 預設 `true`：家庭群組的擁有者或管理員（只管理一個家庭群組時）新建的最上層位置與分類，沒有另外選擇時預設與家庭共用。設為 `false` 則一律預設私人。只影響之後新建的，不改動既有資料；一般成員新建的一律預設私人 |
+| `SHARE_NEW_ROOTS_WITH_HOUSEHOLD` | 預設 `true`：擁有者、管理員或編輯者（只有一個可以編輯的家庭群組時）新建的最上層位置與分類，沒有另外選擇時預設與家庭共用。設為 `false` 則一律預設私人。只影響之後新建的，不改動既有資料 |
 | `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET` | 選填；兩者都有值才出現「使用 LINE 登入」（見[LINE 登入](#line-登入line-login)） |
 | `GOOGLE_OAUTH_CLIENT_ID`、`GOOGLE_OAUTH_CLIENT_SECRET` | 選填；兩者都有值才出現「使用 Google 登入」（見[Google 登入](#google-登入)） |
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_BOT_BASIC_ID` | 選填；LINE 官方帳號的 webhook 簽章、回覆與推播、加好友連結（見[LINE 官方帳號](#line-官方帳號messaging-api)） |
@@ -604,7 +604,7 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`），並把備份複製到另一台裝置。這次升級會改資料庫結構，建議另做一次[停機完整備份](docs/operations/service-backup.md)。
 2. 取得新版程式碼。
 3. 對照新的 [`.env.example`](.env.example)。新增的變數只有 `SMTP_SECURITY`（預設 `auto`）與 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`（預設 `true`），沒有加也能啟動。
-4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy`、`0051_scoped_root_names`、`0052_item_daily_uses` 與 `0053_reminder_marks`。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy`、`0051_scoped_root_names`、`0052_item_daily_uses`、`0053_reminder_marks`、`0054_daily_use_people` 與 `0055_vouchers`。
 5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
 6. 請家人重新整理頁面；已安裝到主畫面的裝置出現「有新版本可用」時按「查看更新」。
 
@@ -614,6 +614,8 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 - `0051`：把最上層位置與分類的名稱唯一索引拆成「私人」與「共用」兩條。只換索引，不搬動也不改名任何資料列。
 - `0052`：新增每日用量的資料表 `item_daily_uses`，既有資料不變。降回 `0051` 會刪除已填的每日用量。
 - `0053`：在 `item_loans` 與 `item_daily_uses` 各加一個可為空的提醒日期，既有資料不變。升級後第一次掃描會對所有已逾期的借出各提醒一次。
+- `0054`：新增一人一罐的資料表 `item_daily_use_people`，並在 `quantity_logs` 加一個可為空的欄位，既有資料不變。降回 `0053` 會刪除每個人的用量，只留下合計。
+- `0055`：新增票券的資料表 `vouchers`，既有資料不變。降回 `0054` 會刪除所有票券。
 
 `0050` 與 `0051` 已在 PostgreSQL 16 上以還原的實際測試資料副本驗證：`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。
 
@@ -621,12 +623,12 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 
 - 升級後，每個人原有的位置與分類**全部維持私人**，不會自動共用，也不會自動合併。
 - 要讓全家用同一套，由其中一人在最上層的位置或分類選「與家庭共用」，其他人把物品搬過去。步驟見[使用手冊](User_Manual_zh-TW.md#共用位置與分類)。
-- **之後新建的**最上層位置與分類：建立者是家庭群組的擁有者或管理員（只管理一個家庭群組）時預設與家庭共用，表單上可以取消；其他人預設私人。要全站改成一律預設私人，設 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD=false`。
+- **之後新建的**最上層位置與分類：建立者是擁有者、管理員或編輯者（只有一個可以編輯的家庭群組）時預設與家庭共用，表單上可以取消。要全站改成一律預設私人，設 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD=false`。
 
 ### 這次升級會改變的行為
 
 - **網址**：`/` 不再是介紹頁，未登入時轉到 `/login`，登入後到 `/dashboard`。`/categories` 轉到 `/settings/taxonomy`。書籤不用改，會自動轉址。
-- **家庭編輯者的權限放寬**：編輯者可以修改、借出與歸還家人共用的物品。不希望某位家人修改時，把他的角色改成檢視者。
+- **家庭權限放寬**：編輯者可以修改、換照片、管理批次、借出與歸還家人共用的物品；家庭群組的擁有者與管理員可以刪除與還原。不希望某位家人修改時，把他的角色改成檢視者；升級前請先看一下誰是管理員。
 - **受邀成員看得到家庭範圍的統計**，包含家人共用物品的數量；對他隱藏成本的物品不計入金額。
 - **通知會被撤下**：補貨到門檻以上、物品移到垃圾桶或永久刪除後，對應的通知會從通知頁移除。
 - **成員離開後**，他放在別人共用位置或分類裡的物品會變成沒有位置或未分類（物品本身不變）。

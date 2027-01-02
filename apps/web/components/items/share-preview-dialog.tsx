@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { apiFetch, isApiError, NetworkError } from "@/lib/api/client"
+import { apiFetch, isApiError } from "@/lib/api/client"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { formatCurrency, type Currency } from "@/lib/format/currency"
 import { useOnline } from "@/lib/offline/runtime"
@@ -23,11 +23,10 @@ type SharedItem = components["schemas"]["SharedItemPreview"]
 
 interface SharePreviewDialogProps {
   request: SharePreviewRequest | null
-  offlineDraft?: SharePreview
   onClose: () => void
   onConfirm: (preview: SharePreview) => Promise<void> | void
   submitting?: boolean
-  confirmation?: "share" | "create" | "close"
+  confirmation?: "share" | "close"
 }
 
 function SharedItemCard({ item, currency }: { item: SharedItem; currency: Currency }) {
@@ -74,7 +73,7 @@ export function SharePreviewDialog(props: SharePreviewDialogProps) {
 }
 
 function SharePreviewDialogContent({
-  request, offlineDraft, onClose, onConfirm, submitting = false, confirmation = "share",
+  request, onClose, onConfirm, submitting = false, confirmation = "share",
 }: SharePreviewDialogProps & { request: SharePreviewRequest }) {
   const t = useTranslations("sharePreview")
   const token = useAccessToken()
@@ -94,8 +93,7 @@ function SharePreviewDialogContent({
       })
     ).json(),
   })
-  const useLocal = Boolean(offlineDraft && (!online || preview.error instanceof NetworkError))
-  const data = useLocal ? offlineDraft : preview.data
+  const data = preview.data
   const busy = submitting || pending
 
   function close() {
@@ -106,7 +104,7 @@ function SharePreviewDialogContent({
   }
 
   async function confirm() {
-    if (!data || busy || changed || (!useLocal && preview.isFetching)) return
+    if (!data || busy || changed || preview.isFetching) return
     setPending(true)
     setSaveError(false)
     try {
@@ -135,7 +133,6 @@ function SharePreviewDialogContent({
               <DialogDescription>{t("audience", { household: data.household_name })}</DialogDescription>
             ) : null}
           </DialogHeader>
-          {useLocal ? <p role="status" className="text-sm text-muted-foreground">{t("offline")}</p> : null}
           {changed ? (
             <div role="alert" className="space-y-2 text-sm text-destructive">
               <p>{t("changed")}</p>
@@ -146,14 +143,14 @@ function SharePreviewDialogContent({
             </div>
           ) : null}
           {saveError ? <p role="alert" className="text-sm text-destructive">{t("saveFailed")}</p> : null}
-          {!useLocal && preview.isPending && online ? <Skeleton className="h-32" /> : null}
-          {!useLocal && (preview.isError || !online) ? (
+          {preview.isPending && online ? <Skeleton className="h-32" /> : null}
+          {preview.isError || !online ? (
             <div role="alert" className="space-y-2 text-sm text-destructive">
               <p>{t("loadFailed")}</p>
               <Button type="button" variant="outline" disabled={!online || preview.isFetching} onClick={() => void preview.refetch()}>{t("retry")}</Button>
             </div>
           ) : null}
-          {data && (useLocal || !preview.isError) ? (
+          {data && !preview.isError ? (
             <div className="space-y-2">
               {data.items.map((item) => <SharedItemCard key={item.id ?? "draft"} item={item} currency={preferences.data?.currency ?? "TWD"} />)}
               <p className="text-sm text-muted-foreground">{t("sharedRecords")}</p>
@@ -161,7 +158,7 @@ function SharePreviewDialogContent({
           ) : null}
           <DialogFooter>
             {confirmation !== "close" ? <Button type="button" variant="outline" disabled={busy} onClick={close}>{t("cancel")}</Button> : null}
-            <Button type="button" disabled={!data || changed || busy || (!useLocal && (preview.isFetching || preview.isError))} onClick={() => void confirm()}>
+            <Button type="button" disabled={!data || changed || busy || preview.isFetching || preview.isError} onClick={() => void confirm()}>
               {t(confirmation)}
             </Button>
           </DialogFooter>

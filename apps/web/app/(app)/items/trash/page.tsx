@@ -118,7 +118,10 @@ export default function ItemTrashPage() {
                 <ListRow
                   key={item.id}
                   title={item.name}
-                  subtitle={item.location?.path}
+                  subtitle={[
+                    item.location?.path,
+                    item.owner_id === user?.id ? null : t("sharedBy", { username: item.owner_username }),
+                  ].filter(Boolean).join(t("separator"))}
                   value={<span className="tabular-nums">{formatQuantity(item.quantity, item.unit)}</span>}
                   actions={
                     <EditableOnly>
@@ -131,8 +134,8 @@ export default function ItemTrashPage() {
                       >
                         {t("restore")}
                       </Button>
-                      {/* 無法復原的動作才用確認對話框，並寫出是哪一件（RO-18） */}
-                      <Button
+                      {/* 無法復原的動作才用確認對話框，並寫出是哪一件（RO-18）；別人建立的只能還原 */}
+                      {item.owner_id === user?.id ? <Button
                         variant="ghost"
                         className="text-destructive hover:text-destructive"
                         aria-label={t("purgeNamed", { name: item.name })}
@@ -143,7 +146,7 @@ export default function ItemTrashPage() {
                         }}
                       >
                         {t("purge")}
-                      </Button>
+                      </Button> : null}
                     </EditableOnly>
                   }
                 />

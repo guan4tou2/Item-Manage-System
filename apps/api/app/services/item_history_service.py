@@ -16,6 +16,7 @@ def record_quantity_change(
     old_quantity: int,
     new_quantity: int,
     reason: Optional[str] = None,
+    daily_use_person_id: Optional[UUID] = None,
 ) -> None:
     if old_quantity == new_quantity:
         return
@@ -25,6 +26,7 @@ def record_quantity_change(
         old_quantity=old_quantity,
         new_quantity=new_quantity,
         reason=reason,
+        daily_use_person_id=daily_use_person_id,
     ))
 
 

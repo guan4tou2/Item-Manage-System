@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useGroups } from "@/lib/hooks/use-groups"
 import { useItem, useUpdateItem } from "@/lib/hooks/use-items"
+import { useLocations } from "@/lib/hooks/use-locations"
 
 interface ItemHouseholdProps {
   itemId: string
@@ -34,6 +35,7 @@ export function ItemHousehold({ itemId, householdId, editable }: ItemHouseholdPr
   const groups = useGroups()
   const update = useUpdateItem(itemId)
   const item = useItem(itemId)
+  const locations = useLocations()
   const [draft, setDraft] = useState<Partial<SharingFields>>({})
   const [request, setRequest] = useState<SharePreviewRequest | null>(null)
   const assigned = groups.data?.find((group) => group.id === householdId)
@@ -44,6 +46,10 @@ export function ItemHousehold({ itemId, householdId, editable }: ItemHouseholdPr
     hide_notes: item.data?.hide_notes ?? false,
   }
   const proposed = { ...current, ...draft }
+  // 新物品跟著位置走；之後改了位置或分享而不一致時，只說明、不自動改
+  const place = locations.data?.find((entry) => entry.id === item.data?.location?.id)
+  const mismatch = !place || Boolean(place.household_id) === Boolean(householdId)
+    ? null : t(householdId ? "placePrivate" : "placeMismatch")
   const changed = proposed.household_id !== current.household_id || proposed.hide_cost !== current.hide_cost || proposed.hide_notes !== current.hide_notes
 
   async function save(body: SharingFields, version?: string) {
@@ -89,6 +95,7 @@ export function ItemHousehold({ itemId, householdId, editable }: ItemHouseholdPr
               <Button asChild variant="ghost"><Link href="/collaboration">{t("manage")}</Link></Button>
             ) : null}
           </div>
+          {mismatch ? <p className="max-w-measure text-sm text-muted-foreground">{mismatch}</p> : null}
           {proposed.household_id ? (
             <div className="flex flex-wrap gap-x-6">
               <Label className="inline-flex min-h-11 items-center gap-2 font-normal">

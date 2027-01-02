@@ -50,6 +50,8 @@ LOCKED_TYPES: frozenset[str] = frozenset({"group_invite", "system"})
 EMIT_TYPE_MAP: dict[str, str] = {
     "system.welcome": "system",
     "admin.test": "system",
+    "item.trashed": "system",
+    "group.role": "system",
 }
 
 # 預設例外：到期提醒只留站內與 web_push，不外送 email／line／telegram

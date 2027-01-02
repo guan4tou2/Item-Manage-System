@@ -33,12 +33,14 @@ async def _record(
     session: AsyncSession, item: Item, actor_id: UUID, delta: int, reason: str,
     batch_deltas: dict[str, int], *, reversal_of: UUID | None = None,
     openings: dict[str, int] | None = None, waste_cost: Decimal | None = None,
+    daily_use_person_id: UUID | None = None,
 ) -> InventoryMovement:
     old_quantity = item.quantity
     item.quantity += delta
     item_history_service.record_quantity_change(
         session, item_id=item.id, user_id=actor_id, old_quantity=old_quantity,
         new_quantity=item.quantity, reason=f"inventory:{reason}",
+        daily_use_person_id=daily_use_person_id,
     )
     movement = InventoryMovement(
         item_id=item.id, actor_id=actor_id, household_id=item.household_id,
@@ -53,7 +55,7 @@ async def _record(
 
 async def adjust_locked(
     session: AsyncSession, item: Item, actor_id: UUID, delta: int, reason: str,
-    *, expiry_date: date | None = None,
+    *, expiry_date: date | None = None, daily_use_person_id: UUID | None = None,
 ) -> InventoryMovement:
     """Apply a base-unit adjustment while holding the item write lock."""
     _check_delta(item, delta)
@@ -96,6 +98,7 @@ async def adjust_locked(
             waste_cost = item.cost * -delta
     return await _record(
         session, item, actor_id, delta, reason, batch_deltas, openings=opening_changes, waste_cost=waste_cost,
+        daily_use_person_id=daily_use_person_id,
     )
 
 

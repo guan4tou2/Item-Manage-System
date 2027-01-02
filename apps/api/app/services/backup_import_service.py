@@ -25,7 +25,7 @@ from app.schemas.living import AssetData
 from app.models.category import Category
 from app.models.consolidate import ItemAlias, ItemMerge
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
-from app.models.daily_use import DailyUse
+from app.models.daily_use import DailyUse, DailyUsePerson
 from app.models.group import Group, GroupMember
 from app.models.home import HomeRecord
 from app.models.inventory import InventoryMovement
@@ -40,6 +40,7 @@ from app.models.shopping import ShoppingBudget, ShoppingEntry, ShoppingEvent
 from app.models.stocktake import Stocktake, StocktakeItem
 from app.models.tag import Tag, item_tags
 from app.models.user import User
+from app.models.voucher import Voucher
 from app.models.warehouse import Warehouse
 from app.models.webhook import Webhook, WebhookDelivery
 from app.repositories.item_aliases_repository import name_key
@@ -57,7 +58,8 @@ from app.schemas.shopping import ShoppingAction, ShoppingStatus
 from app.schemas.customization import FieldType
 from app.schemas.list import ListKind
 from app.schemas.types import INT32_MAX
-from app.services import audit_service, backup_retention
+from app.schemas.voucher import VoucherCreate
+from app.services import audit_service, backup_retention, daily_use_service
 from app.services.backup_service import FORMAT_VERSION
 
 #: 上傳大小上限（nginx `client_max_body_size 32m` 之下）
@@ -87,6 +89,7 @@ ENTITY_KEYS: tuple[str, ...] = (
     "quantity_logs",
     "item_versions",
     "lists",
+    "vouchers",
     "stocktakes",
     "webhooks",
     "notification_preferences",
@@ -137,6 +140,7 @@ PLACEHOLDER_NAMES = {
     "item_templates": "未命名範本",
     "shopping_entries": "未命名物品",
     "lists": "未命名清單",
+    "vouchers": "未命名票券",
     "list_entries": "未命名項目",
     "stocktakes": "未命名盤點",
     "webhooks": "未命名 Webhook",
@@ -559,6 +563,9 @@ async def existing_counts(
         "lists": await count(
             select(func.count()).select_from(UserList).where(UserList.owner_id == owner_id)
         ),
+        "vouchers": await count(
+            select(func.count()).select_from(Voucher).where(Voucher.owner_id == owner_id)
+        ),
         "stocktakes": await count(
             select(func.count()).select_from(Stocktake).where(stocktake_scope)
         ),
@@ -601,6 +608,7 @@ def _wipe_statements(
 
     return [
         ("item_aliases", ItemAlias, ItemAlias.item_id.in_(item_ids)),
+        ("item_daily_use_people", DailyUsePerson, DailyUsePerson.item_id.in_(item_ids)),
         ("item_daily_uses", DailyUse, DailyUse.item_id.in_(item_ids)),
         ("item_merges", ItemMerge, or_(ItemMerge.source_id.in_(item_ids), ItemMerge.target_id.in_(item_ids))),
         ("shopping_events", ShoppingEvent, ShoppingEvent.entry_id.in_(own_shopping)),
@@ -627,6 +635,7 @@ def _wipe_statements(
         ("stocktakes", Stocktake, stocktake_scope),
         ("list_entries", ListEntry, ListEntry.list_id.in_(own_lists)),
         ("lists", UserList, UserList.owner_id == owner_id),
+        ("vouchers", Voucher, Voucher.owner_id == owner_id),
         (
             "webhook_deliveries",
             WebhookDelivery,
@@ -1775,6 +1784,31 @@ async def build_plan(
             }
         )
 
+    # ---- vouchers ----
+    for index, raw in enumerate(lists["vouchers"]):
+        try:
+            row = _obj(raw, label="票券列")
+            name = ctx.row_name("vouchers", index, row, max_len=100)
+            last_used_at = _dt_(row, "last_used_at")
+            created_at = _dt_(row, "created_at", default=now)
+            updated_at = _dt_(row, "updated_at", default=created_at)
+            uses_count = _int_(row, "uses_count", default=0, min_value=0)
+            try:
+                voucher = VoucherCreate.model_validate({
+                    **{key: row[key] for key in VoucherCreate.model_fields if key in row}, "name": name,
+                    "image_id": None, "household_id": None,
+                })
+            except ValueError as exc:
+                raise _RowError("票券內容格式錯誤", field="codes") from exc
+        except _RowError as exc:
+            ctx.error("vouchers", index, None, exc)
+            continue
+        ctx.summaries["vouchers"].created += 1
+        ctx.records["vouchers"].append({
+            **voucher.model_dump(mode="python"), "uses_count": uses_count, "last_used_at": last_used_at,
+            "created_at": created_at, "updated_at": updated_at,
+        })
+
     # ---- stocktakes ----
     for index, raw in enumerate(lists["stocktakes"]):
         try:
@@ -2218,7 +2252,7 @@ async def _insert_items(
             ])
             session.add(AssetFile(item_id=rec["new_id"], owner_id=owner_id, data=payload))
         if daily_use := rec.get("daily_use"):
-            session.add(DailyUse(item_id=rec["new_id"], **daily_use.model_dump()))
+            await daily_use_service.restore(session, rec["new_id"], daily_use)
         for tag_name in rec["tag_names"]:
             tag_id = tag_id_by_name.get(tag_name)
             if tag_id is None:
@@ -2338,6 +2372,8 @@ async def _insert_shopping(
 
 
 async def _insert_lists(session: AsyncSession, owner_id: UUID, plan: Plan) -> None:
+    session.add_all(Voucher(owner_id=owner_id, **rec) for rec in plan.records["vouchers"])
+
     for rec in plan.records["lists"]:
         lst_row = UserList(
             owner_id=owner_id,

@@ -161,7 +161,7 @@ export default function EditItemPage() {
   }
 
   // 能不能改由伺服器決定（can_edit）。分享給家庭的物品，編輯者可以改內容；
-  // 照片、批次追蹤、自訂欄位與分享設定仍只有擁有者能動（RO-07）
+  // 自訂欄位與分享設定仍只有擁有者能動（RO-07）
   const isOwner = base.owner_id === owner
   if (!base.can_edit) {
     return (
@@ -339,7 +339,6 @@ export default function EditItemPage() {
         tagSuggestions={(tags.data ?? []).map((tag) => tag.name)}
         customFields={ownCustomFields}
         hidden={isOwner ? undefined : [
-          "image", "tracking",
           ...(base.hide_cost ? ["cost" as const] : []),
           ...(base.hide_notes ? ["notes" as const] : []),
         ]}
