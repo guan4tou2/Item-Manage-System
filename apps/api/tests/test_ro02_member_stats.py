@@ -129,3 +129,26 @@ async def test_same_named_tags_of_two_members_are_one_bucket(client):
     own_tag = (await client.get("/api/tags", headers=editor)).json()[0]
     by_tag = (await client.get("/api/stats/by-tag", headers=editor)).json()
     assert by_tag == [{"tag_id": own_tag["id"], "name": "冷藏", "count": 2}]
+
+
+async def test_activity_entries_carry_structured_fields(client):
+    """RO-13：動態不必解析帶批次 id 的 summary，就能顯示在地化文字。"""
+    from tests.test_household_access import _user
+
+    owner, _ = await _user(client, "activity_fields")
+    item = (await client.post("/api/items", headers=owner, json={"name": "延長線", "quantity": 2})).json()
+    batch = await client.post(f"/api/items/{item['id']}/batches", headers=owner, json={})
+    assert batch.status_code == 201
+    added = await client.post(f"/api/items/{item['id']}/batches", headers=owner, json={"quantity": 5})
+    assert added.status_code == 201
+    lent = await client.post(
+        f"/api/items/{item['id']}/loans", headers=owner, json={"borrower_label": "隔壁王太太"},
+    )
+    assert lent.status_code == 201
+
+    feed = (await client.get("/api/stats/activity", headers=owner)).json()
+    quantity = next(row for row in feed if row["kind"] == "quantity")
+    assert (quantity["delta"], quantity["reason"], quantity["detail"]) == (5, "batch:add", None)
+    assert added.json()["id"] not in (quantity["reason"] or "")
+    loan = next(row for row in feed if row["kind"] == "loan_out")
+    assert loan["detail"] == "隔壁王太太" and loan["delta"] is None

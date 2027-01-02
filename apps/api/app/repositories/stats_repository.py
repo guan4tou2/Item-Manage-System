@@ -299,6 +299,26 @@ async def trend_daily(
     return out
 
 
+def activity_reason(reason: str | None) -> tuple[str | None, str | None]:
+    """數量紀錄的內部原因 → (穩定代碼, 附註)。
+
+    內部原因帶有批次 id（`batch:add:<uuid>`）或盤點名稱；前端用代碼顯示在地化文字，
+    不必把原始字串攤給使用者。不認得的（使用者自填）原因放在附註。
+    """
+    if not reason:
+        return None, None
+    head, _, tail = reason.partition(":")
+    if head == "batch":
+        return f"batch:{tail.partition(':')[0]}", None
+    if head == "stocktake":
+        return "stocktake", tail or None
+    if head == "inventory" and tail:
+        return reason, None
+    if reason == "shopping_receipt":
+        return "inventory:shopping_receipt", None
+    return "other", reason
+
+
 async def recent_activity(
     session: AsyncSession, owner_id: UUID, *, limit: int
 ) -> list[dict]:
@@ -324,12 +344,16 @@ async def recent_activity(
         delta = r.new_quantity - r.old_quantity
         sign = "+" if delta > 0 else ""
         reason_suffix = f"（{r.reason}）" if r.reason else ""
+        code, note = activity_reason(r.reason)
         entries.append({
             "kind": "quantity",
             "at": r.created_at,
             "item_id": r.item_id,
             "item_name": r.name,
             "summary": f"{r.name} {sign}{delta}{reason_suffix}",
+            "delta": delta,
+            "reason": code,
+            "detail": note,
         })
 
     lstmt_out = (
@@ -354,6 +378,7 @@ async def recent_activity(
             "item_id": r.item_id,
             "item_name": r.name,
             "summary": f"{r.name}{borrower_suffix}",
+            "detail": r.borrower_label,
         })
 
     lstmt_back = (
