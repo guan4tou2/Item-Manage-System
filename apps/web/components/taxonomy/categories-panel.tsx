@@ -312,7 +312,7 @@ export function CategoriesPanel() {
                   className="flex min-h-11 items-center gap-2"
                   style={{ paddingInlineStart: `min(40%, ${row.depth * 20}px)` }}
                 >
-                  <span className="min-w-0 flex-1 truncate text-sm">{row.name}</span>
+                  <span className="min-w-0 flex-1 py-1.5 text-sm [overflow-wrap:anywhere]">{row.name}</span>
                   {readOnly ? null : (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

@@ -82,7 +82,7 @@ export function TagRow({
   return (
     <li>
       <div className="flex min-h-11 items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-sm">{tag.name}</span>
+        <span className="min-w-0 flex-1 py-1.5 text-sm [overflow-wrap:anywhere]">{tag.name}</span>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
           {tag.item_count > 0
             ? t("taxonomy.tags.itemCount", { count: tag.item_count })

@@ -185,7 +185,7 @@ export function TreeNodeRow({
         />
       ) : (
         <span
-          className="min-w-0 flex-1 truncate text-sm"
+          className="min-w-0 flex-1 py-1.5 text-sm [overflow-wrap:anywhere]"
           onDoubleClick={
             canDrag
               ? (event) => {
