@@ -9,7 +9,7 @@ from app.models.category import Category
 from app.models.group import Group, GroupMember
 from app.models.item import Item
 from app.models.location import Location
-from app.services.household_service import active_membership
+from app.services.household_service import active_membership, detach_lost_taxonomy
 
 
 async def create(session: AsyncSession, *, owner_id: UUID, name: str) -> Group:
@@ -62,6 +62,29 @@ async def update(session: AsyncSession, group: Group, fields: dict) -> Group:
     return group
 
 
+async def _release_trees(session: AsyncSession, model, *conditions) -> None:
+    """共用的樹回到私人範圍（不提交）。
+
+    私人根節點的名稱在擁有者之內唯一；回來的根若與擁有者既有的私人根同名，
+    在名稱後加上編號，資料與其下的樹都保留。
+    """
+    limit = model.name.type.length
+    roots = list(await session.scalars(
+        select(model).where(*conditions, model.parent_id.is_(None)).order_by(model.id)
+    ))
+    for root in roots:
+        taken = set(await session.scalars(select(model.name).where(
+            model.owner_id == root.owner_id, model.parent_id.is_(None), model.household_id.is_(None),
+        )))
+        name, number = root.name, 2
+        while name in taken:
+            suffix = f" ({number})"
+            name, number = root.name[: limit - len(suffix)] + suffix, number + 1
+        root.name, root.household_id = name, None
+        await session.flush()
+    await session.execute(sa_update(model).where(*conditions).values(household_id=None))
+
+
 async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
     stmt = sa_delete(Group).where(Group.id == group_id, Group.owner_id == owner_id)
     result = await session.execute(stmt)
@@ -69,9 +92,9 @@ async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
         await session.execute(sa_update(Item).where(Item.household_id == group_id).values(household_id=None))
         # 家庭解散：共用的位置與分類回到各自擁有者的私人範圍。
         for model in (Location, Category):
-            await session.execute(
-                sa_update(model).where(model.household_id == group_id).values(household_id=None)
-            )
+            await _release_trees(session, model, model.household_id == group_id)
+        # 樹回到私人後，其他人掛在上面的物品已經看不到它：解除連結。
+        await detach_lost_taxonomy(session)
     await session.commit()
     return (result.rowcount or 0) > 0
 
@@ -141,8 +164,8 @@ async def remove_member(
         ).values(household_id=None))
         # 退出者自己分享的位置與分類樹跟物品一樣回到私人範圍。
         for model in (Location, Category):
-            await session.execute(sa_update(model).where(
-                model.household_id == group_id, model.owner_id == user_id,
-            ).values(household_id=None))
+            await _release_trees(session, model, model.household_id == group_id, model.owner_id == user_id)
+        # 離開的人看不到家庭的樹、留下的人看不到他收回的樹：兩邊的物品都解除連結。
+        await detach_lost_taxonomy(session)
     await session.commit()
     return (result.rowcount or 0) > 0

@@ -189,6 +189,9 @@ async def create(
         if "household_id" in body.model_fields_set and requested_household != parent.household_id:
             raise HTTPException(status_code=422, detail={"code": "household_mismatch"})
         owner_id, household_id = parent.owner_id, parent.household_id
+    elif "household_id" not in body.model_fields_set:
+        # 沒說要不要共用：家庭的擁有者／管理員預設共用（見 default_household_for_new_root）。
+        household_id = await household_service.default_household_for_new_root(session, user_id)
     elif household_id is not None:
         await _require_household(session, user_id, household_id)
     await _assert_no_duplicate_sibling(
@@ -214,6 +217,8 @@ async def _change_household(
     nodes = await repo.subtree(session, loc.id)
     if loc.household_id is not None and household_id != loc.household_id:
         # 家人已經把自己的物品放在這棵樹裡；收回共用會讓他們的物品指向看不到的位置。
+        # 已經離開（或期限已到）的人留下的連結不算數，先解除。
+        await household_service.detach_lost_taxonomy(session)
         foreign = await repo.count_foreign_items(session, [node.id for node in nodes], loc.owner_id)
         if foreign:
             raise HTTPException(
@@ -283,6 +288,7 @@ async def update(
     if inherit_household:
         if loc.household_id is not None:
             nodes = await repo.subtree(session, loc.id)
+            await household_service.detach_lost_taxonomy(session)
             foreign = await repo.count_foreign_items(session, [node.id for node in nodes], loc.owner_id)
             if foreign:
                 raise HTTPException(
@@ -326,6 +332,7 @@ async def reorder(
 async def delete(session: AsyncSession, user_id: UUID, location_id: int) -> None:
     loc = await _require_writable(session, user_id, location_id)
     children = await repo.count_children(session, location_id)
+    await household_service.detach_lost_taxonomy(session)
     items = await repo.count_items(session, location_id)
     if children > 0 or items > 0:
         raise HTTPException(

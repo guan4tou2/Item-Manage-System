@@ -16,13 +16,24 @@ if TYPE_CHECKING:
 class Category(Base):
     __tablename__ = "categories"
     __table_args__ = (
+        # 根節點名稱在各自的範圍內唯一：私人的根一組、共用給某個家庭的根一組（migration 0051）。
+        # 混在一起的話，家庭成員改共用根節點的名稱時會撞到擁有者「私人」的同名根節點而得知它存在。
         Index(
             "uq_categories_owner_root_name",
             "owner_id",
             "name",
             unique=True,
-            postgresql_where=text("parent_id IS NULL"),
-            sqlite_where=text("parent_id IS NULL"),
+            postgresql_where=text("parent_id IS NULL AND household_id IS NULL"),
+            sqlite_where=text("parent_id IS NULL AND household_id IS NULL"),
+        ),
+        Index(
+            "uq_categories_shared_root_name",
+            "owner_id",
+            "household_id",
+            "name",
+            unique=True,
+            postgresql_where=text("parent_id IS NULL AND household_id IS NOT NULL"),
+            sqlite_where=text("parent_id IS NULL AND household_id IS NOT NULL"),
         ),
         Index(
             "uq_categories_owner_parent_name",

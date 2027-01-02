@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from app.clock import EXPIRING_SOON_DAYS, today_taipei
 from app.models.item import Item
@@ -13,7 +13,7 @@ from app.models.item_batch import ItemBatch
 from app.models.loan import ItemLoan
 from app.models.tag import Tag, item_tags
 from app.repositories.item_aliases_repository import alias_match
-from app.services.household_service import visible_item
+from app.services.household_service import group_id_query, visible_item
 
 
 def _base_filter_owners(base, owner_ids):
@@ -179,12 +179,32 @@ async def list_paginated(
     if tag_ids:
         # 標籤各人各有一份；家人以同名標籤標記的共享物品也要篩得到，所以以名稱比對。
         # 外層已限制在可見物品，這裡只決定「哪些標籤算同一個」。
-        names = select(Tag.name).where(Tag.id.in_(tag_ids))
+        if viewer_id is None:
+            matching = Tag.id.in_(tag_ids)
+        else:
+            # 只認查詢者自己的標籤、或掛在他看得到的物品上的標籤。別人的標籤 id 不能拿來
+            # 反查名稱（否則「用某個 id 篩選，結果出現我那件同名標籤的物品」就洩漏了名稱）。
+            tagged, named = aliased(Item), aliased(Tag)
+            known = or_(
+                named.owner_id == viewer_id,
+                named.id.in_(
+                    select(item_tags.c.tag_id)
+                    .join(tagged, tagged.id == item_tags.c.item_id)
+                    .where(
+                        tagged.is_deleted.is_(False),
+                        or_(
+                            tagged.owner_id == viewer_id,
+                            tagged.household_id.in_(group_id_query(viewer_id)),
+                        ),
+                    )
+                ),
+            )
+            matching = Tag.name.in_(select(named.name).where(named.id.in_(tag_ids), known))
         base = base.where(
             Item.id.in_(
                 select(item_tags.c.item_id)
                 .join(Tag, Tag.id == item_tags.c.tag_id)
-                .where(Tag.name.in_(names))
+                .where(matching)
             )
         )
     if favorite is not None:

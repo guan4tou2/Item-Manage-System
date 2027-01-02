@@ -67,7 +67,7 @@ class ThrottleStatus:
 ALLOWED = ThrottleStatus(blocked=False)
 
 
-def key_hash(kind: Kind, value: str) -> str:
+def key_hash(kind: Kind | Literal["source"], value: str) -> str:
     """以 JWT secret 做 HMAC-SHA256，回傳 64 字元 hex。"""
     secret = get_settings().jwt_secret.encode("utf-8")
     message = f"{kind}:{value}".encode("utf-8")
@@ -85,6 +85,26 @@ def _account_value(username: str) -> str:
     return username.strip()
 
 
+def source_key(scope: str, ip: str) -> str:
+    """未登入流程（邀請檢查、OAuth 回呼）沒有帳號可記，改以「流程＋來源」為單位。"""
+    return f"{scope}:{_ip_value(ip)}"
+
+
+def account_key_hash(*, username: str | None = None, source: str | None = None) -> str:
+    """帳號層級節流的鍵。`username`（登入）與 `source`（未登入流程）擇一。
+
+    兩者雜湊前的命名空間不同（`account:` 與 `source:`），所以任何使用者名稱——
+    包括長得像 `oauth:line:<ip>` 或 `invite:<ip>` 的——都不會與來源鍵相撞：
+    不能靠輸錯密碼把某個 IP 的 OAuth／邀請流程鎖住，反之亦然。
+    登入的鍵（`account:<username>`）維持原樣。
+    """
+    if (username is None) == (source is None):
+        raise ValueError("exactly one of username / source is required")
+    if source is not None:
+        return key_hash("source", source)
+    return key_hash("account", _account_value(username))
+
+
 def _ip_value(ip: str) -> str:
     return ip.strip() or "unknown"
 
@@ -93,14 +113,14 @@ async def _load_timestamps(
     session: AsyncSession,
     *,
     kind: Kind,
-    value: str,
+    hashed: str,
     since: datetime,
 ) -> list[datetime]:
     stmt = (
         select(LoginAttempt.created_at)
         .where(
             LoginAttempt.kind == kind,
-            LoginAttempt.key_hash == key_hash(kind, value),
+            LoginAttempt.key_hash == hashed,
             LoginAttempt.created_at >= since,
         )
         .order_by(LoginAttempt.created_at.desc())
@@ -150,22 +170,24 @@ async def _safe_rollback(session: AsyncSession) -> None:
 async def check(
     session: AsyncSession,
     *,
-    username: str,
+    username: str | None = None,
     ip: str,
+    source: str | None = None,
 ) -> ThrottleStatus:
     """檢查帳號與 IP 是否被鎖；任何例外皆 fail-open。"""
+    account_hash = account_key_hash(username=username, source=source)  # 用法錯誤不吞掉
     try:
         now = _utcnow()
         account_timestamps = await _load_timestamps(
             session,
             kind="account",
-            value=_account_value(username),
+            hashed=account_hash,
             since=now - ACCOUNT_MAX_WINDOW,
         )
         ip_timestamps = await _load_timestamps(
             session,
             kind="ip",
-            value=_ip_value(ip),
+            hashed=key_hash("ip", _ip_value(ip)),
             since=now - IP_MAX_WINDOW,
         )
     except Exception:  # noqa: BLE001 — 可用性優先，不讓節流查詢造成登入 500
@@ -191,15 +213,16 @@ async def check(
 async def _persist_failure(
     session: AsyncSession,
     *,
-    username: str,
+    username: str | None,
     ip: str,
     now: datetime,
+    source: str | None = None,
 ) -> None:
     session.add_all(
         [
             LoginAttempt(
                 kind="account",
-                key_hash=key_hash("account", _account_value(username)),
+                key_hash=account_key_hash(username=username, source=source),
                 created_at=now,
             ),
             LoginAttempt(
@@ -218,14 +241,16 @@ async def _persist_failure(
 async def record_failure(
     session: AsyncSession,
     *,
-    username: str,
+    username: str | None = None,
     ip: str,
+    source: str | None = None,
 ) -> None:
     """記錄一次失敗；例外只 log，不影響原本的 401。"""
     try:
         await _persist_failure(
             session,
             username=username,
+            source=source,
             ip=ip,
             now=_utcnow(),
         )
@@ -234,15 +259,15 @@ async def record_failure(
         await _safe_rollback(session)
 
 
-async def reset_account(session: AsyncSession, *, username: str) -> None:
+async def reset_account(
+    session: AsyncSession, *, username: str | None = None, source: str | None = None,
+) -> None:
     """成功登入後清除該帳號的失敗紀錄；不清 IP。"""
     try:
         await session.execute(
             delete(LoginAttempt).where(
                 LoginAttempt.kind == "account",
-                LoginAttempt.key_hash == key_hash(
-                    "account", _account_value(username)
-                ),
+                LoginAttempt.key_hash == account_key_hash(username=username, source=source),
             )
         )
         await session.commit()

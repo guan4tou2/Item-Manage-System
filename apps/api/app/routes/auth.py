@@ -51,14 +51,14 @@ async def register(
     # 而且那第一個帳號直接成為管理員，才有人能建立邀請。
     settings = get_settings()
     ip = _client_ip(request)
-    invite_key = f"invite:{ip}"
+    invite_key = login_throttle_service.source_key("invite", ip)
     # 先上鎖再看「有沒有帳號」：空資料庫上的並發註冊只有一個能成為第一個帳號。
     await invite_service.lock_registration(session)
     requires_invite = await invite_service.registration_requires_invite(session)
     bootstrap = settings.registration_mode == "invite" and not requires_invite
     invite = None
     if body.invite_token is not None or requires_invite:
-        throttle = await login_throttle_service.check(session, username=invite_key, ip=ip)
+        throttle = await login_throttle_service.check(session, source=invite_key, ip=ip)
         if throttle.blocked:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -69,7 +69,7 @@ async def register(
             raise HTTPException(status.HTTP_403_FORBIDDEN, detail="invite_required")
         found = await invite_service.find_usable(session, body.invite_token)
         if found is None:
-            await login_throttle_service.record_failure(session, username=invite_key, ip=ip)
+            await login_throttle_service.record_failure(session, source=invite_key, ip=ip)
             raise HTTPException(status.HTTP_403_FORBIDDEN, detail="invite_invalid")
         try:
             # 不 commit：與建立帳號同一個交易，註冊失敗時次數會一起 rollback。
