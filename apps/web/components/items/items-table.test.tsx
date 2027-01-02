@@ -12,6 +12,11 @@ vi.mock("@/lib/auth/use-auth", () => ({
   useAccessToken: () => "jwt",
 }))
 
+const viewport = vi.hoisted(() => ({ mobile: false }))
+vi.mock("@/lib/hooks/use-is-mobile", () => ({
+  useIsMobile: () => viewport.mobile,
+}))
+
 vi.mock("@/lib/api/batches", () => ({
   listBatches: vi.fn(),
 }))
@@ -143,14 +148,66 @@ describe("ItemsTable", () => {
     expect(onSelectionChange).toHaveBeenCalledWith(["item-1"])
   })
 
-  it("adds field labels for compact mobile rows", () => {
+  it("renders a real table with column headers on desktop", () => {
     render(<ItemsTable items={items} />, { wrapper: Provider })
 
-    expect(screen.getAllByTestId("items-table-name-cell")[0]).toHaveAttribute("data-label", "Name")
-    expect(screen.getAllByTestId("items-table-category-cell")[0]).toHaveAttribute("data-label", "Category")
-    expect(screen.getAllByTestId("items-table-location-cell")[0]).toHaveAttribute("data-label", "Location")
-    expect(screen.getAllByTestId("items-table-quantity-cell")[0]).toHaveAttribute("data-label", "Qty")
-    expect(screen.getAllByTestId("items-table-tags-cell")[0]).toHaveAttribute("data-label", "Tags")
+    expect(screen.getByRole("table")).toBeInTheDocument()
+    for (const name of ["Name", "Category", "Location", "Qty", "Tags"]) {
+      expect(screen.getByRole("columnheader", { name })).toBeInTheDocument()
+    }
+    expect(screen.queryByTestId("items-rows")).not.toBeInTheDocument()
+  })
+
+  it("sorts by name from the column header", () => {
+    const onSortChange = vi.fn()
+    const view = render(<ItemsTable items={items} onSortChange={onSortChange} />, { wrapper: Provider })
+
+    expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute("aria-sort", "none")
+    fireEvent.click(screen.getByRole("button", { name: /Sort by name/ }))
+    expect(onSortChange).toHaveBeenCalledWith("name_asc")
+
+    view.rerender(<ItemsTable items={items} sort="name_asc" onSortChange={onSortChange} />)
+    expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute("aria-sort", "ascending")
+    fireEvent.click(screen.getByRole("button", { name: /Sorted by name/ }))
+    expect(onSortChange).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it("renders list rows instead of a squeezed table on a phone", () => {
+    viewport.mobile = true
+    try {
+      const onAdjust = vi.fn()
+      render(
+        <ItemsTable items={items} selectedIds={[]} onSelectionChange={vi.fn()} onAdjust={onAdjust} canAdjust={() => true} />,
+        { wrapper: Provider },
+      )
+
+      expect(screen.queryByRole("table")).not.toBeInTheDocument()
+      expect(screen.getByTestId("items-rows")).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: /Router/ })).toHaveAttribute("href", "/items/item-1")
+      // 未進入選取模式時不顯示勾選框，取用／補貨各一個按鈕
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole("button", { name: "Restock 1: Router" }))
+      expect(onAdjust).toHaveBeenCalledWith(expect.objectContaining({ id: "item-1" }), "restock")
+    } finally {
+      viewport.mobile = false
+    }
+  })
+
+  it("swaps the quick actions for checkboxes while selecting on a phone", () => {
+    viewport.mobile = true
+    try {
+      const onSelectionChange = vi.fn()
+      render(
+        <ItemsTable items={items} selectedIds={[]} onSelectionChange={onSelectionChange} onAdjust={vi.fn()} canAdjust={() => true} selecting />,
+        { wrapper: Provider },
+      )
+
+      expect(screen.queryByRole("button", { name: "Use 1: Router" })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select Router" }))
+      expect(onSelectionChange).toHaveBeenCalledWith(["item-1"])
+    } finally {
+      viewport.mobile = false
+    }
   })
 
   it("shows a single soonest-expiry badge on tracked rows only", () => {
@@ -178,8 +235,8 @@ describe("ItemsTable", () => {
     expect(screen.queryByText("Expired 1d")).not.toBeInTheDocument()
   })
 
-  it("exposes −1 and batch expansion in expiry mode", async () => {
-    const onConsumeOne = vi.fn()
+  it("offers take one, restock one and batch expansion in expiry mode", async () => {
+    const onAdjust = vi.fn()
     vi.mocked(batchApi.listBatches).mockResolvedValue([
       {
         id: "batch-1",
@@ -197,17 +254,19 @@ describe("ItemsTable", () => {
           { ...items[1]!, id: "item-5", name: "Empty", track_batches: true, quantity: 0, soonest_expiry: null },
         ]}
         expiryMode
-        onConsumeOne={onConsumeOne}
+        onAdjust={onAdjust}
+        canAdjust={() => true}
       />,
       { wrapper: BatchProvider },
     )
 
     fireEvent.click(screen.getByRole("button", { name: "Use 1: Router" }))
-    expect(onConsumeOne).toHaveBeenCalledWith(expect.objectContaining({ id: "item-1" }))
+    expect(onAdjust).toHaveBeenCalledWith(expect.objectContaining({ id: "item-1" }), "use")
     expect(screen.getByRole("button", { name: "Use 1: Empty" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Restock 1: Empty" })).toBeEnabled()
     expect(screen.getByText("2d left")).toBeInTheDocument()
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Expand batches" })[0]!)
+    fireEvent.click(screen.getByRole("button", { name: "Show batches of Router" }))
 
     expect(await screen.findByText("5d left")).toBeInTheDocument()
     expect(screen.getByText("2 left")).toBeInTheDocument()

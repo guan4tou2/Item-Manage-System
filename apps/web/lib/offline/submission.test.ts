@@ -20,7 +20,8 @@ it("線上與重放共用相同 payload、key 與依序後續步驟", async () =
   vi.mocked(saveItemCustomValues).mockImplementation(async () => { order.push("custom") })
   const result = await submitItem(draft, "key", "token")
   expect(createItem).toHaveBeenCalledWith({ name: "電池", quantity: 4, cost: "15.50", category_id: undefined, location_id: 2, image_id: "image", tag_names: ["備品"], description: undefined, barcode: undefined, notes: undefined }, "token", "key")
-  expect(createBatch).toHaveBeenCalledWith("item", {}, "token")
+  // 第一批明確帶上表單上的數量（RO-03）
+  expect(createBatch).toHaveBeenCalledWith("item", { quantity: 4 }, "token")
   expect(saveItemCustomValues).toHaveBeenCalledWith("item", draft.customFields, { "1": "值" }, "token")
   expect(order).toEqual(["item", "batch", "custom"])
   expect(result.partial).toBeNull()

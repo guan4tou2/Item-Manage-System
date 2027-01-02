@@ -34,7 +34,7 @@ export function DraftBulkBar({
   return (
     <div
       data-testid="draft-bulk-bar"
-      className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2"
+      className="flex flex-wrap items-center gap-2 border-y py-2"
     >
       <Button
         type="button"
@@ -54,7 +54,7 @@ export function DraftBulkBar({
       >
         {t("ai.drafts.bulk.clear")}
       </Button>
-      <span className="text-sm text-muted-foreground">
+      <span className="text-sm tabular-nums text-muted-foreground">
         {t("ai.drafts.bulk.selected", { count: selectedCount })}
       </span>
       <div className="ml-auto flex flex-wrap gap-2">
@@ -75,7 +75,7 @@ export function DraftBulkBar({
           disabled={busy || nothingSelected}
           onClick={onDiscardAll}
         >
-          {discarding ? t("ai.drafts.bulk.discarding") : t("ai.drafts.bulk.discardAll")}
+          {t("ai.drafts.bulk.discardAll")}
         </Button>
       </div>
     </div>

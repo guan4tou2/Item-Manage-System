@@ -24,8 +24,8 @@ export function KitchenConverter() {
   const units: Readonly<Record<string, number>> = groups[dimension]
   const converted = Number(amount) * (units[source] ?? NaN) / (units[destination] ?? NaN)
   return (
-    <details className="rounded-lg border p-3">
-      <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">{t('kitchen')}</summary>
+    <details className="border-t">
+      <summary className="cursor-pointer py-3 text-sm font-medium">{t('kitchen')}</summary>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <label className="space-y-1 text-sm">
           {t('dimension')}

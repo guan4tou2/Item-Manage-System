@@ -30,8 +30,10 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await page.getByRole("link", { name: "新增物品" }).first().click()
   await page.waitForURL("**/items/new")
   await page.getByLabel("名稱").fill("燈泡")
+  await page.getByLabel("數量", { exact: true }).fill("3")
+  // 描述與標籤收在「描述、標籤與備註」裡
+  await page.getByRole("button", { name: "描述、標籤與備註" }).click()
   await page.getByLabel("描述").fill("臥室用")
-  await page.getByLabel("數量").fill("3")
 
   const tagInput = page.getByPlaceholder("輸入後按Enter新增")
   await tagInput.fill("家電")
@@ -39,7 +41,7 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await tagInput.fill("備品")
   await tagInput.press("Enter")
 
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await expect(page.getByRole("heading", { name: "燈泡" })).toBeVisible()
 
   await page.goto("/items")
@@ -51,17 +53,19 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await page.getByRole("link", { name: "燈泡" }).click()
   await page.getByRole("link", { name: "編輯" }).click()
   await page.getByLabel("名稱").fill("LED 燈泡")
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存變更" }).click()
   await expect(page.getByRole("heading", { name: "LED 燈泡" })).toBeVisible()
 
-  await page.getByRole("button", { name: "刪除" }).first().click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "刪除" }).click()
+  // 移到垃圾桶可以復原，所以不再跳確認框
+  await page.getByRole("button", { name: "移到垃圾桶" }).click()
   await page.waitForURL("**/items")
+  await expect(page.getByText("已將「LED 燈泡」移到垃圾桶")).toBeVisible()
   await expect(page.getByText("還沒有任何物品")).toBeVisible()
 
-  await page.getByRole("link", { name: "垃圾桶", exact: true }).click()
+  await page.getByRole("button", { name: "其他物品工具" }).click()
+  await page.getByRole("menuitem", { name: "垃圾桶" }).click()
   await expect(page.getByRole("heading", { name: "垃圾桶" })).toBeVisible()
-  await expect(page.getByText("數量3", { exact: true })).toBeVisible()
+  await expect(page.getByRole("listitem").filter({ hasText: "LED 燈泡" })).toContainText("3")
   await page.getByRole("button", { name: "還原LED 燈泡", exact: true }).click()
   await expect(page.getByText("垃圾桶沒有物品。")).toBeVisible()
 
@@ -79,10 +83,11 @@ test("filtering by tag narrows results", async ({ page, request }) => {
   for (const [name, tag] of [["筆記本", "文具"], ["筆", "文具"], ["杯子", "廚具"]] as const) {
     await page.goto("/items/new")
     await page.getByLabel("名稱").fill(name)
+    await page.getByRole("button", { name: "描述、標籤與備註" }).click()
     const tagInput = page.getByPlaceholder("輸入後按Enter新增")
     await tagInput.fill(tag)
     await tagInput.press("Enter")
-    await page.getByRole("button", { name: /^儲存$/ }).click()
+    await page.getByRole("button", { name: "儲存物品" }).click()
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible()
   }
 

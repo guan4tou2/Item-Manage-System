@@ -1,17 +1,18 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Minus, Plus, Undo2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useId, useRef, useState } from "react"
 
 import { StockLocations } from "./stock-locations"
 
+import { showUndoToast } from "@/components/common/undo-toast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getApiErrorDetail, NetworkError, isApiError } from "@/lib/api/client"
 import { adjustInventory, undoAdjustment, type InventoryAdjustment, type InventoryReason } from "@/lib/api/inventory"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useOnline } from "@/lib/offline/runtime"
 
@@ -22,6 +23,8 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
   const t = useTranslations("inventory")
   const tf = useTranslations("foodPlus")
   const tc = useTranslations("consolidate")
+  const ts = useTranslations("state")
+  const describe = useApiErrorMessage()
   const token = useAccessToken()
   const online = useOnline()
   const queryClient = useQueryClient()
@@ -30,7 +33,6 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
   const [amount, setAmount] = useState("1")
   const [measure, setMeasure] = useState<"unit" | "pack">("unit")
   const [expiryDate, setExpiryDate] = useState("")
-  const [latest, setLatest] = useState<string | null>(null)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [retry, setRetry] = useState<InventoryAdjustment | null>(null)
@@ -44,25 +46,26 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
     mutationFn: (body: InventoryAdjustment) => adjustInventory(item.id, body, token),
     onSuccess: (result) => {
       setRetry(null)
-      setLatest(result.id)
-      setMessage(t("actions.updated", { quantity: result.quantity }))
+      const updated = t("actions.updated", { quantity: result.quantity })
+      setMessage(updated)
+      // 復原放在 toast 裡：不在按鈕列插入新按鈕，版面不會跳動
+      showUndoToast(updated, { undoLabel: ts("undo"), onUndo: () => run(result.id) })
       return invalidate()
     },
     onError: (err, body) => {
       setRetry(err instanceof NetworkError || (isApiError(err) && err.status >= 500) ? body : null)
       const detail = getApiErrorDetail(err)
       if (detail === "quantity_reserved_by_handoff" || detail === "quantity_reserved_by_loans") setError(tc(`errors.${detail}`))
-      else setError(detail === "insufficient_quantity" ? t("actions.insufficient") : t("actions.failed"))
+      else setError(detail === "insufficient_quantity" ? t("actions.insufficient") : describe(err, t("actions.failed")))
     },
   })
   const undo = useMutation({
     mutationFn: (movementId: string) => undoAdjustment(item.id, movementId, token),
     onSuccess: (result) => {
-      setLatest(null)
       setMessage(t("actions.undone", { quantity: result.quantity }))
       return invalidate()
     },
-    onError: () => setError(t("actions.undoFailed")),
+    onError: (err) => setError(describe(err, t("actions.undoFailed"))),
   })
 
   async function run(body: InventoryAdjustment | string) {
@@ -87,37 +90,51 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
   const restockTarget = item.target_quantity
   const positions = item.barcode ? <StockLocations itemId={item.id} quantity={item.quantity} disabled={locked} refresh={invalidate} /> : null
   if (disabled) return positions
+  const empty = item.quantity === 0
+  const field = "min-h-11 w-full rounded-md border border-input bg-background px-3 text-base sm:text-sm"
   return (
     <>
-      <section aria-labelledby={`${id}-title`} className="space-y-3 rounded-lg border p-4">
-        <h2 id={`${id}-title`} className="text-sm font-semibold">{t("actions.title")}</h2>
+      <section aria-labelledby={`${id}-title`} className="space-y-3">
+        <h2 id={`${id}-title`} className="sr-only">{t("actions.title")}</h2>
         {item.min_quantity != null && item.quantity < item.min_quantity && (
           <p className="text-sm text-warning">{t("actions.lowStock", { minimum: item.min_quantity })}</p>
         )}
+        {/* 同一列只有一個主要按鈕：有庫存時是「取用」，用完了換成「補貨」 */}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" className="min-h-11" disabled={unavailable || item.quantity === 0}
+          <Button type="button" variant={empty ? "outline" : "default"} className="flex-1 sm:flex-none sm:min-w-28" disabled={unavailable || empty}
             onClick={() => void run({ request_id: crypto.randomUUID(), reason: "use" })}>
-            <Minus aria-hidden="true" />{t("actions.useOne")}
+            {t("actions.useOne")}
           </Button>
-          <Button type="button" variant="outline" className="min-h-11" disabled={unavailable}
+          <Button type="button" variant={empty ? "default" : "outline"} className="flex-1 sm:flex-none sm:min-w-28" disabled={unavailable}
             onClick={() => void run({ request_id: crypto.randomUUID(), reason: "restock" })}>
-            <Plus aria-hidden="true" />{t("actions.addOne")}
+            {t("actions.addOne")}
           </Button>
+          {/* 最後一點用掉：一下就歸零，不必打開調整表單再輸入剩餘數量（RO-15） */}
+          {item.quantity > 1 && (
+            <Button type="button" variant="outline" disabled={unavailable}
+              onClick={() => void run({ request_id: crypto.randomUUID(), reason: "use", amount: item.quantity, measure: "unit" })}>
+              {t("actions.useAll")}
+            </Button>
+          )}
           {restockTarget != null && item.quantity < restockTarget && (
-            <Button type="button" variant="outline" className="min-h-11" disabled={unavailable}
+            <Button type="button" variant="outline" disabled={unavailable}
               onClick={() => void run({ request_id: crypto.randomUUID(), reason: "fill" })}>
               {t("actions.fill", { target: restockTarget })}
             </Button>
           )}
-          {latest && (
-            <Button type="button" variant="ghost" className="min-h-11" disabled={unavailable} onClick={() => void run(latest)}>
-              <Undo2 aria-hidden="true" />{t("actions.undo")}
-            </Button>
-          )}
         </div>
-        <details className="border-t pt-2">
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("actions.custom")}</summary>
-          <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
+        {!online && <p className="text-sm text-muted-foreground">{t("actions.offline")}</p>}
+        {/* 固定留一行：結果出現時下面的內容不會被推開 */}
+        <p role="status" className="min-h-5 text-sm tabular-nums text-muted-foreground">{busy ? t("loading") : message}</p>
+        {error && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p role="alert" className="text-sm text-destructive">{error}</p>
+            {retry && <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => void run(retry)}>{t("retry")}</Button>}
+          </div>
+        )}
+        <details className="group border-t">
+          <summary className="cursor-pointer py-3 text-sm font-medium">{t("actions.custom")}</summary>
+          <form className="grid gap-3 pb-2 sm:grid-cols-2" onSubmit={(event) => {
             event.preventDefault()
             if (unavailable) return
             void run({
@@ -125,43 +142,39 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
               ...(isRestock && item.track_batches && expiryDate && { expiry_date: expiryDate }),
             })
           }}>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor={`${id}-reason`}>{t("actions.reason")}</Label>
               <select id={`${id}-reason`} disabled={unavailable} value={reason}
                 onChange={(event) => setReason(event.target.value as InventoryReason)}
-                className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                className={field}>
                 {reasons.map((option) => <option key={option} value={option}>{option === "waste" ? tf("wasteReasons.waste") : t(`reasons.${option}`)}</option>)}
               </select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor={`${id}-amount`}>{t("actions.amount")}</Label>
               <div className="flex gap-2">
-                <Input className="min-h-11 min-w-16" id={`${id}-amount`} type="number" min={1} max={2147483647} required
+                <Input className="min-w-16 tabular-nums" id={`${id}-amount`} type="number" inputMode="numeric" min={1} max={2147483647} required
                   disabled={unavailable} value={amount} onChange={(event) => setAmount(event.target.value)} />
                 <select aria-label={t("settings.unit")} value={measure}
                   onChange={(event) => setMeasure(event.target.value as "unit" | "pack")} disabled={unavailable}
-                  className="min-h-11 w-full rounded-md border border-input bg-background px-2 text-sm">
+                  className={field}>
                   <option value="unit">{item.unit || t("actions.baseUnit")}</option>
                   <option value="pack">{t("actions.pack", { size: item.pack_size ?? 1 })}</option>
                 </select>
               </div>
             </div>
             {isRestock && item.track_batches && (
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label htmlFor={`${id}-expiry`}>{t("actions.expiry")}</Label>
                 <Input id={`${id}-expiry`} type="date" value={expiryDate} disabled={unavailable}
-                  onChange={(event) => setExpiryDate(event.target.value)} className="min-h-11" />
+                  onChange={(event) => setExpiryDate(event.target.value)} />
               </div>
             )}
-            <Button type="submit" variant="outline" disabled={unavailable} className="min-h-11 justify-self-start sm:col-span-2">
+            <Button type="submit" variant="outline" disabled={unavailable} className="justify-self-start sm:col-span-2">
               {t("actions.submit")}
             </Button>
           </form>
         </details>
-        {!online && <p className="text-sm text-muted-foreground">{t("actions.offline")}</p>}
-        {(busy || message) && <p role="status" className="text-sm tabular-nums text-muted-foreground">{busy ? t("loading") : message}</p>}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {retry && <Button type="button" variant="outline" className="min-h-11" disabled={locked} onClick={() => void run(retry)}>{t("retry")}</Button>}
       </section>
       {positions}
     </>

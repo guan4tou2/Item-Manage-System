@@ -2,9 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useFormatter, useTranslations } from 'next-intl'
-import { useEffect, useRef, useState } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
+import { useRef, useState } from 'react'
 
+import { BlockError, BlockLoading } from '@/components/common/block-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getApiErrorDetail, isApiError, NetworkError } from '@/lib/api/client'
@@ -13,6 +14,7 @@ import { undoAdjustment } from '@/lib/api/inventory'
 import { useAuthStore } from '@/lib/auth/auth-store'
 import { useAccessToken } from '@/lib/auth/use-auth'
 import { useReadOnly } from '@/lib/auth/use-readonly'
+import { formatDate } from '@/lib/format/date'
 import { useOnline } from '@/lib/offline/runtime'
 import { KitchenConverter } from './kitchen-converter'
 
@@ -20,13 +22,12 @@ type Operation = { path: string; method: 'POST' | 'DELETE' | 'PATCH'; body?: Rec
 
 export function ConsolidatePanel({ id }: { id: string }) {
   const t = useTranslations('consolidate')
-  const format = useFormatter()
+  const locale = useLocale()
   const token = useAccessToken()
   const user = useAuthStore((state) => state.user?.id)
   const readOnly = useReadOnly()
   const online = useOnline()
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
   const [alias, setAlias] = useState('')
   const [candidate, setCandidate] = useState<string | null>(null)
   const [history, setHistory] = useState<string | null>(null)
@@ -40,20 +41,16 @@ export function ConsolidatePanel({ id }: { id: string }) {
   const [message, setMessage] = useState('')
   const [retry, setRetry] = useState<Operation | null>(null)
   const writing = useRef(false)
-  const details = useRef<HTMLDetailsElement>(null)
-  useEffect(() => {
-    if (window.location.hash === '#item-consolidation') details.current?.setAttribute('open', '')
-  }, [])
 
   const current = useQuery({
     queryKey: ['consolidate', user, id],
     queryFn: () => getConsolidation(id, token),
-    enabled: open && !!token,
+    enabled: !!token,
   })
   const sourceHistory = useQuery({
     queryKey: ['consolidate', user, id, history],
     queryFn: () => getMergeHistory(id, history!, token),
-    enabled: open && !!history && !!token,
+    enabled: !!history && !!token,
   })
   const refresh = async () => {
     await Promise.all(['consolidate', 'items', 'inventory', 'home', 'stats', 'shopping', 'notifications', 'batches', 'living', 'handoff']
@@ -111,16 +108,11 @@ export function ConsolidatePanel({ id }: { id: string }) {
   const locked = !online || !token || readOnly || write.isPending || undoPortion.isPending || retry !== null
   const name = candidate ? data?.candidates.find((entry) => entry.item.id === candidate)?.item.name : undefined
   return (
-    <details ref={details} id="item-consolidation"
-      onToggle={(event) => setOpen(event.currentTarget.open)} className="space-y-4 rounded-lg border p-4">
-      <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{t('manage')}</summary>
-      {open && <>
-        {current.isPending && <p role="status" className="text-sm text-muted-foreground">{t('loading')}</p>}
+    // 外層的收合列與標題由物品頁提供；這裡展開後才掛載，所以一掛載就載入
+    <div className="space-y-4">
+        {current.isPending && <BlockLoading rows={3} />}
         {current.isError && (
-          <div className="flex flex-wrap items-center gap-2">
-            <p role="alert" className="text-sm text-destructive">{t('loadFailed')}</p>
-            <Button variant="ghost" onClick={() => void current.refetch()}>{t('retry')}</Button>
-          </div>
+          <BlockError message={t('loadFailed')} error={current.error} onRetry={() => void current.refetch()} retrying={current.isFetching} />
         )}
         {data && <div className="space-y-4">
           {!online && <p className="text-sm text-muted-foreground">{t('offline')}</p>}
@@ -179,8 +171,8 @@ export function ConsolidatePanel({ id }: { id: string }) {
           )}
 
           {data.owner && !readOnly && (
-            <details className="border-t pt-2">
-              <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">{t('configure')}</summary>
+            <details className="border-t">
+              <summary className="cursor-pointer py-3 text-sm font-medium">{t('configure')}</summary>
               <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
                 event.preventDefault()
                 if (!locked) void run({
@@ -193,7 +185,7 @@ export function ConsolidatePanel({ id }: { id: string }) {
                 })
               }}>
                 <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
-                  <input type="checkbox" checked={rescale} onChange={(event) => setRescale(event.target.checked)}
+                  <input type="checkbox" className="size-5" checked={rescale} onChange={(event) => setRescale(event.target.checked)}
                     disabled={locked || !data.item.unit || !!data.measure_factor} />
                   {t('rescale')}
                 </label>
@@ -205,7 +197,7 @@ export function ConsolidatePanel({ id }: { id: string }) {
                   <Input required type="number" min={2} max={1000000} value={factor ?? data.measure_factor ?? ''} disabled={locked}
                     onChange={(event) => setFactor(event.target.value)} />
                 </label>
-                <p className="text-sm text-muted-foreground sm:col-span-2">{t(rescale ? 'rescaleHint' : 'measureHint')}</p>
+                {rescale ? <p className="max-w-measure text-sm text-muted-foreground sm:col-span-2">{t('rescaleHint')}</p> : null}
                 <Button type="submit" variant="outline" disabled={locked} className="justify-self-start">{t('saveMeasure')}</Button>
               </form>
             </details>
@@ -227,7 +219,7 @@ export function ConsolidatePanel({ id }: { id: string }) {
                 ))}
               </ul>
               {candidate && name && (
-                <div className="space-y-2 rounded-md border p-3 text-sm">
+                <div className="space-y-2 border-t pt-3 text-sm">
                   <p>{t('confirmMerge', { source: name, target: data.item.name })}</p>
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" disabled={locked} onClick={() => void run({
@@ -255,13 +247,13 @@ export function ConsolidatePanel({ id }: { id: string }) {
                 ))}
               </ul>
               {history && (
-                <div className="rounded-md border p-3 text-sm">
+                <div className="border-t pt-3 text-sm">
                   {sourceHistory.isPending && <p role="status">{t('loading')}</p>}
-                  {sourceHistory.isError && <Button variant="ghost" onClick={() => void sourceHistory.refetch()}>{t('retry')}</Button>}
+                  {sourceHistory.isError && <BlockError error={sourceHistory.error} onRetry={() => void sourceHistory.refetch()} retrying={sourceHistory.isFetching} />}
                   {sourceHistory.data?.note && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{sourceHistory.data.note}</p>}
                   <ul className="tabular-nums">
                     {sourceHistory.data?.quantity_logs.map((log) => (
-                      <li key={log.id}>{format.dateTime(new Date(log.created_at), { dateStyle: 'medium', timeZone: 'Asia/Taipei' })} · {log.old_quantity} → {log.new_quantity}</li>
+                      <li key={log.id}>{formatDate(log.created_at, locale, 'Asia/Taipei')} · {log.old_quantity} → {log.new_quantity}</li>
                     ))}
                   </ul>
                   {!!sourceHistory.data?.versions.length && (
@@ -269,8 +261,8 @@ export function ConsolidatePanel({ id }: { id: string }) {
                       <summary className="min-h-11 cursor-pointer py-2 font-medium">{t('versions')}</summary>
                       <ul className="space-y-2">
                         {sourceHistory.data.versions.map((version) => (
-                          <li key={version.id} className="rounded-md bg-muted/35 p-2">
-                            <p className="tabular-nums">{format.dateTime(new Date(version.created_at), { dateStyle: 'medium', timeZone: 'Asia/Taipei' })}</p>
+                          <li key={version.id} className="border-t pt-2">
+                            <p className="tabular-nums">{formatDate(version.created_at, locale, 'Asia/Taipei')}</p>
                             <dl className="grid gap-1 sm:grid-cols-2">
                               {(['name', 'description', 'quantity', 'unit', 'cost', 'notes'] as const).map((field) => {
                                 const value = version.snapshot[field]
@@ -296,7 +288,6 @@ export function ConsolidatePanel({ id }: { id: string }) {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {retry && <Button type="button" variant="outline" disabled={write.isPending || !online} onClick={() => void run(retry)}>{t('retry')}</Button>}
         <KitchenConverter />
-      </>}
-    </details>
+    </div>
   )
 }

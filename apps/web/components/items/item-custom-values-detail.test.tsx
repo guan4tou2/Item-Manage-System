@@ -37,10 +37,9 @@ describe("ItemCustomValuesDetail", () => {
     expect(screen.getByText("2026-06-19")).toBeInTheDocument()
   })
 
-  it("shows an empty state when fields exist without saved values", () => {
-    renderDetail([])
+  it("renders nothing when no custom field has a value", () => {
+    const { container } = renderDetail([])
 
-    expect(screen.getByText("Custom fields")).toBeInTheDocument()
-    expect(screen.getByText("No custom values yet.")).toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
   })
 })
