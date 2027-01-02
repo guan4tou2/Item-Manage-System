@@ -28,7 +28,7 @@ async function openForm(page: Page) {
   await page.waitForURL("**/items/new")
   await expect(page.getByLabel("名稱")).toBeVisible()
   await expect(page.getByRole("button", { name: "儲存物品" })).toBeEnabled()
-  // 前置：表單開著時 service worker 會先存好清單頁；首次造訪時安裝要一點時間，存好才模擬斷線。
+  // 前置：登入後 service worker 會先存好清單頁；首次造訪時安裝要一點時間，存好才模擬斷線。
   await page.waitForFunction(async () => Boolean(await caches.match("/items")))
 }
 
