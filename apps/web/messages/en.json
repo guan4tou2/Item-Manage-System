@@ -2554,14 +2554,16 @@
         "exportFailed": "Could not export the CSV. Try again.",
         "imported": "Imported {count} items",
         "importFailedWithErrors": "Nothing was imported. See the errors below.",
-        "importFailed": "Could not import the CSV. Try again."
+        "importFailed": "Could not import the CSV. Try again.",
+        "checkFailed": "Could not check the file. Try again."
       },
       "summary": {
         "errorRow": "Row {row}: {reason}",
         "moreErrors": "{count} more errors are not listed.",
-        "line": "{total} rows: {created} imported, {failed} not imported.",
+        "line": "{total} rows: {created} added, {skipped} skipped, {failed} with errors.",
         "errorsLabel": "Rows that were not imported",
-        "fixHint": "The other rows were imported. Fix these rows and import only them, to avoid duplicates."
+        "fixHint": "The other rows were imported. Fix these rows and import only them, to avoid duplicates.",
+        "noPreview": "The server cannot preview imports, so this file was imported without asking you first."
       },
       "exportTitle": "Export items",
       "importTitle": "Import items",
@@ -2613,7 +2615,25 @@
         "expiryNeedsQuantity": "A row with an expiry date (expiry_date) needs a quantity (quantity) of 1 or more.",
         "boolean": "{column} must be yes or no; this row has “{value}”."
       },
-      "includeFamily": "Include items your family shares (cost and notes hidden from you are left empty)"
+      "includeFamily": "Include items your family shares (cost and notes hidden from you are left empty)",
+      "preview": {
+        "checking": "Checking the file…",
+        "importing": "Importing…",
+        "title": "Check before importing",
+        "create": "{count, plural, one {# item} other {# items}} will be added.",
+        "nothing": "There is nothing to add.",
+        "skipped": "{count, plural, one {# row} other {# rows}} will be skipped: the item already exists or belongs to a family member.",
+        "skippedLabel": "Skipped items",
+        "skippedRow": {
+          "already_exists": "Row {row}: {name} (already exists)",
+          "not_yours": "Row {row}: {name} (belongs to a family member)"
+        },
+        "skippedMore": "{count} more rows are not listed.",
+        "errors": "{count, plural, one {# row has an error} other {# rows have errors}} and will not be imported:",
+        "confirm": "Import {count, plural, one {# item} other {# items}}",
+        "cancel": "Cancel",
+        "close": "Close"
+      }
     },
     "backup": {
       "export": {

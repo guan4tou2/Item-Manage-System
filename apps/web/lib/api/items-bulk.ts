@@ -2,8 +2,20 @@ import type { paths } from "@ims/api-types"
 
 import { apiFetch } from "./client"
 
+/** 沒有匯入、也不算錯誤的一列：這件物品已經有了，或屬於家人。 */
+export interface SkippedImportRow {
+  row: number
+  code: "already_exists" | "not_yours"
+  name: string
+}
+
+/** 後三個欄位是預覽加入後才有的；舊伺服器不會回，所以是選填。 */
 export type BulkImportSummary =
-  paths["/api/items/bulk-import"]["post"]["responses"]["200"]["content"]["application/json"]
+  paths["/api/items/bulk-import"]["post"]["responses"]["200"]["content"]["application/json"] & {
+    would_create?: number
+    skipped_existing?: number
+    skipped_rows?: SkippedImportRow[]
+  }
 
 /** CSV 標題列的語言：`zh-TW` 是中文欄名，其餘用英文欄名（匯入時兩種都收）。 */
 export type CsvLanguage = "en" | "zh-TW"
@@ -48,13 +60,18 @@ export async function fetchImportTemplate(
   return res.text()
 }
 
+/**
+ * 匯入 CSV。`dryRun` 只檢查、不寫入；不認得這個參數的舊伺服器會直接匯入，
+ * 呼叫端要用回應有沒有 `would_create` 分辨。
+ */
 export async function importItemsCsv(
   file: File,
   accessToken: string | null,
+  { dryRun = false }: { dryRun?: boolean } = {},
 ): Promise<BulkImportSummary> {
   const form = new FormData()
   form.append("file", file)
-  const res = await apiFetch("/items/bulk-import", {
+  const res = await apiFetch(`/items/bulk-import${dryRun ? "?dry_run=true" : ""}`, {
     method: "POST",
     body: form,
     accessToken,

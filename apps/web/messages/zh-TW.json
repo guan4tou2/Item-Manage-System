@@ -2554,14 +2554,16 @@
         "exportFailed": "無法匯出CSV，請再試一次。",
         "imported": "已匯入{count}筆",
         "importFailedWithErrors": "沒有匯入任何物品，請查看下方的錯誤。",
-        "importFailed": "無法匯入CSV，請再試一次。"
+        "importFailed": "無法匯入CSV，請再試一次。",
+        "checkFailed": "無法檢查這個檔案，請再試一次。"
       },
       "summary": {
         "errorRow": "第{row}列：{reason}",
         "moreErrors": "還有{count}筆錯誤沒有列出。",
-        "line": "共{total}列，匯入{created}筆，{failed}列沒有匯入。",
+        "line": "共{total}列：新增{created}件，略過{skipped}列，{failed}列有錯。",
         "errorsLabel": "沒有匯入的資料",
-        "fixHint": "其他列已經匯入。改好這幾列後，只匯入這幾列，以免重複。"
+        "fixHint": "其他列已經匯入。改好這幾列後，只匯入這幾列，以免重複。",
+        "noPreview": "伺服器不支援匯入前預覽，這個檔案沒有先讓你確認就匯入了。"
       },
       "exportTitle": "匯出物品",
       "importTitle": "匯入物品",
@@ -2613,7 +2615,25 @@
         "expiryNeedsQuantity": "填了到期日（expiry_date），數量（quantity）要1以上。",
         "boolean": "{column}填「是」或「否」，這一列填的是「{value}」。"
       },
-      "includeFamily": "包含家人共用的物品（對你隱藏的成本與備註會留空）"
+      "includeFamily": "包含家人共用的物品（對你隱藏的成本與備註會留空）",
+      "preview": {
+        "checking": "檢查檔案中…",
+        "importing": "匯入中…",
+        "title": "匯入前確認",
+        "create": "會新增{count}件物品。",
+        "nothing": "沒有可以新增的物品。",
+        "skipped": "略過{count}列：已經有這件物品，或物品屬於家人。",
+        "skippedLabel": "略過的物品",
+        "skippedRow": {
+          "already_exists": "第{row}列：{name}（已經有了）",
+          "not_yours": "第{row}列：{name}（屬於家人）"
+        },
+        "skippedMore": "還有{count}列沒有列出。",
+        "errors": "{count}列有錯，不會匯入：",
+        "confirm": "匯入{count}件物品",
+        "cancel": "取消",
+        "close": "關閉"
+      }
     },
     "backup": {
       "export": {
