@@ -185,6 +185,17 @@ describe("CategoriesPanel", () => {
     expect(confirm.className).toContain("bg-destructive")
     await user.click(confirm)
     expect(mutate).toHaveBeenCalledWith(1, expect.anything())
+
+    // 家庭共用的分類：伺服器拒絕時說明原因，而不是只說「再試一次」
+    const { onError } = mutate.mock.calls[0]![1] as { onError: (error: unknown) => void }
+    onError({ body: { detail: { code: "has_items" } } })
+    expect(toast.error).toHaveBeenLastCalledWith(
+      "“Food” is shared with your family and still has items or sub-categories. Move them to another category, then delete it.",
+    )
+    onError({ body: { detail: { code: "owner_or_admin_only" } } })
+    expect(toast.error).toHaveBeenLastCalledWith(
+      "Only the family group’s owner or an admin can delete a shared top-level category.",
+    )
   })
 
   it("shows an empty account the add field straight away", () => {

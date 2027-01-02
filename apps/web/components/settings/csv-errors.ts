@@ -27,6 +27,7 @@ export type CsvErrorKind =
   | "date"
   | "expiryNeedsQuantity"
   | "boolean"
+  | "tooManyRows"
   | "generic"
 
 export type CsvErrorView = {
@@ -58,6 +59,7 @@ const KNOWN_CODES: Record<string, CsvErrorKind> = {
   invalid_date: "date",
   expiry_needs_quantity: "expiryNeedsQuantity",
   invalid_boolean: "boolean",
+  too_many_rows: "tooManyRows",
 }
 
 function fromCode(code: string, field: string | null): CsvErrorKind {
@@ -100,5 +102,5 @@ export function classifyCsvError(error: CsvRowError): CsvErrorView {
   else if (reason.startsWith("cost must be")) view = { kind: "cost", field: "cost" }
   else view = { kind: "generic", field }
 
-  return { ...view, fileLevel: view.kind === "encoding" || view.kind === "missingNameColumn" }
+  return { ...view, fileLevel: view.kind === "encoding" || view.kind === "missingNameColumn" || view.kind === "tooManyRows" }
 }

@@ -1696,6 +1696,10 @@
       "movedToTop": "Moved {name} to the top level.",
       "deleted": "Deleted category “{name}”",
       "deleteTitle": "Delete category “{name}”?",
+      "errors": {
+        "sharedNotEmpty": "“{name}” is shared with your family and still has items or sub-categories. Move them to another category, then delete it.",
+        "ownerOrAdminOnly": "Only the family group’s owner or an admin can delete a shared top-level category."
+      },
       "deleteItems": "{count, plural, one {# item uses} other {# items use}} this category and will become uncategorised. ",
       "deleteNoItems": "No items use this category. ",
       "deleteItemsUnknown": "Items in this category will become uncategorised. ",
@@ -2592,6 +2596,8 @@
       "errors": {
         "nameRequired": "The item name (name) is missing.",
         "missingNameColumn": "The first row has no “name” column, so nothing was imported. Compare the column names with the sample file.",
+        "tooManyRows": "This file has more than {max, number} rows, so nothing was imported. Split it into smaller files and import them one at a time.",
+        "tooManyRowsUnknown": "This file has too many rows, so nothing was imported. Split it into smaller files and import them one at a time.",
         "encoding": "The file is neither UTF-8 nor Big5, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
         "currency": "Currency {value} differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
         "currencyUnknown": "The currency differs from your account currency, {expected}. Leave it empty or change it to {expected}.",

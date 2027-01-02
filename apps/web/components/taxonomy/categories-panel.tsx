@@ -127,7 +127,11 @@ export function CategoriesPanel() {
   const failure = (err: unknown, fallback: string, name: string) => {
     const shared = sharingError(t, err)
     if (shared) return shared
-    if (errorDetail(err).code === "duplicate_name") return t("taxonomy.categories.duplicate", { name })
+    const { code } = errorDetail(err)
+    if (code === "duplicate_name") return t("taxonomy.categories.duplicate", { name })
+    // 家庭共用的分類：還有物品或子分類時不能刪，最上層只有擁有者或管理員能刪
+    if (code === "has_items" || code === "has_children") return t("taxonomy.categories.errors.sharedNotEmpty", { name })
+    if (code === "owner_or_admin_only") return t("taxonomy.categories.errors.ownerOrAdminOnly")
     return describe(err, fallback)
   }
   const idle = () => begin({ kind: "idle" })
