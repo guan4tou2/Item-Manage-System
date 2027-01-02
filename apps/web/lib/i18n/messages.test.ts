@@ -73,7 +73,6 @@ const PHASE_32_KEYS = [
   "ai.drafts.upload.uploadFailed",
   "ai.drafts.upload.retry",
   "ai.drafts.upload.tooMany",
-  "ai.drafts.upload.create",
   "ai.drafts.upload.creating",
   "ai.drafts.upload.createFailed",
   "ai.drafts.upload.skipped",
