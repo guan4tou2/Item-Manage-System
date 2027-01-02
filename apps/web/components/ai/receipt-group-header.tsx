@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl"
 import type { ReceiptReview, ReceiptSnapshot } from "@/lib/api/ai-receipts"
 import { receiptBalanceOf, receiptTotalsMatch } from "@/lib/ai/receipts"
 import { formatCurrency } from "@/lib/format/currency"
+import { formatDate } from "@/lib/format/date"
 import { formatInvoiceNumber } from "@/lib/scan/einvoice"
 import { cn } from "@/lib/utils"
 
@@ -63,7 +64,7 @@ export function ReceiptGroupHeader({ snapshot, itemCount, receiptId, review, sho
             : t("ai.receipts.group.unknownMerchant"))}
       </span>
       <span className="text-muted-foreground">
-        {snapshot?.purchased_at ?? t("ai.receipts.group.unknownDate")}
+        {snapshot?.purchased_at ? formatDate(snapshot.purchased_at, locale) : t("ai.receipts.group.unknownDate")}
       </span>
       {snapshot ? (
         <>

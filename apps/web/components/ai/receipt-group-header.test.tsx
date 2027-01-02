@@ -43,7 +43,7 @@ describe("ReceiptGroupHeader", () => {
 
     expect(screen.getByTestId("receipt-group-header")).toBeInTheDocument()
     expect(screen.getByText("PX Mart")).toBeInTheDocument()
-    expect(screen.getByText("2026-10-18")).toBeInTheDocument()
+    expect(screen.getByText(/^(2026\/10\/18|Oct 18, 2026)$/)).toBeInTheDocument()
     expect(screen.getByText("2 page(s)")).toBeInTheDocument()
     expect(screen.getByText("3 item(s)")).toBeInTheDocument()
   })
