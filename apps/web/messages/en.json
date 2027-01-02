@@ -2526,7 +2526,7 @@
       "colResource": "Resource",
       "colMeta": "Details",
       "search": "Search",
-      "searchPlaceholder": "Action, resource, or content…",
+      "searchPlaceholder": "Resource ID or details…",
       "action": "Action",
       "allActions": "All actions",
       "resourceType": "Resource type",
@@ -2543,7 +2543,81 @@
       "details": "Details",
       "hideDetails": "Hide",
       "noMatches": "No records match the filters",
-      "loadFailed": "Could not load the audit log."
+      "loadFailed": "Could not load the audit log.",
+      "otherAction": "Other action ({code})",
+      "otherResource": "Other ({code})",
+      "actions": {
+        "auth": {
+          "login": "Signed in",
+          "login_failed": "Sign-in failed",
+          "logout_all": "Signed out of all devices",
+          "password_reset": "Reset password with a link",
+          "bootstrap_admin": "Became administrator"
+        },
+        "user": {
+          "password_changed": "Changed password",
+          "password_set": "Set a password"
+        },
+        "admin": {
+          "user": {
+            "set_active": "Enabled or disabled an account"
+          }
+        },
+        "oauth": {
+          "account_created": "Created an account with a sign-in provider",
+          "linked": "Linked a sign-in provider",
+          "unlinked": "Unlinked a sign-in provider"
+        },
+        "token": {
+          "created": "Created an API token",
+          "deleted": "Deleted an API token"
+        },
+        "invite": {
+          "created": "Created an invite",
+          "revoked": "Revoked an invite",
+          "used": "Used an invite"
+        },
+        "group": {
+          "member_added": "Added a group member",
+          "member_role_changed": "Changed a group member’s role",
+          "member_removed": "Removed a group member"
+        },
+        "item": {
+          "deleted": "Moved an item to Trash",
+          "bulk_deleted": "Moved several items to Trash",
+          "restored": "Restored an item",
+          "purged": "Deleted an item forever"
+        },
+        "list": {
+          "share_created": "Created a list share link",
+          "share_revoked": "Revoked a list share link"
+        },
+        "backup": {
+          "import": "Imported a backup"
+        },
+        "asset_inventory": {
+          "export": "Exported the asset inventory"
+        },
+        "notification": {
+          "test_delivery": "Sent a test notification"
+        },
+        "line": {
+          "user_linked": "Linked a LINE account",
+          "group_bound": "Linked a LINE group",
+          "group_unbound": "Unlinked a LINE group"
+        }
+      },
+      "resources": {
+        "user": "Account",
+        "group": "Family group",
+        "item": "Item",
+        "invite": "Invite",
+        "api_token": "API token",
+        "list_share": "List share link",
+        "backup": "Backup",
+        "asset_inventory": "Asset inventory",
+        "notification": "Notification"
+      }
     },
     "csv": {
       "exportDescription": "Download a CSV of all your own items that are not deleted. Column names follow the interface language, and the file can be imported back as is.",

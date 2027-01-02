@@ -2526,7 +2526,7 @@
       "colResource": "資源",
       "colMeta": "詳情",
       "search": "搜尋",
-      "searchPlaceholder": "動作、資源或內容…",
+      "searchPlaceholder": "資源編號或內容…",
       "action": "動作",
       "allActions": "全部動作",
       "resourceType": "資源類型",
@@ -2543,7 +2543,81 @@
       "details": "詳情",
       "hideDetails": "收起",
       "noMatches": "沒有符合條件的紀錄",
-      "loadFailed": "無法載入稽核記錄。"
+      "loadFailed": "無法載入稽核記錄。",
+      "otherAction": "其他動作（{code}）",
+      "otherResource": "其他（{code}）",
+      "actions": {
+        "auth": {
+          "login": "登入",
+          "login_failed": "登入失敗",
+          "logout_all": "登出所有裝置",
+          "password_reset": "用連結重設密碼",
+          "bootstrap_admin": "成為管理員"
+        },
+        "user": {
+          "password_changed": "變更密碼",
+          "password_set": "設定密碼"
+        },
+        "admin": {
+          "user": {
+            "set_active": "啟用或停用帳號"
+          }
+        },
+        "oauth": {
+          "account_created": "用第三方登入建立帳號",
+          "linked": "綁定第三方登入",
+          "unlinked": "解除第三方登入"
+        },
+        "token": {
+          "created": "建立API權杖",
+          "deleted": "刪除API權杖"
+        },
+        "invite": {
+          "created": "建立邀請",
+          "revoked": "撤銷邀請",
+          "used": "使用邀請"
+        },
+        "group": {
+          "member_added": "新增群組成員",
+          "member_role_changed": "變更群組成員角色",
+          "member_removed": "移除群組成員"
+        },
+        "item": {
+          "deleted": "物品移到垃圾桶",
+          "bulk_deleted": "多件物品移到垃圾桶",
+          "restored": "還原物品",
+          "purged": "永久刪除物品"
+        },
+        "list": {
+          "share_created": "建立清單分享連結",
+          "share_revoked": "撤銷清單分享連結"
+        },
+        "backup": {
+          "import": "匯入備份"
+        },
+        "asset_inventory": {
+          "export": "匯出財產清冊"
+        },
+        "notification": {
+          "test_delivery": "傳送測試通知"
+        },
+        "line": {
+          "user_linked": "綁定LINE帳號",
+          "group_bound": "綁定LINE群組",
+          "group_unbound": "解除綁定LINE群組"
+        }
+      },
+      "resources": {
+        "user": "帳號",
+        "group": "家庭群組",
+        "item": "物品",
+        "invite": "邀請",
+        "api_token": "API權杖",
+        "list_share": "清單分享連結",
+        "backup": "備份",
+        "asset_inventory": "財產清冊",
+        "notification": "通知"
+      }
     },
     "csv": {
       "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。欄名跟著介面語言，檔案可以原樣匯回。",
