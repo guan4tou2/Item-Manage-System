@@ -15,8 +15,9 @@ from typing import Any, Literal, Optional, get_args
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
-from sqlalchemy import delete, func, insert, or_, select, update
+from sqlalchemy import and_, delete, exists, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.asset import AssetFile
 from app.schemas.living import AssetData
@@ -49,7 +50,7 @@ from app.schemas.backup import (
 from app.schemas.location import PlanRegion
 from app.schemas.preferences import currency_from_raw
 from app.schemas.shopping import ShoppingAction, ShoppingStatus
-from app.services import audit_service
+from app.services import audit_service, backup_retention
 from app.services.backup_service import FORMAT_VERSION
 
 #: 上傳大小上限（nginx `client_max_body_size 32m` 之下）
@@ -93,6 +94,10 @@ class BackupFormatError(Exception):
     def __init__(self, detail: str) -> None:
         super().__init__(detail)
         self.detail = detail
+
+
+class BackupConflictError(Exception):
+    """預覽之後家人的資料變了，照原計畫清空會動到別人的東西（route 轉 409；零寫入）。"""
 
 
 class _RowError(Exception):
@@ -262,8 +267,10 @@ class Plan:
     deleted_total: int
     existing_currency: str
     backup_currency: str
-    #: create_only 沿用既有列時，apply 需要的名稱→既有 id 對照
+    #: 沿用既有列時，apply 需要的名稱→既有 id 對照
     existing_name_ids: dict[str, dict[str, int]] = field(default_factory=dict)
+    #: `replace` 不刪的列；套用前會重新查一次，確認沒有新的
+    retention: backup_retention.Retention | None = None
 
 
 class _Ctx:
@@ -275,6 +282,8 @@ class _Ctx:
         self.reconciliation: list[dict[str, Any]] = []
         self._warn_counts: dict[str, int] = {}
         self._warn_texts: list[str] = []
+        #: `replace` 時不能動的列；`create_only` 不清空，恆為 None
+        self.retention: backup_retention.Retention | None = None
 
     @property
     def reuse_enabled(self) -> bool:
@@ -319,6 +328,10 @@ class _Ctx:
             out.append(f"{c['prefs_skipped']} 筆通知偏好與現有設定重疊，未覆蓋")
         if c.get("reconcile"):
             out.append(f"{c['reconcile']} 件物品的數量與未耗盡批次總和不一致")
+        if c.get("items_unshared"):
+            out.append(
+                f"目前有 {c['items_unshared']} 件物品與家庭共用；共用設定不在備份中，還原後的物品都是私人的"
+            )
         if c.get("shopping_receipts"):
             out.append("採買備份包含金額與退貨紀錄。AI 收據影像和原草稿連結不在備份中。")
         out.extend(self._warn_texts)
@@ -426,21 +439,29 @@ async def existing_counts(session: AsyncSession, owner_id: UUID) -> dict[str, in
     }
 
 
-def _wipe_statements(owner_id: UUID) -> list[tuple[str, Any, Any]]:
+def _wipe_statements(
+    owner_id: UUID, keep: dict[str, set[Any]]
+) -> list[tuple[str, Any, Any]]:
     """replace 清空語句（依賴序；items 之子表在 items 之前）。
 
     每項為 `(標籤, 表／模型, where 條件)`；`wipe_counts` 以此計數、
-    `wipe_owner_data` 以此順序刪除。
+    `wipe_owner_data` 以此順序刪除。`keep` 是別人還在用的列
+    （`backup_retention.Retention.kept()`），連同屬於那些家庭的採買與盤點都不刪。
 
     不清除：audit_logs、api_tokens、images、notifications、外部管道綁定、
     item_transfers、「我加入他人群組」的 group_members。
     """
     item_ids = _owned_item_ids(owner_id)
     own_lists = select(UserList.id).where(UserList.owner_id == owner_id)
-    own_stocktakes = select(Stocktake.id).where(Stocktake.owner_id == owner_id)
     own_webhooks = select(Webhook.id).where(Webhook.owner_id == owner_id)
-    own_tags = select(Tag.id).where(Tag.owner_id == owner_id)
-    own_groups = select(Group.id).where(Group.owner_id == owner_id)
+    own_tags = select(Tag.id).where(Tag.owner_id == owner_id, Tag.id.not_in(keep["tags"]))
+    own_groups = select(Group.id).where(Group.owner_id == owner_id, Group.id.not_in(keep["groups"]))
+    # 家庭盤點是大家的紀錄（也不在備份裡）；只清私人的與隨家庭一起消失的。
+    stocktake_scope = and_(
+        Stocktake.owner_id == owner_id,
+        or_(Stocktake.household_id.is_(None), Stocktake.household_id.in_(own_groups)),
+    )
+    own_stocktakes = select(Stocktake.id).where(stocktake_scope)
     shopping_scope = or_(ShoppingEntry.owner_id == owner_id, ShoppingEntry.household_id.in_(own_groups))
     own_shopping = select(ShoppingEntry.id).where(shopping_scope)
 
@@ -463,8 +484,12 @@ def _wipe_statements(owner_id: UUID) -> list[tuple[str, Any, Any]]:
             item_tags,
             or_(item_tags.c.item_id.in_(item_ids), item_tags.c.tag_id.in_(own_tags)),
         ),
-        ("stocktake_items", StocktakeItem, StocktakeItem.stocktake_id.in_(own_stocktakes)),
-        ("stocktakes", Stocktake, Stocktake.owner_id == owner_id),
+        (
+            "stocktake_items",
+            StocktakeItem,
+            or_(StocktakeItem.stocktake_id.in_(own_stocktakes), StocktakeItem.item_id.in_(item_ids)),
+        ),
+        ("stocktakes", Stocktake, stocktake_scope),
         ("list_entries", ListEntry, ListEntry.list_id.in_(own_lists)),
         ("lists", UserList, UserList.owner_id == owner_id),
         (
@@ -474,12 +499,12 @@ def _wipe_statements(owner_id: UUID) -> list[tuple[str, Any, Any]]:
         ),
         ("webhooks", Webhook, Webhook.owner_id == owner_id),
         ("items", Item, Item.owner_id == owner_id),
-        ("categories", Category, Category.owner_id == owner_id),
-        ("locations", Location, Location.owner_id == owner_id),
-        ("tags", Tag, Tag.owner_id == owner_id),
-        ("warehouses", Warehouse, Warehouse.owner_id == owner_id),
+        ("categories", Category, _wiped_rows(Category, owner_id, keep["categories"])),
+        ("locations", Location, _wiped_rows(Location, owner_id, keep["locations"])),
+        ("tags", Tag, _wiped_rows(Tag, owner_id, keep["tags"])),
+        ("warehouses", Warehouse, _wiped_rows(Warehouse, owner_id, keep["warehouses"])),
         ("item_types", ItemType, ItemType.owner_id == owner_id),
-        ("custom_fields", CustomField, CustomField.owner_id == owner_id),
+        ("custom_fields", CustomField, _wiped_rows(CustomField, owner_id, keep["custom_fields"])),
         ("item_templates", ItemTemplate, ItemTemplate.owner_id == owner_id),
         (
             "notification_preferences",
@@ -487,29 +512,53 @@ def _wipe_statements(owner_id: UUID) -> list[tuple[str, Any, Any]]:
             NotificationPreference.user_id == owner_id,
         ),
         ("group_members", GroupMember, GroupMember.group_id.in_(own_groups)),
-        ("groups_owned", Group, Group.owner_id == owner_id),
+        ("groups_owned", Group, _wiped_rows(Group, owner_id, keep["groups"])),
     ]
 
 
-async def wipe_counts(session: AsyncSession, owner_id: UUID) -> int:
+def _wiped_rows(model: Any, owner_id: UUID, keep: set[Any]):
+    return and_(model.owner_id == owner_id, model.id.not_in(keep))
+
+
+async def wipe_counts(session: AsyncSession, owner_id: UUID, keep: dict[str, set[Any]]) -> int:
     """回傳 replace 模式將刪除的列數合計（不執行刪除）。"""
     total = 0
-    for _label, target, where in _wipe_statements(owner_id):
+    for _label, target, where in _wipe_statements(owner_id, keep):
         count_stmt = select(func.count()).select_from(target).where(where)
         total += int((await session.execute(count_stmt)).scalar_one())
     return total
 
 
-async def wipe_owner_data(session: AsyncSession, owner_id: UUID) -> int:
+async def wipe_owner_data(session: AsyncSession, owner_id: UUID, keep: dict[str, set[Any]]) -> int:
     """執行 replace 清空（呼叫端負責交易）；回傳刪除列數合計。"""
     # Keep history in groups owned by others when one of their inventory links is removed.
     await session.execute(update(ShoppingEntry).where(
         ShoppingEntry.item_id.in_(_owned_item_ids(owner_id)),
     ).values(item_id=None))
+    # 別人的物品若還掛著他已經看不到的位置／分類（共用早已結束的舊連結），與外鍵的
+    # SET NULL 結果相同；不更新 updated_at，那不是對方的修改。
+    for model, column, label in (
+        (Location, Item.location_id, "locations"), (Category, Item.category_id, "categories"),
+    ):
+        wiped = select(model.id).where(_wiped_rows(model, owner_id, keep[label]))
+        await session.execute(
+            update(Item).where(Item.owner_id != owner_id, column.in_(wiped))
+            .values({column.key: None, "updated_at": Item.updated_at})
+            .execution_options(synchronize_session=False)
+        )
     total = 0
-    for _label, target, where in _wipe_statements(owner_id):
-        result = await session.execute(delete(target).where(where))
-        total += int(result.rowcount or 0)
+    for _label, target, where in _wipe_statements(owner_id, keep):
+        if target is Location:
+            # parent_id 是 RESTRICT：由葉往根一層一層刪，不依賴資料庫在同一句刪除裡的檢查時機。
+            child = aliased(Location)
+            where = and_(where, ~exists().where(child.parent_id == Location.id).correlate(Location))
+        while True:
+            result = await session.execute(
+                delete(target).where(where).execution_options(synchronize_session=False)
+            )
+            total += int(result.rowcount or 0)
+            if target is not Location or not result.rowcount:
+                break
     return total
 
 
@@ -519,22 +568,28 @@ async def wipe_owner_data(session: AsyncSession, owner_id: UUID) -> int:
 
 
 class _NameMap:
-    """名稱匹配解析器（tags／warehouses）：既有列沿用、pending 沿用、否則建立。"""
+    """名稱匹配解析器（tags／warehouses）：既有列沿用、pending 沿用、否則建立。
+
+    `existing` 是可以沿用的列：`create_only` 是全部既有列，`replace` 只有不會被清掉的
+    （別人的物品還在用的）。
+    """
 
     def __init__(self, ctx: _Ctx, entity: str, existing: dict[str, int]) -> None:
         self.ctx = ctx
         self.entity = entity
         self.existing = existing
         self.pending: set[str] = set()
+        self.used: set[str] = set()
 
     def ensure(
         self, name: str, *, implicit: bool = False, extra: dict[str, Any] | None = None
     ) -> dict[str, Any] | None:
         """確保 `name` 有對應列；沿用既有／pending 時回 None（不建列）。"""
         summary = self.ctx.summaries[self.entity]
+        self.used.add(name)
         if implicit:
             summary.imported += 1
-        if self.ctx.reuse_enabled and name in self.existing:
+        if name in self.existing:
             summary.reused += 1
             return None
         if name in self.pending:
@@ -570,10 +625,15 @@ def _resolve_hierarchy(
     *,
     parse_fn,
     existing_keys: dict[tuple, int],
+    shared_tree: backup_retention.OwnTree | None = None,
+    same_account: bool = False,
 ) -> dict[int, tuple[str, int]]:
     """解析樹狀 taxonomy（categories／locations）並回傳 src_id → 解析結果。
 
-    回傳值：`("existing", db_id)`（create_only 沿用）或 `("create", src_id)`。
+    回傳值：`("existing", db_id)`（沿用既有列）或 `("create", src_id)`。
+
+    `create_only` 沿用任何同名的既有列（`existing_keys`）。`replace` 會清空，既有的名稱不算
+    衝突；只有與家庭共用的樹（`shared_tree`）就地更新，家人放在裡面的物品才不會失去位置。
     """
     nodes: dict[int, dict[str, Any]] = {}
     order: list[int] = []
@@ -613,7 +673,8 @@ def _resolve_hierarchy(
         ctx.error(entity, index_by_src[src], node["name"], "上層階層成環，無法解析")
 
     resolved: dict[int, tuple[str, int]] = {}
-    taken: set[tuple] = set(existing_keys.keys())
+    taken: set[tuple] = set(existing_keys.keys()) if ctx.reuse_enabled else set()
+    src_names = {src: node["name"] for src, node in nodes.items()} if same_account else {}
     emitting: set[int] = set()
 
     def resolve(src: int) -> tuple[str, int]:
@@ -638,8 +699,24 @@ def _resolve_hierarchy(
                 parent_ref = ("src", parent_src)
                 scope = ("src", parent_src)
         key = (scope, node["name"])
-        if ctx.reuse_enabled and key in existing_keys:
-            outcome: tuple[str, int] = ("existing", existing_keys[key])
+        shared_id = None
+        if shared_tree is not None:
+            shared_id = shared_tree.match(
+                src, node["name"], scope[1] if scope and scope[0] == "db" else None,
+                is_root=parent_ref is None, src_names=src_names,
+            )
+        if shared_tree is not None and shared_id is not None:
+            shared_tree.claimed.add(shared_id)
+            if scope is not None:  # 共用的根與私人的根各有各的唯一範圍，不互相佔用名稱
+                taken.add(key)
+            ctx.records[entity].append({
+                "action": "update", "id": shared_id, "src_id": src,
+                "name": node["name"], "extra": node.get("extra", {}),
+            })
+            ctx.summaries[entity].reused += 1
+            outcome: tuple[str, int] = ("existing", shared_id)
+        elif ctx.reuse_enabled and key in existing_keys:
+            outcome = ("existing", existing_keys[key])
             ctx.summaries[entity].reused += 1
         else:
             final_name = node["name"]
@@ -973,6 +1050,9 @@ async def build_plan(
     for key, rows in lists.items():
         ctx.summaries[key].imported = len(rows)
     ctx.summaries["preferences"].imported = 1
+    retention = await backup_retention.load(session, owner_id) if mode == "replace" else None
+    ctx.retention = retention
+    same_account = payload.get("owner_id") == str(owner_id)
 
     # ---- categories / locations（樹狀，名稱匹配）----
     cat_rows = (await session.execute(
@@ -987,6 +1067,7 @@ async def build_plan(
     resolved_categories = _resolve_hierarchy(
         ctx, "categories", lists["categories"], parse_fn=_parse_category,
         existing_keys=existing_cat_keys,
+        shared_tree=retention.categories if retention else None, same_account=same_account,
     )
 
     loc_rows = (await session.execute(
@@ -1001,13 +1082,16 @@ async def build_plan(
     resolved_locations = _resolve_hierarchy(
         ctx, "locations", lists["locations"], parse_fn=lambda raw: _parse_location(raw, ctx),
         existing_keys=existing_loc_keys,
+        shared_tree=retention.locations if retention else None, same_account=same_account,
     )
 
     # ---- tags / warehouses（名稱匹配）----
     tag_rows = (await session.execute(
         select(Tag.name, Tag.id).where(Tag.owner_id == owner_id)
     )).all()
-    tag_map = _NameMap(ctx, "tags", {row.name: row.id for row in tag_rows})
+    tag_map = _NameMap(
+        ctx, "tags", dict(retention.tags) if retention else {row.name: row.id for row in tag_rows}
+    )
     for index, raw in enumerate(lists["tags"]):
         try:
             name = _str_(_obj(raw), "name", required=True, max_len=50)
@@ -1019,7 +1103,10 @@ async def build_plan(
     wh_rows = (await session.execute(
         select(Warehouse.name, Warehouse.id).where(Warehouse.owner_id == owner_id)
     )).all()
-    warehouse_map = _NameMap(ctx, "warehouses", {row.name: row.id for row in wh_rows})
+    warehouse_map = _NameMap(
+        ctx, "warehouses",
+        dict(retention.warehouses) if retention else {row.name: row.id for row in wh_rows},
+    )
     #: 匯出檔內庫房 id → 名稱（物品以 warehouse_id 參照）
     wh_src_name: dict[int, str] = {}
     for index, raw in enumerate(lists["warehouses"]):
@@ -1033,6 +1120,10 @@ async def build_plan(
             continue
         if src is not None:
             wh_src_name[src] = name
+        if retention and name in retention.warehouses:
+            ctx.records["warehouses"].append(
+                {"action": "update", "id": retention.warehouses[name], "description": description}
+            )
         warehouse_map.ensure(name, extra={"description": description})
 
     # ---- item_types / custom_fields / item_templates（一律新建，重名加後綴）----
@@ -1072,7 +1163,8 @@ async def build_plan(
             select(CustomField.name).where(CustomField.owner_id == owner_id)
         )).all()
     }
-    cf_taken = set(cf_existing) if ctx.reuse_enabled else set()
+    kept_fields = retention.custom_fields if retention else {}
+    cf_taken = set(cf_existing) if ctx.reuse_enabled else set(kept_fields)
     field_srcs: set[int] = set()
     for index, raw in enumerate(lists["custom_fields"]):
         try:
@@ -1085,6 +1177,14 @@ async def build_plan(
             continue
         if src in field_srcs:
             ctx.error("custom_fields", index, name, f"id 重複（{src}）")
+            continue
+        if name in kept_fields and kept_fields[name][1] == field_type:
+            # 轉移出去的物品還用著這個欄位：沿用同一列，對方的值才不會被一起刪掉。
+            field_srcs.add(src)
+            ctx.summaries["custom_fields"].reused += 1
+            ctx.records["custom_fields"].append(
+                {"action": "reuse", "src_id": src, "id": kept_fields[name][0]}
+            )
             continue
         final = name
         renamed = False
@@ -1634,7 +1734,10 @@ async def build_plan(
             {"action": "create", "type": pref_type, "channel": channel, "enabled": enabled}
         )
 
-    # ---- groups_owned（僅群組殼，成員不還原）----
+    # ---- groups_owned（僅群組殼，成員不還原；同名的家庭沿用，名稱在同一擁有者下唯一）----
+    group_names = set(retention.groups) if retention else set(await session.scalars(
+        select(Group.name).where(Group.owner_id == owner_id)
+    ))
     for index, raw in enumerate(lists["groups_owned"]):
         try:
             row = _obj(raw)
@@ -1642,6 +1745,10 @@ async def build_plan(
         except _RowError as exc:
             ctx.error("groups_owned", index, _name_hint(raw), str(exc))
             continue
+        if name in group_names:
+            ctx.summaries["groups_owned"].reused += 1
+            continue
+        group_names.add(name)
         ctx.summaries["groups_owned"].created += 1
         ctx.records["groups_owned"].append({"action": "create", "name": name})
         ctx.count("groups")
@@ -1681,7 +1788,14 @@ async def build_plan(
     if ctx.reconciliation:
         ctx.count("reconcile", len(ctx.reconciliation))
 
-    deleted_total = await wipe_counts(session, owner_id) if mode == "replace" else 0
+    deleted_total = 0
+    if retention is not None:
+        deleted_total = await wipe_counts(session, owner_id, retention.kept())
+        _explain_kept(ctx, retention, lists, tag_map, warehouse_map)
+        unshared = await session.scalar(select(func.count()).select_from(Item).where(
+            Item.owner_id == owner_id, Item.is_deleted.is_(False), Item.household_id.is_not(None),
+        ))
+        ctx.count("items_unshared", int(unshared or 0))
 
     return Plan(
         mode=mode,
@@ -1700,7 +1814,43 @@ async def build_plan(
             "tags": tag_map.existing,
             "warehouses": warehouse_map.existing,
         },
+        retention=retention,
     )
+
+
+def _explain_kept(
+    ctx: _Ctx,
+    retention: backup_retention.Retention,
+    lists: dict[str, list[Any]],
+    tag_map: _NameMap,
+    warehouse_map: _NameMap,
+) -> None:
+    """備份裡沒有、但因為別人還在用而留下來的東西，逐項說明。"""
+
+    def names(values: list[str]) -> str:
+        shown = "、".join(f"「{value}」" for value in values[:5])
+        return shown + ("等" if len(values) > 5 else "")
+
+    for label, tree in (("位置", retention.locations), ("分類", retention.categories)):
+        extra = sorted(tree.path(node_id) for node_id in tree.needed - tree.claimed)
+        if extra:
+            ctx.text(f"{len(extra)} 個共用{label}不在備份中，但裡面還有家人的物品，已保留：{names(extra)}")
+    in_backup = {
+        key: {row["name"] for row in lists[key] if isinstance(row, dict) and isinstance(row.get("name"), str)}
+        for key in ("custom_fields", "groups_owned")
+    }
+    for label, kept, wanted in (
+        ("標籤", retention.tags, tag_map.used),
+        ("倉庫", retention.warehouses, warehouse_map.used),
+        ("自訂欄位", retention.custom_fields, in_backup["custom_fields"]),
+    ):
+        extra = sorted(set(kept) - wanted)
+        if extra:
+            ctx.text(f"{len(extra)} 個{label}不在備份中，但別人的物品還在使用，已保留：{names(extra)}")
+    if retention.groups:
+        ctx.text(
+            f"{names(sorted(retention.groups))}還有其他成員，家庭本身、成員、共同採買與家庭盤點都不會更動"
+        )
 
 
 def to_result(plan: Plan, *, dry_run: bool) -> BackupImportResult:
@@ -1764,6 +1914,15 @@ async def _insert_hierarchy(
     """依依賴序（父先於子）建立 categories／locations；回傳 src id → 新 id。"""
     id_by_src: dict[int, int] = {}
     for rec in records:
+        if rec["action"] == "update":
+            kept = await session.get(model, rec["id"])
+            if kept is None:
+                raise BackupConflictError
+            kept.name = rec["name"]
+            for key, value in rec["extra"].items():
+                setattr(kept, key, value)
+            await session.flush()
+            continue
         parent_ref = rec["parent"]
         parent_id: Optional[int]
         if parent_ref is None:
@@ -1777,6 +1936,10 @@ async def _insert_hierarchy(
             "name": rec["name"],
             "parent_id": parent_id,
         }
+        parent = await session.get(model, parent_id) if parent_id is not None else None
+        if parent is not None:
+            # 整棵樹同一個共用範圍：加在家庭共用的節點底下就跟著共用。
+            kwargs["household_id"] = parent.household_id
         for key in ("kind", "sort_order", "plan_region"):
             if key in rec:
                 kwargs[key] = rec[key]
@@ -1792,15 +1955,17 @@ async def _insert_catalogs(
 ) -> tuple[dict[int, int], dict[str, int], dict[str, int]]:
     """建立 item_types／custom_fields／item_templates／tags／warehouses。
 
-    回傳 (custom_field src→id、tag name→id、warehouse name→id)。create_only 時
-    tags／warehouses 的既有名稱沿用 `plan.existing_name_ids`；replace 已清空，
-    一律用本檔建立的列。
+    回傳 (custom_field src→id、tag name→id、warehouse name→id)。tags／warehouses 的
+    既有名稱沿用 `plan.existing_name_ids`（replace 時只剩別人還在用的列）。
     """
     records = plan.records
     for rec in records["item_types"]:
         session.add(ItemType(owner_id=owner_id, name=rec["name"], icon=rec["icon"]))
     cf_id_by_src: dict[int, int] = {}
     for rec in records["custom_fields"]:
+        if rec["action"] == "reuse":
+            cf_id_by_src[rec["src_id"]] = rec["id"]
+            continue
         cf_row = CustomField(owner_id=owner_id, name=rec["name"], field_type=rec["field_type"])
         session.add(cf_row)
         await session.flush()
@@ -1810,17 +1975,19 @@ async def _insert_catalogs(
             ItemTemplate(owner_id=owner_id, name=rec["name"], payload=rec["payload"])
         )
 
-    reuse = plan.mode == "create_only"
-    tag_id_by_name: dict[str, int] = dict(plan.existing_name_ids.get("tags", {})) if reuse else {}
+    tag_id_by_name: dict[str, int] = dict(plan.existing_name_ids.get("tags", {}))
     for rec in records["tags"]:
         tag_row = Tag(owner_id=owner_id, name=rec["name"])
         session.add(tag_row)
         await session.flush()
         tag_id_by_name[rec["name"]] = tag_row.id
-    warehouse_id_by_name: dict[str, int] = (
-        dict(plan.existing_name_ids.get("warehouses", {})) if reuse else {}
-    )
+    warehouse_id_by_name: dict[str, int] = dict(plan.existing_name_ids.get("warehouses", {}))
     for rec in records["warehouses"]:
+        if rec["action"] == "update":
+            await session.execute(
+                update(Warehouse).where(Warehouse.id == rec["id"]).values(description=rec["description"])
+            )
+            continue
         wh_row = Warehouse(
             owner_id=owner_id, name=rec["name"], description=rec.get("description")
         )
@@ -2094,12 +2261,20 @@ async def _insert_preferences(session: AsyncSession, owner_id: UUID, plan: Plan)
 async def apply_plan(session: AsyncSession, owner_id: UUID, plan: Plan) -> int:
     """依 plan 寫入（單一交易）；回傳 replace 的實際刪除列數。
 
+    `replace` 先鎖住自己的共用列並重新查一次別人在用什麼；與計畫不同（預覽之後家人剛放了
+    東西進來）就拋 `BackupConflictError`，在刪除任何資料之前中止。
+
     任何例外 → `rollback()` 後重新拋出（route 轉 500）；`backup.import` 稽核
     於 commit 之後寫入（稽核服務自帶 commit）。
     """
     try:
-        if plan.mode == "replace":
-            plan.deleted_total = await wipe_owner_data(session, owner_id)
+        if plan.retention is not None:
+            keep = plan.retention.kept()
+            await backup_retention.lock_own_rows(session, owner_id)
+            current = (await backup_retention.load(session, owner_id)).needed()
+            if any(current[label] - keep[label] for label in current):
+                raise BackupConflictError
+            plan.deleted_total = await wipe_owner_data(session, owner_id, keep)
         category_id_by_src = await _insert_hierarchy(
             session, owner_id, plan.records["categories"], Category
         )

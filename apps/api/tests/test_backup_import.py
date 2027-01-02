@@ -893,13 +893,13 @@ async def test_replace_isolation_other_account(client, auth, db_session):
     ).scalars().all()
     assert len(rows) == 1
 
-    # 「B 對 A 群組」的 membership 屬 A 資料範圍 → 隨 A 群組一併清除
+    # A 的家庭裡有 B：家庭不是 A 一個人的資料，連同 B 的成員資格都保留（N-02）。
     rows = (
         await db_session.execute(
             sa_select(GroupMember).where(GroupMember.group_id == a_group["id"])
         )
     ).scalars().all()
-    assert rows == []
+    assert len(rows) == 2  # A 自己與 B
 
 
 async def test_replace_row_error_aborts_without_writes(client, auth, db_session):
