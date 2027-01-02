@@ -2,6 +2,7 @@
 
 - 資料庫拒收的輸入值回 422。schema 已為數量、金額、主鍵加上範圍；這裡是最後一道
   防線，涵蓋路徑參數、過長字串、超出範圍的日期等沒有逐欄位列舉到的輸入。
+- 存檔時引用的資料（位置、分類、物品）剛好被別人刪掉或還原取代：回 409，請使用者重新整理。
 - 請求驗證錯誤（422）的內容一定能序列化：把照片等二進位內容送到只收 JSON 的端點時，
   FastAPI 預設的處理器會在回報錯誤時嘗試把位元組當 UTF-8 解碼而丟出 500。
 """
@@ -20,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 #: 穩定代碼：前端以此顯示「輸入值超出可接受範圍」。
 VALUE_OUT_OF_RANGE = "value_out_of_range"
+#: 穩定代碼：引用的資料在存檔途中被別人改掉了。
+DATA_CHANGED = "data_changed"
 
 
 def _chain(exc: BaseException | None):
@@ -45,7 +48,23 @@ def is_input_data_error(exc: DBAPIError) -> bool:
     return False
 
 
+def is_missing_reference_error(exc: DBAPIError) -> bool:
+    """外鍵指向的資料已經不存在：SQLSTATE 23503（SQLite 沒有代碼，只能看訊息）。"""
+    for inner in _chain(exc.orig):
+        state = getattr(inner, "sqlstate", None) or getattr(inner, "pgcode", None)
+        if state == "23503" or str(inner) == "FOREIGN KEY constraint failed":
+            return True
+    return False
+
+
 async def _database_error(request: Request, exc: DBAPIError) -> JSONResponse:
+    if is_missing_reference_error(exc):
+        # 保留完整堆疊：正常情況只會在同時編輯時發生，常出現就代表程式漏了檢查。
+        logger.warning(
+            "reference vanished while saving", exc_info=exc,
+            extra={"method": request.method, "path": request.url.path},
+        )
+        return JSONResponse(status_code=409, content={"detail": {"code": DATA_CHANGED}})
     if not is_input_data_error(exc):
         raise exc
     logger.warning(

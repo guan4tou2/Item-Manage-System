@@ -32,8 +32,8 @@ test("偏好矩陣：預設摘要、切換持久化與重置流程", async ({ pa
   // 還沒調整過：沒有「恢復預設值」
   await expect(page.getByRole("button", { name: "恢復預設值" })).toHaveCount(0)
 
-  const emailSwitch = matrix.getByRole("switch", { name: "庫存不足：Email" })
-  await expect(emailSwitch).toBeChecked()
+  const lowStockSwitch = matrix.getByRole("switch", { name: "庫存不足：站內" })
+  await expect(lowStockSwitch).toBeChecked()
   // 開關立即生效，不另外跳提示；等伺服器確認後再重新載入
   const saved = page.waitForResponse(
     (response) =>
@@ -41,20 +41,20 @@ test("偏好矩陣：預設摘要、切換持久化與重置流程", async ({ pa
       response.request().method() !== "GET" &&
       response.ok(),
   )
-  await emailSwitch.click()
+  await lowStockSwitch.click()
   await saved
-  await expect(emailSwitch).not.toBeChecked()
+  await expect(lowStockSwitch).not.toBeChecked()
 
   // reload 後覆寫仍在，並出現「恢復預設值」
   await page.reload()
-  await expect(matrix.getByRole("switch", { name: "庫存不足：Email" })).not.toBeChecked()
+  await expect(matrix.getByRole("switch", { name: "庫存不足：站內" })).not.toBeChecked()
 
   // 重置為預設
   await page.getByRole("button", { name: "恢復預設值" }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "恢復預設值" }).click()
   await expect(page.getByText("已恢復預設值")).toBeVisible()
   await expect(page.getByRole("button", { name: "恢復預設值" })).toHaveCount(0)
-  await expect(matrix.getByRole("switch", { name: "庫存不足：Email" })).toBeChecked()
+  await expect(matrix.getByRole("switch", { name: "庫存不足：站內" })).toBeChecked()
 })
 
 test("鎖定類型不可關閉；未連結的管道不列出，伺服器有設定時才連往通知管道", async ({ page, request }) => {
@@ -68,7 +68,8 @@ test("鎖定類型不可關閉；未連結的管道不列出，伺服器有設�
   await expect(matrix.getByRole("switch", { name: "群組邀請：站內" })).toBeDisabled()
   await expect(matrix.getByRole("row", { name: /群組邀請/ })).toContainText("不可關閉")
 
-  // 沒連結 LINE：矩陣沒有 LINE 欄
+  // 這組服務沒有設定寄信、帳號也沒連結 LINE：矩陣沒有這兩欄
+  await expect(matrix.getByRole("switch", { name: "庫存不足：Email" })).toHaveCount(0)
   await expect(matrix.getByRole("switch", { name: "庫存不足：LINE" })).toHaveCount(0)
   await expect(matrix.getByRole("switch", { name: "庫存不足：站內" })).toBeEnabled()
 
@@ -96,10 +97,10 @@ test("行動視窗（390）以每類型卡片佈局呈現偏好矩陣", async ({
 
   await expect(page.getByTestId("preferences-matrix")).toBeHidden()
   const cards = page.getByTestId("preferences-list")
-  const emailSwitch = cards.getByRole("switch", { name: "庫存不足：Email" })
-  await expect(emailSwitch).toBeVisible()
-  await emailSwitch.click()
-  await expect(emailSwitch).not.toBeChecked()
+  const lowStockSwitch = cards.getByRole("switch", { name: "庫存不足：站內" })
+  await expect(lowStockSwitch).toBeVisible()
+  await lowStockSwitch.click()
+  await expect(lowStockSwitch).not.toBeChecked()
 })
 
 test("關閉站內「庫存不足」後，門檻觸發不再產生站內通知", async ({ page, request }) => {

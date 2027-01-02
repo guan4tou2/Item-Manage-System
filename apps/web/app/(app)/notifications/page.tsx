@@ -28,24 +28,23 @@ import {
 } from '@/lib/hooks/use-notifications'
 
 const PAGE = 50
-/** 核對物品現況時最多讀這麼多頁（每頁 100 件）。 */
-const STATUS_PAGES = 10
+/** 核對物品現況時一次問幾件（網址不能太長；伺服器上限 100）。 */
+const STATUS_BATCH = 50
 
 type ItemStatus = Pick<ItemRead, 'quantity' | 'min_quantity' | 'unit'>
 
 /**
- * 一次讀物品清單來核對，不逐件讀：已刪除的物品逐件讀會是 404，每次打開通知都在主控台留一筆錯誤（N-09）。
- * 整份清單都讀過仍找不到才算已刪除；物品多到讀不完時寧可不標示。
+ * 用物品清單核對，不逐件讀：已刪除的物品逐件讀會是 404，每次打開通知都在主控台留一筆錯誤（N-09）。
+ * 只問通知提到的那幾件，沒有回來的就是已刪除，和家裡有多少物品無關。
  */
 async function readItemStatus(ids: string[], token: string | null) {
   const found = new Map<string, ItemStatus>()
   const missing = new Set(ids)
-  for (let page = 1; page <= STATUS_PAGES && missing.size > 0; page += 1) {
-    const { items, total } = await listItems({ sort: 'created_desc', page, perPage: 100 }, token)
+  for (let start = 0; start < ids.length; start += STATUS_BATCH) {
+    const { items } = await listItems({ ids: ids.slice(start, start + STATUS_BATCH), perPage: 100 }, token)
     for (const item of items) if (missing.delete(item.id)) found.set(item.id, item)
-    if (page * 100 >= total) return { found, deleted: missing }
   }
-  return { found, deleted: new Set<string>() }
+  return { found, deleted: missing }
 }
 
 /**

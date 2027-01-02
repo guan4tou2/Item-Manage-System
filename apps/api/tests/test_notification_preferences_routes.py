@@ -45,7 +45,7 @@ async def test_get_default_snapshot(client, auth):
     assert body["matrix"]["expired"]["in_app"] is True
     assert body["channel_availability"] == {
         "in_app": True,
-        "email": True,
+        "email": False,
         "line": False,
         "telegram": False,
         "web_push": False,

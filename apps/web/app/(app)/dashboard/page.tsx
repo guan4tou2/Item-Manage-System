@@ -11,6 +11,7 @@ import { ActiveLoansCard } from '@/components/dashboard/active-loans-card'
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
 import { ExpiryCard } from '@/components/dashboard/expiry-card'
 import { FirstRun } from '@/components/dashboard/first-run'
+import { FrequentUseCard } from '@/components/dashboard/frequent-use-card'
 import { LowStockCard } from '@/components/dashboard/low-stock-card'
 import { DashboardReturnSummary } from '@/components/dashboard/return-summary'
 import { RunningOutCard } from '@/components/dashboard/running-out-card'
@@ -60,6 +61,7 @@ export default function DashboardPage() {
           <div className="grid gap-x-10 gap-y-6 md:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="min-w-0 space-y-6">
               <ExpiryCard />
+              <FrequentUseCard />
               <RunningOutCard />
               <LowStockCard />
             </div>

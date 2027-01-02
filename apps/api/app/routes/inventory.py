@@ -16,7 +16,13 @@ from app.db.session import get_db
 from app.models.inventory import InventoryMovement as Movement
 from app.models.item import Item
 from app.models.user import User
+from app.routes.living import stock_details
 from app.services import expiry_scan, household_service, inventory_service, low_stock_service
+
+#: 首頁「常取用」：這段期間內至少記錄過幾次取用、最多列幾件
+FREQUENT_DAYS = 60
+FREQUENT_MIN_TIMES = 3
+FREQUENT_LIMIT = 5
 
 router = APIRouter(prefix="/api/inventory", tags=["inventory"], route_class=WriterGuardRoute)
 
@@ -62,6 +68,17 @@ class Insight(BaseModel):
     expired: int
     damaged: int
     estimated_days_left: float | None
+
+
+class FrequentUse(BaseModel):
+    item_id: UUID
+    item_name: str
+    unit: str
+    location: str
+    #: 扣掉借出與預留後，現在能用的量
+    available: int
+    #: 最常一次用多少；不會超過現有的量（全部用完時仍是平常的量）
+    amount: int
 
 
 @router.post("/items/{item_id}/adjust", response_model=AdjustmentResult)
@@ -171,6 +188,46 @@ async def insights(
             estimated_days_left=round(quantity * window_days / used, 1) if used else None,
         )
         for id_, name, unit, quantity, used, expired, damaged in (await session.execute(stmt)).all()
+    ]
+
+
+@router.get("/frequent", response_model=list[FrequentUse])
+async def frequent(
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+) -> list[FrequentUse]:
+    """家裡最近常取用、而且這個人可以記錄的物品，給首頁一鍵取用。"""
+    usage = (await session.execute(
+        select(Item.id, -Movement.delta, func.count(), func.max(Movement.created_at))
+        .join(Movement, Movement.item_id == Item.id)
+        .where(
+            household_service.visible_item(user.id, write=True), Item.is_deleted.is_(False),
+            Movement.reason == "use", Movement.reversed_at.is_(None),
+            Movement.household_id.is_not_distinct_from(Item.household_id),
+            Movement.created_at >= _utcnow() - timedelta(days=FREQUENT_DAYS),
+        )
+        .group_by(Item.id, Movement.delta)
+    )).all()
+    times: dict[UUID, int] = {}
+    latest: dict[UUID, datetime] = {}
+    usual: dict[UUID, tuple[int, datetime, int]] = {}
+    for item_id, amount, count, last in usage:
+        times[item_id] = times.get(item_id, 0) + count
+        latest[item_id] = max(latest.get(item_id, last), last)
+        usual[item_id] = max(usual.get(item_id, (0, last, 0)), (count, last, amount))
+    chosen = sorted(
+        (id_ for id_, count in times.items() if count >= FREQUENT_MIN_TIMES),
+        key=lambda id_: (times[id_], latest[id_]), reverse=True,
+    )[:FREQUENT_LIMIT]
+    # 依名稱排列：按下去次數就會變，若照次數排，下一次按的位置會換成別的物品
+    items = list(await session.scalars(select(Item).where(Item.id.in_(chosen)).order_by(Item.name, Item.id)))
+    stock = await stock_details(session, items)
+    return [
+        FrequentUse(
+            item_id=item.id, item_name=item.name, unit=item.unit,
+            location=stock[item.id].location, available=stock[item.id].available,
+            amount=min(usual[item.id][2], stock[item.id].available or usual[item.id][2]),
+        )
+        for item in items
     ]
 
 

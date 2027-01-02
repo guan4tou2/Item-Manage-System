@@ -29,6 +29,12 @@ export async function listInventoryInsights(id: string | undefined, accessToken:
   return (await apiFetch(`/inventory/insights${id ? `?item_id=${encodeURIComponent(id)}` : ""}`, { accessToken })).json()
 }
 
+export type FrequentUse = Schemas["FrequentUse"]
+
+export async function listFrequentUse(accessToken: string | null): Promise<FrequentUse[]> {
+  return (await apiFetch("/inventory/frequent", { accessToken })).json()
+}
+
 export async function getStockLocations(id: string, accessToken: string | null): Promise<Schemas["StockLocations"]> {
   return (await apiFetch(`/inventory/items/${id}/locations`, { accessToken })).json()
 }

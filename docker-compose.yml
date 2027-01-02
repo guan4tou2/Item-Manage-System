@@ -2,7 +2,7 @@ name: ims-v2
 
 services:
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.27.5-alpine
     ports:
       # 只發佈直接連線入口（容器內 :80）。以 Cloudflare Tunnel 為對外入口時，
       # 設 HTTP_BIND=127.0.0.1 讓區域網路連不到，只留主機本機維護用。

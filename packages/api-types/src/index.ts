@@ -1250,6 +1250,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/frequent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frequent
+         * @description 家裡最近常取用、而且這個人可以記錄的物品，給首頁一鍵取用。
+         */
+        get: operations["frequent_api_inventory_frequent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{item_id}/locations": {
         parameters: {
             query?: never;
@@ -5645,6 +5665,24 @@ export interface components {
             expiry: string | null;
             /** Storage Zone */
             storage_zone: ("ambient" | "chilled" | "frozen") | null;
+        };
+        /** FrequentUse */
+        FrequentUse: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Unit */
+            unit: string;
+            /** Location */
+            location: string;
+            /** Available */
+            available: number;
+            /** Amount */
+            amount: number;
         };
         /** GroupAddMember */
         GroupAddMember: {
@@ -11131,6 +11169,7 @@ export interface operations {
                 min_quantity?: number | null;
                 max_quantity?: number | null;
                 low_stock?: boolean | null;
+                ids?: string[] | null;
                 sort?: ("expiry_asc" | "name_asc" | "name_desc" | "created_desc" | "updated_desc" | "quantity_asc" | "quantity_desc") | null;
                 owner_scope?: "visible" | "mine" | "private" | "household";
                 household_id?: string | null;
@@ -11931,6 +11970,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frequent_api_inventory_frequent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrequentUse"][];
                 };
             };
         };

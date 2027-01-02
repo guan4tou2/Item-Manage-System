@@ -683,7 +683,7 @@ docker compose run --rm api alembic downgrade 0049   # 必須用新版映像執�
 | `cloudflared` 不斷重啟 | `TUNNEL_TOKEN` 空白或錯誤；`docker compose logs cloudflared` 會顯示原因 |
 | 通道已連線，但對外網址回 503 或 404 | 通道在 Cloudflare 沒有 ingress 規則，或 `hostname` 與實際網域不同。用儀表板的 Public Hostname 或[設定 ingress 的 API](#不經儀表板用指令與-api-建立通道)補上 |
 | 對外網址顯示 Cloudflare 錯誤 1016 | DNS 的 CNAME 指向的通道沒有在執行；確認 `cloudflared` 容器在跑 |
-| 對外網址回 502 或 Bad Gateway | Public Hostname 的服務不是 `http://nginx:8080`，或 `nginx` 尚未 healthy |
+| 對外網址回 502 或 Bad Gateway | Public Hostname 的服務不是 `http://nginx:8080`，或 `nginx` 尚未 healthy。剛更新版本時，`api`、`web` 重新啟動的十幾秒內也會出現，之後會自動恢復 |
 | 經通道登入時被判定為同一個來源而過早鎖定，或沒有 HSTS | 服務指到了 `nginx:80`。改為 `nginx:8080` |
 | LINE Webhook Verify 失敗 | `503`：沒填 `LINE_CHANNEL_SECRET`；`401`：secret 不符。若 `docker compose logs nginx` 沒有對應的請求，檢查網址、Cloudflare 的存取或安全規則是否擋下 LINE 的呼叫 |
 | 用 LINE 登入的家人沒有自動連結通知 | LINE Login 與 Messaging API 兩個 channel 不在同一個 Provider，或帳號已經有以綁定碼驗證的連結。改用綁定碼 |

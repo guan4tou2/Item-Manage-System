@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.auth.password import hash_password
+from app.config import get_settings
 from app.models.external_channels import LineUserLink, WebPushSubscription
 from app.models.notification_preference import NotificationPreference
 from app.models.user import User
@@ -73,11 +74,23 @@ async def test_snapshot_defaults(db_session, user):
     assert snap["matrix"]["system"] == {ch: True for ch in svc.CHANNELS}
 
 
+async def test_email_is_offered_only_when_the_server_can_send_it(db_session, user, monkeypatch):
+    assert (await svc.channel_availability(db_session, user.id))["email"] is False
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_FROM", "home@example.com")
+    get_settings.cache_clear()
+    try:
+        assert (await svc.channel_availability(db_session, user.id))["email"] is True
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
 async def test_snapshot_channel_availability(db_session, user):
     snap = await svc.get_snapshot(db_session, user.id)
     assert snap["channel_availability"] == {
         "in_app": True,
-        "email": True,
+        "email": False,
         "line": False,
         "telegram": False,
         "web_push": False,
