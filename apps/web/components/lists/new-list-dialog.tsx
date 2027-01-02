@@ -52,7 +52,7 @@ export function NewListDialog({ label }: { label?: string } = {}) {
         <DialogHeader>
           <DialogTitle>{t("lists.actions.newList")}</DialogTitle>
         </DialogHeader>
-        <form
+        <form method="post"
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault()

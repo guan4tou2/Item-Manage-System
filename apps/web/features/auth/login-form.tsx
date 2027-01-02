@@ -132,7 +132,7 @@ export function LoginForm() {
   const inviteOnly = options?.invite_required === true && !hasInvite
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form method="post" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{t("login.title")}</h1>
       {firstAccount ? (
         <p className="text-sm">

@@ -114,7 +114,7 @@ export function HomeStorage() {
   return (
     <section className="min-w-0 space-y-3 text-sm" aria-label={t('living.house')}>
       <h2 className="flex min-h-11 items-center text-base font-semibold">{t('living.house')}</h2>
-      <form
+      <form method="post"
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()

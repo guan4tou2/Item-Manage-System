@@ -61,7 +61,7 @@ export function NewGroupDialog() {
         <DialogHeader>
           <DialogTitle>{t("collab.groups.new")}</DialogTitle>
         </DialogHeader>
-        <form
+        <form method="post"
           className="space-y-4"
           noValidate
           onSubmit={(event) => {

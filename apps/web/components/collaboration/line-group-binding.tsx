@@ -62,7 +62,7 @@ function PushSettings({ groupId, status }: { groupId: string; status: LineGroupS
   const dirty = mode !== status.push_mode || time !== status.digest_time
 
   return (
-    <form
+    <form method="post"
       className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
       onSubmit={(event) => {
         event.preventDefault()

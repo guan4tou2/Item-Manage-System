@@ -276,7 +276,7 @@ export function NotificationChannelsPanel() {
                   >
                     <LineBindingCode
                       manualEntry={
-                        <form
+                        <form method="post"
                           className="flex flex-wrap items-end gap-2"
                           onSubmit={(event) => {
                             event.preventDefault()
@@ -317,7 +317,7 @@ export function NotificationChannelsPanel() {
                     }
                   >
                     {data.user_telegram_linked ? null : (
-                      <form
+                      <form method="post"
                         className="flex flex-wrap items-end gap-2"
                         onSubmit={(event) => {
                           event.preventDefault()

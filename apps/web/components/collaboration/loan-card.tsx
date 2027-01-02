@@ -35,7 +35,7 @@ export function LoanCard({ itemId, quantity = 1, canDeleteRecords = true }: {
         {active.map((loan) => {
           const left = (loan.quantity ?? 1) - (loan.returned_quantity ?? 0)
           return (
-            <form
+            <form method="post"
               key={loan.id}
               className="space-y-2 border-t py-3"
               onSubmit={(e) => {

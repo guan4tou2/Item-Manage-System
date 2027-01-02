@@ -96,7 +96,7 @@ export function StockLocations({
           {data.can_relocate && (
             <details className="border-t">
               <summary className="cursor-pointer py-3 text-sm font-medium">{t("locations.move")}</summary>
-              <form onSubmit={(event) => {
+              <form method="post" onSubmit={(event) => {
                 event.preventDefault()
                 if (locked || location == null || location === data.current_location_id) return
                 void move({ request_id: crypto.randomUUID(), location_id: location, amount: Number(amount) })

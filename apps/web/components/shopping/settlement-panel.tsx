@@ -57,7 +57,7 @@ function SplitForm({ group, data, onClose }: { group: string; data: SettlementBo
   })
 
   return (
-    <form className="space-y-4" onSubmit={(event) => {
+    <form method="post" className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
       if (!match || !payer || !receipt) return
       const fields = { payer_id: payer, shares: rows.map((row) => ({ member_id: row.member_id, amount: decimal(row.amount!) })) }
@@ -140,7 +140,7 @@ function ConfirmForm({ group, advance, share, onClose }: {
     onError: () => toast.error(t("paymentError")),
   })
   return (
-    <form className="space-y-4" onSubmit={(event) => {
+    <form method="post" className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
       if (!value || value > max) return
       const signed = `${reverse ? "-" : ""}${decimal(value)}`

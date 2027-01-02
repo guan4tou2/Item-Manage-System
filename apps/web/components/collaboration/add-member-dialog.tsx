@@ -66,7 +66,7 @@ export function AddMemberDialog({ groupId }: { groupId: string }) {
         <DialogHeader>
           <DialogTitle>{t("collab.members.addByUsername")}</DialogTitle>
         </DialogHeader>
-        <form
+        <form method="post"
           className="space-y-4"
           noValidate
           onSubmit={(event) => {

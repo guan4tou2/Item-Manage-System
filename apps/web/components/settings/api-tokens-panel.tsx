@@ -104,7 +104,7 @@ export function ApiTokensPanel() {
   return (
     <>
       <SettingsSection id="token-create-title" title={t("createTitle")}>
-        <form
+        <form method="post"
           noValidate
           className="flex max-w-md flex-wrap items-start gap-2"
           onSubmit={(event) => {

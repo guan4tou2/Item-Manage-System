@@ -249,7 +249,7 @@ function BatchDialog({ itemId, batch, defaultCost, currency }: {
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] w-[calc(100%_-_2rem)] overflow-y-auto">
-        <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit() }}>
+        <form method="post" className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <DialogHeader>
           <DialogTitle>{t(batch ? "items.batches.editTitle" : "items.batches.addTitle")}</DialogTitle>
         </DialogHeader>

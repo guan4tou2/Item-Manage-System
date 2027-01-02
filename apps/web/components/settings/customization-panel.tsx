@@ -340,7 +340,7 @@ export function CustomizationPanel() {
     <>
       <SettingsSection id="customization-types-title" title={t('settings.customization.typesTitle')}>
         <EditableOnly>
-          <form
+          <form method="post"
             noValidate
             className={inlineForm}
             onSubmit={(event) => {
@@ -382,7 +382,7 @@ export function CustomizationPanel() {
 
       <SettingsSection id="customization-fields-title" title={t('settings.customization.fieldsTitle')}>
         <EditableOnly>
-          <form
+          <form method="post"
             noValidate
             className={inlineForm}
             onSubmit={(event) => {
@@ -490,7 +490,7 @@ export function CustomizationPanel() {
         )}
 
         <EditableOnly>
-          <form
+          <form method="post"
             noValidate
             aria-labelledby="template-form-title"
             className="max-w-md space-y-4"

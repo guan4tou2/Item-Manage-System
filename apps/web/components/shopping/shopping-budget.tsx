@@ -55,7 +55,7 @@ export function ShoppingBudgetPanel({ scope, name }: { scope: string; name: stri
               </dl>
               {value.excluded_prices ? <p className="text-sm text-muted-foreground">{t("hiddenExcluded")}</p> : null}
               {value.can_edit ? (
-                <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+                <form method="post" className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
                   event.preventDefault()
                   save.mutate(amount, {
                     onSuccess: () => { setAmount(""); toast.success(t("saved")) },

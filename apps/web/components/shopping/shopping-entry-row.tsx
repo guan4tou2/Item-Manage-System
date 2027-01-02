@@ -473,7 +473,7 @@ export function ShoppingEntryRow({ entry, focused, showScope }: {
                   : t(`confirm.${dialog as "purchase" | "cancel"}`, { name, amount: amountText(remaining) })}
               </DialogDescription>
             </DialogHeader>
-            <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); submitDialog(dialog) }}>
+            <form method="post" className="space-y-4" onSubmit={(event) => { event.preventDefault(); submitDialog(dialog) }}>
               {dialog === "purchase" ? (
                 <>
                   <Label className="block space-y-2">

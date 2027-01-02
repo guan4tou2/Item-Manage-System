@@ -387,7 +387,7 @@ function AssetEditor({
         </p>
         <p className="text-muted-foreground">{t('costDefinition')}</p>
         <p className="text-muted-foreground">{t('journalHint')}</p>
-        <form
+        <form method="post"
           className="grid items-end gap-2 sm:grid-cols-3"
           onSubmit={(e) => {
             e.preventDefault()

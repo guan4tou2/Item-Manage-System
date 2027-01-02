@@ -129,7 +129,7 @@ export function ConsolidatePanel({ id }: { id: string }) {
             </ul>
           )}
           {data.owner && !readOnly && (
-            <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+            <form method="post" className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
               event.preventDefault()
               if (!locked && alias.trim()) void run({ path: 'aliases', method: 'POST', body: { name: alias.trim() } })
             }}>
@@ -145,7 +145,7 @@ export function ConsolidatePanel({ id }: { id: string }) {
             <section className="space-y-2 border-t pt-3">
               <h3 className="text-sm font-medium">{t('portion')}</h3>
               <p className="text-sm text-muted-foreground">{t('equivalence', { label: data.measure_label, factor: data.measure_factor, unit: data.item.unit || t('baseUnit') })}</p>
-              {data.can_adjust && !readOnly && <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+              {data.can_adjust && !readOnly && <form method="post" className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
                 event.preventDefault()
                 if (locked) return
                 const direction = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
@@ -174,7 +174,7 @@ export function ConsolidatePanel({ id }: { id: string }) {
           {data.owner && !readOnly && (
             <details className="border-t">
               <summary className="cursor-pointer py-3 text-sm font-medium">{t('configure')}</summary>
-              <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
+              <form method="post" className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
                 event.preventDefault()
                 if (!locked) void run({
                   path: 'measure', method: 'PATCH',

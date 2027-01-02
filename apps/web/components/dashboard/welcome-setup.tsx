@@ -89,7 +89,7 @@ function SetupWizard() {
   }
 
   return (
-    <form className="space-y-4" onSubmit={(event) => {
+    <form method="post" className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
       preview.mutate({ ...fields, household_name: household ? name.trim() : null })
     }}>

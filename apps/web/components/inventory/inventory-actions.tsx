@@ -134,7 +134,7 @@ export function InventoryActions({ item, disabled = false }: { item: StockItem; 
         )}
         <details className="group border-t">
           <summary className="cursor-pointer py-3 text-sm font-medium">{t("actions.custom")}</summary>
-          <form className="grid gap-3 pb-2 sm:grid-cols-2" onSubmit={(event) => {
+          <form method="post" className="grid gap-3 pb-2 sm:grid-cols-2" onSubmit={(event) => {
             event.preventDefault()
             if (unavailable) return
             void run({

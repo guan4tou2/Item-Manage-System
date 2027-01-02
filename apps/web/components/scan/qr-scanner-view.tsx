@@ -266,7 +266,7 @@ export function QrScannerView() {
             </div>
           ) : null}
         </div>
-        <form onSubmit={handleManualSubmit} className="space-y-2">
+        <form method="post" onSubmit={handleManualSubmit} className="space-y-2">
           <Label htmlFor="scan-manual-input">{t("scan.manual.label")}</Label>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Input

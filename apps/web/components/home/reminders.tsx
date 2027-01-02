@@ -112,7 +112,7 @@ function NewReminder({ itemId, food }: { itemId: string; food: FoodStock[] }) {
         {t('add')}
       </Button>
       {open && (
-        <form
+        <form method="post"
           className="space-y-3 border-t pt-3 text-sm"
           onSubmit={(event) => {
             event.preventDefault()
@@ -406,7 +406,7 @@ export function Reminders({
                     {tf('report')}
                   </Button>
                   {reportId === row.id && (
-                    <form
+                    <form method="post"
                       className="flex flex-wrap items-end gap-2 py-2"
                       onSubmit={(event) => {
                         event.preventDefault()

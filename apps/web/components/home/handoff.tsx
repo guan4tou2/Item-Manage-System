@@ -119,7 +119,7 @@ function TaskCard({ task, showItem }: { task: Task; showItem: boolean }) {
               <DialogTitle>{t(`action.${action}`)}</DialogTitle>
               <DialogDescription>{t(`confirm.${action}`, { item: task.item_name })}</DialogDescription>
             </DialogHeader>
-            <form onSubmit={submit} className="space-y-3">
+            <form method="post" onSubmit={submit} className="space-y-3">
               {action === "report" ? (
                 <Label className="block space-y-2">
                   <span>{task.kind === "find" ? t("foundAt") : t("reportNote")}</span>
@@ -269,7 +269,7 @@ export function ItemHandoff({ id }: { id: string }) {
         {kind ? (
           <DialogContent>
             <DialogHeader><DialogTitle>{t(`make.${kind}`)}</DialogTitle><DialogDescription>{t(`about.${kind}`)}</DialogDescription></DialogHeader>
-            <form className="space-y-3" onSubmit={submit}>
+            <form method="post" className="space-y-3" onSubmit={submit}>
               {kind === "reserve" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Label className="block space-y-2"><span>{t("quantity")}</span>

@@ -115,7 +115,7 @@ export function ShoppingQuickAdd({ scope, groups, onAdded }: {
   }
 
   return (
-    <form className="space-y-2" data-testid="shopping-quick-add" onSubmit={(event) => { event.preventDefault(); submit(active) }}>
+    <form method="post" className="space-y-2" data-testid="shopping-quick-add" onSubmit={(event) => { event.preventDefault(); submit(active) }}>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
         <div className="relative space-y-1 sm:min-w-48 sm:flex-1">
           <Label htmlFor={`${id}-name`} className="block">{t("quickAdd.label")}</Label>

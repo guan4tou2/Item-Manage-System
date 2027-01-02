@@ -64,7 +64,7 @@ function InitialPasswordForm() {
   }
 
   return (
-    <form
+    <form method="post"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()

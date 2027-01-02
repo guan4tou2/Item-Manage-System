@@ -637,7 +637,7 @@ export function ItemForm({
   const nameField = form.register("name")
 
   return (
-    <form
+    <form method="post"
       noValidate
       onSubmit={form.handleSubmit((values, event) => {
         // 照片沒傳上去時不能照樣回報「已新增」（RO-06）：先讓使用者決定重選或不附

@@ -147,7 +147,7 @@ function CountRow({
       </div>
       <div className="flex items-center justify-end gap-2 [grid-area:act]">
         {showForm ? (
-          <form
+          <form method="post"
             className="flex items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault()
@@ -635,7 +635,7 @@ export function StocktakeRun({ id }: { id: string }) {
             <TabsTrigger value="diff" className="min-h-11 tabular-nums">{t('tabs.diff', { count: diffRows.length })}</TabsTrigger>
           </TabsList>
         </Tabs>
-        <form
+        <form method="post"
           className="sm:flex-1 lg:max-w-sm"
           role="search"
           onSubmit={(event) => {

@@ -183,7 +183,7 @@ export default function ListDetailPage() {
       </div>
 
       <EditableOnly>
-        <form
+        <form method="post"
           className="space-y-1"
           onSubmit={(event) => {
             event.preventDefault()

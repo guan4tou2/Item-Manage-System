@@ -44,7 +44,7 @@ export function ReceiptReviewActions({ receiptId, review }: {
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md [&>button]:grid [&>button]:size-11 [&>button]:place-items-center">
-          <form className="min-w-0 space-y-4" onSubmit={(event) => { event.preventDefault(); save(note.trim() || null) }}>
+          <form method="post" className="min-w-0 space-y-4" onSubmit={(event) => { event.preventDefault(); save(note.trim() || null) }}>
             <DialogHeader className="pr-8">
               <DialogTitle>{t("ai.receipts.review.mark")}</DialogTitle>
             </DialogHeader>

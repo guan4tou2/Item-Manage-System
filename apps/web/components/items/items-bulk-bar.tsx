@@ -217,7 +217,7 @@ export function ItemsBulkBar({ selectedIds, onDone, onClear }: {
 
       <Dialog open={task === "move"} onOpenChange={(open) => !open && close()}>
         <DialogContent className="sm:max-w-md">
-          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void moveLocation() }}>
+          <form method="post" className="space-y-4" onSubmit={(event) => { event.preventDefault(); void moveLocation() }}>
             <DialogHeader>
               <DialogTitle>{t("items.bulk.moveTitle", { count })}</DialogTitle>
             </DialogHeader>
@@ -243,7 +243,7 @@ export function ItemsBulkBar({ selectedIds, onDone, onClear }: {
 
       <Dialog open={task === "tags"} onOpenChange={(open) => !open && close()}>
         <DialogContent className="sm:max-w-md">
-          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void applyTags() }}>
+          <form method="post" className="space-y-4" onSubmit={(event) => { event.preventDefault(); void applyTags() }}>
             <DialogHeader>
               <DialogTitle>{t("items.bulk.tagsTitle", { count })}</DialogTitle>
             </DialogHeader>
@@ -283,7 +283,7 @@ export function ItemsBulkBar({ selectedIds, onDone, onClear }: {
 
       <Dialog open={task === "share"} onOpenChange={(open) => !open && close()}>
         <DialogContent className="sm:max-w-md">
-          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void applyScope() }}>
+          <form method="post" className="space-y-4" onSubmit={(event) => { event.preventDefault(); void applyScope() }}>
             <DialogHeader>
               <DialogTitle>{t("items.bulk.shareTitle", { count })}</DialogTitle>
             </DialogHeader>

@@ -183,7 +183,7 @@ export function SignupForm() {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form method="post" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
       {title}
       {invite.status === "valid" ? (
         <p role="status" className="text-sm">

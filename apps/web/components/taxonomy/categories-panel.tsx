@@ -242,7 +242,7 @@ export function CategoriesPanel() {
     depth: number,
     extra?: ReactNode,
   ) => (
-    <form
+    <form method="post"
       className="space-y-1 py-1.5"
       style={{ paddingInlineStart: `min(40%, ${depth * 20}px)` }}
       onSubmit={(event) => {
@@ -438,7 +438,7 @@ export function CategoriesPanel() {
               )}
 
               {mode.kind === "move" && mode.id === row.id ? (
-                <form
+                <form method="post"
                   className="space-y-1 pb-2"
                   style={{ paddingInlineStart: `min(40%, ${row.depth * 20}px)` }}
                   onSubmit={(event) => {

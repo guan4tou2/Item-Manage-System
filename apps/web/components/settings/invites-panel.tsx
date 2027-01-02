@@ -148,7 +148,7 @@ export function InvitesPanel() {
       ) : null}
 
       <SettingsSection id="invite-create-title" title={t("create.title")}>
-        <form
+        <form method="post"
           noValidate
           className="max-w-md space-y-4"
           onSubmit={(event) => {

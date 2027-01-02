@@ -62,7 +62,7 @@ export function ProfileForm() {
   return (
     <QueryBlock query={me} loadingRows={2}>
       {() => (
-        <form
+        <form method="post"
           noValidate
           onSubmit={(event) => {
             event.preventDefault()

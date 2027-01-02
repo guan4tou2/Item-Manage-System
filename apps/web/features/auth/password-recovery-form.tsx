@@ -80,7 +80,7 @@ export function ForgotPasswordForm() {
           {t("requested")}
         </p>
       ) : (
-        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+        <form method="post" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
           <Field
             id={REQUEST_IDS.email}
             name="email"
@@ -190,7 +190,7 @@ export function ResetPasswordForm() {
           </Button>
         </>
       ) : (
-        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+        <form method="post" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
           {feedback.summary}
           <PasswordField
             id={RESET_IDS.password}

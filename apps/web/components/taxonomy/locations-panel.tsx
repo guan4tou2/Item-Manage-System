@@ -513,7 +513,7 @@ export function LocationsPanel() {
   const scopeNote = scope.memberOf || scope.owned ? t("locations.scope.family") : undefined
 
   const addForm = (depth: number, parent: TreeFlatNode | null) => (
-    <form
+    <form method="post"
       className="space-y-1.5 py-1.5"
       style={{ paddingInlineStart: `min(40%, ${depth * 20 + 8}px)` }}
       onSubmit={(event) => {

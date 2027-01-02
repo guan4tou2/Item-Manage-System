@@ -644,7 +644,7 @@ export function WebhookPanel() {
       ) : null}
 
       <SettingsSection id="webhook-create-title" title={t('settings.webhooks.createTitle')}>
-        <form
+        <form method="post"
           noValidate
           className="max-w-md space-y-4"
           onSubmit={(event) => {

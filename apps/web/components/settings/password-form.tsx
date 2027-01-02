@@ -66,7 +66,7 @@ export function PasswordForm() {
   const clear = (key: keyof Errors) => setErrors((value) => ({ ...value, [key]: undefined }))
 
   return (
-    <form
+    <form method="post"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()

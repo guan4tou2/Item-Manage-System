@@ -91,7 +91,7 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
   }
 
   return (
-    <form
+    <form method="post"
       noValidate
       className="max-w-md space-y-5"
       onSubmit={(event) => {

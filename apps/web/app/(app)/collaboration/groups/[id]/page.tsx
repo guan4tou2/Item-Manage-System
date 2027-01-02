@@ -213,7 +213,7 @@ export default function GroupDetailPage() {
 
       <div className="space-y-1">
         {nameDraft !== null ? (
-          <form
+          <form method="post"
             className="flex flex-wrap items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault()

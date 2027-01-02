@@ -132,7 +132,7 @@ export function HouseholdSearch() {
   }
   return (
     <div className="space-y-2 min-w-0 flex-1">
-      <form
+      <form method="post"
         role="search"
         className="flex min-h-12 items-center rounded-lg border border-input bg-background p-0.5 transition-colors duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25 motion-reduce:transition-none"
         onKeyDown={(e) => {

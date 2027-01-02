@@ -51,7 +51,7 @@ export function TagRow({
   if (isRenaming) {
     return (
       <li>
-        <form
+        <form method="post"
           className="flex flex-wrap items-center gap-2 py-1.5"
           onSubmit={(event) => {
             event.preventDefault()
@@ -140,7 +140,7 @@ export function TagRow({
       </div>
 
       {isMerging ? (
-        <form
+        <form method="post"
           className="flex flex-wrap items-center gap-2 pb-2"
           onSubmit={(event) => {
             event.preventDefault()
