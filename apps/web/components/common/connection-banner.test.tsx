@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
+import { useState } from "react"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { ApiError, NetworkError } from "@/lib/api/client"
@@ -88,4 +89,34 @@ it("does not silence a block whose failure a page retry cannot explain", async (
   await screen.findByRole("button", all)
   await waitFor(() => expect(screen.getAllByText(messages.state.unavailable)).toHaveLength(2))
   expect(screen.getByRole("region", { name: "c" })).toContainElement(screen.getByRole("button", one))
+})
+
+it("does not update while another component that adds a query is still rendering", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+  api.read.mockImplementation(async (name: string) => `data ${name}`)
+  const client = new QueryClient()
+  function Late() {
+    const [open, setOpen] = useState(false)
+    if (open) return <Block name="late" />
+    // 同一次更新裡：一個查詢改了狀態（橫幅等著重畫），另一個元件又在繪製時建立查詢
+    const both = () => {
+      client.getQueryCache().find({ queryKey: ["early"] })!.setState({ status: "error", error: new NetworkError(null) })
+      setOpen(true)
+    }
+    return <button onClick={both}>open</button>
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider locale="zh-TW" messages={messages}>
+        <ConnectionBanner />
+        <Block name="early" />
+        <Late />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  )
+  await screen.findByText("data early")
+  await userEvent.click(screen.getByRole("button", { name: "open" }))
+  expect(await screen.findByText("data late")).toBeInTheDocument()
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
 })

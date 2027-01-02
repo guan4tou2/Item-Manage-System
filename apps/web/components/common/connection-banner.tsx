@@ -1,6 +1,6 @@
 'use client'
 
-import { useQueryClient } from '@tanstack/react-query'
+import { notifyManager, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
@@ -26,7 +26,11 @@ export function ConnectionBanner() {
   useAutoRetry()
   const cache = client.getQueryCache()
 
-  const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache])
+  // 其他元件在繪製時建立查詢也會觸發通知，所以排到之後再更新（和 useIsFetching 相同）
+  const subscribe = useCallback(
+    (notify: () => void) => cache.subscribe(notifyManager.batchCalls(notify)),
+    [cache],
+  )
   // 快照要是基本型別：失敗的數量，以及還在讀、尚無資料的數量
   const snapshot = useSyncExternalStore(
     subscribe,
