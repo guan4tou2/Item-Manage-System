@@ -324,3 +324,36 @@ async def test_create_only_reuses_the_household_and_extends_the_shared_tree(clie
     assert response.status_code == 200, response.text
     assert _entity(response.json(), "groups_owned")["reused"] == 1
     assert await _paths(client, member) == ["廚房", "廚房 / 層架"]
+
+
+async def test_same_named_fields_from_two_people_stay_apart(client):
+    """別人轉移來的物品帶著同名欄位、自己的同名欄位又用在送出去的物品上：還原不把兩者併成一個。"""
+    a, _ = await _user(client, "n02_field_a")
+    b, _ = await _user(client, "n02_field_b")
+    fields, items = {}, {}
+    for key, headers in (("a", a), ("b", b)):
+        fields[key] = (await _post(client, headers, "custom-fields", name="顏色", field_type="text"))["id"]
+        items[key] = (await _post(client, headers, "items", name=f"{key} 的物品"))["id"]
+
+    async def paint(headers, item, field_id, value):
+        response = await client.post(
+            f"/api/items/{item}/custom-values", headers=headers, json={"custom_field_id": field_id, "value": value},
+        )
+        assert response.is_success, response.text
+
+    await paint(a, items["a"], fields["a"], "紅")
+    await paint(b, items["b"], fields["b"], "藍")
+    for headers, item, to in ((a, items["a"], "n02_field_b"), (b, items["b"], "n02_field_a")):
+        receiver = b if headers is a else a
+        sent = await _post(client, headers, "transfers", item_id=item, to_username=to)
+        assert (await client.post(f"/api/transfers/{sent['id']}/accept", headers=receiver)).is_success
+    await paint(a, items["b"], fields["a"], "綠")
+
+    backup = await _export(client, a)
+    assert [row["name"] for row in backup["custom_fields"]] == ["顏色", "顏色"]
+    body = await _restore(client, a, backup)
+    assert body["status"] == "ok"
+    after = await _export(client, a)
+    assert sorted(row["value"]["v"] for row in after["item_custom_values"]) == ["綠", "藍"]
+    values = (await client.get(f"/api/items/{items['a']}/custom-values", headers=b)).json()
+    assert [(row["custom_field_id"], row["value"]) for row in values] == [(fields["a"], "紅")]

@@ -1291,7 +1291,7 @@ async def build_plan(
             select(CustomField.name).where(CustomField.owner_id == owner_id)
         )).all()
     }
-    kept_fields = retention.custom_fields if retention else {}
+    kept_fields = dict(retention.custom_fields) if retention else {}
     cf_taken = set(cf_existing) if ctx.reuse_enabled else set(kept_fields)
     field_srcs: set[int] = set()
     for index, raw in enumerate(lists["custom_fields"]):
@@ -1313,7 +1313,8 @@ async def build_plan(
             field_srcs.add(src)
             ctx.summaries["custom_fields"].reused += 1
             ctx.records["custom_fields"].append(
-                {"action": "reuse", "src_id": src, "id": kept_fields[name][0]}
+                # 取出後不再對應：備份裡可能有兩個同名欄位（自己的與別人轉移來的），各是一列。
+                {"action": "reuse", "src_id": src, "id": kept_fields.pop(name)[0]}
             )
             continue
         final = name
