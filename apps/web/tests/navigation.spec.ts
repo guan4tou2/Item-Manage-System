@@ -100,7 +100,7 @@ test("short mobile viewport: scrolls to Settings and restores focus when dismiss
 
   const trigger = page.getByRole("button", { name: "開啟選單" })
   const drawer = page.getByRole("dialog")
-  const settings = drawer.getByRole("button", { name: "設定", exact: true })
+  const settings = drawer.getByRole("link", { name: "設定", exact: true })
   await trigger.click()
   await expect(drawer.getByRole("button", { expanded: true })).toHaveCount(4)
   await expect(settings).toBeVisible()
