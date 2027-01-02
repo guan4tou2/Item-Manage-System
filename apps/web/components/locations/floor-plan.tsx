@@ -22,6 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { uploadImage } from "@/lib/api/images"
+import { useUploadErrorMessage } from "@/lib/api/use-upload-error"
 import type { LocationUpdate } from "@/lib/api/locations"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
@@ -47,6 +48,7 @@ const regionStyle = (r: PlanRegion) => ({
 export function FloorPlan({ locationId }: { locationId: number }) {
   const t = useTranslations("locations.plan")
   const nav = useTranslations("nav")
+  const uploadRejected = useUploadErrorMessage()
   const tree = useLocationTree()
   const mutation = useUpdateFloorPlan()
   const readOnly = useReadOnly()
@@ -90,8 +92,8 @@ export function FloorPlan({ locationId }: { locationId: number }) {
     try {
       const image = await uploadImage(file, token)
       await save(locationId, { floor_plan_image_id: image.id })
-    } catch {
-      toast.error(t("uploadError"))
+    } catch (error) {
+      toast.error(uploadRejected(error) ?? t("uploadError"))
     } finally {
       setUploading(false)
     }

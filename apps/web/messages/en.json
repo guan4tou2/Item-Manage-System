@@ -1607,6 +1607,13 @@
       },
       "notEditable": "{username} shared this item and you can only view it. Ask {username} to change it, or ask the family group owner or an admin to make you an editor.",
       "sharedEditor": "{username} shared this item. Your changes are visible to the whole family. The photo, batch tracking, custom fields and sharing settings are managed by {username}."
+    },
+    "upload": {
+      "tooLarge": "This file is over the server's {limit} limit. Choose a smaller one.",
+      "tooLargeUnknown": "This file is too large for the server. Choose a smaller one.",
+      "type": "The server does not accept this file type. You can upload {types}.",
+      "typeUnknown": "The server does not accept this file type.",
+      "empty": "This file is empty. Choose another one."
     }
   },
   "taxonomy": {

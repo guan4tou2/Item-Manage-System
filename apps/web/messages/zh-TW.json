@@ -1607,6 +1607,13 @@
       },
       "notEditable": "這件物品由{username}分享，你只能檢視。要修改請找{username}，或請家庭群組的擁有者或管理員把你設為編輯者。",
       "sharedEditor": "這件物品由{username}分享。你改的內容所有家人都會看到；照片、批次追蹤、自訂欄位與分享設定由{username}管理。"
+    },
+    "upload": {
+      "tooLarge": "這個檔案超過伺服器的上限{limit}，請換一個較小的。",
+      "tooLargeUnknown": "這個檔案太大，伺服器不接受。請換一個較小的。",
+      "type": "伺服器不接受這種檔案，可以上傳{types}。",
+      "typeUnknown": "伺服器不接受這種檔案。",
+      "empty": "這個檔案是空的，請重新選擇。"
     }
   },
   "taxonomy": {
