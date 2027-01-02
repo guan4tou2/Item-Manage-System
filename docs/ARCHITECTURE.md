@@ -18,24 +18,41 @@ IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、
 | `scripts/ims.ps1`、`Makefile` | Windows 與 Linux／macOS 的指令入口 |
 | `nginx/` | Compose 的 HTTP 入口：`default.conf` 定義兩個 listener，`snippets/ims-app.conf` 為共用設定 |
 
+## Web 介面的結構（Phase 59）
+
+Web 路徑以 `apps/web/` 為起點。設計規則見根目錄的 [DESIGN.md](../DESIGN.md)，介面用語見[用語表](design/glossary.md)，各工作流的交接筆記在 [`design/redesign-notes/`](design/redesign-notes)。
+
+| 部分 | 位置 | 說明 |
+|------|------|------|
+| 外殼與導覽 | `components/shell/` | `nav-items.ts` 是入口清單的唯一來源；`app-header.tsx` 是桌面頁首（1024px 以上，放不下的入口以量測收進「更多」）；`mobile-bar.tsx` 是手機底部五格；`mobile-nav.tsx` 是左側選單 |
+| 共用區塊 | `components/common/` | `block-state.tsx`（載入、空白、錯誤與重試）、`list-row.tsx`（單列清單）、`back-link.tsx`、`undo-toast.ts`（可復原的提示）、`error-summary.tsx`（表單錯誤摘要）、`section-nav.tsx`（同頁分區，狀態寫入網址）、`connection-banner.tsx` 與 `use-auto-retry.ts`（連線橫幅與自動重試）、`chart-colors.ts` |
+| 格式 | `lib/format/` | `date.ts`（日期與時間，一律 `Asia/Taipei`）、`quantity.ts`、`currency.ts`、`period.ts` |
+| 登入後返回 | `lib/auth/return-path.ts` | 產生與驗證 `/login?next=`，只接受站內路徑 |
+| 首頁 | `app/(app)/dashboard/`、`components/dashboard/` | 到期、低庫存、借出中、最近活動各一個區塊；`first-run.tsx` 與 `welcome-setup.tsx` 是全新帳號的畫面 |
+| 物品 | `app/(app)/items/`、`components/items/` | `item-form.tsx` 表單、`item-draft.ts` 未儲存內容的保存、`image-upload.tsx` 上傳前檢查與縮圖、`items-table.tsx` 桌面表格 |
+| 位置、分類與標籤 | `app/(app)/locations/`、`app/(app)/settings/taxonomy/`、`components/taxonomy/` | `locations-panel.tsx`、`categories-panel.tsx`；`sharing.tsx` 處理家庭共用的標示與錯誤；`/categories` 只轉址 |
+| 設定 | `app/(app)/settings/`、`components/settings/` | `settings-nav.ts` 定義六個群組與各頁的權限；管理員頁面以 `admin-only.tsx` 把關 |
+| 盤點 | `app/(app)/stocktakes/`、`components/stocktakes/` | `stocktakes-list.tsx` 是清單與開始表單，`stocktake-run.tsx` 是 `/stocktakes/[id]` 的盤點畫面 |
+| API client | `lib/api/client.ts` | 讀取請求預設 12 秒逾時；`401` 時換發權杖並重試一次 |
+
 ## 家庭功能分工
 
 | 使用情境 | Web 入口 | API 與資料 |
 | --- | --- | --- |
-| 首頁、快速輸入與掃碼 | `components/home/household-search.tsx`、`quick-record.tsx`、`components/scan/` | `routes/living.py` 查詢候選，確認後沿用 `inventory_service` 或物品版本檢查 |
+| 首頁、快速輸入與掃描 | `components/home/household-search.tsx`、`quick-record.tsx`、`components/scan/` | `routes/living.py` 查詢候選，確認後沿用 `inventory_service` 或物品版本檢查 |
 | 家庭頁、裝置與資產 | `app/(app)/home/`、`components/home/` | `routes/home.py` 處理提醒與食品，`routes/living.py` 處理資產、復原候選與拆箱 |
-| 空間範本與回訪 | `components/home/dashboard-tools.tsx` | `routes/welcome.py`、`welcome_service` 記錄帳號的使用與摘要確認時間 |
+| 空間範本與回訪 | `components/home/dashboard-tools.tsx`、`components/dashboard/welcome-setup.tsx`、`return-summary.tsx` | `routes/welcome.py`、`welcome_service` 記錄帳號的使用與摘要確認時間 |
 | 庫存整理與實盤 | `components/home/inventory-review.tsx`、物品詳情 | `routes/inventory_review.py` 僅列本人有效物品，依已完成的盤點推算最近日期 |
 | 家庭分享預覽 | `components/items/share-preview-dialog.tsx` | `routes/share_preview.py` 套用可見欄位規則，預覽不寫入 |
 | 更新與系統健康 | `components/pwa/`、`components/settings/operations-panel.tsx` | 更新前查裝置的兩份離線資料。管理員透過 `/api/admin/operations` 讀取 `operations_service` 彙整結果 |
-| 家人與共同盤點 | `app/(app)/collaboration/`、`components/stocktakes/` | `household_service` 檢查可見範圍，`stocktake_service` 處理記錄與結算 |
+| 家人共用與共同盤點 | `app/(app)/collaboration/`、`components/collaboration/`、`components/stocktakes/` | `household_service` 檢查可見範圍，`stocktake_service` 處理記錄與結算 |
 | 採買、退貨與預算 | `app/(app)/shopping/` | `shopping_service` 處理付款與入庫，庫存異動另檢查批次及借出餘額 |
 | 分享與備份 | `app/(app)/settings/` | `backup_service`、`backup_import_service` 處理個人備份，完整服務備份見 [維運指南](operations/service-backup.md) |
 | 邀請與登入方式 | `app/(auth)/signup/`、`app/(auth)/oauth/`、`settings/invites`、`settings/linked-accounts` | `routes/oauth.py`、`routes/invites.py`；`invite_service`、`oauth_service`、`oauth_providers` |
 | LINE 綁定與家庭 LINE 群組 | `components/settings/line-binding-code.tsx`、`components/collaboration/line-group-binding.tsx` | `routes/line_bot.py`；`line_webhook_service` → `line_commands`／`line_binding_service`，`line_group_push` 送摘要，`line_api` 為唯一的 LINE 出站用戶端 |
 | 電子發票匯入 | `components/scan/einvoice-panel.tsx` | `routes/einvoice.py`；`einvoice_qr` 純解析、`einvoice_service` 建立收據草稿 |
 | 條碼查商品資料 | `components/scan/` | `routes/barcodes.py`；`barcode_history`（家中紀錄）、`barcode_service`（外查與快取）、`barcode_guard`（出站限制與節流） |
-| 財產清冊匯出 | `components/asset-export/`（設定 › 資料匯出入） | `routes/asset_inventory.py`；`asset_inventory_service` 選取與估值、`asset_inventory_pdf` 產生 PDF |
+| 財產清冊匯出 | `components/asset-export/`（設定 › 匯入與匯出） | `routes/asset_inventory.py`；`asset_inventory_service` 選取與估值、`asset_inventory_pdf` 產生 PDF |
 
 上表的 Web 路徑以 `apps/web/` 為起點，API 路徑以 `apps/api/app/` 為起點。家庭版依序套用 `0039` 共同盤點與分享、`0040` 採買、`0041` 食品、`0042` 資產與借還、`0043` 別名與份量、`0044` 家庭交接、`0045` 分帳與通知時段、`0046` 盤點時間與來源、`0047` 首次設定及回訪狀態。升級前請備份資料庫與媒體，多件借出無法直接降回舊的單筆結構。之後 `0048` 新增 `user_identities`（第三方登入連結）與 `invites`（註冊邀請），`0049` 新增 `line_binding_codes`、`line_group_links`、`line_webhook_events` 並在 `line_user_links` 加上 `verified_at`，`0050` 在 `locations` 與 `categories` 加上 `household_id`（家庭共用的位置與分類樹；既有資料維持私人），`0051` 把根位置／根分類的名稱唯一性拆成「私人」與「共用」兩個範圍（只換索引，不動資料列）；電子發票、條碼查詢與財產清冊沒有新增資料表。
 
@@ -45,6 +62,8 @@ IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、
 - `routes/handoff.py` 和 `services/handoff_service.py` 用物品目前的擁有者、家庭及有效期限判斷預留。首頁一次查詢一頁的借出與預留量。寫入沿用物品鎖，重新檢查可用量。
 - `routes/home.py` 在同一次交易中完成保養、扣除物主選定的關聯耗材與建立下次提醒。獨立的清單與私人提醒可在同一次建立流程中保存。
 - `routes/settlement.py` 對應 `services/settlement_service.py`，分帳使用採買收貨事件。退款更新應付餘額，結清記錄保留。
+- `services/household_service.py` 是家庭可見範圍與權限的集中處：`visible_item` 決定物品能否被看見，`default_household_for_new_root` 決定新建的根位置／根分類是否預設共用（開關 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`），`detach_lost_taxonomy` 在成員離開、到期或家庭解散後，把物品從擁有者已經看不到的位置與分類解除。位置與分類的共用範圍存在根節點的 `household_id`，子節點沿用。
+- 物品的 `PATCH`／`DELETE` 以 `If-Match`（`updated_at`）檢查版本，不符回 `412` 並附目前內容；Web 的編輯表單只送改過的欄位。位置與分類沒有版本欄位，改名是後寫入者覆蓋。
 - `services/notification_schedule_service.py` 管理通知時段與未讀摘要，由內建排程的 `notification-digest` 定期執行。Web 分別位於 `components/home/`、`components/items/`、採買及通知設定頁。
 
 ## 請求與資料流
