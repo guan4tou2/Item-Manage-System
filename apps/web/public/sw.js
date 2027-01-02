@@ -7,16 +7,35 @@ const OFFLINE_URL = "/offline"
 // Routes that are useless offline — skip caching and don't fall back to /offline.
 const SKIP_CACHE_PATHS = ["/scan"]
 
+/** Cache the JS and CSS a page's HTML refers to, so the page can start without a network. */
+async function cachePageFiles(cache, html) {
+  const files = new Set()
+  for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)) {
+    files.add(match[1].replaceAll("&amp;", "&"))
+  }
+  const missing = []
+  for (const file of files) if (!(await cache.match(file))) missing.push(file)
+  if (missing.length) await cache.addAll(missing)
+}
+
+/** Keep a page the person will be sent to after saving offline (see lib/offline/page-cache.ts). */
+async function cachePage(path) {
+  const url = new URL(path, self.location.origin)
+  if (url.origin !== self.location.origin) return
+  const res = await fetch(url.href, { credentials: "same-origin" })
+  // A redirect means the session ended; storing the sign-in page under this address would be wrong.
+  if (!res.ok || res.redirected) return
+  const cache = await caches.open(CACHE)
+  const html = await res.clone().text()
+  await cache.put(url.href, res)
+  await cachePageFiles(cache, html)
+}
+
 self.addEventListener("install", (event) => {
   // The offline lookup needs the fallback's JS and CSS even on the first cold visit.
   event.waitUntil(caches.open(CACHE).then(async (cache) => {
     await cache.add(OFFLINE_URL)
-    const html = await (await cache.match(OFFLINE_URL)).text()
-    const files = new Set()
-    for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)) {
-      files.add(match[1].replaceAll("&amp;", "&"))
-    }
-    if (files.size) await cache.addAll([...files])
+    await cachePageFiles(cache, await (await cache.match(OFFLINE_URL)).text())
   }))
   // Intentionally do NOT skipWaiting here — wait for the page to send a
   // SKIP_WAITING message once the user accepts the "new version" prompt.
@@ -26,6 +45,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting()
+  }
+  if (event.data && event.data.type === "CACHE_PAGE" && typeof event.data.path === "string") {
+    event.waitUntil(cachePage(event.data.path).catch(() => { /* 沒存到只是離線時開不了這一頁 */ }))
   }
 })
 

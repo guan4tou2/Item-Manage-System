@@ -1,6 +1,8 @@
 "use client"
 
-import { PageFrame, PageTitle } from "@/components/common/page-frame"
+import { BackLink } from "@/components/common/back-link"
+import { BlockError, BlockLoading } from "@/components/common/block-state"
+import { PageFrame, PageHeading } from "@/components/common/page-frame"
 import type { Route } from "next"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
@@ -8,8 +10,6 @@ import { useLocale, useTranslations } from "next-intl"
 import { ReceiptGroupHeader } from "@/components/ai/receipt-group-header"
 import { AuthImage } from "@/components/common/auth-image"
 import { ViewerNotice } from "@/components/common/viewer-notice"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { ReceiptRead } from "@/lib/api/ai-receipts"
 import { ApiError } from "@/lib/api/client"
@@ -27,21 +27,20 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
   const query = useReceipt(receiptId)
   const forbidden = query.error instanceof ApiError && query.error.status === 403
   const missing = query.error instanceof ApiError && query.error.status === 404
-  const back = <Link href="/items/drafts" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">
-    {t("ai.receipts.detail.back")}
-  </Link>
+  const back = <BackLink href="/items/drafts">{t("ai.drafts.title")}</BackLink>
   if (readOnly || forbidden) return <PageFrame>
     <ViewerNotice backHref="/items" backLabel={t("viewer.notice.backToList")} />
   </PageFrame>
 
-  if (query.isPending) return <PageFrame  aria-busy="true" aria-label={t("ai.receipts.detail.title")}>
-    {back}<Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" />
+  if (query.isPending) return <PageFrame width="reading" aria-busy="true" aria-label={t("ai.receipts.detail.title")}>
+    {back}<BlockLoading rows={5} />
   </PageFrame>
-  if (query.isError) return <PageFrame>
-    <PageTitle>{t("ai.receipts.detail.title")}</PageTitle>
-    <p role="alert">{t(missing ? "ai.receipts.detail.notFound" : "ai.receipts.detail.error")}</p>
-    {!missing ? <Button variant="outline" onClick={() => query.refetch()}>{t("ai.receipts.detail.retry")}</Button> : null}
+  if (query.isError) return <PageFrame width="reading">
     {back}
+    <PageHeading title={t("ai.receipts.detail.title")} />
+    {missing
+      ? <p role="alert" className="text-sm text-muted-foreground">{t("ai.receipts.detail.notFound")}</p>
+      : <BlockError message={t("ai.receipts.detail.error")} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />}
   </PageFrame>
   const data = query.data
   const snapshot = data.snapshot
@@ -67,12 +66,12 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
   const name = (line: Line) => line.status === "accepted" && line.item_id
     ? <Link className="block min-h-11 min-w-11 max-w-full break-words py-3 text-primary underline-offset-4 hover:underline" href={`/items/${line.item_id}` as Route}>{line.name ?? t("ai.drafts.card.untitled")}</Link>
     : line.name ?? t("ai.drafts.card.untitled")
-  return <PageFrame className="text-sm">
+  return <PageFrame width="reading" className="text-sm">
     {back}
-    <PageTitle>{t("ai.receipts.detail.title")}</PageTitle>
+    <PageHeading title={t("ai.receipts.detail.title")} />
     <ReceiptGroupHeader receiptId={receiptId} snapshot={snapshot ?? null} review={data.review ?? null} itemCount={data.lines.length} showViewLink={false} />
     <section aria-labelledby="receipt-arithmetic" className="space-y-3">
-      <h2 id="receipt-arithmetic" className="font-semibold">{t("ai.receipts.detail.arithmetic")}</h2>
+      <h2 id="receipt-arithmetic" className="text-base font-semibold">{t("ai.receipts.detail.arithmetic")}</h2>
       <dl className="max-w-xl divide-y">
         {fields.filter(([field]) => snapshot?.balance_status != null || snapshot?.[field] != null).map(([field, label]) => (
           <div key={field} className="flex items-baseline justify-between gap-4 py-2">
@@ -84,7 +83,7 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
       {!snapshot ? <p className="text-muted-foreground">{t("ai.receipts.detail.noSnapshot")}</p> : null}
     </section>
     <section aria-labelledby="receipt-lines" className="min-w-0 space-y-3">
-      <h2 id="receipt-lines" className="font-semibold">{t("ai.receipts.detail.lines")}</h2>
+      <h2 id="receipt-lines" className="text-base font-semibold">{t("ai.receipts.detail.lines")}</h2>
       {data.lines.length === 0 ? <p className="text-muted-foreground">{t("ai.receipts.detail.empty")}</p> : null}
       <div className="hidden md:block">
         <Table>
@@ -117,11 +116,13 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
       </li>)}</ul>
     </section>
     <section className="space-y-3" aria-labelledby="receipt-image">
-      <h2 id="receipt-image" className="font-semibold">{t("ai.receipts.detail.image")}</h2>
+      <h2 id="receipt-image" className="text-base font-semibold">{t("ai.receipts.detail.image")}</h2>
+      {snapshot?.origin === "einvoice" ? <p className="text-muted-foreground">{t("einvoice.noImage")}</p> : <>
       <p className="text-muted-foreground">{t("ai.receipts.detail.firstPage", { count: snapshot?.page_count ?? 1 })}</p>
       {data.image_id ? <AuthImage imageId={data.image_id} alt={t("ai.receipts.detail.image")}
         className="h-auto max-w-full rounded-md border" fallback={<p className="text-muted-foreground">{t("ai.receipts.detail.imageError")}</p>} /> :
         <p className="text-muted-foreground">{t("ai.receipts.detail.imageError")}</p>}
+      </>}
     </section>
   </PageFrame>
 }

@@ -168,10 +168,10 @@ describe("D11 失敗分類", () => {
     expect(send).toHaveBeenCalledTimes(5)
   })
 
-  it("後續批次／自訂欄位失敗仍移除，回報物品頁供補齊", async () => {
+  it("後續的自訂欄位步驟失敗仍移除，回報物品頁供補齊", async () => {
     const storage = new MemoryStorage()
-    await storage.put(item())
-    await storage.put({ ...item(), trackBatches: true })
+    const row = item()
+    await storage.put({ ...row, customFields: [{ id: 1 } as never], values: { ...row.values, custom_values: { "1": "值" } } })
     const send = vi.fn<typeof requestStep>().mockResolvedValueOnce(outcome).mockResolvedValueOnce({ status: 503, body: null })
     const report = vi.fn()
     await new OfflineQueue(storage, undefined, send).sync(auth, report)

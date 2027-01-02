@@ -27,45 +27,53 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await page.goto("/items")
   await expect(page.getByText("還沒有任何物品")).toBeVisible()
 
-  await page.getByRole("link", { name: "新增物品" }).first().click()
+  // 空白狀態只留一個建立入口，標題旁的「新增物品」收起（DESIGN §7.1）
+  await expect(page.getByRole("link", { name: "新增物品", exact: true })).toHaveCount(0)
+  await page.getByRole("link", { name: "新增第一件物品" }).click()
   await page.waitForURL("**/items/new")
   await page.getByLabel("名稱").fill("燈泡")
+  await page.getByLabel("數量", { exact: true }).fill("3")
+  // 描述與標籤收在「描述、標籤與備註」裡
+  await page.getByRole("button", { name: "描述、標籤與備註" }).click()
   await page.getByLabel("描述").fill("臥室用")
-  await page.getByLabel("數量").fill("3")
 
-  const tagInput = page.getByPlaceholder("輸入後按 Enter 新增")
+  const tagInput = page.getByLabel("標籤", { exact: true })
   await tagInput.fill("家電")
   await tagInput.press("Enter")
   await tagInput.fill("備品")
   await tagInput.press("Enter")
 
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await expect(page.getByRole("heading", { name: "燈泡" })).toBeVisible()
 
   await page.goto("/items")
   await expect(page.getByRole("link", { name: "燈泡" })).toBeVisible()
 
-  await page.getByPlaceholder("搜尋物品名稱或描述…").fill("燈")
+  await page.getByPlaceholder("搜尋名稱、條碼、標籤或備註…").fill("燈")
   await expect(page.getByRole("link", { name: "燈泡" })).toBeVisible()
 
   await page.getByRole("link", { name: "燈泡" }).click()
   await page.getByRole("link", { name: "編輯" }).click()
   await page.getByLabel("名稱").fill("LED 燈泡")
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存變更" }).click()
   await expect(page.getByRole("heading", { name: "LED 燈泡" })).toBeVisible()
 
-  await page.getByRole("button", { name: "刪除" }).first().click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "刪除" }).click()
+  // 移到垃圾桶可以復原，所以不再跳確認框
+  await page.getByRole("button", { name: "移到垃圾桶" }).click()
   await page.waitForURL("**/items")
+  await expect(page.getByText("已將「LED 燈泡」移到垃圾桶")).toBeVisible()
   await expect(page.getByText("還沒有任何物品")).toBeVisible()
 
-  await page.getByRole("link", { name: "回收站", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "回收站" })).toBeVisible()
-  await expect(page.getByText("數量 3", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "還原 LED 燈泡", exact: true }).click()
-  await expect(page.getByText("回收站沒有物品。")).toBeVisible()
+  await page.getByRole("button", { name: "其他物品工具" }).click()
+  await page.getByRole("menuitem", { name: "垃圾桶" }).click()
+  await expect(page.getByRole("heading", { name: "垃圾桶" })).toBeVisible()
+  await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "LED 燈泡" })).toContainText("3")
+  await page.getByRole("button", { name: "還原LED 燈泡", exact: true }).click()
+  await expect(page.getByText("垃圾桶沒有物品。")).toBeVisible()
 
-  await page.getByRole("link", { name: "返回物品", exact: true }).click()
+  // 返回連結寫上層頁面的名稱
+  await page.getByRole("main").getByRole("link", { name: "物品", exact: true }).click()
+  await page.waitForURL("**/items")
   await page.getByRole("link", { name: "LED 燈泡", exact: true }).click()
   await expect(page.getByRole("heading", { name: "LED 燈泡" })).toBeVisible()
   await expect(page.getByText("臥室用", { exact: true })).toBeVisible()
@@ -79,17 +87,26 @@ test("filtering by tag narrows results", async ({ page, request }) => {
   for (const [name, tag] of [["筆記本", "文具"], ["筆", "文具"], ["杯子", "廚具"]] as const) {
     await page.goto("/items/new")
     await page.getByLabel("名稱").fill(name)
-    const tagInput = page.getByPlaceholder("輸入後按 Enter 新增")
+    await page.getByRole("button", { name: "描述、標籤與備註" }).click()
+    const tagInput = page.getByLabel("標籤", { exact: true })
     await tagInput.fill(tag)
     await tagInput.press("Enter")
-    await page.getByRole("button", { name: /^儲存$/ }).click()
+    await page.getByRole("button", { name: "儲存物品" }).click()
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible()
   }
 
   await page.goto("/items")
-  await page.getByRole("button", { name: "廚具" }).click()
+  await expect(page.getByRole("link", { name: "筆", exact: true })).toBeVisible()
+  // 標籤篩選收在一個可複選的選單裡
+  const tagFilter = page.getByRole("button", { name: "標籤 所有標籤" })
+  await tagFilter.click()
+  // 勾選狀態來自網址上的篩選條件，寫回網址後才會反映（不能用 check() 的即時驗證）
+  await page.getByRole("checkbox", { name: "廚具" }).click()
+  await expect(page.getByRole("checkbox", { name: "廚具" })).toBeChecked()
+  await expect(page.getByRole("button", { name: "標籤 已選1個" })).toBeVisible()
   await expect(page.getByRole("link", { name: "杯子" })).toBeVisible()
   await expect(page.getByRole("link", { name: "筆" })).toHaveCount(0)
+  await expect(page).toHaveURL(/[?&]tags?=/)
 })
 
 test.describe("filtered list recovery", () => {
@@ -111,7 +128,7 @@ test.describe("filtered list recovery", () => {
     await page.goto(`/items?${query}`)
     const error = page.getByRole("alert").filter({ hasText: "無法載入物品清單。" })
     await expect(error).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText("沒有符合條件的物品", { exact: true })).toBeHidden()
+    await expect(page.getByText("沒有符合條件的物品。", { exact: true })).toBeHidden()
 
     await page.unroute(matchesList)
     const retried = page.waitForResponse(response => matchesList(new URL(response.url())))
@@ -125,9 +142,9 @@ test.describe("filtered list recovery", () => {
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible()
     await expect(error).toBeHidden()
 
-    const search = page.getByRole("textbox", { name: "搜尋物品名稱或描述…" })
+    const search = page.getByPlaceholder("搜尋名稱、條碼、標籤或備註…")
     await search.fill("找不到的驗收品名")
-    await expect(page.getByText("沒有符合條件的物品", { exact: true })).toBeVisible()
+    await expect(page.getByText("沒有符合條件的物品。", { exact: true })).toBeVisible()
     await page.getByRole("button", { name: "清除搜尋與篩選" }).click()
     await expect(page).toHaveURL(/\/items$/)
     await expect(search).toHaveValue("")

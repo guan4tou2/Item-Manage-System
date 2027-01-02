@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 # ≥ 32 bytes：PyJWT 對 HS256 過短金鑰會發 InsecureKeyLengthWarning（RFC 7518 §3.2）
 os.environ["JWT_SECRET"] = "test-secret-do-not-use-in-prod-hs256-32b"
+# 預設是邀請制；既有測試大量自由註冊帳號，測試環境明確改為公開註冊。
+os.environ.setdefault("REGISTRATION_MODE", "open")
 
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402

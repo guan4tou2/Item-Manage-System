@@ -31,6 +31,19 @@ class BackupImportError(BaseModel):
     index: int
     name: Optional[str] = None
     message: str
+    #: 穩定的錯誤代碼：required、blank、wrong_type、too_long、too_many、out_of_range、
+    #: invalid_date、invalid_reference、duplicate、invalid
+    code: str = "invalid"
+    #: 出錯的欄位（備份檔裡的欄位名稱）；與單一欄位無關時為 null
+    field: Optional[str] = None
+
+
+class BackupPlaceholder(BaseModel):
+    """備份裡名稱是空白的列，以及還原時補上的名稱。`index` 從 0 起算，與 errors 相同。"""
+
+    entity: str
+    index: int
+    name: str
 
 
 class BackupReconciliationItem(BaseModel):
@@ -53,4 +66,6 @@ class BackupImportResult(BaseModel):
     errors: list[BackupImportError] = []
     errors_total: int = 0
     warnings: list[str] = []
+    #: 補上名稱的列（最多 100 筆；總數寫在 warnings）
+    placeholders: list[BackupPlaceholder] = []
     reconciliation: list[BackupReconciliationItem] = []

@@ -319,6 +319,31 @@
       }
     },
     "/api/auth/bootstrap-admin": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Bootstrap Admin Status",
+        "description": "站台是否還沒有任何管理員（舊資料庫或開放註冊模式）。\n\n設定頁只在 `available` 為真時顯示「成為管理員」；第一個帳號自動成為管理員的站台永遠是 False。",
+        "operationId": "bootstrap_admin_status_api_auth_bootstrap_admin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BootstrapAdminStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "auth"
@@ -342,6 +367,476 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/auth/options": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Options",
+        "description": "登入／註冊頁用：啟用的外部登入、註冊模式、現在註冊是否需要邀請。",
+        "operationId": "auth_options_api_auth_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/invites/check": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Check Invite",
+        "description": "註冊頁先確認邀請是否還能用（不消耗次數）。token 走 body，不進網址。",
+        "operationId": "check_invite_api_auth_invites_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oauth/{provider}/start": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oauth Start",
+        "description": "登入（或以邀請註冊）：建立流程狀態 cookie 並回傳供應商的授權網址。\n\n前端拿到網址後以頂層導覽前往。用 POST＋JSON 而不是直接連結：邀請 token\n不會出現在網址或伺服器 log 裡，nginx 的 CSP `form-action 'self'` 也不受影響。",
+        "operationId": "oauth_start_api_auth_oauth__provider__start_post",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthStartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStartResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oauth/pending": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oauth Pending",
+        "description": "「補資料」頁讀取剛驗證過、尚未建立帳號的外部身分（不含 subject）。",
+        "operationId": "oauth_pending_api_auth_oauth_pending_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthPending"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oauth/complete": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oauth Complete",
+        "description": "以外部身分建立帳號。邀請在這裡才消耗；回應與一般註冊相同。",
+        "operationId": "oauth_complete_api_auth_oauth_complete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthCompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/identities/{provider}/link": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Link Start",
+        "description": "已登入者連結外部帳號：流程 cookie 記住是誰、哪個 session 版本發起的。",
+        "operationId": "link_start_api_users_me_identities__provider__link_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStartResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/login-methods": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Login Methods",
+        "operationId": "login_methods_api_users_me_login_methods_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethods"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/users/me/identities/{provider}": {
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Unlink Identity",
+        "operationId": "unlink_identity_api_users_me_identities__provider__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "line",
+                "google"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethods"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/initial-password": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Set Initial Password",
+        "description": "沒有密碼的帳號（以外部登入建立）第一次設定密碼。\n\n已經有密碼的帳號不能走這裡（要用需要目前密碼的 change-password）。\n與改密碼相同：遞增 session 版本，並重新簽發目前裝置的 token。",
+        "operationId": "set_initial_password_api_users_me_initial_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitialPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordChangeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/invites": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Invites",
+        "operationId": "list_invites_api_admin_invites_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InviteRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Invites Api Admin Invites Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create Invite",
+        "description": "建立邀請；回應裡的 `token` 只會出現這一次。",
+        "operationId": "create_invite_api_admin_invites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/invites/{invite_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Revoke Invite",
+        "description": "撤銷邀請（保留紀錄）；重複撤銷不報錯。",
+        "operationId": "revoke_invite_api_admin_invites__invite_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invite Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/users/me": {
@@ -1558,7 +2053,43 @@
           "items-bulk"
         ],
         "summary": "Export Items Csv",
+        "description": "物品 CSV（UTF-8 含 BOM）。`lang=zh-TW` 用中文標題；`scope=visible` 含家人分享的物品。\n\n欄位與 `/import-template.csv` 相同（另加唯讀的 id、owner、建立／更新時間），可原樣匯回。",
         "operationId": "export_items_csv_api_items_export_csv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "zh-TW"
+              ],
+              "type": "string",
+              "default": "en",
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mine",
+                "visible"
+              ],
+              "type": "string",
+              "default": "mine",
+              "title": "Scope"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1567,13 +2098,69 @@
                 "schema": {}
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
+        }
+      }
+    },
+    "/api/items/import-template.csv": {
+      "get": {
+        "tags": [
+          "items-bulk"
+        ],
+        "summary": "Import Template Csv",
+        "description": "只有標題列的匯入範本（UTF-8 含 BOM）。",
+        "operationId": "import_template_csv_api_items_import_template_csv_get",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "zh-TW"
+              ],
+              "type": "string",
+              "default": "en",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/items/bulk-import": {
@@ -1582,16 +2169,34 @@
           "items-bulk"
         ],
         "summary": "Bulk Import Items",
+        "description": "從 CSV 建立物品。`dry_run=true` 做同樣的解析與驗證，但不寫入任何資料。\n\n已經存在的物品（編號相符）與家人的物品不會重複建立，列在 `skipped_rows`。",
         "operationId": "bulk_import_items_api_items_bulk_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Dry Run"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/Body_bulk_import_items_api_items_bulk_import_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1614,12 +2219,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/items": {
@@ -1658,7 +2258,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -1674,7 +2276,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -1704,7 +2308,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -1722,7 +2328,9 @@
                 {
                   "type": "array",
                   "items": {
-                    "type": "integer"
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": -2147483648
                   }
                 },
                 {
@@ -1796,6 +2404,7 @@
               "anyOf": [
                 {
                   "type": "integer",
+                  "maximum": 2147483647,
                   "minimum": 0
                 },
                 {
@@ -1813,6 +2422,7 @@
               "anyOf": [
                 {
                   "type": "integer",
+                  "maximum": 2147483647,
                   "minimum": 0
                 },
                 {
@@ -1820,6 +2430,22 @@
                 }
               ],
               "title": "Max Quantity"
+            }
+          },
+          {
+            "name": "low_stock",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Low Stock"
             }
           },
           {
@@ -1832,7 +2458,11 @@
                   "enum": [
                     "expiry_asc",
                     "name_asc",
-                    "created_desc"
+                    "name_desc",
+                    "created_desc",
+                    "updated_desc",
+                    "quantity_asc",
+                    "quantity_desc"
                   ],
                   "type": "string"
                 },
@@ -1882,6 +2512,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000000,
               "minimum": 1,
               "default": 1,
               "title": "Page"
@@ -2159,6 +2790,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000000,
               "minimum": 1,
               "default": 1,
               "title": "Page"
@@ -2187,6 +2819,48 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/items/{item_id}/permanent": {
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Purge Item",
+        "description": "永久刪除回收站裡的物品（無法復原）。只有擁有者可以，而且物品必須已在回收站。",
+        "operationId": "purge_item_api_items__item_id__permanent_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -3360,6 +4034,55 @@
         }
       }
     },
+    "/api/items/{item_id}/batches/enable": {
+      "post": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Enable Tracking",
+        "description": "開啟批次追蹤（冪等）。數量為 0 的物品不會多出一筆批次。",
+        "operationId": "enable_tracking_api_items__item_id__batches_enable_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/items/{item_id}/batches/disable": {
       "post": {
         "tags": [
@@ -4237,6 +4960,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -4603,6 +5327,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -4777,6 +5502,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -4918,6 +5644,22 @@
               "type": "string",
               "format": "uuid",
               "title": "List Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
             }
           }
         ],
@@ -5083,6 +5825,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Entry Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
             }
           }
         ],
@@ -5555,6 +6313,48 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/groups/join/preview": {
+      "post": {
+        "tags": [
+          "groups"
+        ],
+        "summary": "Preview Invitation",
+        "description": "公開端點：持有邀請連結的人在登入前就能看到邀請內容。不消耗邀請。",
+        "operationId": "preview_invitation_api_groups_join_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupInviteAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupInvitePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/groups/{group_id}/invitation": {
@@ -8258,6 +9058,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -8879,6 +9680,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -9298,6 +10100,98 @@
             }
           }
         }
+      }
+    },
+    "/api/einvoice/parse": {
+      "post": {
+        "tags": [
+          "einvoice"
+        ],
+        "summary": "Parse Einvoice",
+        "operationId": "parse_einvoice_api_einvoice_parse_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EinvoiceParseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EinvoicePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/einvoice/import": {
+      "post": {
+        "tags": [
+          "einvoice"
+        ],
+        "summary": "Import Einvoice",
+        "operationId": "import_einvoice_api_einvoice_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EinvoiceImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptCreateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/ai/search": {
@@ -10141,6 +11035,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -10152,6 +11047,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Suggestions Offset"
@@ -11245,6 +12141,255 @@
         }
       }
     },
+    "/api/channels/line/binding": {
+      "get": {
+        "tags": [
+          "line"
+        ],
+        "summary": "Binding Status",
+        "operationId": "binding_status_api_channels_line_binding_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineBindingStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/channels/line/binding-code": {
+      "post": {
+        "tags": [
+          "line"
+        ],
+        "summary": "Create Binding Code",
+        "operationId": "create_binding_code_api_channels_line_binding_code_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineBindingCodeRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LINE webhook 未設定"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/groups/{group_id}/line": {
+      "get": {
+        "tags": [
+          "line"
+        ],
+        "summary": "Group Line Status",
+        "operationId": "group_line_status_api_groups__group_id__line_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineGroupStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "line"
+        ],
+        "summary": "Update Group Line",
+        "operationId": "update_group_line_api_groups__group_id__line_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineGroupSettingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineGroupStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "line"
+        ],
+        "summary": "Unbind Group Line",
+        "operationId": "unbind_group_line_api_groups__group_id__line_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/{group_id}/line/binding-code": {
+      "post": {
+        "tags": [
+          "line"
+        ],
+        "summary": "Create Group Binding Code",
+        "operationId": "create_group_binding_code_api_groups__group_id__line_binding_code_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineBindingCodeRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LINE webhook 未設定"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/warehouses": {
       "get": {
         "tags": [
@@ -11742,6 +12887,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -12145,7 +13291,7 @@
           "barcodes"
         ],
         "summary": "Lookup Barcode",
-        "description": "內查（本人或家庭共用物品、canonical 精確比對）；無命中才外查（含快取）。",
+        "description": "查詢順序：現有物品 → 家中紀錄（已合併／自己刪除過）→ 外部資料庫（含快取）。\n\n前兩步只用請求者看得到的資料，且命中就不外查；外查預設關閉。",
         "operationId": "lookup_barcode_api_barcodes__code__get",
         "security": [
           {
@@ -12171,6 +13317,393 @@
                 "schema": {
                   "$ref": "#/components/schemas/BarcodeLookupResponse"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/asset-inventory/summary": {
+      "get": {
+        "tags": [
+          "asset-inventory"
+        ],
+        "summary": "Summary",
+        "operationId": "summary_api_asset_inventory_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mine",
+                "visible"
+              ],
+              "type": "string",
+              "default": "mine",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "min_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 9999999999.99,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Value"
+            }
+          },
+          {
+            "name": "with_asset_file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "With Asset File"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetInventorySummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/asset-inventory/export.pdf": {
+      "get": {
+        "tags": [
+          "asset-inventory"
+        ],
+        "summary": "Export Pdf",
+        "operationId": "export_pdf_api_asset_inventory_export_pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "zh-TW",
+                    "en"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mine",
+                "visible"
+              ],
+              "type": "string",
+              "default": "mine",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "min_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 9999999999.99,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Value"
+            }
+          },
+          {
+            "name": "with_asset_file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "With Asset File"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/asset-inventory/export.csv": {
+      "get": {
+        "tags": [
+          "asset-inventory"
+        ],
+        "summary": "Export Csv",
+        "operationId": "export_csv_api_asset_inventory_export_csv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "zh-TW",
+                    "en"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mine",
+                "visible"
+              ],
+              "type": "string",
+              "default": "mine",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "min_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 9999999999.99,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Value"
+            }
+          },
+          {
+            "name": "with_asset_file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "With Asset File"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -12365,6 +13898,39 @@
           "summary": {
             "type": "string",
             "title": "Summary"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
           }
         },
         "type": "object",
@@ -13263,6 +14829,63 @@
         ],
         "title": "AssetEvent"
       },
+      "AssetInventorySummary": {
+        "properties": {
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "total_value": {
+            "type": "string",
+            "title": "Total Value"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "TWD",
+              "USD",
+              "EUR",
+              "JPY",
+              "CNY",
+              "HKD"
+            ],
+            "title": "Currency"
+          },
+          "unpriced_items": {
+            "type": "integer",
+            "title": "Unpriced Items"
+          },
+          "hidden_value_items": {
+            "type": "integer",
+            "title": "Hidden Value Items"
+          },
+          "pdf_limit": {
+            "type": "integer",
+            "title": "Pdf Limit"
+          },
+          "csv_limit": {
+            "type": "integer",
+            "title": "Csv Limit"
+          },
+          "photo_limit": {
+            "type": "integer",
+            "title": "Photo Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_count",
+          "total_value",
+          "currency",
+          "unpriced_items",
+          "hidden_value_items",
+          "pdf_limit",
+          "csv_limit",
+          "photo_limit"
+        ],
+        "title": "AssetInventorySummary",
+        "description": "財產清冊的預覽摘要（符合條件的全部物品，不受列數上限影響）。"
+      },
       "Assignee": {
         "properties": {
           "id": {
@@ -13474,6 +15097,41 @@
         ],
         "title": "AuditLogRead"
       },
+      "AuthOptions": {
+        "properties": {
+          "providers": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "line",
+                "google"
+              ]
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "registration_mode": {
+            "type": "string",
+            "enum": [
+              "open",
+              "invite"
+            ],
+            "title": "Registration Mode"
+          },
+          "invite_required": {
+            "type": "boolean",
+            "title": "Invite Required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers",
+          "registration_mode",
+          "invite_required"
+        ],
+        "title": "AuthOptions",
+        "description": "登入／註冊頁需要的公開資訊。"
+      },
       "Availability": {
         "properties": {
           "total": {
@@ -13580,6 +15238,22 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "default": "invalid"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
           }
         },
         "type": "object",
@@ -13651,6 +15325,14 @@
             "title": "Warnings",
             "default": []
           },
+          "placeholders": {
+            "items": {
+              "$ref": "#/components/schemas/BackupPlaceholder"
+            },
+            "type": "array",
+            "title": "Placeholders",
+            "default": []
+          },
           "reconciliation": {
             "items": {
               "$ref": "#/components/schemas/BackupReconciliationItem"
@@ -13668,6 +15350,30 @@
           "status"
         ],
         "title": "BackupImportResult"
+      },
+      "BackupPlaceholder": {
+        "properties": {
+          "entity": {
+            "type": "string",
+            "title": "Entity"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entity",
+          "index",
+          "name"
+        ],
+        "title": "BackupPlaceholder",
+        "description": "備份裡名稱是空白的列，以及還原時補上的名稱。`index` 從 0 起算，與 errors 相同。"
       },
       "BackupReconciliationItem": {
         "properties": {
@@ -13771,6 +15477,17 @@
               }
             ],
             "title": "Suggested Category Id"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           }
         },
         "type": "object",
@@ -13780,6 +15497,75 @@
           "description"
         ],
         "title": "BarcodeExternal"
+      },
+      "BarcodeHistory": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "pack_size": {
+            "type": "integer",
+            "title": "Pack Size",
+            "default": 1
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "merged_into": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BarcodeItemRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "BarcodeHistory",
+        "description": "家中紀錄的建議值（Phase 57）：來自自己刪除過、或已合併到現有物品的同條碼物品。"
+      },
+      "BarcodeItemRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BarcodeItemRef"
       },
       "BarcodeLocalMatch": {
         "properties": {
@@ -13859,6 +15645,30 @@
             "type": "boolean",
             "title": "Cached",
             "default": false
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BarcodeHistory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name_matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BarcodeLocalMatch"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Matches"
           }
         },
         "type": "object",
@@ -13873,6 +15683,7 @@
         "properties": {
           "quantity": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Quantity"
           }
@@ -13924,6 +15735,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 1.0
               },
               {
@@ -14105,6 +15917,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 1.0
               },
               {
@@ -14160,6 +15973,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -14174,6 +15988,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -14213,6 +16028,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -14227,6 +16043,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -14236,6 +16053,19 @@
           "file"
         ],
         "title": "Body_upload_image_api_images_post"
+      },
+      "BootstrapAdminStatus": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "title": "BootstrapAdminStatus"
       },
       "BucketSuggestion": {
         "properties": {
@@ -14275,6 +16105,33 @@
           "reason": {
             "type": "string",
             "title": "Reason"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "default": "invalid"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           }
         },
         "type": "object",
@@ -14282,7 +16139,36 @@
           "row",
           "reason"
         ],
-        "title": "BulkImportRowError"
+        "title": "BulkImportRowError",
+        "description": "`row`：檔案中的列號（標題列為 1；0 表示整個檔案）。\n\n`code`／`field`／`value` 供介面組出在地化訊息；`reason` 是英文說明（舊欄位，保留）。"
+      },
+      "BulkImportSkippedRow": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "already_exists",
+              "not_yours"
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "code",
+          "name"
+        ],
+        "title": "BulkImportSkippedRow",
+        "description": "沒有匯入、但不是錯誤的列。\n\n`already_exists`：編號是自己的物品（含回收站裡的）。\n`not_yours`：編號是家人的物品，或檔案的擁有者欄寫著別人。"
       },
       "BulkImportSummary": {
         "properties": {
@@ -14300,13 +16186,31 @@
             },
             "type": "array",
             "title": "Errors"
+          },
+          "would_create": {
+            "type": "integer",
+            "title": "Would Create"
+          },
+          "skipped_existing": {
+            "type": "integer",
+            "title": "Skipped Existing"
+          },
+          "skipped_rows": {
+            "items": {
+              "$ref": "#/components/schemas/BulkImportSkippedRow"
+            },
+            "type": "array",
+            "title": "Skipped Rows"
           }
         },
         "type": "object",
         "required": [
           "created_count",
           "total_rows",
-          "errors"
+          "errors",
+          "would_create",
+          "skipped_existing",
+          "skipped_rows"
         ],
         "title": "BulkImportSummary"
       },
@@ -14399,13 +16303,27 @@
           "parent_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
               }
             ],
             "title": "Parent Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
           }
         },
         "type": "object",
@@ -14434,6 +16352,35 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "default": true
           }
         },
         "type": "object",
@@ -14464,6 +16411,35 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "default": true
           },
           "children": {
             "items": {
@@ -14500,13 +16476,27 @@
           "parent_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
               }
             ],
             "title": "Parent Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
           }
         },
         "additionalProperties": false,
@@ -14813,7 +16803,9 @@
           "category_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -14824,7 +16816,9 @@
           "location_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -14834,6 +16828,7 @@
           },
           "quantity": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Quantity",
             "default": 1
@@ -14855,7 +16850,8 @@
           },
           "tag_names": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 50
             },
             "type": "array",
             "title": "Tag Names"
@@ -15250,6 +17246,311 @@
           "reason"
         ],
         "title": "DuplicatePair"
+      },
+      "EinvoiceImportRequest": {
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Codes"
+          },
+          "merchant": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merchant"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "EinvoiceImportRequest"
+      },
+      "EinvoiceItemRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit_price": {
+            "type": "string",
+            "title": "Unit Price"
+          },
+          "subtotal": {
+            "type": "string",
+            "title": "Subtotal"
+          },
+          "importable": {
+            "type": "boolean",
+            "title": "Importable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "unit_price",
+          "subtotal",
+          "importable"
+        ],
+        "title": "EinvoiceItemRead"
+      },
+      "EinvoiceParseRequest": {
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Codes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "EinvoiceParseRequest",
+        "description": "掃到的條碼原文（左、右順序不拘；只掃到左方條碼亦可）。"
+      },
+      "EinvoicePreview": {
+        "properties": {
+          "invoice_number": {
+            "type": "string",
+            "title": "Invoice Number"
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Invoice Date"
+          },
+          "seller_tax_id": {
+            "type": "string",
+            "title": "Seller Tax Id"
+          },
+          "buyer_tax_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Tax Id"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "sales_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sales Amount"
+          },
+          "item_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Total"
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax"
+          },
+          "balance_status": {
+            "type": "string",
+            "enum": [
+              "balanced",
+              "discrepancy",
+              "incomplete",
+              "unknown"
+            ],
+            "title": "Balance Status"
+          },
+          "discrepancy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discrepancy"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EinvoiceItemRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "importable_count": {
+            "type": "integer",
+            "title": "Importable Count"
+          },
+          "recorded_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Count"
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Count"
+          },
+          "has_right": {
+            "type": "boolean",
+            "title": "Has Right"
+          },
+          "needs_right": {
+            "type": "boolean",
+            "title": "Needs Right"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "warnings": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "no_item_section",
+                "malformed_counts",
+                "unknown_encoding",
+                "name_encoding_uncertain",
+                "malformed_items",
+                "base64_invalid"
+              ]
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "duplicate_receipt_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Receipt Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice_number",
+          "invoice_date",
+          "seller_tax_id",
+          "buyer_tax_id",
+          "currency",
+          "total",
+          "sales_amount",
+          "item_total",
+          "discount",
+          "tax",
+          "balance_status",
+          "discrepancy",
+          "items",
+          "importable_count",
+          "recorded_count",
+          "total_count",
+          "has_right",
+          "needs_right",
+          "truncated",
+          "note",
+          "warnings",
+          "duplicate_receipt_id"
+        ],
+        "title": "EinvoicePreview"
       },
       "ExpiryItem": {
         "properties": {
@@ -15741,6 +18042,62 @@
         },
         "type": "object",
         "title": "GroupInviteCreate"
+      },
+      "GroupInvitePreview": {
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Group Id"
+          },
+          "group_name": {
+            "type": "string",
+            "title": "Group Name"
+          },
+          "owner_username": {
+            "type": "string",
+            "title": "Owner Username"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "title": "Role"
+          },
+          "viewer_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewer Hours"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id",
+          "group_name",
+          "owner_username",
+          "member_count",
+          "role",
+          "expires_at"
+        ],
+        "title": "GroupInvitePreview",
+        "description": "邀請連結的內容：接受前（含登入前）讓受邀者知道是誰邀請加入哪個家庭群組。"
       },
       "GroupInviteRead": {
         "properties": {
@@ -16402,6 +18759,66 @@
         "title": "HistorySuggestions",
         "description": "歷史規則建議（草稿 payload.history 與 suggest-classification 共用形狀）。"
       },
+      "IdentityRead": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "line",
+              "google"
+            ],
+            "title": "Provider"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "display_name",
+          "email",
+          "created_at",
+          "last_login_at"
+        ],
+        "title": "IdentityRead"
+      },
       "ImageRead": {
         "properties": {
           "id": {
@@ -16442,6 +18859,21 @@
           "created_at"
         ],
         "title": "ImageRead"
+      },
+      "InitialPasswordRequest": {
+        "properties": {
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_password"
+        ],
+        "title": "InitialPasswordRequest"
       },
       "Insight": {
         "properties": {
@@ -16551,6 +18983,404 @@
         ],
         "title": "InventoryReviewRead"
       },
+      "InviteCheckRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "InviteCheckRequest"
+      },
+      "InviteCheckResponse": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Name"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid"
+        ],
+        "title": "InviteCheckResponse"
+      },
+      "InviteCreate": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "expires_in_days": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Expires In Days",
+            "default": 7
+          },
+          "max_uses": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Uses",
+            "default": 1
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "title": "Group Role",
+            "default": "editor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "InviteCreate"
+      },
+      "InviteCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "token_prefix": {
+            "type": "string",
+            "title": "Token Prefix"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "used_up",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "max_uses": {
+            "type": "integer",
+            "title": "Max Uses"
+          },
+          "use_count": {
+            "type": "integer",
+            "title": "Use Count"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Name"
+          },
+          "group_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admin",
+                  "editor",
+                  "viewer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Role"
+          },
+          "created_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "token_prefix",
+          "note",
+          "status",
+          "expires_at",
+          "max_uses",
+          "use_count",
+          "group_id",
+          "group_name",
+          "group_role",
+          "created_by_username",
+          "created_at",
+          "last_used_at",
+          "revoked_at",
+          "token"
+        ],
+        "title": "InviteCreated"
+      },
+      "InviteRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "token_prefix": {
+            "type": "string",
+            "title": "Token Prefix"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "used_up",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "max_uses": {
+            "type": "integer",
+            "title": "Max Uses"
+          },
+          "use_count": {
+            "type": "integer",
+            "title": "Use Count"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Name"
+          },
+          "group_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admin",
+                  "editor",
+                  "viewer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Role"
+          },
+          "created_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "token_prefix",
+          "note",
+          "status",
+          "expires_at",
+          "max_uses",
+          "use_count",
+          "group_id",
+          "group_name",
+          "group_role",
+          "created_by_username",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "title": "InviteRead"
+      },
       "ItemBulkDelete": {
         "properties": {
           "item_ids": {
@@ -16640,7 +19470,9 @@
           "category_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -16651,7 +19483,9 @@
           "location_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -16663,7 +19497,8 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 50
                 },
                 "type": "array"
               },
@@ -16793,7 +19628,9 @@
           "category_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -16804,7 +19641,9 @@
           "location_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -16835,7 +19674,9 @@
           "warehouse_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -16845,6 +19686,7 @@
           },
           "quantity": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Quantity",
             "default": 1
@@ -16853,6 +19695,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 0.0
               },
               {
@@ -16925,10 +19768,27 @@
           },
           "tag_names": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 50
             },
             "type": "array",
             "title": "Tag Names"
+          },
+          "track_batches": {
+            "type": "boolean",
+            "title": "Track Batches"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date"
           }
         },
         "type": "object",
@@ -17216,6 +20076,33 @@
             "type": "string",
             "title": "Owner Username"
           },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "default": true
+          },
+          "loans_active": {
+            "type": "integer",
+            "title": "Loans Active",
+            "default": 0
+          },
+          "loan_due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Due"
+          },
+          "loan_overdue": {
+            "type": "boolean",
+            "title": "Loan Overdue",
+            "default": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -17451,7 +20338,9 @@
           "category_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -17462,7 +20351,9 @@
           "location_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -17493,7 +20384,9 @@
           "warehouse_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -17505,6 +20398,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 0.0
               },
               {
@@ -17517,6 +20411,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 0.0
               },
               {
@@ -17591,7 +20486,8 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 50
                 },
                 "type": "array"
               },
@@ -17809,6 +20705,231 @@
         "title": "JobThresholds",
         "description": "設定頁顯示用；`stale_after_hours` 為通用停跑判定，其餘由 job spec 提供。"
       },
+      "LineBindingCodeRead": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "expires_at"
+        ],
+        "title": "LineBindingCodeRead",
+        "description": "綁定碼只在產生當下回傳一次（資料庫僅存摘要）。"
+      },
+      "LineBindingStatus": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "webhook_configured": {
+            "type": "boolean",
+            "title": "Webhook Configured"
+          },
+          "linked": {
+            "type": "boolean",
+            "title": "Linked"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          },
+          "bot_basic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Basic Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured",
+          "webhook_configured",
+          "linked",
+          "verified"
+        ],
+        "title": "LineBindingStatus"
+      },
+      "LineGroupSettingsUpdate": {
+        "properties": {
+          "push_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "daily",
+                  "weekly"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Mode"
+          },
+          "digest_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LineGroupSettingsUpdate"
+      },
+      "LineGroupStatus": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "webhook_configured": {
+            "type": "boolean",
+            "title": "Webhook Configured"
+          },
+          "bot_basic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Basic Id"
+          },
+          "can_manage": {
+            "type": "boolean",
+            "title": "Can Manage"
+          },
+          "bound": {
+            "type": "boolean",
+            "title": "Bound"
+          },
+          "line_group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Group Name"
+          },
+          "bound_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound At"
+          },
+          "push_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "daily",
+                  "weekly"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Mode"
+          },
+          "digest_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest Time"
+          },
+          "last_digest_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Digest On"
+          },
+          "last_push_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "empty",
+                  "unchanged",
+                  "quota",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Push Status"
+          },
+          "last_pushed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Pushed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured",
+          "webhook_configured",
+          "can_manage",
+          "bound"
+        ],
+        "title": "LineGroupStatus"
+      },
       "LineLinkSet": {
         "properties": {
           "line_user_id": {
@@ -18016,6 +21137,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 0.0
               },
               {
@@ -18028,6 +21150,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 1.0
               },
               {
@@ -18200,6 +21323,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 1.0
               },
               {
@@ -18848,7 +21972,9 @@
           "parent_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -18876,6 +22002,7 @@
           },
           "sort_order": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Sort Order",
             "default": 0
@@ -18891,6 +22018,18 @@
               }
             ],
             "title": "Floor Plan Image Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
           }
         },
         "additionalProperties": false,
@@ -19051,6 +22190,35 @@
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "default": true
           }
         },
         "type": "object",
@@ -19066,7 +22234,9 @@
           "parent_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -19076,7 +22246,9 @@
           },
           "location_ids": {
             "items": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 2147483647.0,
+              "minimum": -2147483648.0
             },
             "type": "array",
             "minItems": 1,
@@ -19152,6 +22324,35 @@
             "type": "string",
             "title": "Path"
           },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "default": true
+          },
           "item_count": {
             "type": "integer",
             "title": "Item Count",
@@ -19188,7 +22389,9 @@
           "parent_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0
               },
               {
                 "type": "null"
@@ -19225,6 +22428,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 0.0
               },
               {
@@ -19244,6 +22448,18 @@
               }
             ],
             "title": "Floor Plan Image Id"
+          },
+          "household_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Id"
           }
         },
         "additionalProperties": false,
@@ -19291,6 +22507,39 @@
           "count"
         ],
         "title": "LocationValueBucket"
+      },
+      "LoginMethods": {
+        "properties": {
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityRead"
+            },
+            "type": "array",
+            "title": "Identities"
+          },
+          "providers": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "line",
+                "google"
+              ]
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_password",
+          "identities",
+          "providers"
+        ],
+        "title": "LoginMethods"
       },
       "LoginRequest": {
         "properties": {
@@ -19885,6 +23134,112 @@
         },
         "type": "object",
         "title": "NotificationScheduleWrite"
+      },
+      "OAuthCompleteRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "username"
+        ],
+        "title": "OAuthCompleteRequest"
+      },
+      "OAuthPending": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "line",
+              "google"
+            ],
+            "title": "Provider"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "suggested_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "display_name",
+          "suggested_email"
+        ],
+        "title": "OAuthPending"
+      },
+      "OAuthStartRequest": {
+        "properties": {
+          "invite_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Token"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OAuthStartRequest"
+      },
+      "OAuthStartResponse": {
+        "properties": {
+          "authorization_url": {
+            "type": "string",
+            "title": "Authorization Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorization_url"
+        ],
+        "title": "OAuthStartResponse"
       },
       "OperationsOverview": {
         "properties": {
@@ -20796,6 +24151,44 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "delta": {
+            "type": "integer",
+            "title": "Delta",
+            "default": 0
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
           }
         },
         "type": "object",
@@ -21338,6 +24731,40 @@
               }
             ],
             "title": "Uncertain Fields"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "einvoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "seller_tax_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Tax Id"
           }
         },
         "type": "object",
@@ -21639,6 +25066,18 @@
             "maxLength": 128,
             "minLength": 8,
             "title": "Password"
+          },
+          "invite_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Token"
           }
         },
         "type": "object",
@@ -21658,6 +25097,7 @@
           },
           "location_id": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "exclusiveMinimum": 0.0,
             "title": "Location Id"
           },
@@ -23155,6 +26595,7 @@
           },
           "version": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "exclusiveMinimum": 0.0,
             "title": "Version"
           },
@@ -24067,6 +27508,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 1.0
               },
               {
@@ -24303,6 +27745,7 @@
           },
           "actual_quantity": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Actual Quantity"
           },
@@ -24321,6 +27764,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 2147483647.0,
                 "minimum": 0.0
               },
               {
@@ -24528,6 +27972,8 @@
         "properties": {
           "target_id": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Target Id"
           }
         },

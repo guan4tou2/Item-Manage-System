@@ -5,6 +5,8 @@ import io
 
 import pytest
 
+from tests.csv_helpers import as_new
+
 
 @pytest.fixture
 async def auth(client):
@@ -113,7 +115,7 @@ async def test_round_trip_preserves_cost(client, auth):
     await client.post(
         "/api/items", headers=auth, json={"name": "匯出物品", "quantity": 2, "cost": "3.50"}
     )
-    exported = (await client.get("/api/items/export.csv", headers=auth)).text
+    exported = as_new((await client.get("/api/items/export.csv", headers=auth)).content)
 
     await client.post(
         "/api/auth/register",

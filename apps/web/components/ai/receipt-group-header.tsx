@@ -8,6 +8,8 @@ import { useLocale, useTranslations } from "next-intl"
 import type { ReceiptReview, ReceiptSnapshot } from "@/lib/api/ai-receipts"
 import { receiptBalanceOf, receiptTotalsMatch } from "@/lib/ai/receipts"
 import { formatCurrency } from "@/lib/format/currency"
+import { formatDate } from "@/lib/format/date"
+import { formatInvoiceNumber } from "@/lib/scan/einvoice"
 import { cn } from "@/lib/utils"
 
 import { ReceiptReviewActions } from "./receipt-review-actions"
@@ -53,19 +55,30 @@ export function ReceiptGroupHeader({ snapshot, itemCount, receiptId, review, sho
   return (
     <div
       data-testid="receipt-group-header"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words rounded-md border bg-muted/40 px-3 py-2 text-sm"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words border-b pb-2 text-sm"
     >
       <span className="min-w-0 break-words font-medium">
-        {snapshot?.merchant ?? t("ai.receipts.group.unknownMerchant")}
+        {snapshot?.merchant ??
+          (snapshot?.seller_tax_id
+            ? t("einvoice.seller", { id: snapshot.seller_tax_id })
+            : t("ai.receipts.group.unknownMerchant"))}
       </span>
       <span className="text-muted-foreground">
-        {snapshot?.purchased_at ?? t("ai.receipts.group.unknownDate")}
+        {snapshot?.purchased_at ? formatDate(snapshot.purchased_at, locale) : t("ai.receipts.group.unknownDate")}
       </span>
       {snapshot ? (
         <>
-          <span className="text-muted-foreground">
-            {t("ai.receipts.group.pages", { count: snapshot.page_count })}
-          </span>
+          {snapshot.origin === "einvoice" ? (
+            // Phase 56：電子發票沒有頁數，改標示來源與字軌號碼
+            <span className="text-muted-foreground">
+              {t("einvoice.source")}{" "}
+              <span className="font-mono">{formatInvoiceNumber(snapshot.invoice_number ?? "")}</span>
+            </span>
+          ) : (
+            <span className="text-muted-foreground">
+              {t("ai.receipts.group.pages", { count: snapshot.page_count })}
+            </span>
+          )}
           <span className="text-muted-foreground">
             {t("ai.receipts.group.items", { count: itemCount })}
           </span>

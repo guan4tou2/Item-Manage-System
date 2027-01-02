@@ -34,9 +34,9 @@ describe("AddMemberDialog roles (Phase 30)", () => {
     const user = userEvent.setup()
     renderDialog()
 
-    await user.click(screen.getByRole("button", { name: "Add member" }))
+    await user.click(screen.getByRole("button", { name: "Add by username" }))
     await user.type(screen.getByRole("textbox"), "bob")
-    await user.click(screen.getByRole("button", { name: "Create" }))
+    await user.click(screen.getByRole("button", { name: "Add member" }))
 
     expect(addMutate).toHaveBeenCalledWith({ username: "bob", role: "editor" })
   })
@@ -46,11 +46,11 @@ describe("AddMemberDialog roles (Phase 30)", () => {
     const user = userEvent.setup()
     renderDialog()
 
-    await user.click(screen.getByRole("button", { name: "Add member" }))
+    await user.click(screen.getByRole("button", { name: "Add by username" }))
     await user.type(screen.getByRole("textbox"), "carol")
     await user.click(screen.getByRole("combobox", { name: "Role" }))
     await user.click(await screen.findByRole("option", { name: "Admin" }))
-    await user.click(screen.getByRole("button", { name: "Create" }))
+    await user.click(screen.getByRole("button", { name: "Add member" }))
 
     expect(addMutate).toHaveBeenCalledWith({ username: "carol", role: "admin" })
   })

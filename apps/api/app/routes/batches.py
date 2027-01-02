@@ -66,6 +66,17 @@ async def create_batch(
     return BatchRead.from_batch(batch)
 
 
+@router.post("/enable", response_model=ItemRead)
+async def enable_tracking(
+    item_id: UUID,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """開啟批次追蹤（冪等）。數量為 0 的物品不會多出一筆批次。"""
+    item = await svc.enable_tracking(session, user.id, item_id)
+    return items_service._to_read(item)
+
+
 @router.post("/disable", response_model=ItemRead)
 async def disable_tracking(
     item_id: UUID,

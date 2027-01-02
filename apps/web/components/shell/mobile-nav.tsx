@@ -1,10 +1,9 @@
 "use client"
 
-import type { Route } from "next"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Menu } from "lucide-react"
-import { useCallback, useState } from "react"
+import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -21,17 +20,8 @@ import { NAV_GROUPS } from "./nav-items"
 
 export function MobileNav() {
   const t = useTranslations()
-  const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
-
-  const onSelect = useCallback(
-    (href: Route) => {
-      setOpen(false)
-      router.push(href)
-    },
-    [router],
-  )
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -58,7 +48,7 @@ export function MobileNav() {
               key={group.id}
               group={group}
               pathname={pathname}
-              onSelect={onSelect}
+              onSelect={() => setOpen(false)}
             />
           ))}
         </nav>

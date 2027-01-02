@@ -1,8 +1,10 @@
 "use client"
 
 import { Fragment, useEffect, useMemo, useState } from "react"
-import { Download, Search, X } from "lucide-react"
-import { useTranslations } from "next-intl"
+import { Download } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
+
+import { BlockEmpty, BlockError, BlockLoading } from "@/components/common/block-state"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -24,7 +25,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { exportAuditLogs, type AuditFilters, type AuditLogRead } from "@/lib/api/audit"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
+import { formatDateTime } from "@/lib/format/date"
 import { AUDIT_PAGE_SIZE, useAuditLogs } from "@/lib/hooks/use-audit-logs"
 
 const ALL = "all"
@@ -50,18 +53,25 @@ function userLabel(row: AuditLogRead): string {
   return "—"
 }
 
-function resourceLabel(row: AuditLogRead): string {
-  if (!row.resource_id) return row.resource_type
-  return `${row.resource_type} / ${row.resource_id.slice(0, 8)}`
-}
-
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString()
-}
-
 export function AuditLogPanel() {
   const t = useTranslations()
+  const locale = useLocale()
   const token = useAccessToken()
+  const describe = useApiErrorMessage()
+  const formatTime = (value: string) => formatDateTime(value, locale)
+  /** 伺服器記的是代碼；目錄裡沒有的（新版伺服器）也說明它是一個動作，並保留代碼可供查詢。 */
+  const actionLabel = (code: string) => {
+    const key = `settings.audit.actions.${code}` as never
+    return t.has(key) ? t(key) : t("settings.audit.otherAction", { code })
+  }
+  const resourceTypeLabel = (code: string) => {
+    const key = `settings.audit.resources.${code}` as never
+    return t.has(key) ? t(key) : t("settings.audit.otherResource", { code })
+  }
+  const resourceLabel = (row: AuditLogRead) =>
+    row.resource_id
+      ? `${resourceTypeLabel(row.resource_type)} / ${row.resource_id.slice(0, 8)}`
+      : resourceTypeLabel(row.resource_type)
 
   const [query, setQuery] = useState("")
   const [keyword, setKeyword] = useState("")
@@ -72,16 +82,20 @@ export function AuditLogPanel() {
   const [offset, setOffset] = useState(0)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
-  const [exportFailed, setExportFailed] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
-  // 關鍵字 debounce；同時把頁碼歸零，避免「第 3 頁 + 新關鍵字」的空白頁
+  // 關鍵字 debounce；關鍵字真的變了才把頁碼歸零，避免「第 3 頁 + 新關鍵字」的空白頁。
+  // 沒變時不排計時器：否則載入後 300ms 內按「下一頁」會被這個計時器拉回第 1 頁。
   useEffect(() => {
+    const next = query.trim()
+    if (next === keyword) return
     const timer = setTimeout(() => {
-      setKeyword(query.trim())
+      setKeyword(next)
       setOffset(0)
+      setExpandedId(null)
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, keyword])
 
   const filters = useMemo<AuditFilters>(
     () => ({
@@ -144,7 +158,7 @@ export function AuditLogPanel() {
 
   async function handleExport() {
     setExporting(true)
-    setExportFailed(false)
+    setExportError(null)
     try {
       const { blob, filename } = await exportAuditLogs(filters, token)
       const url = URL.createObjectURL(blob)
@@ -155,8 +169,8 @@ export function AuditLogPanel() {
       anchor.click()
       anchor.remove()
       URL.revokeObjectURL(url)
-    } catch {
-      setExportFailed(true)
+    } catch (error) {
+      setExportError(describe(error, t("settings.audit.exportFailed")))
     } finally {
       setExporting(false)
     }
@@ -186,16 +200,13 @@ export function AuditLogPanel() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="space-y-1.5 lg:col-span-2">
           <Label htmlFor="audit-search">{t("settings.audit.search")}</Label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="audit-search"
-              className="pl-9"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("settings.audit.searchPlaceholder")}
-            />
-          </div>
+          <Input
+            id="audit-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("settings.audit.searchPlaceholder")}
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -208,7 +219,7 @@ export function AuditLogPanel() {
               <SelectItem value={ALL}>{t("settings.audit.allActions")}</SelectItem>
               {actionOptions.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.value}
+                  {actionLabel(item.value)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -230,7 +241,7 @@ export function AuditLogPanel() {
               </SelectItem>
               {resourceOptions.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.value}
+                  {resourceTypeLabel(item.value)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -259,13 +270,13 @@ export function AuditLogPanel() {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm tabular-nums text-muted-foreground">
           {t("settings.audit.total", { count: total })}
         </span>
         <span aria-hidden className="text-muted-foreground">
           ·
         </span>
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm tabular-nums text-muted-foreground">
           {t("settings.audit.page", { page: pageNumber, pages })}
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
@@ -276,58 +287,50 @@ export function AuditLogPanel() {
             onClick={clearFilters}
             disabled={!hasFilters}
           >
-            <X />
             {t("settings.audit.clear")}
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => void handleExport()}
+            aria-busy={exporting}
             disabled={exporting || total === 0}
           >
-            <Download />
-            {exporting ? t("settings.audit.exporting") : t("settings.audit.export")}
+            <Download aria-hidden />
+            {t("settings.audit.export")}
           </Button>
         </div>
       </div>
 
-      {exportFailed && (
+      {exportError && (
         <p role="alert" className="text-sm text-destructive">
-          {t("settings.audit.exportFailed")}
+          {exportError}
         </p>
       )}
 
       {logs.isError ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm"
-        >
-          <span>{t("settings.audit.loadFailed")}</span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void logs.refetch()}
-          >
-            {t("settings.audit.retry")}
-          </Button>
-        </div>
+        <BlockError
+          message={t("settings.audit.loadFailed")}
+          onRetry={() => void logs.refetch()}
+          retrying={logs.isFetching}
+        />
       ) : logs.isLoading ? (
-        <div className="space-y-2" aria-busy="true">
-          <span className="sr-only">{t("settings.audit.loading")}</span>
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
+        <BlockLoading rows={5} label={t("settings.audit.loading")} />
       ) : total === 0 ? (
-        <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {hasFilters
-            ? t("settings.audit.noMatches")
-            : t("settings.audit.empty")}
-        </p>
+        <BlockEmpty
+          action={
+            hasFilters ? (
+              <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                {t("settings.audit.clear")}
+              </Button>
+            ) : undefined
+          }
+        >
+          {hasFilters ? t("settings.audit.noMatches") : t("settings.audit.empty")}
+        </BlockEmpty>
       ) : (
         <>
-          <div data-testid="audit-table" className="hidden rounded-md border md:block">
+          <div data-testid="audit-table" className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -342,12 +345,12 @@ export function AuditLogPanel() {
                 {rows.map((row) => (
                   <Fragment key={row.id}>
                     <TableRow>
-                      <TableCell className="whitespace-nowrap text-xs">
+                      <TableCell className="whitespace-nowrap text-xs tabular-nums">
                         {formatTime(row.created_at)}
                       </TableCell>
                       <TableCell className="text-xs">{userLabel(row)}</TableCell>
-                      <TableCell>
-                        <span className="font-mono text-xs">{row.action}</span>
+                      <TableCell className="text-sm" title={row.action}>
+                        {actionLabel(row.action)}
                       </TableCell>
                       <TableCell className="text-xs">
                         {resourceLabel(row)}
@@ -392,16 +395,16 @@ export function AuditLogPanel() {
             </Table>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul role="list" className="divide-y border-y md:hidden">
             {rows.map((row) => (
               <li
                 key={row.id}
                 data-testid="audit-card"
-                className="rounded-md border p-3"
+                className="py-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs">{row.action}</span>
-                  <time className="whitespace-nowrap text-xs text-muted-foreground">
+                  <span className="min-w-0 text-sm font-medium" title={row.action}>{actionLabel(row.action)}</span>
+                  <time dateTime={row.created_at} className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                     {formatTime(row.created_at)}
                   </time>
                 </div>
@@ -410,8 +413,8 @@ export function AuditLogPanel() {
                   {resourceLabel(row)}
                 </p>
                 {row.meta && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-xs text-muted-foreground">
+                  <details>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted-foreground">
                       {t("settings.audit.colMeta")}
                     </summary>
                     <pre className="mt-1 max-h-40 overflow-auto rounded-sm bg-muted p-2 text-xs">

@@ -5,10 +5,11 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { ReceiptReview } from "@/lib/api/ai-receipts"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { useReceiptReview } from "@/lib/hooks/use-ai-receipts"
 
@@ -22,15 +23,16 @@ export function ReceiptReviewActions({ receiptId, review }: {
   const mutation = useReceiptReview(receiptId)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState("")
+  const describe = useApiErrorMessage()
   if (readOnly) return null
 
   const save = (value: string | null | undefined) => {
     setOpen(false)
-    mutation.mutate(value, { onError: () => toast.error(t("ai.receipts.review.failed")) })
+    mutation.mutate(value, { onError: (error) => toast.error(describe(error, t("ai.receipts.review.failed"))) })
   }
   return (
     <>
-      <Button variant="ghost" className="min-h-11 whitespace-normal" disabled={mutation.isPending}
+      <Button variant="outline" size="sm" className="whitespace-normal" disabled={mutation.isPending}
         onClick={() => {
           if (review) save(undefined)
           else {
@@ -42,10 +44,9 @@ export function ReceiptReviewActions({ receiptId, review }: {
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md [&>button]:grid [&>button]:size-11 [&>button]:place-items-center">
-          <form className="min-w-0 space-y-4" onSubmit={(event) => { event.preventDefault(); save(note.trim() || null) }}>
+          <form method="post" className="min-w-0 space-y-4" onSubmit={(event) => { event.preventDefault(); save(note.trim() || null) }}>
             <DialogHeader className="pr-8">
               <DialogTitle>{t("ai.receipts.review.mark")}</DialogTitle>
-              <DialogDescription>{t("ai.receipts.review.description")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-2">
               <Label htmlFor={`review-note-${receiptId}`}>{t("ai.receipts.review.note")}</Label>
@@ -55,7 +56,10 @@ export function ReceiptReviewActions({ receiptId, review }: {
                 {t("ai.receipts.review.count", { count: note.length })}
               </p>
             </div>
-            <DialogFooter><Button type="submit" className="min-h-11">{t("ai.receipts.review.confirm")}</Button></DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("items.form.cancel")}</Button>
+              <Button type="submit">{t("ai.receipts.review.confirm")}</Button>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

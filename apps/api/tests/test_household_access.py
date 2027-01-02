@@ -51,7 +51,12 @@ async def test_share_scope_revokes_search_barcode_image_and_history(client, monk
     assert response.json()["total"] == 1
     assert (await client.get(barcode, headers=owner)).json()["local_matches"][0]["id"] == item["id"]
     assert (await client.get("/api/items", headers=editor, params={"owner_scope": "private"})).json()["total"] == 0
-    assert (await client.patch(base, headers=owner, json={"name": "Changed"})).status_code == 404
+    # RO-07：家庭的擁有者／管理員／編輯者可以修改共享物品的內容，但不能改分享設定；
+    # 家庭以外的人仍然看不到。
+    assert (await client.patch(base, headers=owner, json={"name": "Changed"})).status_code == 200
+    assert (await client.patch(base, headers=owner, json={"household_id": None})).status_code == 403
+    assert (await client.patch(base, headers=outsider, json={"name": "Nope"})).status_code == 404
+    assert (await client.delete(base, headers=owner)).status_code == 404
     assert (await client.delete(f"/api/groups/{group}/members/{editor_id}", headers=editor)).status_code == 204
     assert (await client.get(base, headers=owner)).status_code == 404
     assert (await client.get(image, headers=owner)).status_code == 404
@@ -208,3 +213,39 @@ async def test_temporary_viewer_expiry_revokes_shared_item_and_group_access(clie
     invitation = (await client.post(invite_url, headers=owner, json={"role": "viewer", "viewer_hours": 1})).json()
     assert (await client.post("/api/groups/join", headers=viewer, json={"token": invitation["token"]})).status_code == 200
     assert (await client.get(f"/api/items/{item}", headers=viewer)).status_code == 200
+
+
+async def test_invitation_preview_is_public_and_does_not_consume_the_invitation(client):
+    owner, _ = await _user(client, "preview_owner")
+    invited, _ = await _user(client, "preview_member")
+    group = (await client.post("/api/groups", headers=owner, json={"name": "Preview family"})).json()["id"]
+    invitation = (await client.post(
+        f"/api/groups/{group}/invitation", headers=owner, json={"role": "viewer", "viewer_hours": 24},
+    )).json()
+
+    # 不需登入：受邀者在登入前就能看到是誰邀請加入哪個家庭群組。
+    preview = await client.post("/api/groups/join/preview", json={"token": invitation["token"]})
+    assert preview.status_code == 200
+    body = preview.json()
+    assert body["group_id"] == group
+    assert body["group_name"] == "Preview family"
+    assert body["owner_username"] == "preview_owner"
+    assert body["member_count"] == 1
+    assert body["role"] == "viewer"
+    assert body["viewer_hours"] == 24
+    assert body["expires_at"] == invitation["expires_at"]
+
+    # 預覽不消耗邀請；接受後（單次使用）預覽與接受都回 404。
+    again = await client.post("/api/groups/join/preview", json={"token": invitation["token"]})
+    assert again.status_code == 200
+    assert (await client.post("/api/groups/join", headers=invited, json={"token": invitation["token"]})).status_code == 200
+    gone = await client.post("/api/groups/join/preview", json={"token": invitation["token"]})
+    assert gone.status_code == 404
+    assert gone.json()["detail"] == "invitation unavailable"
+
+
+async def test_invitation_preview_rejects_unknown_and_malformed_tokens(client):
+    unknown = await client.post("/api/groups/join/preview", json={"token": "x" * 43})
+    assert unknown.status_code == 404
+    assert unknown.json()["detail"] == "invitation unavailable"
+    assert (await client.post("/api/groups/join/preview", json={"token": "short"})).status_code == 422

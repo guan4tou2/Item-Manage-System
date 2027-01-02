@@ -1,7 +1,7 @@
 {
   "welcome": {
     "setup": "Set up household spaces",
-    "setupDescription": "Choose a template and preview locations and categories for your account. You can also add a household group.",
+    "setupDescription": "You see every location and category before anything is added.",
     "template": "Template",
     "templates": {
       "apartment": "Apartment with separate rooms",
@@ -13,7 +13,6 @@
     "household": "Include a household group",
     "householdName": "Household name",
     "preview": "Preview setup",
-    "loading": "Loading preview…",
     "setupReview": "{created} to add · {reused} already exist",
     "kind": {
       "location": "Location",
@@ -24,21 +23,15 @@
     "create": "Add",
     "back": "Back",
     "confirmSetup": "Confirm and apply",
-    "applying": "Applying…",
     "setupError": "Could not complete setup. Check the options and try again.",
     "setupDone": "Added {created} · Kept {reused} existing",
     "openHouseholds": "Open households",
     "nextAddItem": "Add an item",
-    "welcomeBack": "Welcome back",
     "since": "Changes since {date}",
     "acknowledge": "Mark reviewed",
     "returnLoadError": "Could not load the return summary.",
-    "retry": "Retry",
     "dismissError": "Could not mark this summary as reviewed.",
-    "changes": "Recent changes",
-    "todos": "Needs attention",
     "noChanges": "No changes to show for this period.",
-    "noTodos": "Nothing needs attention right now.",
     "activity": {
       "item_created": "Added to inventory",
       "item_updated": "Updated item",
@@ -47,12 +40,8 @@
       "handoff_updated": "Handoff updated"
     },
     "todo": {
-      "low_stock": "Low stock ({count})",
-      "food_expiring": "Expired or expiring stock ({count})",
-      "reminders_due": "Due reminders ({count})",
-      "shopping_open": "Open purchases ({count})",
-      "handoffs_open": "Open handoffs ({count})",
-      "loans_overdue": "Overdue loans ({count})"
+      "shopping_open": "{count, plural, one {# purchase} other {# purchases}} to handle",
+      "handoffs_open": "{count, plural, one {# handoff} other {# handoffs}} to handle"
     }
   },
   "settlement": {
@@ -74,8 +63,6 @@
     "paymentError": "Could not record the settlement. Check the latest balance.",
     "empty": "Received purchases with a recorded price can be split here.",
     "loading": "Loading expenses…",
-    "loadError": "Could not load household expenses.",
-    "retry": "Retry",
     "paidBy": "{name} paid {amount}",
     "refunded": "Store refunded {amount}",
     "share": "Share {amount}",
@@ -84,21 +71,20 @@
     "due": "Owes {amount}",
     "returnDue": "Reimbursement due {amount}",
     "payments": "Settlement history",
-    "splitHelp": "Choose who paid and how much each household member owes. The shares must add up to the purchase total.",
-    "confirmHelp": "Record the amount {payer} has already received from {member}. This only updates the balance.",
-    "reverseHelp": "Record the amount {member} has already received back from {payer} after the store refunded the purchase."
+    "splitHelp": "The shares must add up to the purchase total.",
+    "confirmHelp": "The amount {payer} received from {member}.",
+    "reverseHelp": "The shop refunded: the amount {member} got back from {payer}."
   },
   "notificationSchedule": {
-    "title": "Notification schedule",
+    "title": "Quiet hours and daily digest",
     "quiet": "Quiet hours",
-    "quietHelp": "Routine external alerts pause during these hours. In-app alerts, urgent reminders, and account notices continue.",
+    "quietHelp": "No notifications are sent outside the app during these hours. In-app notifications, important reminders and account notices still appear.",
     "timezone": "Time zone",
-    "timezoneHelp": "Use an IANA time zone such as Asia/Taipei.",
     "start": "From",
     "end": "Until",
     "differentTimes": "The start and end times must differ.",
     "digest": "Daily digest",
-    "digestHelp": "Summarizes unread notifications from the previous day according to your notification preferences. A digest scheduled during quiet hours waits until they end.",
+    "digestHelp": "Once a day, collects unread notifications from the day before. If the digest time falls in quiet hours, it is sent when they end.",
     "digestTime": "Digest time",
     "channel": "Channel",
     "channels": {
@@ -109,21 +95,16 @@
       "web_push": "Web push"
     },
     "unavailable": "Unavailable",
-    "schedulerStale": "The digest job has yet to run recently. Ask the administrator to check the scheduler.",
-    "lastChecked": "Latest date checked {date}",
-    "save": "Save schedule",
-    "saving": "Saving…",
-    "saved": "Schedule saved.",
-    "saveError": "Could not save the schedule. Check the time zone and times.",
-    "channelError": "That channel is unavailable. Choose a configured channel.",
-    "loading": "Loading notification schedule…",
+    "schedulerStale": "The digest has not run recently, so digests may not have been sent.",
+    "lastChecked": "Last digest: {date}",
+    "save": "Save",
+    "saved": "Notification schedule saved",
+    "saveError": "Could not save the notification schedule. Try again.",
+    "channelError": "This channel is not available right now. Choose another one.",
     "loadError": "Could not load the notification schedule.",
-    "retry": "Retry"
+    "digestHelpInApp": "Once a day, a summary of the previous day’s unread notifications."
   },
   "shoppingPlus": {
-    "existingItem": "From inventory",
-    "unlistedItem": "New product",
-    "createsAtReceipt": "Inventory will be created when you confirm receipt.",
     "itemName": "Product name",
     "unit": "Unit",
     "store": "Store",
@@ -178,7 +159,8 @@
       "substitute": "Replaced product",
       "return": "Recorded return or refund",
       "sync_unit": "Updated buying unit"
-    }
+    },
+    "unlisted": "Not in stock yet"
   },
   "shopping": {
     "title": "Shopping",
@@ -189,12 +171,6 @@
     "personal": "Personal",
     "suggestions": "Restock suggestions",
     "reviewRestock": "Review restock",
-    "manualAdd": "Add an item",
-    "manualHelp": "Choose an inventory item or add a new product.",
-    "item": "Item",
-    "chooseItem": "Choose an item",
-    "searchItems": "Search inventory",
-    "noMatchingItems": "No editable items found. Try another search.",
     "requestedQuantity": "Quantity to buy",
     "purchasedQuantity": "Quantity bought",
     "optionalExpiry": "Batch expiry date (optional)",
@@ -219,11 +195,8 @@
     "alreadyAdded": "Already on the shopping list",
     "assignee": "Assigned to {name}",
     "progress": "Received {received, number} of {requested, number} {unit}",
-    "pending": "{count, number} {unit} to receive",
     "itemUnavailable": "The inventory item is unavailable in this list.",
-    "moreActions": "More actions",
     "events": "Activity",
-    "received": "Purchase added to inventory.",
     "updated": "Shopping entry updated.",
     "entryChanged": "This entry changed. Review the latest status and try again.",
     "batchModeChanged": "Batch tracking changed. Edit the purchase before receiving it.",
@@ -248,12 +221,17 @@
       "purchase": "Record purchase",
       "undo_purchase": "Edit purchase",
       "receive": "Confirm receipt",
-      "cancel": "Cancel entry"
+      "cancel": "Cancel purchase",
+      "bought": "Bought",
+      "boughtDetails": "Bought…",
+      "boughtFor": "Bought {name}",
+      "receiveShort": "Add to stock",
+      "receiveFor": "Add to stock: {name}",
+      "purchaseDetails": "Record quantity and price"
     },
     "confirm": {
-      "purchase": "Record how much of {name} you bought. You can confirm receipt when it arrives.",
-      "receive": "Add {count, number} {unit} of {name} to inventory.",
-      "cancel": "Cancel the remaining purchase for {name}. Any stock already received stays in inventory."
+      "purchase": "{name}: {amount} still to buy.",
+      "cancel": "Cancel the unfinished purchase of {name}. Quantities already in stock stay there. This cannot be undone."
     },
     "event": {
       "add": "Added to shopping",
@@ -266,13 +244,44 @@
       "undo_purchase": "Reopened purchase",
       "receive": "Received into inventory",
       "cancel": "Cancelled"
+    },
+    "columns": {
+      "item": "Item",
+      "detail": "Status",
+      "quantity": "Quantity"
+    },
+    "amount": "{count, number} {unit}",
+    "bought": "Bought {name}.",
+    "receivedNamed": "{name}: {amount} added to stock.",
+    "purchaseUndone": "Purchase of {name} undone.",
+    "receiveUndone": "{name} was taken back out of stock. The entry stays under Completed.",
+    "undoFailed": "Could not undo. Someone else may have updated this entry.",
+    "conflictClaimed": "{name} claimed this entry first.",
+    "conflictChanged": "Someone else just updated this entry. The latest state is shown.",
+    "conflictDialog": "Someone else just updated this entry. It is now “{status}”. Check the details and submit again.",
+    "conflictUnavailable": "Someone else changed this entry to “{status}”, so this action is no longer available.",
+    "moreFor": "More actions for {name}",
+    "eventsFor": "Activity for {name}",
+    "receiveAll": "Add all to stock ({count, number})",
+    "receivedAll": "{count, number} entries added to stock.",
+    "receivedSome": "{done, number} entries added to stock, {failed, number} failed.",
+    "addedNamed": "Added {name}.",
+    "quickAdd": {
+      "label": "What to buy",
+      "placeholder": "Type a name and press Enter",
+      "quantity": "Quantity",
+      "scope": "Add to",
+      "submit": "Add",
+      "matches": "Items in stock",
+      "inStock": "{quantity, number} {unit} in stock",
+      "nameRequired": "Type what you want to buy first.",
+      "quantityInvalid": "Quantity must be a whole number of 1 or more."
     }
   },
   "operations": {
     "ready": "Update available",
-    "intro": "Check pending changes before updating.",
     "review": "Review",
-    "check": "Check for updates",
+    "check": "Check for a new version",
     "unsupported": "Updates are unavailable in this environment.",
     "installing": "Downloading the update. We’ll let you know when it’s ready.",
     "latest": "You’re up to date",
@@ -282,58 +291,60 @@
     "unsaved": "This tab will reload. Save any open edits first.",
     "queued": "This account has {items} item changes and {counts} counts pending on this device.",
     "unknown": "Could not check all offline data. Try updating later.",
-    "syncHint": "Sync and resolve conflicts first.",
     "later": "Later",
     "applying": "Updating…",
     "anyway": "Update anyway",
     "apply": "Update now",
     "none": "No record yet",
     "refresh": "Refresh",
-    "error": "Could not load system health. Try again.",
-    "loading": "Checking system health…",
-    "asOf": "Checked {time} (Taipei)",
+    "error": "Could not read the system health status.",
+    "asOf": "Checked (Taipei time): {time}",
     "backup": "Full backup",
     "corrupt": "Some records are unreadable. Check the backup tool.",
-    "backupFailed": "Last backup failed at {time}",
-    "created": "Last verified backup created · {time}",
-    "restored": "Restored {time}",
-    "verified": "Verified {time}",
-    "backupHint": "Only the full backup tool reports here. Personal exports are excluded. Test restores regularly.",
+    "backupFailed": "The latest backup failed: {time}",
+    "created": "Latest verified backup: {time}",
+    "restored": "Restore drill: {time}",
+    "verified": "Verified: {time}",
+    "backupHint": "The server backs up automatically once a day. Only its results are shown here, not backups exported by people.",
     "disk": "Media storage",
     "free": "{free} free of {total}",
     "used": "Disk space used",
     "diskUnknown": "Disk space unavailable",
     "files": "{count} registered files · {size}. Other data may share this disk.",
-    "jobs": "Latest job starts",
+    "jobs": "Scheduled jobs",
     "expiry": "Expiry scan",
     "digest": "Notification digest",
     "weekly": "Weekly report",
     "monthly": "Monthly report",
-    "running": "Running",
     "failed": "Failed",
     "succeeded": "Succeeded",
     "issues": "{count} errors",
-    "stale": "No run in {hours} hours. Check the schedule.",
-    "notices": "Notifications and tests",
+    "stale": "No run for over {hours} hours.",
+    "notices": "Notifications",
     "volume": "{count} in-app notices created site-wide in the last 24 hours.",
-    "tested": "My last test · {time}",
+    "tested": "My last test notification: {time}",
     "sent": "Sent",
-    "noticeHint": "Only tested external channels appear here. Check the receiving device to confirm delivery.",
-    "testLink": "Check reminders"
+    "testLink": "Send a test notification",
+    "cols": {
+      "job": "Job",
+      "status": "Status",
+      "lastRun": "Last run"
+    },
+    "channelResult": "{channel}: {result}",
+    "notSent": "Not sent",
+    "lineGroupDigest": "LINE group digest"
   },
   "living": {
     "privateReview": "Choose a private item to receive the recurring reminder.",
     "seasonSize": "Clothing size or storage label",
-    "latestSaved": "Filters saved",
     "filterSaved": "These filters will apply when you reopen Items.",
     "partConsumed": "Maintenance complete and stock updated.",
     "stockNow": "Available {n} {unit}",
     "splitStock": "Total {n} · Loaned {loan} · Reserved {held}",
     "missingPlace": "No location set",
     "listenItem": "Read item and location aloud",
-    "noSpeak": "Reading aloud is unavailable. Please use the onscreen text.",
+    "noSpeak": "Reading aloud is unavailable. Use the onscreen text.",
     "photoBrowse": "Browse by photo",
-    "galleryHint": "Favorites first, followed by recently updated items. Select a picture to see the location or record use.",
     "galleryNext": "Browse all items",
     "pickUse": "Complete and use parts",
     "part": "Linked part",
@@ -345,14 +356,10 @@
     "purchaseTotal": "Total purchase price",
     "ownedCost": "Cost of ownership",
     "costDefinition": "Total purchase price plus repairs, maintenance and care. Without a purchase price only known expenses are counted.",
-    "unsynced": "This account has {n} item or count changes awaiting sync. Return to this account to finish syncing. Sign out anyway?",
-    "queueUnknown": "Unable to check pending work. Sign out anyway?",
-    "queueCount": "{n} changes pending",
-    "queueLabel": "Review pending changes",
+    "unsynced": "This account has {n} item or count changes waiting to sync. Return to this account to finish syncing.",
+    "queueUnknown": "Could not check for changes waiting to sync.",
     "autoHint": "Idle sign-out will not wait for sync. Continue with this account on this device later.",
     "againCreate": "Keep adding in this category and location",
-    "continueHint": "Saved {name}. You can enter another item.",
-    "lastFilters": "Use previous filters",
     "keepFilters": "Remember filters in this tab",
     "forgetFilters": "Forget saved filters",
     "planTitle": "Checklist title",
@@ -367,20 +374,12 @@
     "planDate": "First check",
     "reviewInterval": "Days between checks",
     "season": "Seasonal storage",
-    "seasonItems": "Check sizes、Wash and dry、Label bags、Store by location、Sort donations、Confirm handoff",
     "size": "Size or specification",
     "vet": "Pet care",
-    "vetItems": "Check food supply、Refill water、Clean bowls、Count supplies、Review next care date",
-    "packId": "Starting box number",
     "finished": "Checked {n} of {total}",
-    "invalidPlan": "Check the list, quantities and date.",
-    "initialActions": "Shortcuts",
     "readVoice": "Read aloud",
-    "goHome": "Household handoff",
     "undoneStock": "Stock change undone",
     "confirmUsage": "Confirm use",
-    "ownerMode": "My items",
-    "filterRemembered": "Your last filters are available to reuse.",
     "createHouse": "Create home",
     "badQuantity": "Check the quantity and pack size. You can only use stock on hand.",
     "reserved": "Some stock is on loan. Reduce the quantity or record a return first.",
@@ -442,7 +441,7 @@
     "unpackHint": "Move all your items directly in this location. Nested locations stay unchanged.",
     "from": "From",
     "to": "To",
-    "confirm": "Move the selected items?",
+    "confirm": "Move everything in this location?",
     "moved": "Moved {n} items",
     "move": "Move",
     "house": "Homes and storage",
@@ -459,7 +458,6 @@
     "results": "Search results",
     "seeItems": "Show all matching items",
     "voice": "Voice input",
-    "voiceHint": "Try “used 2 rolls of tissue”. Review the item and quantity first.",
     "listen": "Listening…",
     "voiceNo": "Voice input unavailable. Type your request instead.",
     "use": "Use",
@@ -480,71 +478,63 @@
     "days": "Last {n} days",
     "restore": "Restore",
     "undoNow": "Undo",
-    "reviewHint": "Recent stock actions. Changes to batches or ownership may prevent undo.",
     "empty": "Nothing here yet.",
     "ai": "AI suggestions",
     "ask": "Get suggestions",
     "question": "Suggest three household organizing or shopping tasks based on these items. Explain why.",
-    "aiHint": "Uses up to 10 items from this view. Enable AI data sharing in preferences.",
     "aiFailed": "Check AI preferences and availability.",
     "lowEvent": "Stock below minimum",
-    "automation": "Home automation",
-    "automationHint": "Subscribe to Stock below minimum in Webhooks to send item ID, quantity and minimum to an automation service.",
-    "custom": "Customize dashboard",
+    "custom": "Display",
     "large": "Large text and controls",
     "shared": "Shared device",
     "timeout": "Sign out when idle",
     "off": "Off",
     "mins": "{n} minutes",
     "switch": "Switch account",
-    "switchHint": "Switching signs you out. The next person must sign in. Avoid storing offline copies on shared devices.",
-    "first": "Set up your home",
-    "setup": "Create a household or room, or add your first personal item now.",
-    "family": "Invite family",
     "room": "Add a location",
-    "sort": "Reorder",
-    "up": "Move up",
-    "down": "Move down",
     "close": "Close",
-    "tools": "Household tools",
+    "tools": "Tools",
     "today": "Tasks",
     "food": "Food",
     "organize": "Organize",
-    "settings": "Preferences",
+    "settings": "This device",
     "pinLabel": "Mark position",
     "unlink": "Unlink",
     "filter": "Find your own items",
-    "selectAction": "Preferred action",
     "recent": "Recent actions",
     "supplyMissing": "Supply unavailable",
     "fileHint": "Images or PDF. Files upload when selected. Save to link them to the asset.",
     "school": "School",
-    "schoolItems": "Schoolbag、Planner、Homework、Water bottle、Lunch utensils、Stationery、PE kit",
-    "guide": "Getting started",
     "noItem": "Choose an item first.",
     "detailOnly": "Open details",
     "transfer": "Transfer between homes",
-    "newItem": "Add item",
-    "noAction": "Type, scan or choose a result.",
     "check": "Review",
     "unsaved": "Unsaved changes",
-    "foodActions": "Food and household reminders",
-    "quickNote": "Check item and units. Confirming updates stock.",
-    "blocked": "Connect to continue."
+    "blocked": "Connect to continue.",
+    "restored": "Restored “{name}”",
+    "undoNamed": "Undo the stock change for “{name}”",
+    "restoreNamed": "Restore “{name}”",
+    "houseCount": "{name} ({n})",
+    "transferNamed": "Transfer “{name}”",
+    "transferConfirm": "Transfer “{name}” to {to}?",
+    "tabs": "My home sections",
+    "switchConfirm": "Sign out anyway?",
+    "stay": "Cancel",
+    "signOut": "Sign out"
   },
   "appName": "Item Management System",
+  "appTagline": "Home item management",
   "home": {
     "school": "School",
     "schoolItems": "Schoolbag、Planner、Homework、Water bottle、Lunch utensils、Stationery、PE kit",
-    "sharedBy": "Shared by {username} · Can adjust stock",
     "title": "My home",
     "reminders": "Reminders",
     "today": "Due today",
     "overdue": "{days} days overdue",
     "soon": "In {days} days",
     "all": "All reminders",
-    "empty": "No reminders yet. Open an item to track use-by dates, maintenance or returns.",
-    "noDue": "No reminders due this week.",
+    "empty": "No reminders. Open an item to set a use-by, maintenance or put-away reminder.",
+    "noDue": "No reminders due within 7 days.",
     "openItems": "Find items",
     "add": "New reminder",
     "kind": "Reminder type",
@@ -558,17 +548,15 @@
     "days": "Days after opening",
     "interval": "Repeat every N days (optional)",
     "note": "Note (optional)",
-    "noteHint": "Where it went, who took it or what to replace",
-    "hint": "Everyone with access to the item can see reminders. Completing one leaves stock unchanged.",
     "save": "Save reminder",
     "history": "Completed reminders",
     "complete": "Done",
     "returned": "Returned",
     "found": "Found",
     "later": "Tomorrow or +1 day",
-    "cancel": "Cancel reminder",
+    "cancel": "Remove reminder",
     "confirm": "Remove this reminder?",
-    "error": "Unable to load. Please retry.",
+    "error": "Could not load the data. Try again.",
     "retry": "Retry",
     "failed": "Could not save. Check the dates or refresh.",
     "awayError": "This item is already away or missing.",
@@ -577,8 +565,7 @@
     "templates": "Checklists",
     "create": "Create list",
     "reset": "Reset checks",
-    "resetConfirm": "Clear all checks and keep the entries?",
-    "templateHint": "Edit and share the list, then reset it to check everything on the way back.",
+    "resetConfirm": "The entries stay on the list.",
     "travel": "Travel",
     "moving": "Moving",
     "camping": "Camping",
@@ -599,8 +586,6 @@
     "noMatch": "No matches",
     "search": "Search by name or barcode",
     "locationSearch": "Search name, location or barcode",
-    "simple": "Simple view",
-    "full": "Full view",
     "favorites": "Favorites",
     "addItem": "Add item",
     "navLabel": "Quick navigation",
@@ -608,7 +593,7 @@
     "items": "Items",
     "scan": "Scan",
     "shopping": "Shop",
-    "home": "Tasks",
+    "home": "My home",
     "more": "More",
     "loading": "Loading…",
     "offlineError": "Cannot save. Check your connection and device storage.",
@@ -618,105 +603,80 @@
     "filter": "Filter reminders",
     "every": "Every {days} days",
     "allKinds": "All",
-    "noRecords": "No matching reminders."
+    "noRecords": "No matching reminders.",
+    "itemEmpty": "No reminders for this item.",
+    "confirmBody": "The {kind} reminder for {item} will be removed.",
+    "keep": "Cancel",
+    "resetTitle": "Clear all checks?"
   },
   "nav": {
-    "categories": "Categories",
-    "collab": "Collaboration",
-    "dashboard": "Dashboard",
+    "collab": "Family sharing",
+    "dashboard": "Home",
     "groups": {
       "analysis": "Analysis",
-      "collab": "Collaboration",
+      "collab": "Sharing",
       "inventory": "Items",
       "system": "System"
     },
     "items": "Items",
     "lists": "Lists",
     "locations": "Locations",
-    "notifications": "Notifications",
     "reports": "Reports",
     "scan": "Scan",
     "settings": "Settings",
     "stocktakes": "Stocktake",
     "statistics": "Statistics",
-    "taxonomy": "Taxonomy"
+    "taxonomy": "Categories and tags"
   },
   "dashboard": {
-    "title": "Dashboard",
-    "overview": {
-      "items": "Items",
-      "quantity": "Total quantity",
-      "categories": "Categories",
-      "locations": "Locations",
-      "warehouses": "Warehouses",
-      "lowStock": "Low stock",
-      "activeLoans": "Active loans"
-    },
+    "title": "Home",
     "activity": {
       "title": "Recent activity",
-      "loading": "Loading…",
-      "empty": "No recent activity",
-      "kindQuantity": "Quantity",
-      "kindLoanOut": "Loan out",
-      "kindLoanReturn": "Return",
-      "kindSnapshot": "Snapshot"
+      "quantityUp": "<item>{name}</item> up by {count}",
+      "quantityDown": "<item>{name}</item> down by {count}",
+      "quantityChanged": "<item>{name}</item> quantity changed",
+      "lent": "Lent <item>{name}</item>",
+      "lentTo": "Lent <item>{name}</item> to {borrower}",
+      "returned": "<item>{name}</item> returned",
+      "edited": "Edited <item>{name}</item>",
+      "deletedItem": "Deleted item"
     },
     "lowStock": {
-      "shortBy": "Need {count}",
-      "title": "Low stock alert",
-      "loading": "Loading…",
-      "empty": "No items below minimum stock",
-      "createRestockList": "Create restock list",
-      "creatingRestockList": "Creating list…",
-      "restockListTitle": "Restock {date}",
-      "restockCreated": "Restock list created.",
-      "restockFailed": "Could not create restock list."
+      "shortBy": "{count} short",
+      "title": "Low stock",
+      "onHand": "{quantity} of {minimum}"
     },
     "expiry": {
-      "title": "Expiry actions",
-      "loadFailed": "Could not load expiry data.",
-      "retry": "Retry",
-      "allGood": "All clear · nothing expiring",
+      "title": "Expiry",
+      "allGood": "Nothing has expired or expires within 7 days.",
       "expired": "Expired",
-      "expiredCount": "{count, plural, one {# item} other {# items}}",
       "expiringSoon": "Expiring within 7 days",
-      "expiringSoonCount": "{count, plural, one {# item} other {# items}}",
-      "soonestExpired": "Soonest: {name}, expired {days}d ago",
-      "soonestExpiring": "Soonest: {name}, {days}d left",
-      "remindedToday": "Digest sent today"
+      "count": "{count, plural, one {# item} other {# items}}",
+      "expiredDays": "{days, plural, one {# day} other {# days}} overdue",
+      "dueToday": "Expires today",
+      "daysLeft": "{days, plural, one {# day} other {# days}} left"
     },
     "activeLoans": {
-      "title": "Active loans",
-      "loading": "Loading…",
-      "empty": "No outstanding loans",
-      "loanInfo": "Lent to {borrower} · due {date}",
-      "overdue": "Overdue"
+      "title": "On loan",
+      "overdue": "Overdue",
+      "lentTo": "Lent to {borrower}",
+      "due": "Due back {date}",
+      "viewAll": "View all {count}"
     },
-    "value": {
-      "title": "Inventory value",
-      "unpricedNote": "No cost yet for {unpriced} of {total} items",
-      "emptyNote": "No costs recorded yet — add a cost to an item to track value",
-      "viewStats": "View statistics",
-      "goFill": "Add costs",
-      "loadFailed": "Could not load the inventory value.",
-      "retry": "Retry"
-    },
-    "recent": {
-      "title": "Recent items",
-      "viewAll": "View all",
-      "empty": "No items yet"
-    },
-    "quickLinks": {
-      "items": "Manage items",
-      "stocktakes": "Run stocktake",
-      "stats": "View statistics",
-      "taxonomy": "Configure categories & locations"
+    "firstRun": {
+      "title": "No items yet",
+      "body": "Set up the rooms and categories first, then pick them when you add items.",
+      "addDirectly": "Add an item now",
+      "viewerTitle": "Nothing to view yet",
+      "viewerBody": "Items appear here once a family member shares them.",
+      "openSharing": "Open family sharing",
+      "memberTitle": "No shared items yet",
+      "memberBody": "Items appear here once a family member shares them. You can also add your own.",
+      "addItem": "Add item"
     }
   },
   "stocktakes": {
     "offlineTitle": "Offline stocktake",
-    "offlineDescription": "Prepare an item snapshot while online, then record counts offline. Sync all counts after reconnecting before completing the session. Recount items whose stock changed.",
-    "online": "Online",
     "offline": "Offline",
     "prepareOffline": "Prepare for offline counting",
     "preparedAt": "{count} items saved on this device at {date}",
@@ -728,66 +688,27 @@
     "offlineConflict": "Stock changed; recount needed",
     "clearSnapshot": "Remove offline copy",
     "newerCount": "Latest count: {count}",
-    "offlineConflictHint": "A count or item has changed, or the session closed. Check the latest count before discarding your entry and refreshing the snapshot.",
+    "offlineConflictHint": "Stock or the stocktake has changed. Discard the conflicting counts, prepare offline data again, then recount.",
     "discardOffline": "Discard count",
     "prepareFirst": "Connect and prepare the stocktake before counting offline.",
-    "offlinePrepareFailed": "Could not save the offline snapshot. Check the connection or device storage.",
+    "offlinePrepareFailed": "Could not save the offline data. Check the connection or device storage.",
     "offlineSyncFailed": "Some counts remain unsynced. Check the connection and retry.",
-    "offlineStorageFailed": "Could not read offline stocktake data on this device.",
-    "actual": "Actual",
-    "actualQuantity": "Actual quantity",
     "cancel": "Cancel stocktake",
     "complete": "Complete stocktake",
-    "completedAt": "completed {date}",
     "completing": "Completing…",
-    "createDescription": "Start a focused count and reconcile differences when it is complete.",
-    "createTitle": "New session",
-    "delta": "Delta",
-    "discrepancies": "Discrepancies",
-    "discrepancyCount": "Discrepancies",
     "emptySessions": "No stocktakes yet.",
-    "expected": "Expected",
     "completeAnyway": "Complete anyway",
-    "confirmCompleteBody": "This session still has quantity differences. Review the summary before applying corrections.",
+    "confirmCompleteBody": "Finishing applies the differences below to stock.",
     "confirmCompleteSummary": "Matched {matched} · Missing {missing} · Over-counted {over} · Total delta {totalDelta}",
     "confirmCompleteTitle": "Complete with discrepancies?",
-    "groups": {
-      "matched": "Matched ({count})",
-      "missing": "Missing ({count})",
-      "over": "Over-counted ({count})"
-    },
-    "itemCount": "Items",
-    "itemLabel": "Item",
-    "itemPlaceholder": "Select an item",
-    "itemSearch": "Find an item",
-    "itemSearchPlaceholder": "Name, description, or barcode",
-    "search": "Search",
-    "itemsLoading": "Loading items…",
-    "itemsLoadFailed": "Could not load items.",
-    "retryItems": "Retry loading items",
-    "itemPage": "Page {page} of {total}",
-    "previousItems": "Previous page",
-    "nextItems": "Next page",
     "invalidQuantity": "Enter a whole number from 0 to {max, number}.",
     "keepCounting": "Keep counting",
     "nameLabel": "Session name",
-    "namePlaceholder": "June shelf count",
-    "noItems": "No items you can count match this search.",
+    "namePlaceholder": "Leave blank to use today’s date",
+    "noItems": "There are no items to count in this scope.",
     "noScans": "No items recorded in this session yet.",
-    "noteLabel": "Note",
-    "notePlaceholder": "Shelf, bin, or variance reason",
-    "openSessions": "Open sessions",
-    "recordCount": "Record count",
-    "recording": "Recording…",
+    "notePlaceholder": "Reason for the difference (optional)",
     "readyForNext": "Recorded, ready for next item",
-    "scanDescription": "Choose an item and enter the counted quantity.",
-    "scanTitle": "Record item count",
-    "scannedAt": "Scanned {date}",
-    "scannedItems": "Scanned items",
-    "scannedTitle": "Recorded counts",
-    "detailLoadFailed": "Could not load the latest stocktake records.",
-    "retryDetail": "Reload stocktake records",
-    "selectSession": "Create or select a stocktake session to begin.",
     "sessionsTitle": "Sessions",
     "start": "Start stocktake",
     "startedAt": "Started {date}",
@@ -797,21 +718,53 @@
       "completed": "Completed",
       "open": "Open"
     },
-    "statusLabel": "Status",
-    "subtitle": "Run cycle counts, capture actual quantities, and apply quantity corrections with history.",
     "title": "Stocktakes",
     "toast": {
       "cancelled": "Stocktake cancelled.",
       "completed": "Stocktake completed.",
-      "created": "Stocktake started.",
       "createFailed": "Could not start stocktake.",
       "itemUnavailable": "The item {item} is no longer available. Cancel this stocktake and start a new one.",
       "insufficientQuantity": "The adjustment for {item} would leave stock below zero. Check the original count or cancel and start a new stocktake.",
       "recountRequired": "Another stocktake adjusted {item} after your count. Recount it, record the new quantity in this stocktake, then try again.",
       "resolveFailed": "Could not update stocktake.",
-      "scanFailed": "Could not record count.",
-      "scanned": "Count recorded."
-    }
+      "scanFailed": "Could not record count."
+    },
+    "defaultName": "Stocktake {date}",
+    "startNeedsConnection": "Reconnect to start a new stocktake.",
+    "rowSummary": "{count, number} counted · {diff, number} differences",
+    "progress": "{counted, number} of {total, number} counted",
+    "progressCounted": "{counted, number} counted",
+    "progressLabel": "Stocktake progress",
+    "diffCount": "{count, number} differences",
+    "viewLabel": "Which items to show",
+    "tabs": {
+      "todo": "To count ({count, number})",
+      "counted": "Counted ({count, number})",
+      "diff": "Differences ({count, number})"
+    },
+    "searchLabel": "Search by name or barcode",
+    "book": "Book {amount}",
+    "countedLine": "{expected, number} → {actual, number}",
+    "quantityFor": "Actual quantity of {name}",
+    "noteFor": "Note for {name}",
+    "same": "Same",
+    "sameFor": "{name} matches the book quantity",
+    "record": "Record",
+    "recordFor": "Record the quantity of {name}",
+    "recount": "Recount",
+    "recountFor": "Recount {name}",
+    "lockedBy": "Assigned to {name}",
+    "noLocation": "No location",
+    "allCounted": "Everything has been counted.",
+    "noMatch": "Nothing matches “{q}”.",
+    "noDiff": "No differences.",
+    "unknownItem": "Deleted item",
+    "notFound": "This stocktake could not be found. It may have been deleted.",
+    "countConflict": "The stock or count for this item was just updated. The latest quantity is loaded; check it and record again.",
+    "confirmCompleteTitlePlain": "Finish this stocktake?",
+    "confirmCompleteUncounted": "{count, number} items have not been counted; their quantities stay as they are.",
+    "cancelTitle": "Cancel “{name}”?",
+    "cancelBody": "The {count, number} recorded counts are discarded and stock is not changed. This cannot be undone."
   },
   "stats": {
     "title": "Statistics",
@@ -831,117 +784,127 @@
       "unassigned": "Unassigned"
     },
     "trend": {
-      "title": "New items trend (last 30 days)"
+      "title": "Added in the last 30 days",
+      "summary": "{total, plural, one {# item} other {# items}} added. The busiest day was {date} ({count}).",
+      "none": "No items were added in the last 30 days.",
+      "tooltip": "{date}: {count} added",
+      "tableToggle": "View daily counts as a table",
+      "columns": {
+        "date": "Date",
+        "count": "Added"
+      }
     },
     "value": {
       "sectionTitle": "Inventory value",
-      "pricedLine": "Priced {priced}/{total} items",
-      "unpricedLine": "Unpriced {unpriced} ({pct}%)",
-      "unpricedNote": "Unpriced items are counted as {symbol}0",
-      "zeroTotal": "No costs recorded yet — add a cost to an item to see valuation",
-      "byCategory": "Value by category",
-      "byLocation": "Value by location",
-      "noLocation": "Unplaced",
-      "tooltip": "{amount} · {count} items",
-      "error": "Could not load the inventory value.",
-      "retry": "Retry"
+      "pricedLine": "{priced} of {total} items have a cost.",
+      "unpricedLine": "The other {unpriced} have no cost and are not counted.",
+      "zeroTotal": "No item has a cost yet. Add a cost to your items to see their value here."
     },
     "empty": {
-      "title": "No data yet",
-      "cta": "Create some items first"
-    }
+      "body": "No items yet. After you add some, this page shows their value and the counts by category and location.",
+      "action": "Add item"
+    },
+    "columns": {
+      "category": "Category",
+      "location": "Location",
+      "tag": "Tag",
+      "warehouse": "Warehouse",
+      "count": "Items",
+      "value": "Value"
+    },
+    "showAll": "Show all {count}",
+    "showFewer": "Show the top {count}"
   },
   "scan": {
-    "instruction": "Point your camera at an item label. QR codes from this system jump straight to the item page; barcodes first look up your items, then a public database.",
     "camera": {
       "starting": "Starting camera…",
-      "idle": "Ready to start camera",
-      "denied": "Camera permission denied. Please allow camera access in your browser settings, then reload this page.",
-      "unsupported": "No camera found. Please use manual input instead.",
-      "error": "Camera initialization failed. Please check browser compatibility.",
+      "denied": "The browser has not allowed this site to use the camera. Set Camera to Allow in the site settings next to the address bar, then restart the camera. You can also type the code.",
+      "unsupported": "This device has no camera. Type the code or connect a barcode scanner.",
+      "error": "The camera could not start. Check that the site settings allow the camera, then restart it. You can also type the code.",
       "restart": "Restart camera",
-      "grantPermission": "Grant permission"
+      "resume": "Keep scanning"
     },
     "lookup": {
-      "loading": "Looking up external database…",
-      "error": "Lookup failed. Please try again.",
-      "retry": "Retry"
+      "loading": "Looking up the barcode…",
+      "error": "The barcode could not be looked up."
     },
     "candidates": {
       "title": "{count} matching items",
-      "noLocation": "No location set",
-      "quantity": "Qty {count}"
+      "noLocation": "No location set"
     },
     "external": {
-      "source": "Source: {source}",
       "sourceNames": {
         "openfoodfacts": "Open Food Facts",
         "openlibrary": "Open Library"
-      },
-      "bringToNew": "Use in new item",
-      "notFound": "No public data found — barcode carried over, please add a name.",
-      "createWithBarcode": "Create with barcode",
-      "unavailable": "Network unstable — barcode kept.",
-      "stillCreate": "Create anyway",
-      "unsupported": "No public database for this barcode type."
+      }
     },
     "fabAria": "Scan barcode",
     "result": {
-      "label": "Last decoded result:",
-      "found": "✓ Item ID detected, redirecting",
-      "barcode": "✓ Barcode detected: {code}",
-      "notFound": "Could not identify an item ID from the content. Please verify the QR was generated by this system."
+      "notFound": "This is not an item label or a barcode."
     },
     "manual": {
-      "label": "Manual input (item ID, URL, barcode, or keyword)",
-      "placeholder": "e.g. a1b2c3d4-…, 4710085200016, or https://…",
-      "go": "Go"
+      "label": "Type a barcode, item ID or keyword",
+      "placeholder": "e.g. 4710085200016",
+      "go": "Look up"
+    },
+    "hint": "Scan a barcode, an item label or an e-invoice QR code.",
+    "item": {
+      "amount": "Amount",
+      "take": "Use",
+      "restock": "Restock",
+      "open": "Open item",
+      "took": "Used {count, number}. {quantity, number} {unit} left",
+      "restocked": "Restocked {count, number}. Now {quantity, number} {unit}",
+      "undone": "Undone. Now {quantity, number} {unit}",
+      "failed": "The stock could not be updated.",
+      "missing": "This item was not found. It may have been deleted.",
+      "amountInvalid": "Enter a whole number of 1 or more."
     }
   },
   "locations": {
     "plan": {
       "title": "Floor plan",
-      "back": "Back to locations",
       "edit": "Edit regions",
       "done": "Finish editing",
       "upload": "Upload floor plan",
       "replace": "Replace floor plan",
       "remove": "Remove floor plan",
-      "removeTitle": "Remove floor plan?",
-      "removeDescription": "This clears regions for all direct child locations.",
+      "removeTitle": "Remove the floor plan of “{name}”?",
+      "removeDescription": "The image and the areas marked on it are cleared. Locations and items are not affected.",
       "cancel": "Cancel",
-      "noPlan": "No floor plan yet",
-      "uploadHint": "Upload a floor or room plan, then mark child locations.",
-      "noChildren": "Add child locations before marking regions",
-      "noRegions": "No regions marked yet",
+      "noPlan": "No floor plan yet. Upload a plan of the floor or room, then mark where each location inside it is.",
+      "noChildren": "This location has no locations inside, so there is nothing to mark.",
+      "noRegions": "No areas are marked yet.",
       "start": "Start marking",
-      "children": "Child locations",
-      "unplaced": "Not placed",
-      "select": "Select child location",
+      "children": "Locations inside",
+      "unplaced": "Not marked",
+      "select": "Select",
       "clear": "Clear region",
-      "instructions": "Select a child location, then drag on the plan. Use arrow keys to move, Shift + arrow keys to resize, and Delete or Backspace to clear the selected region.",
-      "regionLabel": "{name}, {count} items",
+      "instructions": "Select a location, then drag on the plan to draw its area. Move the selected area with the arrow keys, resize it with Shift + arrow keys, and clear it with Delete or Backspace.",
+      "regionLabel": "{name}, {count, plural, one {# item} other {# items}}",
       "imageAlt": "Floor plan for {name}",
-      "loadError": "Could not load floor plan",
-      "treeError": "Could not load locations",
-      "retry": "Retry",
-      "notFound": "Location not found (404)",
-      "saveError": "Could not save. Changes reverted.",
+      "loadError": "Could not load the floor plan.",
+      "treeError": "Could not load locations.",
+      "notFound": "This location could not be found. It may have been deleted.",
+      "saveError": "Could not save. Your change was reverted.",
       "uploadError": "Upload failed. Choose a PNG, JPEG, WebP or GIF image under 10 MB.",
-      "replaceHint": "Replacing the image preserves regions; you may need to adjust them.",
       "uploading": "Uploading…",
-      "loading": "Loading floor plan"
+      "loading": "Loading floor plan",
+      "noPlanReadOnly": "No floor plan yet."
     },
     "labels": {
       "title": "Print location labels",
       "summary": "{count} labels ready",
       "pickerTitle": "Choose the locations to label",
-      "pickerHint": "Tick shelves, boxes or rooms to generate printable QR labels.",
-      "empty": "No locations yet — create one on the Locations page first.",
-      "backToLocations": "Back to locations",
+      "empty": "No locations yet, so there are no labels to print.",
       "skipped": "{count} label skipped",
       "notFound": "No printable labels found",
-      "itemCount": "{count} items"
+      "itemCount": "{count, plural, one {# item} other {# items}}",
+      "goLocations": "Go to Locations",
+      "selectAll": "Select all",
+      "clear": "Clear",
+      "loadFailed": "Could not generate the labels.",
+      "qrAlt": "QR code for {name}"
     },
     "kind": {
       "floor": "Floor",
@@ -951,61 +914,88 @@
       "other": "Other"
     },
     "tree": {
-      "expand": "Expand",
-      "collapse": "Collapse",
-      "itemCount": "{count} item(s)",
-      "invalidTarget": "Cannot move under itself or its own descendants",
+      "itemCount": "{count, plural, one {# item} other {# items}}",
+      "invalidTarget": "Cannot move a location into itself or a location inside it",
       "moreActions": "More actions for {name}",
-      "addChild": "Add child",
+      "addChild": "Add a location inside",
       "rename": "Rename",
       "moveTo": "Move to…",
       "delete": "Delete",
-      "addRoot": "Add top-level location",
       "printLabel": "Print label",
       "printLabels": "Print location labels",
-      "newRootLabel": "New location name",
-      "namePlaceholder": "e.g. 1F, Kitchen, Top shelf",
-      "searchPlaceholder": "Search locations (full paths shown)",
+      "namePlaceholder": "e.g. Kitchen",
+      "searchPlaceholder": "Search locations",
       "noSearchResult": "No matching location.",
-      "createFromSearch": "Create new node “{name}”",
-      "dragHint": "Tip: drag a node to move it (not under its own descendants); double-click to rename.",
-      "loadFailed": "Failed to load locations.",
+      "createFromSearch": "Add “{name}”",
+      "loadFailed": "Could not load locations.",
       "renamed": "Renamed {name}.",
       "created": "Created {name}.",
-      "moved": "Moved {name} under {target}.",
-      "deleted": "Deleted {name}."
+      "moved": "Moved {name} to {target}.",
+      "deleted": "Deleted {name}.",
+      "add": "Add location",
+      "addRootLabel": "Name of the new location",
+      "addChildLabel": "Name of the new location inside “{name}”",
+      "addSubmit": "Add",
+      "pathHint": "Use “/” to add several levels at once, for example: Kitchen/Fridge/Freezer",
+      "expandNamed": "Expand {name}",
+      "collapseNamed": "Collapse {name}",
+      "renameLabel": "New name for “{name}”",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "viewItems": "View items",
+      "reordered": "Changed the position of {name}.",
+      "movedToRoot": "Moved {name} to the top level.",
+      "empty": "No locations yet. Add the first one, such as “Ground floor” or “Kitchen”.",
+      "emptyReadOnly": "No locations yet.",
+      "emptyMember": "Your family has not shared any locations yet. They appear here once someone shares a top-level location; you can also add your own below.",
+      "readOnly": "Your account is read-only, so you can only view locations."
     },
     "select": {
       "searchPlaceholder": "Search locations",
       "empty": "No matching location.",
       "stopHere": "Select this level only",
       "drillDeeper": "Drill down…",
-      "noNodes": "No locations yet — create them on the Locations page."
+      "noNodes": "No locations yet. Create them on the Locations page."
     },
     "delete": {
-      "title": "Delete “{name}”",
-      "itemsBody": "This location holds {count} item(s).",
-      "childrenBody": "It has {count} child node(s).",
-      "confirm": "Delete this location?",
-      "moveFirst": "Move items first",
-      "targetLabel": "Move target",
-      "moveItems": "Move {count} item(s)",
-      "handleChildren": "Handle child nodes first",
-      "moved": "Moved {count} item(s)."
+      "title": "Delete location “{name}”?",
+      "itemsBody": "{count, plural, one {# item is} other {# items are}} stored here. Move them to another location first. ",
+      "childrenBody": "It still contains {count, plural, one {# location} other {# locations}}. Move or delete them first.",
+      "confirm": "This location has no items and no locations inside. Deleting it cannot be undone.",
+      "targetLabel": "Move items to",
+      "moveItems": "Move {count, plural, one {# item} other {# items}}",
+      "handleChildren": "Show the locations inside",
+      "moved": "Moved {count, plural, one {# item} other {# items}}.",
+      "blockedTitle": "“{name}” cannot be deleted yet",
+      "action": "Delete location",
+      "close": "Close"
     },
     "move": {
-      "title": "Move “{name}”",
+      "title": "Where should “{name}” go?",
       "searchPlaceholder": "Search target location",
-      "toRoot": "Move to top level",
+      "toRoot": "Top level",
       "invalid": "Unavailable"
     },
     "errors": {
       "duplicateName": "“{name}” already exists on this level.",
-      "renameFailed": "Rename failed.",
-      "createFailed": "Could not create the location.",
-      "moveFailed": "Move failed.",
-      "deleteFailed": "Delete failed.",
-      "notEmpty": "This location still has items or child nodes."
+      "renameFailed": "Could not rename. Try again.",
+      "createFailed": "Could not add the location. Try again.",
+      "moveFailed": "Could not move. Try again.",
+      "deleteFailed": "Could not delete. Try again.",
+      "notEmpty": "This location still has items or locations inside. Empty it before deleting.",
+      "reorderFailed": "Could not change the order. Try again.",
+      "moveItemsFailed": "Could not move the items. Try again."
+    },
+    "cancel": "Cancel",
+    "scope": {
+      "family": "Share a top-level location with your family and everyone sees it and everything under it; editors can add, rename and move entries. New top-level locations are shared by default when the family's owner or an admin adds them, and private for everyone else. Existing locations are not merged automatically."
+    },
+    "contents": {
+      "pick": "Select a location to see what is in it.",
+      "children": "{count, plural, one {# location} other {# locations}} inside",
+      "empty": "No items are stored directly in this location.",
+      "more": "{count} more",
+      "allItems": "View all items (including locations inside)"
     }
   },
   "menu": {
@@ -1031,37 +1021,36 @@
     "zh-TW": "繁體中文",
     "en": "English"
   },
-  "placeholder": {
-    "comingSoon": "This page will be implemented in subproject #{n}"
-  },
+  "placeholder": {},
   "login": {
     "title": "Sign in",
     "username": "Username",
     "password": "Password",
     "submit": "Sign in",
-    "submitting": "Signing in…",
-    "error": "Invalid credentials",
-    "tooManyAttempts": "Too many login attempts. Please try again later.",
-    "backToHome": "Back to home"
+    "error": "Wrong username or password.",
+    "noAccounts": "This site has no accounts yet.",
+    "createFirstAccount": "Create the first account",
+    "inviteOnly": "No account? Ask an administrator for an invite link.",
+    "paused": "Too many attempts. Sign-in is paused; try again later. The correct password will not work until then.",
+    "pausedSeconds": "Too many attempts. Sign-in is paused for {seconds, plural, one {# second} other {# seconds}}. The correct password will not work until then.",
+    "pausedMinutes": "Too many attempts. Sign-in is paused for {minutes, plural, one {# minute} other {# minutes}}. The correct password will not work until then."
   },
   "passwordRecovery": {
     "requestTitle": "Forgot password?",
     "email": "Account email",
     "send": "Send reset link",
-    "sending": "Sending…",
     "requested": "If this address matches an account, we’ll email a reset link. Check your inbox and spam folder.",
     "unavailable": "Password recovery is unavailable on this installation. Contact your site administrator.",
     "requestError": "Could not request a reset link. Check your email address and try again.",
     "backToLogin": "Back to sign in",
     "resetTitle": "Reset password",
     "password": "New password",
-    "passwordHint": "Use 8 to 128 characters.",
+    "passwordHint": "8 to 128 characters.",
     "confirm": "Confirm new password",
     "mismatch": "The passwords do not match.",
     "invalidLink": "This reset link is invalid or has expired.",
     "requestAgain": "Request a new reset link",
     "save": "Set new password",
-    "saving": "Saving…",
     "resetError": "Could not reset your password. Try again.",
     "resetSuccess": "Your password has been reset. Sign in with the new password."
   },
@@ -1069,27 +1058,17 @@
     "title": "Create account",
     "email": "Email",
     "username": "Username",
-    "usernameHint": "Use 3 to 64 characters.",
+    "usernameHint": "3 to 64 characters.",
     "password": "Password",
-    "passwordHint": "Use 8 to 128 characters.",
-    "submitting": "Creating account…",
+    "passwordHint": "8 to 128 characters.",
     "backToLogin": "Back to sign in",
-    "emailTaken": "An account already uses this email. Sign in or use another email.",
-    "usernameTaken": "This username is taken. Choose another username.",
-    "invalidForm": "Check your email, username, and password, then try again.",
-    "error": "Could not create your account. Try again."
-  },
-  "landing": {
-    "tagline": "Home item management",
-    "ctaLogin": "Sign in",
-    "ctaDocs": "API docs"
+    "error": "Could not create your account. Try again.",
+    "optionsFailed": "Could not reach the server to check how sign-up works on this site."
   },
   "interface": {
-    "filterItems": "Category, location and tags",
     "settingsSearch": "Search settings",
     "settingsEmpty": "No matching settings.",
     "clearQuery": "Clear search",
-    "listUnavailable": "This list is unavailable or you don’t have access.",
     "loadFailed": "Could not load this page. Try again.",
     "backHome": "Back to home",
     "notFound": "Page not found",
@@ -1103,15 +1082,18 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "userMenu": "User menu",
-    "mobileNavigationDescription": "Main application navigation links"
+    "mobileNavigationDescription": "Main application navigation links",
+    "breadcrumb": "Breadcrumb",
+    "pagination": "Pagination",
+    "previousPage": "Previous",
+    "nextPage": "Next"
   },
   "ai": {
     "mark": {
       "tooltip": "AI-generated, editable"
     },
     "drafts": {
-      "title": "AI batch intake",
-      "subtitle": "Upload photos and each one is recognized in turn with suggested category, location, and tags. Review, edit, then add it to your inventory.",
+      "title": "Add from photos or a receipt",
       "backToNew": "Add manually instead",
       "status": {
         "pending": "Queued",
@@ -1122,8 +1104,8 @@
       "errors": {
         "ai_disabled": "AI is not configured (missing API key); fill in manually instead",
         "quota_exhausted": "Today's AI quota is used up; fill in manually instead",
-        "upstream_error": "The AI service is temporarily unavailable, please retry",
-        "image_missing": "The photo no longer exists, please upload it again"
+        "upstream_error": "The AI service is temporarily unavailable. Try again",
+        "image_missing": "The photo no longer exists. Upload it again"
       },
       "card": {
         "photoAlt": "Draft photo",
@@ -1144,37 +1126,33 @@
       },
       "upload": {
         "title": "Upload photos",
-        "hint": "Drop photos here or choose them — up to 10 at a time",
+        "hint": "Up to 10 photos at a time",
         "choose": "Choose photos",
         "aria": "Choose photos to intake",
         "uploading": "Uploading…",
         "uploaded": "Uploaded",
         "uploadFailed": "Upload failed",
         "retry": "Retry",
-        "tooMany": "Up to 10 photos at a time — {count} ignored",
-        "create": "Start recognition",
+        "tooMany": "Up to 10 photos at a time. {count} ignored",
         "creating": "Creating drafts…",
-        "createFailed": "Could not create drafts, please retry",
+        "createFailed": "Could not create drafts. Try again",
         "skipped": "{count} photo(s) already had a draft and were skipped"
       },
       "queue": {
-        "loadFailed": "Could not load drafts",
-        "retry": "Retry",
+        "loadFailed": "Could not load drafts.",
         "paused": "Processing stopped (connection problem); drafts that finished are unaffected",
         "resume": "Continue"
       },
       "empty": {
-        "title": "No drafts yet",
-        "hint": "Upload photos above to start"
+        "title": "No drafts yet."
       },
       "bulk": {
         "selectAll": "Select all",
         "clear": "Clear",
         "selected": "{count} selected",
-        "acceptAll": "Accept all",
+        "acceptAll": "Accept selected",
         "accepting": "Accepting {done}/{total}",
-        "discardAll": "Discard all",
-        "discarding": "Discarding…"
+        "discardAll": "Discard selected"
       },
       "toast": {
         "accepted": "Accepted “{name}”",
@@ -1184,23 +1162,23 @@
         "bulkAccepted": "Accepted {count} drafts",
         "bulkDiscarded": "Discarded {count} drafts",
         "bulkSkipped": "Skipped {count} (not ready to review)"
-      }
+      },
+      "notConfigured": "AI is not set up on this server, so photos and receipts cannot be read."
     },
     "receipts": {
       "tabPhoto": "Photos",
       "tabReceipt": "Receipt",
       "title": "Scan a receipt",
-      "hint": "Choose all pages of one purchase — up to 10 pages",
+      "hint": "Select every page of the same purchase together, up to 10 pages",
       "choose": "Choose receipt pages",
       "aria": "Choose receipt pages",
       "extracting": "Reading the receipt…",
-      "extractingHint": "Extraction may take a few seconds",
       "errors": {
         "ai_disabled": "AI is not configured (missing API key); receipts cannot be read",
         "quota_exhausted": "Today’s AI quota is used up; try again tomorrow",
-        "upstream_error": "The AI service is unavailable, please retry",
+        "upstream_error": "The AI service is unavailable. Try again",
         "no_items": "No items could be read from these pages; try a clearer photo",
-        "unknown": "Could not read the receipt, please retry"
+        "unknown": "Could not read the receipt. Try again"
       },
       "truncated": "Only the first {count} items were imported",
       "group": {
@@ -1226,18 +1204,15 @@
         "note": "Note (optional)",
         "count": "{count}/200 characters",
         "confirm": "Confirm verification",
-        "description": "Check the receipt against the paper copy. Verification does not change the AI extraction.",
-        "failed": "Could not update verification. Changes were restored; please try again."
+        "failed": "Could not update verification. Changes were restored. Try again."
       },
       "detail": {
         "view": "View entire receipt",
         "title": "Entire receipt",
-        "back": "Back to draft queue",
         "arithmetic": "Arithmetic breakdown",
-        "notFound": "Receipt not found",
-        "error": "Could not load this receipt. Please try again.",
-        "retry": "Retry",
-        "noSnapshot": "No snapshot is available for this receipt",
+        "notFound": "Receipt not found.",
+        "error": "Could not load the receipt.",
+        "noSnapshot": "No details were saved for this receipt",
         "empty": "No receipt lines. Return to the draft queue.",
         "lines": "All items",
         "unitPrice": "Unit price",
@@ -1272,7 +1247,7 @@
       "clear": "Clear",
       "openInList": "Open in item list",
       "resultCount": "{count} result(s)",
-      "noResults": "No matches — try rephrasing",
+      "noResults": "No matches. Try rephrasing",
       "unresolved": "Not found: {name}",
       "fallback": {
         "ai_disabled": "AI is not configured; showing keyword results instead",
@@ -1310,18 +1285,16 @@
     },
     "ask": {
       "title": "Ask about these items",
-      "description": "Answers use only your inventory data",
       "placeholder": "Ask a question about these items…",
       "aria": "Ask a question about these items",
       "submit": "Ask",
-      "thinking": "Thinking…",
       "disclaimer": "Answers are limited to your inventory data",
       "insufficient": "Not enough data to answer that",
       "citations": "Sources",
       "errors": {
         "ai_disabled": "AI is not configured; asking is unavailable",
         "quota_exhausted": "Today’s AI quota is used up; try again tomorrow",
-        "upstream_error": "The AI service is unavailable, please retry",
+        "upstream_error": "The AI service is unavailable. Try again",
         "ai_opt_in_required": "Enable AI data sharing in settings to ask questions"
       }
     }
@@ -1329,40 +1302,40 @@
   "items": {
     "trash": {
       "title": "Trash",
-      "back": "Back to items",
-      "empty": "No deleted items.",
-      "loading": "Loading deleted items",
-      "loadFailed": "Could not load deleted items.",
-      "quantity": "Quantity {count, number}",
+      "empty": "The trash is empty.",
+      "loading": "Loading the trash",
+      "loadFailed": "Could not load the trash.",
       "restore": "Restore",
       "restoreNamed": "Restore {name}",
-      "restoring": "Restoring…",
-      "restored": "Item restored.",
+      "restored": "Restored {name}",
       "alreadyRestored": "This item is no longer in the trash.",
-      "restoreFailed": "Could not restore the item. Try again."
+      "restoreFailed": "Could not restore the item. Try again.",
+      "pagination": "Trash pagination",
+      "purge": "Delete forever",
+      "purgeNamed": "Delete {name} forever",
+      "purgeTitle": "Delete “{name}” forever?",
+      "purgeBody": "The item is deleted together with its batches, quantity history and loan records, and cannot be restored. The photo file is kept.",
+      "purgeConfirm": "Delete forever",
+      "purgeCancel": "Keep in trash",
+      "purged": "“{name}” was deleted forever",
+      "purgeFailed": "Could not delete the item. Try again."
     },
     "new": {
       "batchEntry": {
-        "title": "AI batch intake",
-        "description": "Upload several photos; each one is recognized in turn with category, location, and tag suggestions.",
-        "cta": "Open draft queue",
-        "badge": "{count} awaiting review",
-        "badgeLoading": "Checking…"
+        "badge": " ({count} to review)"
       }
     },
     "list": {
-      "searchPlaceholder": "Search items by name or description…",
+      "searchPlaceholder": "Search by name, barcode, tag or notes…",
       "new": "New item",
-      "empty": "No items yet",
-      "emptyCta": "Create your first item",
-      "noResults": "No items match your filters",
+      "empty": "No items yet.",
+      "emptyCta": "Add your first item",
+      "noResults": "No items match your search or filters.",
       "loadFailed": "Could not load items.",
       "refreshFailed": "Could not refresh items. Showing the last loaded results.",
-      "retry": "Retry",
       "pageUnavailable": "This page is no longer available.",
       "returnToPage": "Go to page {page}",
       "showFilters": "Filters",
-      "hideFilters": "Hide filters",
       "clearFilters": "Clear filters",
       "clearSearchAndFilters": "Clear search and filters",
       "columnName": "Name",
@@ -1380,55 +1353,88 @@
       "expiryExpired": "Expired",
       "expirySoon": "Within 7 days",
       "columnActions": "Actions",
-      "consumeOneAria": "Consume 1: {name}",
-      "cleared": "Cleared: {name}",
-      "consumedOne": "Consumed 1: {name}",
+      "consumeOneAria": "Use 1: {name}",
       "noActiveBatches": "No active batches",
-      "expandBatches": "Expand batches",
-      "collapseBatches": "Collapse batches"
+      "lowStock": "Low stock",
+      "restockOneAria": "Restock 1: {name}",
+      "expandBatchesOf": "Show batches of {name}",
+      "collapseBatchesOf": "Hide batches of {name}",
+      "sortByName": "Sort by name",
+      "sortedByName": "Sorted by name. Select again to clear",
+      "batchesLoadFailed": "Could not load batches.",
+      "tookOne": "Used 1: {name}. {quantity, number} left",
+      "restockedOne": "Restocked 1: {name}. Now {quantity, number}",
+      "adjustUndone": "Undone: {name}. Now {quantity, number}",
+      "more": "More item tools",
+      "addFromPhotos": "Add from photos or receipts",
+      "findDuplicates": "Find duplicate items",
+      "searchLabel": "Search items",
+      "filtersActive": "Filters ({count})",
+      "total": "{count, plural, one {# item} other {# items}}",
+      "sort": {
+        "label": "Sort",
+        "created_desc": "Newest first",
+        "name_asc": "Name",
+        "expiry_asc": "Expiring first",
+        "quantity_asc": "Quantity, low to high",
+        "quantity_desc": "Quantity, high to low"
+      },
+      "select": "Select",
+      "selectDone": "Done selecting",
+      "draftPending": "You have an unsaved new item: {name}",
+      "draftUntitled": "(untitled)",
+      "draftDiscard": "Discard"
     },
     "bulk": {
       "selectedCount": "{count} selected",
-      "selectionHint": "Bulk changes apply to visible selected items.",
-      "clear": "Clear",
-      "tagsLabel": "Bulk tags",
-      "tagsPlaceholder": "packed, ready",
-      "replaceTags": "Replace",
-      "appendTags": "Append",
+      "clear": "Clear selection",
+      "tagsLabel": "Tags",
+      "replaceTags": "Replace existing tags",
+      "appendTags": "Add to existing tags",
       "applyTags": "Apply tags",
       "moveTo": "Move selected to",
-      "selectLocation": "Select location",
       "move": "Move",
       "printLabels": "Print labels",
-      "deleteSelected": "Delete selected",
-      "confirmDeleteTitle": "Delete selected items?",
-      "confirmDeleteBody": "{count} items will move to the trash. You can restore them from Items → Trash.",
-      "confirmDelete": "Delete {count} items",
+      "deleteSelected": "Move to Trash",
       "tagsApplied": "Tags updated for {count} items",
       "locationMoved": "Moved {count} items",
-      "deleted": "Deleted {count} items",
-      "actionFailed": "Bulk action failed"
+      "deleted": "Moved {count, plural, one {# item} other {# items}} to Trash",
+      "actionFailed": "Bulk action failed",
+      "tagsRequired": "Enter at least one tag.",
+      "locationRequired": "Choose a location.",
+      "scopeRequired": "Choose a sharing scope.",
+      "restored": "Restored {count, plural, one {# item} other {# items}}",
+      "restorePartial": "Restored {restored}. {failed} could not be restored.",
+      "more": "More bulk actions",
+      "moveTitle": "Move {count, plural, one {# item} other {# items}}",
+      "moveConfirm": "Move items",
+      "tagsTitle": "Tag {count, plural, one {# item} other {# items}}",
+      "tagsFormat": "Separate tags with commas.",
+      "tagModeLabel": "How to apply",
+      "shareTitle": "Change sharing for {count, plural, one {# item} other {# items}}"
     },
     "labels": {
       "title": "Print labels",
-      "summary": "{count} labels ready",
-      "empty": "Select items from the items page to print labels.",
-      "backToItems": "Back to items",
+      "empty": "Select items in the item list, then choose Print labels.",
       "skipped": "{count} label skipped",
       "notFound": "No printable labels found",
       "downloadPdf": "Download PDF",
-      "downloadFailed": "Failed to download the PDF. Please try again."
+      "downloadFailed": "Could not download the PDF.",
+      "chooseItems": "Go to the item list",
+      "print": "Print {count, plural, one {# label} other {# labels}}",
+      "qrAlt": "QR code for {name}",
+      "loadFailed": "Could not load the labels."
     },
     "filter": {
-      "onlyThisLevel": "This level only"
+      "onlyThisLevel": "This level only",
+      "tagsSelected": "{count} selected",
+      "allTags": "All tags"
     },
     "form": {
       "name": "Name",
       "description": "Description",
       "barcode": "Barcode",
-      "barcodeHint": "Type it in, or let the scan flow fill it — spaces and hyphens are stripped automatically.",
-      "barcodeLookup": "Look up",
-      "barcodeLookupAria": "Look up external data by barcode",
+      "barcodeLookup": "Look up barcode",
       "barcodeLookingUp": "Looking up…",
       "barcodeInvalid": "Enter a valid barcode (8–14 digits or an ISBN)",
       "barcodePrefilled": "Name and description filled from {source}",
@@ -1438,34 +1444,26 @@
       "location": "Location",
       "quantity": "Quantity",
       "cost": "Cost",
-      "costHint": "Priced in {symbol}; change the currency in Settings.",
       "notes": "Notes",
       "tags": "Tags",
-      "tagsPlaceholder": "Type and press Enter",
+      "tagsPlaceholder": "Press Enter to add. Separate several tags with commas.",
       "templates": "Templates",
-      "templateApplied": "Applied template: {name}",
       "templateAppliedFields": "{count} fields applied: {fields}",
       "clearTemplateValues": "Clear template values",
       "customFields": "Custom fields",
-      "customFieldsDescription": "Values saved here follow the fields configured in Settings.",
       "image": "Image",
-      "uploadImageFirst": "Please upload an image first",
       "aiSuggested": "AI has filled in suggested fields",
       "aiFailed": "AI recognition failed",
       "aiRecognizing": "AI recognizing…",
       "aiRecognize": "Use AI to recognize",
-      "noImage": "No image",
       "uploading": "Uploading…",
       "uploadImage": "Upload image",
       "removeImage": "Remove",
       "trackBatches": "Track batches",
-      "trackBatchesHint": "When on, quantity is managed through batch receives and consumes.",
+      "trackBatchesHint": "When on, the quantity comes from restocking and using each batch.",
       "trackBatchesLockedHint": "Batch tracking is on; disable it from the batch section on the item page.",
-      "trackBatchesQuantityHint": "The first batch will fold in the existing quantity of {quantity} with no expiry date.",
-      "trackBatchesEnabled": "Batch tracking enabled",
       "trackBatchesEnableFailed": "Could not enable batch tracking",
       "save": "Save",
-      "saving": "Saving…",
       "cancel": "Cancel",
       "noneOption": "(None)",
       "validation": {
@@ -1475,67 +1473,110 @@
         "quantityRequired": "Quantity is required",
         "quantityInteger": "Quantity must be a whole number",
         "quantityMin": "Quantity cannot be negative",
-        "costInvalid": "Cost must be a number with up to 2 decimals (e.g. 12.30)"
+        "costInvalid": "Cost must be a number with up to 2 decimals (e.g. 12.30)",
+        "invalid": "This value is not valid",
+        "stockQuantityInvalid": "Enter a whole number, 0 or more",
+        "packSizeInvalid": "Enter a whole number, 1 or more",
+        "quantityMax": "Quantity is too large",
+        "unitMax": "Unit must be 32 characters or fewer",
+        "trackQuantityMin": "Quantity must be at least 1 when the item has an expiry date"
       },
-      "batchCostHint": "Used when a batch has no unit cost."
+      "formLabel": "Item details",
+      "unit": "Unit",
+      "unitExample": "e.g. bottle",
+      "quantityDecrease": "Decrease quantity by 1",
+      "quantityIncrease": "Increase quantity by 1",
+      "quantityFromBatches": "{quantity, number} (set by batches)",
+      "expiryDate": "Expiry date",
+      "expiryDateHint": "Items with an expiry date track their quantity by batch.",
+      "sectionMore": "Barcode and photo",
+      "sectionStock": "Stock and cost",
+      "sectionNotes": "Description, tags and notes",
+      "costWithCurrency": "Cost ({symbol})",
+      "removeTag": "Remove tag {name}",
+      "replaceImage": "Replace photo",
+      "imageTypeInvalid": "This file is not an image. Only JPEG, PNG, WebP or GIF can be uploaded.",
+      "imageUploadFailed": "Could not upload the photo.",
+      "saveFailed": "Not saved",
+      "saveItem": "Save item",
+      "saveChanges": "Save changes",
+      "draftRestored": "Restored what you had not saved.",
+      "draftDiscard": "Clear and start over",
+      "listSeparator": ", ",
+      "locationNone": "(No location)",
+      "customValuesFailed": "The item was created, but its custom fields were not saved. Select save again to retry.",
+      "draftKept": "Your unsaved entry was kept",
+      "draftResume": "Continue",
+      "firstBatchQuantity": "First batch quantity",
+      "barcodeNotFound": "No product data for this barcode. Enter the name yourself.",
+      "barcodeLookupFailed": "Could not look up the barcode.",
+      "imageLimit": "JPEG, PNG, WebP or GIF, up to 10 MB. Larger photos are resized first.",
+      "imageTooLarge": "This image is over 10 MB. Choose a smaller one.",
+      "imageNotUploaded": "The photo was not uploaded. Choose it again, or select Save without a photo.",
+      "imageSkip": "Save without a photo",
+      "imageKeepCurrent": "Keep the current photo"
     },
     "detail": {
       "edit": "Edit",
-      "delete": "Delete",
-      "confirmDelete": "Delete this item?",
-      "confirmDeleteBody": "This item will move to the trash. You can restore it from Items → Trash.",
-      "deleted": "Deleted",
+      "delete": "Move to Trash",
       "notFound": "Item not found",
       "printLabel": "Print label",
       "copyBarcode": "Copy barcode",
       "barcodeCopied": "Barcode copied",
       "barcodeCopyFailed": "Copy failed",
-      "backToItem": "Back to item",
-      "print": "Print",
       "addFavorite": "Add to favorites",
       "removeFavorite": "Remove from favorites",
       "saveAsTemplate": "Save as template",
-      "savingTemplate": "Saving template…",
       "templateName": "{name} template",
       "templateSaved": "Template saved.",
       "templateSaveFailed": "Could not save this item as a template.",
       "customFields": "Custom fields",
-      "customFieldsLoading": "Loading custom values…",
-      "noCustomValues": "No custom values yet.",
       "booleanYes": "Yes",
-      "booleanNo": "No"
+      "booleanNo": "No",
+      "movedToTrash": "Moved {name} to Trash",
+      "restored": "Restored {name}",
+      "deleteFailed": "Could not delete the item.",
+      "photoAlt": "Photo of {name}",
+      "loadFailed": "Could not load this item.",
+      "print": "Print",
+      "backToItem": "Back to item",
+      "notFoundReason": "This item does not exist, was deleted, or its owner has not shared it with you. If you scanned a label, ask the owner to share it with the household.",
+      "notFoundBack": "Back to items",
+      "copy": "Copy to a new item",
+      "loanOverdue": "Loan overdue",
+      "sharedEditable": "{username} shared this item. You can edit its details, use it, restock it, and lend or return it. The photo, batches, sharing settings and deletion stay with {username}.",
+      "onLoan": "On loan",
+      "onLoanDue": "On loan, due back {date}"
     },
     "batches": {
       "title": "Batches",
-      "add": "Receive / Adjust",
+      "add": "Restock or adjust",
       "addTitle": "Create batch",
-      "addDescription": "The quantity is added as a new batch; leave the expiry date empty for none.",
       "quantity": "Quantity",
       "expiryDate": "Expiry date",
       "note": "Note",
-      "submit": "Create",
+      "submit": "Create batch",
       "remaining": "{count} left",
       "expiredDays": "Expired {days}d",
       "daysLeft": "{days}d left",
       "expiresToday": "Expires today",
       "exhausted": "Exhausted",
       "depletedToggle": "Exhausted ({count})",
-      "consumeOneAria": "Consume 1 ({quantity} left)",
-      "consumeFailed": "Could not consume",
-      "consumedAnnounce": "Consumed {count}",
+      "consumeOneAria": "Use 1 ({quantity} left)",
+      "consumeFailed": "Could not record the use",
+      "consumedAnnounce": "Used {count}",
       "created": "Batch created",
       "createFailed": "Could not create batch",
       "quantityInvalid": "Enter an integer greater than 0",
       "empty": "No batches yet.",
-      "emptyHint": "Use “Receive / Adjust” to create the first batch.",
       "disable": "Disable tracking",
-      "disableTitle": "Disable batch tracking?",
-      "disableBody": "Batches will be merged into a single quantity and all batch expiry dates and unit costs will be deleted.",
+      "disableTitle": "Turn off batch tracking for {name}?",
+      "disableBody": "Batches are merged into one quantity. Their expiry dates and costs are deleted and cannot be restored.",
       "disabled": "Batch tracking disabled",
       "disableFailed": "Could not disable tracking",
       "edit": "Edit",
       "editTitle": "Edit batch",
-      "save": "Save",
+      "save": "Save batch",
       "updated": "Batch updated",
       "updateFailed": "Failed to update batch",
       "unitCost": "Unit cost ({symbol})",
@@ -1543,90 +1584,186 @@
       "costFallbackAmount": "Leave blank to use the item’s default cost ({amount}).",
       "subtotal": "Value {amount}",
       "loadFailed": "Unable to load batches.",
-      "retry": "Retry"
+      "editAria": "Edit batch ({quantity} left)"
     },
     "toast": {
-      "created": "Created",
-      "updated": "Updated",
-      "deleted": "Deleted",
-      "saveFailed": "Could not save changes"
+      "created": "Added {name}",
+      "updated": "Saved {name}"
+    },
+    "edit": {
+      "title": "Edit item",
+      "conflict": {
+        "title": "Someone else just changed this item",
+        "notSaved": "Someone else just changed this item, so your changes are not saved yet. Check the differences above, then select Save changes again.",
+        "change": "{before} → {after}",
+        "empty": "(empty)",
+        "imageBefore": "previous photo",
+        "imageAfter": "replaced",
+        "noVisibleChange": "Their change is not in any field of this form.",
+        "keepMine": "Saving again writes only the fields you changed. Their other changes are kept.",
+        "useTheirs": "Discard my changes and use the current values"
+      },
+      "notEditable": "{username} shared this item and you can only view it. Ask {username} to change it, or ask the family group owner or an admin to make you an editor.",
+      "sharedEditor": "{username} shared this item. Your changes are visible to the whole family. The photo, batch tracking, custom fields and sharing settings are managed by {username}."
+    },
+    "upload": {
+      "tooLarge": "This file is over the server's {limit} limit. Choose a smaller one.",
+      "tooLargeUnknown": "This file is too large for the server. Choose a smaller one.",
+      "type": "The server does not accept this file type. You can upload {types}.",
+      "typeUnknown": "The server does not accept this file type.",
+      "empty": "This file is empty. Choose another one."
+    },
+    "history": {
+      "title": "Quantity history",
+      "loading": "Loading quantity history",
+      "loadFailed": "Could not load the quantity history.",
+      "empty": "This item's quantity has not changed yet.",
+      "unknownActor": "A former member",
+      "after": "total {quantity} {unit}",
+      "reasons": {
+        "edited": "Quantity edited",
+        "adjusted": "Stock adjusted",
+        "waste": "Discarded",
+        "batchAdd": "Batch added",
+        "batchUpdate": "Batch changed",
+        "batchDelete": "Batch removed",
+        "batchConsume": "Used from a batch",
+        "batch": "Batch adjusted",
+        "stocktake": "Stocktake",
+        "stocktakeNamed": "Stocktake “{name}”"
+      }
     }
   },
   "taxonomy": {
-    "title": "Categories & Locations",
+    "title": "Categories and tags",
     "tabs": {
       "categories": "Categories",
-      "locations": "Locations",
       "tags": "Tags"
     },
     "tags": {
-      "count": "{count} tags total",
-      "orphanCount": ", {count} unused",
-      "pruneOrphans": "Prune orphan tags",
-      "empty": "No tags yet. Create one from the items page or CSV import.",
-      "itemCount": "{count} items",
-      "selectTarget": "Select target tag",
-      "ariaNewName": "New tag name",
-      "ariaConfirm": "Confirm",
-      "ariaCancel": "Cancel",
-      "ariaConfirmMerge": "Confirm merge",
-      "ariaRename": "Rename",
-      "ariaMerge": "Merge into another tag",
-      "ariaDelete": "Delete",
-      "confirmMerge": "Merge \"{source}\" into \"{target}\"? This cannot be undone.",
-      "confirmForceDelete": "\"{name}\" is still attached to {count} items. Force delete?",
-      "confirmPrune": "Delete {count} tags with no items?",
+      "count": "{count, plural, one {# tag} other {# tags}}. ",
+      "orphanCount": "{count, plural, one {# is} other {# are}} not used by any item.",
+      "pruneOrphans": "Remove unused tags",
+      "empty": "No tags yet. Tags you type when adding or editing an item appear here.",
+      "itemCount": "{count, plural, one {# item} other {# items}}",
+      "selectTarget": "Choose the tag to merge into",
       "toast": {
         "renamed": "Renamed to {name}",
-        "renameConflict": "Name already used by another tag",
-        "renameFailed": "Rename failed",
-        "merged": "Merged: {count} items reassigned to \"{target}\"",
-        "mergeFailed": "Merge failed",
-        "deleted": "Deleted \"{name}\"",
-        "deleteFailed": "Delete failed",
-        "noOrphans": "No orphan tags to prune",
-        "pruned": "Pruned {count} orphan tags",
-        "pruneFailed": "Prune failed"
-      }
+        "renameConflict": "A tag with this name already exists. Use another name, or merge the two.",
+        "renameFailed": "Could not rename. Try again.",
+        "merged": "Merged into “{target}”; {count, plural, one {# item} other {# items}} updated",
+        "mergeFailed": "Could not merge. Try again.",
+        "deleted": "Deleted tag “{name}”",
+        "deleteFailed": "Could not delete. Try again.",
+        "pruned": "Deleted {count, plural, one {# unused tag} other {# unused tags}}",
+        "pruneFailed": "Could not remove the unused tags. Try again."
+      },
+      "unused": "Unused",
+      "renameLabel": "New name for “{name}”",
+      "merge": "Merge into another tag…",
+      "mergeLabel": "Tag to merge “{name}” into",
+      "mergeSubmit": "Merge",
+      "deleteTitle": "Delete tag “{name}”?",
+      "deleteBody": "{count, plural, one {# item loses} other {# items lose}} this tag. The items themselves are not affected.",
+      "deleteUnusedBody": "No items use this tag.",
+      "deleteAction": "Delete tag",
+      "mergeTitle": "Merge “{source}” into “{target}”?",
+      "mergeBody": "“{source}” is deleted and its {count, plural, one {# item switches} other {# items switch}} to “{target}”. This cannot be undone.",
+      "mergeAction": "Merge tags",
+      "pruneTitle": "Delete {count, plural, one {# unused tag} other {# unused tags}}?",
+      "pruneBody": "No items use these tags. Deleting them cannot be undone.",
+      "pruneAction": "Delete tags"
     },
     "categories": {
       "add": "Add category",
-      "name": "Name",
-      "parent": "Parent",
-      "noParent": "(Top level)",
-      "empty": "No categories yet",
-      "delete": "Delete",
-      "confirmDelete": "Delete this category? Children become top-level."
+      "name": "Category name",
+      "noParent": "Top level (no parent)",
+      "empty": "No categories yet. Add the first one, such as “Food” or “Cleaning”.",
+      "addSubmit": "Add",
+      "addChild": "Add subcategory",
+      "childName": "Name of the subcategory of “{name}”",
+      "renameLabel": "New name for “{name}”",
+      "moveTo": "Move under another category…",
+      "moveLabel": "Parent category of “{name}”",
+      "moveSubmit": "Move",
+      "emptyReadOnly": "No categories yet.",
+      "duplicate": "“{name}” already exists at this level. Use another name.",
+      "createFailed": "Could not add the category. Try again.",
+      "renameFailed": "Could not rename. Try again.",
+      "moveFailed": "Could not move. Try again.",
+      "deleteFailed": "Could not delete. Try again.",
+      "moved": "Moved {name} under {target}.",
+      "movedToTop": "Moved {name} to the top level.",
+      "deleted": "Deleted category “{name}”",
+      "deleteTitle": "Delete category “{name}”?",
+      "errors": {
+        "sharedNotEmpty": "“{name}” is shared with your family and still has items or sub-categories. Move them to another category, then delete it.",
+        "ownerOrAdminOnly": "Only the family group’s owner or an admin can delete a shared top-level category."
+      },
+      "deleteItems": "{count, plural, one {# item uses} other {# items use}} this category and will become uncategorised. ",
+      "deleteNoItems": "No items use this category. ",
+      "deleteItemsUnknown": "Items in this category will become uncategorised. ",
+      "deleteChildren": "Its {count, plural, one {# subcategory} other {# subcategories}} will move to the top level.",
+      "deleteAction": "Delete category"
     },
-    "locations": {
-      "add": "Add location",
-      "floor": "Floor",
-      "room": "Room",
-      "zone": "Zone",
-      "empty": "No locations yet",
-      "delete": "Delete",
-      "confirmDelete": "Delete this location?"
+    "goLocations": "Manage locations",
+    "cancel": "Cancel",
+    "save": "Save",
+    "rename": "Rename",
+    "delete": "Delete",
+    "moreActions": "More actions for {name}",
+    "readOnly": "Your account is read-only, so you can only view this page.",
+    "scope": {
+      "family": "Share a top-level category with your family and everyone sees it and everything under it; editors can add, rename and move entries. New top-level categories are shared by default when the family's owner or an admin adds them, and private for everyone else. Existing categories are not merged automatically.",
+      "tags": "Tags belong to each account; this page manages your own. Tags on items your family shares can also be used as filters, and tags with the same name are merged."
+    },
+    "sharing": {
+      "shared": "Shared with family",
+      "sharedBy": "Shared by {owner}",
+      "share": "Share with family",
+      "shareWith": "Share with “{group}”",
+      "unshare": "Stop sharing",
+      "scopeLabel": "Who can see it",
+      "onlyMe": "Only me",
+      "sharedToast": "“{name}” and everything under it is now visible to your family",
+      "unsharedToast": "“{name}” is private again; only you can see it",
+      "errors": {
+        "failed": "Could not change sharing. Try again.",
+        "inUse": "Family members still keep {count, plural, one {# item} other {# items}} here. Ask them to move those first, then stop sharing.",
+        "ownerOnly": "Only the person who created it can change who it is shared with.",
+        "readOnly": "You are a viewer in this family group and cannot change shared entries.",
+        "crossTree": "Entries created by different people cannot be moved into each other.",
+        "notRoot": "Only top-level entries can be shared; everything under them follows."
+      }
     }
   },
   "notifications": {
     "title": "Notifications",
     "filters": {
       "all": "All",
-      "unread": "Unread"
+      "unread": "Unread",
+      "label": "Filter notifications"
     },
     "actions": {
-      "markRead": "Mark read",
       "markAllRead": "Mark all read",
-      "delete": "Delete",
-      "addToRestockList": "Add to restock list"
+      "deleteNamed": "Delete “{title}”"
     },
     "empty": {
-      "title": "No notifications yet",
-      "cta": "Go to dashboard"
+      "title": "No notifications.",
+      "unread": "No unread notifications.",
+      "showAll": "Show all notifications"
     },
     "loadMore": "Load more",
     "bell": {
       "label": "Notifications"
+    },
+    "unread": "Unread",
+    "deleted": "Notification deleted",
+    "deleteFailed": "Could not delete the notification.",
+    "markFailed": "Could not mark as read.",
+    "stale": {
+      "restocked": "Restocked. Now {quantity} {unit}",
+      "deleted": "This item was deleted"
     }
   },
   "lists": {
@@ -1634,11 +1771,12 @@
     "actions": {
       "newList": "New list",
       "delete": "Delete list",
-      "confirmDelete": "Delete this list?",
-      "confirmDeleteBody": "The list and its entries will be permanently removed."
+      "confirmDelete": "Delete “{name}”?",
+      "confirmDeleteBody": "The list and its {count, number} entries are deleted permanently. This cannot be undone."
     },
     "filter": {
-      "all": "All"
+      "all": "All",
+      "label": "List type"
     },
     "kind": {
       "travel": "Travel",
@@ -1647,69 +1785,79 @@
       "generic": "Generic"
     },
     "new": {
-      "titlePlaceholder": "List name…",
       "descriptionPlaceholder": "Description (optional)",
       "kindLabel": "Kind",
       "create": "Create",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "titleLabel": "List name"
     },
     "detail": {
-      "entryCount": "{count} items · {done} done",
-      "budget": "Budget ${amount}",
-      "spent": "Spent ${amount}",
-      "overBudget": "Over budget by ${amount}",
-      "dateRange": "{start} – {end}"
+      "budget": "Budget {amount}",
+      "spent": "Spent {amount}",
+      "overBudget": "{amount} over budget",
+      "progress": "{done, number} of {count, number} done"
     },
     "empty": {
-      "title": "No lists yet",
+      "title": "No lists yet.",
       "cta": "Create your first list"
     },
     "entry": {
-      "empty": "No entries yet",
+      "empty": "No entries yet. Type the first one above.",
       "placeholder": "Type an entry name, press Enter to add",
-      "fieldQty": "Qty",
-      "fieldPrice": "Price",
-      "fieldLink": "Link",
-      "fieldNote": "Note"
-    }
+      "emptyReadOnly": "This list has no entries yet.",
+      "addLabel": "New entry",
+      "add": "Add",
+      "reorder": "Reorder {name}",
+      "more": "More actions for {name}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "delete": "Delete",
+      "deleted": "Deleted {name}.",
+      "restoreFailed": "Could not restore the entry.",
+      "failed": "Could not update the list."
+    },
+    "unavailable": "This list could not be found. It may have been deleted."
   },
   "collab": {
-    "title": "Collaboration",
-    "tabs": {
-      "groups": "Groups",
-      "transfers": "Transfers"
-    },
+    "title": "Family sharing",
     "groups": {
-      "new": "New group",
-      "empty": "No groups yet",
-      "memberCount": "{count} members",
-      "youAreOwner": "Owner",
+      "new": "Create family group",
+      "empty": "No family group yet. Create one to share items with your family.",
+      "memberCount": "{count, plural, one {# member} other {# members}}",
       "detail": {
-        "addMember": "Add member",
-        "addMemberUsernamePlaceholder": "Username",
-        "removeMember": "Remove",
-        "confirmRemove": "Remove this member?",
-        "delete": "Delete group",
-        "confirmDelete": "Delete this group? Members will lose visibility of each other's items.",
-        "leave": "Leave group",
         "roleFor": "Role for {username}",
-        "memberRole": "Role",
         "roleChanged": "Updated the role for {username}",
-        "changeRoleFailed": "Could not change the role; please try again"
-      }
+        "changeRoleFailed": "Could not change the role. Try again."
+      },
+      "heading": "Family groups",
+      "nameLabel": "Name",
+      "createFailed": "Could not create the family group. Try again.",
+      "columns": {
+        "name": "Name",
+        "role": "Your role",
+        "members": "Members",
+        "owner": "Owner"
+      },
+      "summary": "You are {role}. {count, plural, one {# member} other {# members}}, owned by {owner}"
     },
     "roles": {
       "owner": "Owner",
       "admin": "Admin",
       "editor": "Editor",
       "viewer": "Viewer",
-      "hint": "Admins can add and manage members; editors can create and edit content; viewers can only look around."
+      "can": {
+        "owner": "Manages members and invitations, and can transfer ownership or delete the family group. For items, the same as an editor.",
+        "admin": "Invites and removes members and changes roles. For items, the same as an editor.",
+        "editor": "Can edit, use, restock, lend and return items the family shares, take part in shopping and stocktakes, and share their own items. An item's photo, sharing settings and deletion stay with the person who created it.",
+        "viewer": "Can only look at shared items; cannot take, restock or change them."
+      },
+      "heading": "What each role can do"
     },
     "transfers": {
       "actions": {
         "accept": "Accept",
         "reject": "Reject",
-        "cancel": "Cancel"
+        "cancel": "Cancel transfer"
       },
       "status": {
         "pending": "Pending",
@@ -1717,14 +1865,18 @@
         "rejected": "Rejected",
         "cancelled": "Cancelled"
       },
-      "empty": "No transfer requests"
+      "heading": "Item transfers",
+      "accepted": "Accepted “{name}”",
+      "rejected": "Rejected the transfer of “{name}”",
+      "cancelled": "Cancelled the transfer of “{name}”",
+      "failed": "Could not update this transfer. Try again.",
+      "loadFailed": "Could not load item transfers."
     },
     "loan": {
       "card": {
         "title": "Loan history",
         "history": "History",
-        "expectedReturn": "Expected return: {date}",
-        "borrowerUser": "{username} (internal user)"
+        "expectedReturn": "Expected return: {date}"
       },
       "actions": {
         "new": "New loan",
@@ -1757,40 +1909,96 @@
     },
     "readonly": {
       "sharedBy": "Shared by {username} (read-only)"
+    },
+    "cancel": "Cancel",
+    "group": {
+      "yourRole": "You are {role} in this family group. ",
+      "rename": "Rename",
+      "nameLabel": "Family group name",
+      "saveName": "Save name",
+      "renamed": "Renamed to “{name}”",
+      "renameFailed": "Could not rename. Try again.",
+      "notFound": "This family group could not be found. It may have been deleted, or you are no longer a member.",
+      "transfer": "Transfer ownership",
+      "transferTitle": "Transfer ownership of “{name}” to {username}?",
+      "transferBody": "You will become an admin, and any unused invitation link will stop working.",
+      "transferred": "Ownership transferred to {username}",
+      "transferFailed": "Could not transfer ownership. Try again.",
+      "leave": "Leave family group",
+      "leaveTitle": "Leave “{name}”?",
+      "leaveBody": "You will no longer see items shared with this family group, and items you shared here become private again.",
+      "left": "Left “{name}”",
+      "leaveFailed": "Could not leave the family group. Try again.",
+      "ownerExitHeading": "Transfer or delete",
+      "ownerExitBody": "The owner cannot leave directly. To leave, first transfer ownership from a member’s “⋯” menu. Deleting stops everyone from seeing each other’s shared items.",
+      "delete": "Delete family group",
+      "deleteTitle": "Delete “{name}”?",
+      "deleteBody": "All {count, plural, one {# member} other {# members}} stop seeing each other’s shared items. Shared items become private again and are not deleted. This cannot be undone.",
+      "deleted": "Deleted “{name}”",
+      "deleteFailed": "Could not delete the family group. Try again."
+    },
+    "members": {
+      "heading": "Members ({count})",
+      "you": " (you)",
+      "accessUntil": "Access ends {date}",
+      "actionsFor": "More actions for {username}",
+      "remove": "Remove member",
+      "removeTitle": "Remove {username} from “{name}”?",
+      "removeBody": "They will no longer see items shared with this family group, and items they shared here become private again. You can invite them back later.",
+      "removed": "Removed {username}",
+      "removeFailed": "Could not remove the member. Try again.",
+      "addByUsername": "Add by username",
+      "username": "Their username",
+      "role": "Role",
+      "add": "Add member",
+      "added": "Added {username}",
+      "addFailed": "Could not add the member. Try again."
+    },
+    "invite": {
+      "title": "Invite family",
+      "role": "Role after joining",
+      "viewer": "Viewer",
+      "editor": "Editor",
+      "duration": "Access duration",
+      "unlimited": "No limit",
+      "hours": "{hours, select, 1 {1 hour after joining} 24 {1 day after joining} 168 {7 days after joining} other {{hours} hours after joining}}",
+      "create": "Create invitation link",
+      "rules": "The link works for 24 hours and only once. Creating a new link cancels the previous one.",
+      "link": "Invitation link",
+      "copy": "Copy link",
+      "copied": "Invitation link copied",
+      "qr": "QR code for the invitation link",
+      "qrFailed": "Could not generate a QR code. You can still copy the link.",
+      "failed": "Could not create an invitation link. Try again.",
+      "existingAccount": "If they already have an account you can add them directly, without sending a link.",
+      "signupInviteNeeded": "Family without an account need a sign-up invite link first. This site does not allow open registration.",
+      "manageSignupInvites": "Manage sign-up invites",
+      "askSiteAdmin": " Sign-up invites come from the site administrator.",
+      "managersOnly": "Only the owner and admins can invite or remove members. Ask {owner} if you need this."
     }
   },
   "reports": {
     "title": "Reports",
-    "description": "A monthly and weekly digest of your items",
-    "loading": "Loading…",
-    "loadError": "Could not load reports",
-    "retry": "Retry",
     "empty": {
-      "title": "No reports yet",
-      "firstMonth": "Your first monthly report is generated on the 1st of next month",
-      "disabled": "Reports are off",
-      "disabledHint": "Monthly and weekly report generation and delivery are both turned off",
-      "weeklyOnly": "No weekly reports yet",
-      "weeklyOnlyHint": "Your first weekly report is generated next Monday",
-      "openSettings": "Open report settings"
+      "firstMonth": "No reports yet. The first monthly report is generated on the 1st of next month.",
+      "disabled": "Monthly and weekly reports are both off, so no new reports are generated.",
+      "weeklyOnly": "No reports yet. The first weekly report is generated next Monday.",
+      "openSettings": "Open report settings",
+      "none": "No reports yet.",
+      "both": "No reports yet. Weekly reports are generated every Monday and monthly reports on the 1st."
     },
     "noActivity": "No activity this month",
-    "weeklyBadge": "Weekly",
     "noActivityWeekly": "No activity this week",
     "generatedAt": "Generated {time}",
-    "viewDetail": "View details",
     "summary": {
       "created": "{count} added",
-      "used": "{count} used",
-      "value": "value {value}"
+      "used": "{count} used"
     },
     "detail": {
-      "back": "Back to reports",
       "heading": "{period} report",
       "headingWeekly": "Weekly report: {period}",
       "notFound": "Report not found",
-      "loadError": "Could not load this report",
-      "inventory": "Inventory snapshot",
+      "inventory": "Current inventory",
       "items": "Items",
       "quantity": "Total quantity",
       "activity": "This month",
@@ -1818,47 +2026,117 @@
       "uncategorized": "Uncategorized",
       "unassigned": "Unassigned",
       "itemsUnit": "{count} items",
-      "retry": "Retry"
+      "noActivity": "Nothing was added, removed, used or lent this month.",
+      "noActivityWeekly": "Nothing was added, removed, used or lent this week."
+    },
+    "kind": {
+      "monthly": "Monthly",
+      "weekly": "Weekly"
+    },
+    "columns": {
+      "period": "Period",
+      "kind": "Type",
+      "items": "Items",
+      "created": "Added",
+      "used": "Used",
+      "valueDelta": "Value change",
+      "generatedAt": "Generated"
     }
   },
   "settings": {
-    "subtitle": "Manage account access, preferences, integrations, and data movement from one operational workspace.",
     "title": "Settings",
     "adminOnly": {
       "back": "Back to settings",
-      "error": "Could not verify your permissions. Please try again.",
-      "loading": "Loading…",
-      "prompt": "This page is available to administrators only.",
-      "retry": "Retry"
+      "error": "Could not verify your permissions. Try again.",
+      "prompt": "Only administrators can use this page."
     },
     "index": {
       "groups": {
-        "admin": { "description": "Member accounts and audit log", "title": "Administration" },
-        "integrations": { "description": "Webhooks, API tokens, import/export, and taxonomy", "title": "Integrations & data" },
-        "notifications": { "description": "Notification channels and per-type preferences", "title": "Notifications & reminders" },
-        "personal": { "description": "Account details, password, and personal preferences", "title": "Personal" }
+        "notifications": {
+          "title": "Notifications"
+        },
+        "account": {
+          "title": "Account"
+        },
+        "family": {
+          "title": "Family members"
+        },
+        "data": {
+          "title": "Data"
+        },
+        "connections": {
+          "title": "Optional connections"
+        },
+        "advanced": {
+          "title": "Advanced"
+        }
       },
-      "loadError": "Could not load settings. Please try again.",
-      "loading": "Loading settings…",
       "pages": {
-        "audit": { "description": "Recorded system activity", "title": "Audit log" },
-        "backup": { "description": "Export and restore your data", "title": "Backup" },
-        "channels": { "description": "Link Email, LINE, Telegram, and browser push", "title": "Notification channels" },
-        "customization": { "description": "Item types, custom fields, and templates", "title": "Customization" },
-        "data": { "description": "Bulk import and export items as CSV", "title": "Import / Export" },
-        "operations": { "title": "System health", "description": "Full backups, scheduled jobs, notifications and media storage" },
-        "members": { "description": "Activate, deactivate accounts, and roles", "title": "Members" },
-        "notifications": { "description": "Choose which channels deliver each notification type", "title": "Notification preferences" },
-        "password": { "description": "Change your login password", "title": "Password" },
-        "preferences": { "description": "Language and theme", "title": "Preferences" },
-        "profile": { "description": "Display name and email", "title": "Profile" },
-        "reminders": { "description": "Expiry reminder thresholds and last run status", "title": "Reminder schedule" },
-        "reports": { "description": "Monthly and weekly report generation and delivery", "title": "Scheduled reports" },
-        "taxonomy": { "description": "Organize the item taxonomy", "title": "Categories / Locations / Tags" },
-        "tokens": { "description": "Tokens for scripts and mobile apps", "title": "API Tokens" },
-        "webhooks": { "description": "Push events to external systems", "title": "Webhooks" }
-      },
-      "retry": "Retry"
+        "audit": {
+          "title": "Audit log",
+          "keywords": "activity history, log"
+        },
+        "backup": {
+          "title": "Backup",
+          "keywords": "export, import, restore, JSON"
+        },
+        "channels": {
+          "title": "Notification channels",
+          "keywords": "email, LINE, Telegram, browser push, web push"
+        },
+        "customization": {
+          "title": "Customization",
+          "keywords": "item types, custom fields, templates"
+        },
+        "data": {
+          "title": "Import and export",
+          "keywords": "CSV, import, export, asset inventory, insurance, claim, moving, PDF"
+        },
+        "operations": {
+          "title": "System health",
+          "keywords": "backup, scheduled jobs, disk, storage"
+        },
+        "members": {
+          "title": "Members",
+          "keywords": "users, accounts, deactivate, activate, administrator"
+        },
+        "notifications": {
+          "title": "Notification preferences",
+          "keywords": "notification types, quiet hours, do not disturb, daily digest, time zone"
+        },
+        "password": {
+          "title": "Password",
+          "keywords": "change password, sign out of all devices, sign in"
+        },
+        "preferences": {
+          "title": "Preferences",
+          "keywords": "language, theme, dark, light, currency, AI, update, version"
+        },
+        "profile": {
+          "title": "Profile",
+          "keywords": "email, username, account"
+        },
+        "reminders": {
+          "title": "Reminder schedule",
+          "keywords": "expiry reminders, thresholds, schedule, last run, test notification"
+        },
+        "reports": {
+          "title": "Scheduled reports",
+          "keywords": "monthly report, weekly summary"
+        },
+        "taxonomy": {
+          "title": "Categories and tags",
+          "keywords": "categories, locations, tags"
+        },
+        "tokens": {
+          "title": "API tokens",
+          "keywords": "token, PAT, scripts, programmatic access"
+        },
+        "webhooks": {
+          "title": "Webhooks",
+          "keywords": "events, receiving URL, deliveries, integration"
+        }
+      }
     },
     "notificationPreferences": {
       "cancel": "Cancel",
@@ -1869,27 +2147,20 @@
         "telegram": "Telegram",
         "web_push": "Browser push"
       },
-      "defaultsDetail": "All notifications default to on. The only exceptions are Email, LINE, and Telegram for “Expiring soon” and “Expired”, which default off (in-app and browser push stay on).",
-      "defaultsSummary": "Using defaults",
-      "goLink": "Link now",
       "groups": {
-        "collab": "Loans & collaboration",
+        "collab": "Loans and sharing",
         "items": "Item alerts",
         "system": "System & reports"
       },
-      "loadError": "Could not load notification preferences. Please try again.",
-      "loading": "Loading notification preferences…",
-      "lockedTooltip": "This notification type cannot be turned off",
-      "reset": "Reset to defaults",
-      "resetBody": "All custom notification preferences will be cleared and return to defaults.",
-      "resetConfirm": "Reset",
-      "resetTitle": "Reset to defaults?",
-      "retry": "Retry",
+      "loadError": "Could not load notification preferences.",
+      "reset": "Restore defaults",
+      "resetBody": "Every switch you changed goes back to its default.",
+      "resetConfirm": "Restore defaults",
+      "resetTitle": "Restore notification preferences to the defaults?",
       "toast": {
-        "reset": "Reset to defaults",
-        "resetFailed": "Reset failed, please try again",
-        "updated": "Preferences updated",
-        "updateFailed": "Update failed, reverted"
+        "reset": "Defaults restored",
+        "resetFailed": "Could not restore the defaults. Try again.",
+        "updateFailed": "Could not update the preference. It is back to the previous setting."
       },
       "toggleAria": "{type}: {channel}",
       "typeColumn": "Notification type",
@@ -1907,65 +2178,58 @@
           "accepted": "Transfer accepted",
           "request": "Transfer request"
         }
-      }
+      },
+      "title": "Notification types",
+      "locked": "Always on",
+      "moreChannels": "Channels you have not linked are not listed here.",
+      "moreChannelsLink": "Manage notification channels"
     },
     "reminders": {
-      "testTitle": "Test notification delivery",
-      "testDescription": "Send an in-app test notification and check configured email, LINE, Telegram, and Web Push channels. Check the last run below for schedule health.",
+      "testTitle": "Test notification",
+      "testDescription": "Sends a test notification in the app and to the channels you have linked.",
       "testSend": "Send test notification",
-      "testSending": "Sending…",
-      "testInAppOnly": "In-app notification created; no external channel is configured.",
-      "testResult": "In-app notification created; external channels: {channels}",
-      "testWait": "You can run this test once per minute. Please try again shortly.",
-      "testFailed": "Test delivery failed. Please try again.",
-      "loading": "Loading reminder schedule…",
-      "loadFailed": "Could not load the reminder schedule.",
-      "retry": "Retry",
-      "thresholdsTitle": "Current thresholds",
+      "testInAppOnly": "In-app notification created. You have not linked any other channel.",
+      "testResult": "In-app notification created. {channels}",
+      "testFailed": "Could not send the test notification. Try again.",
+      "loadFailed": "Could not load the reminder schedule status.",
+      "thresholdsTitle": "When reminders are sent",
       "thresholdAdvance": "{days} days before expiry",
       "thresholdDueToday": "On the expiry day",
-      "thresholdExpiredStop": "Daily after expiry, up to {days} days",
-      "thresholdsNote": "Thresholds are fixed in this version and shown read-only.",
+      "thresholdExpiredStop": "Daily after expiry, up to day {days}",
+      "thresholdsNote": "The server checks expiry dates once a day. These times are fixed and cannot be changed yet.",
       "lastRunTitle": "Last run",
       "lastRunNever": "Not run yet",
       "lastRunRunning": "Running",
       "lastRunSucceeded": "Succeeded",
       "lastRunFailed": "Failed",
-      "lastRunSummary": "{processed} processed · {emitted} digests sent",
-      "warnNever": "The reminder job has never run — set up an external daily cron.",
-      "warnStale": "No run for over {hours} hours — check the cron schedule.",
-      "warnFailed": "The last run failed — check the schedule and run history.",
-      "setupCronHint": "Add this line to the server crontab (daily, Asia/Taipei 09:00):",
-      "setupPatHint": "Requires an admin PAT:",
-      "setupPatLink": "Create access token",
-      "setupDocsHint": "Full examples (systemd timer / GitHub Actions):",
-      "setupDocsLink": "Scheduling docs"
+      "lastRunSummary": "{processed} checked, {emitted} reminders sent",
+      "warnNever": "The reminder job has not run yet, so expiry reminders may not have been sent.",
+      "warnStale": "No run for over {hours} hours, so expiry reminders may not have been sent.",
+      "warnFailed": "The last run failed, so expiry reminders may not have been sent.",
+      "warnAdminLink": "Check the schedule in System health",
+      "warnAskAdmin": "Tell your administrator.",
+      "testChannelSent": "{channel}: sent",
+      "testChannelFailed": "{channel}: not sent",
+      "testChannelSeparator": ", ",
+      "testInAppDone": "An in-app notification was created.",
+      "testDescriptionInApp": "Send a test notification to the app."
     },
     "reports": {
-      "title": "Scheduled reports",
-      "description": "Monthly and weekly report generation and delivery",
       "toggleTitle": "Monthly report",
-      "toggleDescription": "Generate last month's report on the 1st and deliver it via in-app notification and email.",
-      "scheduleNote": "Generated on the 1st of each month (Asia/Taipei)",
+      "toggleDescription": "Generated on the 1st for the previous month. You are notified according to your notification preferences.",
       "weeklyTitle": "Weekly digest",
-      "weeklyDescription": "Generate last week's report every Monday and deliver it via in-app notification and email.",
-      "weeklyScheduleNote": "Generated every Monday (Asia/Taipei)",
-      "historyLink": "View report history",
-      "monthlySavedOn": "Monthly reports turned on",
-      "monthlySavedOff": "Monthly reports turned off",
-      "weeklySavedOn": "Weekly reports turned on",
-      "weeklySavedOff": "Weekly reports turned off",
-      "saveFailed": "Could not update the report settings. Please try again.",
-      "loading": "Loading report settings…",
-      "loadError": "Could not load the report settings",
-      "retry": "Retry"
+      "weeklyDescription": "Generated every Monday for the previous week. You are notified according to your notification preferences.",
+      "historyLink": "View reports",
+      "saveFailed": "Could not update the report setting. Try again.",
+      "loadError": "Could not load report settings."
     },
     "profile": {
       "email": "Email",
       "username": "Username",
       "save": "Save",
-      "saved": "Saved",
-      "conflict": "Email or username already in use"
+      "saved": "Profile saved",
+      "usernameHint": "3 to 50 characters. You sign in with it.",
+      "saveFailed": "Could not save your profile. Try again."
     },
     "password": {
       "current": "Current password",
@@ -1974,33 +2238,37 @@
       "mismatch": "Passwords do not match",
       "save": "Change password",
       "saved": "Password updated",
-      "wrongCurrent": "Current password is incorrect",
       "savedOtherDevices": "Other devices have been signed out; this device stays signed in.",
       "logoutAll": {
         "title": "Sign out of all devices",
-        "description": "Sign out every device where you are currently signed in, including this one. You will need to sign in again. API tokens are not affected; manage them under API Tokens.",
+        "description": "Includes this device. You will need to sign in again. API tokens are not affected.",
         "button": "Sign out of all devices",
         "confirmTitle": "Sign out of all devices?",
         "confirmBody": "All sessions will be revoked and you will be redirected to the sign-in page.",
         "cancel": "Cancel",
-        "confirm": "Sign out",
-        "failed": "Could not sign out of all devices. Please try again."
-      }
+        "confirm": "Sign out of all devices",
+        "failed": "Could not sign out of all devices. Try again."
+      },
+      "lengthHint": "8 to 128 characters.",
+      "show": "Show password",
+      "hide": "Hide password",
+      "saveFailed": "Could not change the password. Try again."
     },
     "preferences": {
       "theme": "Theme",
       "language": "Language",
       "currency": "Currency",
-      "currencyHint": "Currency used for item costs and inventory value; no FX conversion",
+      "currencyHint": "Changes how amounts are shown, without converting them. Example:",
       "aiSharing": "AI data sharing",
-      "aiSharingHint": "Allows AI search and Q&A to send item summaries (name, category, location, quantity, expiry) to Google Gemini. Photos, costs, and notes are never sent.",
+      "aiSharingHint": "When on, AI search and questions send item names, categories, locations, quantities and expiry dates to Google Gemini. Photos, costs and notes are not sent.",
       "aiSharingOn": "AI data sharing enabled",
       "aiSharingOff": "AI data sharing disabled",
-      "saveFailed": "Could not save preferences",
-      "saved": "Preferences saved"
+      "saveFailed": "Could not save the preference. Try again.",
+      "saved": "Preferences saved",
+      "appUpdate": "App update"
     },
     "admin": {
-      "emptyTable": "No users yet",
+      "emptyTable": "No other members yet.",
       "actions": {
         "activate": "Activate",
         "deactivate": "Deactivate",
@@ -2009,153 +2277,171 @@
       "status": {
         "active": "Active",
         "inactive": "Inactive",
-        "admin": "Admin"
+        "admin": "Admin",
+        "separator": ", "
       },
       "errors": {
-        "cannotDeactivateSelf": "Cannot deactivate yourself",
-        "cannotRemoveLastAdmin": "Cannot deactivate the last admin"
+        "updateFailed": "Could not change the account status. Try again.",
+        "testFailed": "Could not send the test notification. Try again."
       },
-      "testSent": "Test notification sent",
+      "testSent": "Test notification sent to {name}",
       "cols": {
-        "username": "User",
+        "username": "Username",
         "email": "Email",
         "flags": "Status",
         "actions": "Actions"
-      }
+      },
+      "invite": "Invite a member",
+      "you": " (you)",
+      "activated": "{name} activated",
+      "deactivated": "{name} deactivated"
     },
     "tokens": {
-      "created": "Token created. Copy it now — it won't be shown again:",
-      "copied": "I've copied it",
-      "namePlaceholder": "Token name (e.g. CI, Mobile App)",
+      "created": "API token (shown only once)",
       "create": "Create token",
-      "empty": "No tokens yet",
+      "empty": "No API tokens yet.",
       "createdAt": "Created {date}",
-      "lastUsed": "Last used {date}",
+      "lastUsed": "Last used: {date}",
       "neverUsed": "Never used",
-      "delete": "Delete"
+      "delete": "Delete",
+      "createTitle": "Create an API token",
+      "nameLabel": "Token name",
+      "nameHint": "Say what it is for, so you can tell tokens apart later.",
+      "createFailed": "Could not create the API token. Try again.",
+      "copy": "Copy token",
+      "copiedToast": "Token copied",
+      "copyFailed": "Could not copy. Select the token manually.",
+      "close": "Close",
+      "listTitle": "Tokens",
+      "cols": {
+        "name": "Name",
+        "created": "Created",
+        "lastUsed": "Last used",
+        "actions": "Actions"
+      },
+      "deleteToken": "Delete token “{name}”",
+      "deleteTitle": "Delete the API token “{name}”?",
+      "deleteBody": "Anything using this token loses access at once. This cannot be undone.",
+      "deleteConfirm": "Delete token",
+      "cancel": "Cancel",
+      "deleted": "Token “{name}” deleted",
+      "deleteFailed": "Could not delete the API token. Try again."
     },
     "customization": {
       "createField": "Create field",
       "createTemplate": "Create template",
       "createType": "Create type",
-      "creating": "Creating…",
       "cancelTemplateEdit": "Cancel editing",
-      "deleteField": "Delete custom field {name}",
-      "deleteTemplate": "Delete template {name}",
-      "deleteType": "Delete item type {name}",
-      "description": "Define the reusable structure behind item records before using it in item workflows.",
-      "duplicateTemplate": "Duplicate template {name}",
-      "editTemplate": "Edit template {name}",
-      "emptyFields": "No custom fields yet",
-      "emptyPayload": "No defaults set",
-      "emptyTemplates": "No templates yet",
-      "emptyTypes": "No item types yet",
+      "deleteField": "Delete custom field “{name}”",
+      "deleteTemplate": "Delete template “{name}”",
+      "deleteType": "Delete item type “{name}”",
+      "duplicateTemplate": "Duplicate template “{name}”",
+      "editTemplate": "Edit template “{name}”",
+      "emptyFields": "No custom fields yet.",
+      "emptyPayload": "No defaults",
+      "emptyTemplates": "No templates yet.",
+      "emptyTypes": "No item types yet.",
       "fieldNameLabel": "Field name",
-      "fieldNamePlaceholder": "Warranty date",
-      "fieldsDescription": "Add extra typed attributes that can later be captured on items.",
       "fieldsTitle": "Custom fields",
       "fieldTypeLabel": "Field type",
       "fieldTypes": {
-        "bool": "Boolean",
+        "bool": "Yes/no",
         "date": "Date",
         "number": "Number",
         "text": "Text"
       },
-      "loading": "Loading customization settings…",
       "templateItemNameLabel": "Default item name",
-      "templateItemNamePlaceholder": "AA Battery",
       "templateNameLabel": "Template name",
-      "templateNamePlaceholder": "Restock pack",
       "templateNotesLabel": "Default notes",
       "templateCustomValuesTitle": "Custom field defaults",
       "templateCopyName": "{name} copy",
       "templateQuantityLabel": "Default quantity",
-      "templatesDescription": "Save common item defaults for repeated inventory entries.",
+      "templatesDescription": "Choose a template when adding an item to start with these defaults.",
       "templatesTitle": "Item templates",
       "templateSummaryNameQty": "{name} · qty {quantity}",
-      "title": "Customization",
       "toast": {
-        "deleteFailed": "Could not delete this customization setting.",
-        "saveFailed": "Could not save customization settings.",
-        "saved": "Customization settings saved."
+        "deleteFailed": "Could not delete. Try again.",
+        "saveFailed": "Could not save. Try again.",
+        "saved": "Saved",
+        "deleted": "“{name}” deleted"
       },
-      "typeIconLabel": "Icon key",
-      "typeIconPlaceholder": "plug",
       "typeNameLabel": "Type name",
-      "typeNamePlaceholder": "Appliance",
-      "typesDescription": "Group items by operational type without changing categories.",
       "typesTitle": "Item types",
-      "updateTemplate": "Update template",
-      "updating": "Updating…"
+      "updateTemplate": "Save template",
+      "loadFailed": "Could not load item types, custom fields and templates.",
+      "delete": "Delete",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "deleteTypeTitle": "Delete the item type “{name}”?",
+      "deleteTypeBody": "Items with this type are left without a type; the items themselves stay. This cannot be undone.",
+      "deleteFieldTitle": "Delete the custom field “{name}”?",
+      "deleteFieldBody": "Everything entered in this field on every item is deleted too. This cannot be undone.",
+      "deleteTemplateTitle": "Delete the template “{name}”?",
+      "deleteTemplateBody": "Items already created from this template are not affected. This cannot be undone.",
+      "newTemplate": "New template",
+      "editingTemplate": "Edit template"
     },
     "channels": {
       "linked": "Linked",
-      "loading": "Loading notification channels…",
       "notLinked": "Not linked",
-      "serverMissing": "Server missing",
-      "serverReady": "Server ready",
       "test": "Send test",
       "unlink": "Unlink",
       "email": {
-        "description": "Uses the email address on your account.",
-        "test": "Send test email",
-        "title": "Email"
+        "description": "Sent to the email address on your account.",
+        "title": "Email",
+        "status": "Sent to {email}"
       },
       "line": {
-        "description": "Pushes notifications to a linked LINE user.",
-        "save": "Save LINE",
+        "save": "Link",
         "title": "LINE",
-        "userIdLabel": "LINE user ID",
-        "userIdPlaceholder": "U1234567890"
+        "userIdLabel": "LINE user ID"
       },
       "telegram": {
         "chatIdLabel": "Telegram chat ID",
-        "chatIdPlaceholder": "123456789",
-        "description": "Pushes notifications through your Telegram bot.",
-        "save": "Save Telegram",
+        "save": "Link",
         "title": "Telegram"
       },
       "toast": {
-        "saveFailed": "Could not save the channel link.",
-        "saved": "Channel link saved.",
-        "subscribeFailed": "Could not subscribe this browser.",
-        "subscribed": "This browser is subscribed.",
-        "testDelivered": "Test notification delivered.",
-        "testFailed": "Test notification was not delivered.",
-        "unlinkFailed": "Could not unlink the channel.",
-        "unlinked": "Channel unlinked."
+        "saveFailed": "Could not link. Check what you entered and try again.",
+        "saved": "Linked",
+        "subscribeFailed": "Could not subscribe this browser. Check that the browser allows notifications.",
+        "subscribed": "This browser is subscribed",
+        "testDelivered": "Test notification sent",
+        "testFailed": "The test notification was not sent. Try again.",
+        "unlinkFailed": "Could not unlink. Try again.",
+        "unlinked": "Unlinked",
+        "removed": "Browser subscription removed"
       },
       "webPush": {
-        "createdAt": "Linked {date}",
-        "description": "{count, plural, =0 {No browsers linked.} one {# browser linked.} other {# browsers linked.}}",
-        "linkedCount": "{count, plural, =0 {0 browsers} one {# browser} other {# browsers}}",
-        "loadingSubscriptions": "Loading browser subscriptions…",
-        "noSubscriptions": "No browsers are linked yet.",
-        "remove": "Remove subscription",
+        "createdAt": "Subscribed {date}",
+        "description": "{count, plural, =0 {No browser subscribed yet} one {# browser subscribed} other {# browsers subscribed}}",
+        "remove": "Remove",
         "subscribe": "Subscribe this browser",
-        "subscribing": "Subscribing…",
-        "subscriptions": "Browser subscriptions",
-        "title": "Web Push"
-      }
+        "subscriptions": "Subscribed browsers",
+        "title": "Browser push"
+      },
+      "intro": "In-app notifications need no setup. The channels below are optional and appear in notification preferences once linked.",
+      "loadError": "Could not load notification channels.",
+      "cancel": "Cancel",
+      "testChannel": "Send a test to {channel}",
+      "unlinkChannel": "Unlink {channel}",
+      "unlinkTitle": "Unlink {channel}?",
+      "unlinkBody": "You will stop receiving notifications on {channel}. You can link it again later.",
+      "notConfigured": "This server is not set up for {channels}, so they are not listed here.",
+      "noneConfigured": "This server has no outside notification channels set up ({channels}), so notifications appear in the app only.",
+      "listSeparator": ", "
     },
     "webhooks": {
-      "active": "Active",
       "allEvents": "All item events",
       "attempt": "Attempt {attempt}",
       "clearFilter": "Clear filter",
       "create": "Create webhook",
-      "createDescription": "Send item lifecycle changes to another system with an optional HMAC signature.",
-      "createFailed": "Could not create webhook",
-      "createTitle": "New endpoint",
-      "createdAt": "Created {date}",
-      "creating": "Creating…",
-      "deleteWebhook": "Delete {name}",
-      "deliveriesFor": "Recent deliveries for {name}",
+      "createTitle": "Add a webhook",
+      "deleteWebhook": "Delete webhook “{name}”",
+      "deliveriesFor": "Delivery history for {name}",
       "deliveriesTitle": "Delivery history",
-      "emptyBody": "Create an endpoint to receive item lifecycle events.",
-      "emptyTitle": "No webhooks yet",
-      "endpointsDescription": "Monitor delivery health, pause endpoints, and replay failed attempts.",
-      "endpointsTitle": "Configured endpoints",
+      "emptyTitle": "No webhooks yet.",
+      "endpointsTitle": "Webhooks",
       "events": {
         "item": {
           "created": "Item created",
@@ -2172,7 +2458,6 @@
         "failed": "Failed",
         "pending": "Pending retry"
       },
-      "filterEmptyBody": "Try a different filter.",
       "filterEmptyTitle": "No matching deliveries",
       "healthy": "Healthy",
       "inactive": "Inactive",
@@ -2180,28 +2465,16 @@
       "listLoadFailed": "Could not load webhooks.",
       "loadFailed": "Could not load delivery history.",
       "loadMore": "Load more",
-      "loading": "Loading webhooks…",
-      "loadingDeliveries": "Loading delivery history…",
-      "loadingMore": "Loading…",
       "nameLabel": "Webhook name",
-      "namePlaceholder": "Inventory sync",
       "needsAttention": "Needs attention",
       "nextRetryAt": "Next retry {date}",
-      "noDeliveriesBody": "Deliveries appear after items are created, updated, or deleted.",
-      "noDeliveriesTitle": "No deliveries yet",
-      "noSelection": "Create or select a webhook to inspect delivery attempts.",
-      "processRetries": "Process due retries",
-      "processedSummary": "Processed {processed} retries, {succeeded} succeeded, {remaining} remaining.",
-      "processedTitle": "Retry processing complete",
-      "processing": "Processing…",
-      "retryLoad": "Try again",
+      "noDeliveriesTitle": "No deliveries yet.",
+      "processRetries": "Resend failed notifications",
+      "processedSummary": "Resent {processed}, {succeeded} succeeded, {remaining} still waiting.",
       "retryNow": "Retry now",
       "retryScheduled": "Retry scheduled",
-      "retrying": "Retrying…",
-      "secretHelp": "When set, requests include X-IMS-Signature using HMAC-SHA256.",
-      "secretLabel": "Signing secret",
-      "secretPlaceholder": "Optional secret",
-      "selectWebhook": "Select a configured endpoint to inspect recent attempts.",
+      "secretHelp": "When set, each request carries an X-IMS-Signature header (HMAC-SHA256).",
+      "secretLabel": "Signing secret (optional)",
       "stats": {
         "successRate": "Success rate {pct}% ({succeeded} of {total})",
         "lastSuccess": "Last success: {date}"
@@ -2219,11 +2492,30 @@
         "nextRetry": "Next retry",
         "actions": "Actions"
       },
-      "toggleActive": "Toggle {name}",
-      "urlNotAllowed": "This URL is not allowed: only public http/https addresses are supported, not private networks, localhost, or URLs containing credentials.",
-      "tryAgain": "Check the endpoint URL and try again.",
-      "urlLabel": "Endpoint URL",
-      "waiting": "Waiting"
+      "toggleActive": "Enable webhook “{name}”",
+      "urlNotAllowed": "This URL cannot be used. Only public http or https addresses are accepted, not private networks, localhost or URLs with credentials.",
+      "tryAgain": "Could not create the webhook. Check the receiving URL and try again.",
+      "urlLabel": "Receiving URL",
+      "waiting": "Waiting",
+      "never": "Not yet",
+      "createdToast": "Webhook “{name}” created",
+      "toggleFailed": "Could not change the webhook. Try again.",
+      "deletedToast": "Webhook “{name}” deleted",
+      "deleteFailed": "Could not delete the webhook. Try again.",
+      "retryFailed": "Could not resend the notification. Try again.",
+      "eventsRequired": "Choose at least one event.",
+      "listSeparator": ", ",
+      "viewDeliveries": "Show delivery history for {name}",
+      "delete": "Delete",
+      "deleteTitle": "Delete the webhook “{name}”?",
+      "deleteBody": "This receiving URL stops getting notifications and its delivery history is deleted. This cannot be undone.",
+      "deleteConfirm": "Delete webhook",
+      "cols": {
+        "name": "Name and URL",
+        "enabled": "Enabled"
+      },
+      "urlHint": "Public http or https addresses only.",
+      "filterLabel": "Filter deliveries"
     },
     "audit": {
       "loading": "Loading…",
@@ -2234,7 +2526,7 @@
       "colResource": "Resource",
       "colMeta": "Details",
       "search": "Search",
-      "searchPlaceholder": "Action, resource, or content…",
+      "searchPlaceholder": "Resource ID or details…",
       "action": "Action",
       "allActions": "All actions",
       "resourceType": "Resource type",
@@ -2247,90 +2539,229 @@
       "prev": "Previous",
       "next": "Next",
       "export": "Export CSV",
-      "exporting": "Exporting…",
-      "exportFailed": "Export failed, please retry",
+      "exportFailed": "Could not export the audit log. Try again.",
       "details": "Details",
       "hideDetails": "Hide",
       "noMatches": "No records match the filters",
-      "loadFailed": "Failed to load audit logs",
-      "retry": "Retry"
+      "loadFailed": "Could not load the audit log.",
+      "otherAction": "Other action ({code})",
+      "otherResource": "Other ({code})",
+      "actions": {
+        "auth": {
+          "login": "Signed in",
+          "login_failed": "Sign-in failed",
+          "logout_all": "Signed out of all devices",
+          "password_reset": "Reset password with a link",
+          "bootstrap_admin": "Became administrator"
+        },
+        "user": {
+          "password_changed": "Changed password",
+          "password_set": "Set a password"
+        },
+        "admin": {
+          "user": {
+            "set_active": "Enabled or disabled an account"
+          }
+        },
+        "oauth": {
+          "account_created": "Created an account with a sign-in provider",
+          "linked": "Linked a sign-in provider",
+          "unlinked": "Unlinked a sign-in provider"
+        },
+        "token": {
+          "created": "Created an API token",
+          "deleted": "Deleted an API token"
+        },
+        "invite": {
+          "created": "Created an invite",
+          "revoked": "Revoked an invite",
+          "used": "Used an invite"
+        },
+        "group": {
+          "member_added": "Added a group member",
+          "member_role_changed": "Changed a group member’s role",
+          "member_removed": "Removed a group member"
+        },
+        "item": {
+          "deleted": "Moved an item to Trash",
+          "bulk_deleted": "Moved several items to Trash",
+          "restored": "Restored an item",
+          "purged": "Deleted an item forever"
+        },
+        "list": {
+          "share_created": "Created a list share link",
+          "share_revoked": "Revoked a list share link"
+        },
+        "backup": {
+          "import": "Imported a backup"
+        },
+        "asset_inventory": {
+          "export": "Exported the asset inventory"
+        },
+        "notification": {
+          "test_delivery": "Sent a test notification"
+        },
+        "line": {
+          "user_linked": "Linked a LINE account",
+          "group_bound": "Linked a LINE group",
+          "group_unbound": "Unlinked a LINE group"
+        }
+      },
+      "resources": {
+        "user": "Account",
+        "group": "Family group",
+        "item": "Item",
+        "invite": "Invite",
+        "api_token": "API token",
+        "list_share": "List share link",
+        "backup": "Backup",
+        "asset_inventory": "Asset inventory",
+        "notification": "Notification"
+      }
     },
     "csv": {
-      "title": "Bulk Import / Export",
-      "exportDescription": "Exported CSV contains all non-deleted items; columns: ",
-      "importDescription": "Import supports name (required), quantity, min_quantity, cost (up to 2 decimals), currency (must match your account currency), description, notes, category_name, location_floor/room/zone, warehouse_name. Categories / locations / warehouses are auto-created if missing.",
-      "exporting": "Exporting…",
-      "downloadCsv": "Download CSV",
-      "importing": "Importing…",
-      "selectCsvImport": "Select CSV to import",
+      "exportDescription": "Download a CSV of all your own items that are not deleted. Column names follow the interface language, and the file can be imported back as is.",
+      "downloadCsv": "Export CSV",
+      "selectCsvImport": "Choose a CSV file",
       "toast": {
-        "exportDone": "Export complete",
-        "exportFailed": "Export failed",
+        "exportDone": "CSV exported",
+        "exportFailed": "Could not export the CSV. Try again.",
         "imported": "Imported {count} items",
-        "importFailedWithErrors": "Import failed, please check the error list",
-        "importFailed": "Import failed"
+        "importFailedWithErrors": "Nothing was imported. See the errors below.",
+        "importFailed": "Could not import the CSV. Try again.",
+        "checkFailed": "Could not check the file. Try again."
       },
       "summary": {
-        "totalRows": "Total rows: ",
-        "created": "Created: ",
-        "failed": "Failed: ",
         "errorRow": "Row {row}: {reason}",
-        "moreErrors": "…and {count} more errors"
+        "moreErrors": "{count} more errors are not listed.",
+        "line": "{total} rows: {created} added, {skipped} skipped, {failed} with errors.",
+        "errorsLabel": "Rows that were not imported",
+        "fixHint": "The other rows were imported. Fix these rows and import only them, to avoid duplicates.",
+        "noPreview": "The server cannot preview imports, so this file was imported without asking you first."
+      },
+      "exportTitle": "Export items",
+      "importTitle": "Import items",
+      "downloadSample": "Download sample file",
+      "sampleRow": "Toilet paper|3-ply pack of 12||12|2|199|TWD|Household|1F/Bathroom/Cabinet||spare||no|pack|",
+      "requirements": {
+        "title": "The file must meet these conditions:",
+        "format": "A UTF-8 or Big5 CSV whose first row holds the column names, in English or Chinese. Editing the sample file is the safest start, and an exported file can be imported back directly.",
+        "name": "Every row needs an item name (name). Other columns may be empty.",
+        "numbers": "Quantity (quantity) and minimum stock (min_quantity) are whole numbers from 0. Cost (cost) is a number.",
+        "currency": "Leave currency (currency) empty, or use your account currency, {currency}.",
+        "optional": "Location (location_path) uses “/” between levels, for example “1F/Bathroom/Cabinet”. Tags (tag_names) are separated by “|”. Expiry date (expiry_date) is YYYY-MM-DD and needs a quantity of 1 or more."
+      },
+      "columns": {
+        "name": "Item name (name)",
+        "quantity": "Quantity (quantity)",
+        "min_quantity": "Minimum stock (min_quantity)",
+        "cost": "Cost (cost)",
+        "currency": "Currency (currency)",
+        "integerEither": "Quantity (quantity) or minimum stock (min_quantity)",
+        "description": "Description (description)",
+        "barcode": "Barcode (barcode)",
+        "category_name": "Category (category_name)",
+        "location_path": "Location (location_path)",
+        "warehouse_name": "Warehouse (warehouse_name)",
+        "tag_names": "Tags (tag_names)",
+        "notes": "Notes (notes)",
+        "is_favorite": "Favourite (is_favorite)",
+        "unit": "Unit (unit)",
+        "expiry_date": "Expiry date (expiry_date)"
+      },
+      "errors": {
+        "nameRequired": "The item name (name) is missing.",
+        "missingNameColumn": "The first row has no “name” column, so nothing was imported. Compare the column names with the sample file.",
+        "tooManyRows": "This file has more than {max, number} rows, so nothing was imported. Split it into smaller files and import them one at a time.",
+        "tooManyRowsUnknown": "This file has too many rows, so nothing was imported. Split it into smaller files and import them one at a time.",
+        "encoding": "The file is neither UTF-8 nor Big5, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
+        "currency": "Currency {value} differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
+        "currencyUnknown": "The currency differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
+        "integer": "{column} must be a whole number; this row has “{value}”.",
+        "integerNoValue": "{column} must be a whole number.",
+        "negative": "{column} cannot be below 0.",
+        "cost": "Cost (cost) must be a number from 0 with at most two decimals.",
+        "generic": "Something in this row has the wrong format. Compare it with the sample file.",
+        "genericField": "{column} has the wrong format. Compare it with the sample file.",
+        "tooLarge": "The number in {column} is too large.",
+        "tooLong": "{column} is too long; it starts with “{value}”.",
+        "date": "{column} must be YYYY-MM-DD; this row has “{value}”.",
+        "expiryNeedsQuantity": "A row with an expiry date (expiry_date) needs a quantity (quantity) of 1 or more.",
+        "boolean": "{column} must be yes or no; this row has “{value}”."
+      },
+      "includeFamily": "Include items your family shares (cost and notes hidden from you are left empty)",
+      "preview": {
+        "checking": "Checking the file…",
+        "importing": "Importing…",
+        "title": "Check before importing",
+        "create": "{count, plural, one {# item} other {# items}} will be added.",
+        "nothing": "There is nothing to add.",
+        "skipped": "{count, plural, one {# row} other {# rows}} will be skipped: the item already exists or belongs to a family member.",
+        "skippedLabel": "Skipped items",
+        "skippedRow": {
+          "already_exists": "Row {row}: {name} (already exists)",
+          "not_yours": "Row {row}: {name} (belongs to a family member)"
+        },
+        "skippedMore": "{count} more rows are not listed.",
+        "errors": "{count, plural, one {# row has an error} other {# rows have errors}} and will not be imported:",
+        "confirm": "Import {count, plural, one {# item} other {# items}}",
+        "cancel": "Cancel",
+        "close": "Close"
       }
     },
     "backup": {
       "export": {
         "title": "Export backup",
-        "description": "Download a complete backup (JSON) covering items, categories/locations/tags/warehouses, customization, lists, stocktakes, webhooks, and preferences. Audit logs and API tokens are never included.",
+        "description": "Downloads a JSON file with your items, categories, locations, tags, warehouses, customization, lists, stocktakes, webhooks and preferences. Audit logs and API tokens are not included.",
         "download": "Download backup",
-        "preparing": "Preparing…",
         "toast": {
           "done": "Backup download started",
-          "failed": "Export failed"
+          "failed": "Could not download the backup. Try again."
         }
       },
       "import": {
         "title": "Import backup",
-        "description": "Upload a previously exported JSON backup.",
+        "description": "After you choose a file you see a preview first. Nothing is written until you confirm.",
         "selectFile": "Select backup file",
-        "empty": "Nothing is written until you pick a backup file and confirm the preview.",
-        "analyzing": "Parsing and comparing…",
+        "analyzing": "Comparing the backup file…",
         "modeLabel": "Import mode",
-        "modeCreateOnly": "Add only (keep existing data)",
-        "modeReplace": "Replace all (wipe first)",
-        "confirm": "Confirm import",
+        "modeCreateOnly": "Add only, keep existing data",
+        "modeReplace": "Replace everything, clear first and then import",
+        "confirm": "Import backup",
         "emptySummary": "Nothing to import from this backup.",
-        "hardError": "Could not read the backup file",
-        "importFailed": "Import failed, please try again.",
-        "errorsTitle": "Row errors",
+        "hardError": "Could not read the backup file.",
+        "importFailed": "Import failed. Try again.",
+        "sharedChanged": "Someone in your family changed shared data after this preview, so nothing was imported or cleared. The preview is up to date now. Check it, then import again.",
+        "errorsTitle": "Rows that cannot be imported",
         "errorRow": "{entity} #{index}: {message}",
-        "moreErrors": "…and {count} more",
-        "warningsTitle": "Warnings",
-        "reconciliationTitle": "Batch reconciliation mismatch",
-        "reconciliationRow": "\"{name}\" quantity {quantity} vs. {batch_total} in open batches"
+        "moreErrors": "{count} more are not listed.",
+        "warningsTitle": "Note",
+        "reconciliationTitle": "Quantity differs from the batch total",
+        "reconciliationRow": "\"{name}\" quantity {quantity} vs. {batch_total} in open batches",
+        "confirmReplace": "Clear and import backup"
       },
       "summary": {
         "title": "Import preview",
-        "entity": "Entity",
+        "entity": "Data type",
         "existing": "Existing",
         "after": "After import",
         "created": "Created",
         "reused": "Reused",
-        "renamed": "Renamed",
+        "renamed": "Created renamed",
         "skipped": "Skipped",
         "errors": "Errors",
         "replaceNote": "\"After import\" is the expected count after replacement.",
         "mobileFlow": "Existing {existing} → after {after}"
       },
       "replace": {
-        "warning": "This will delete {count} existing rows and cannot be undone.",
+        "warning": "This deletes {count} existing records and cannot be undone.",
         "downloadFirst": "Download backup first",
         "confirmLabel": "Type REPLACE to confirm"
       },
       "result": {
         "ok": "Import complete: {created} created, {deleted} deleted.",
-        "partial": "Import complete: {created} created, {deleted} deleted, with {errors} row errors.",
-        "error": "Import failed. Nothing was changed.",
+        "partial": "Import finished: {created} created, {deleted} deleted, and {errors} could not be imported.",
+        "error": "Import failed. No data was changed.",
         "recheck": "Re-check"
       },
       "entities": {
@@ -2359,38 +2790,40 @@
       }
     },
     "bootstrap": {
-      "prompt": "If this installation has no administrator, you can become the first one.",
-      "confirm": "Become the first admin",
-      "success": "You are now an admin"
-    }
+      "prompt": "This site has no administrator yet.",
+      "confirm": "Become the administrator",
+      "success": "You are now an administrator",
+      "confirmTitle": "Become the administrator of this site?",
+      "confirmBody": "Administrators can invite and deactivate members and see the audit log and system health.",
+      "failed": "Could not make you an administrator. The site may already have one."
+    },
+    "cancel": "Cancel"
   },
   "viewer": {
-    "badge": "Viewer",
     "banner": {
       "title": "You are a viewer",
       "body": "You can view all items; content is maintained by group members",
       "dismiss": "Got it",
-      "dismissFailed": "Could not dismiss the notice; please try again"
+      "dismissFailed": "Could not dismiss the notice. Try again"
     },
     "itemNotice": "You are a viewer. To make changes, contact a group admin",
-    "notice": { "title": "Viewers cannot edit", "backToList": "Back to items list" }
+    "notice": {
+      "title": "Viewers cannot edit",
+      "backToList": "Back to items list"
+    }
   },
   "pwa": {
     "install": "Install to home screen",
-    "update": {
-      "ready": "New version ready",
-      "description": "Reload to apply update",
-      "reload": "Reload"
-    },
     "offline": {
-      "title": "You are offline",
-      "body": "Cannot reach the server. Please check your connection.",
-      "home": "Back to home"
+      "title": "Cannot reach the server",
+      "body": "This page needs a connection to open. It reloads by itself when the connection is back.",
+      "home": "Go to home",
+      "reload": "Reload"
     }
   },
   "listShare": {
     "title": "Share",
-    "description": "Create a read-only link so people without an account can view this list.",
+    "description": "Anyone with the link can view the list without an account. They cannot change it.",
     "expiry": "Link duration",
     "forever": "Never expires",
     "days": "{count} days",
@@ -2398,7 +2831,7 @@
     "create": "Create share link",
     "creating": "Creating…",
     "limit": "Each list can have up to 5 active links. Revoke an existing link first.",
-    "createError": "Could not create the link. Please try again.",
+    "createError": "Could not create the link. Try again.",
     "once": "This link is shown only once. Copy it now; if lost, revoke it and create another.",
     "url": "Share URL",
     "copy": "Copy link",
@@ -2418,29 +2851,27 @@
     "no": "No",
     "revoke": "Revoke",
     "confirmRevoke": "Revoke share link?",
-    "revokeDescription": "People with this link will no longer be able to view the list.",
+    "revokeDescription": "The link stops working as soon as it is revoked.",
     "cancel": "Cancel",
-    "revokeError": "Could not revoke the link. Please try again."
+    "revokeError": "Could not revoke the link. Try again."
   },
   "publicList": {
-    "heading": "Shared list",
     "loading": "Loading list…",
     "missing": "Share link missing",
     "invalid": "Link invalid or expired",
     "error": "Could not load the list",
-    "invalidHelp": "Ask the person who shared this list for a new link.",
-    "errorHelp": "Check your network connection and try again.",
+    "invalidHelp": "Ask the person who shared it for a new link.",
     "retry": "Retry",
-    "empty": "This list has no entries yet. Ask the person sharing it to add some.",
-    "readonly": "This is a read-only shared page. You cannot edit the list or check off entries.",
+    "empty": "This list has no entries yet.",
+    "readonly": "Read-only share. Entries cannot be changed or ticked.",
     "done": "Completed",
     "pending": "Not completed",
-    "budget": "Budget",
-    "price": "Price",
-    "quantity": "Quantity"
+    "budget": "Budget {amount}",
+    "missingHelp": "The link is incomplete. Ask the person who shared it for the full link.",
+    "progress": "{done, number} of {count, number} done"
   },
   "offline": {
-    "banner": "You are offline. Additions, edits and deletions will be saved on this device.",
+    "banner": "You are offline. Forms that are already open can still be saved and sync when you reconnect; other pages and data need a connection.",
     "conflict": "Needs review",
     "unsyncedChanges": "There are unsynced changes",
     "trackingRequiresConnection": "Enabling batch tracking requires a connection.",
@@ -2475,16 +2906,16 @@
     "requiresConnection": "Image uploads and AI require a connection and are currently unavailable.",
     "logoutWarning": "This device has pending items. They will be kept and synced when you sign in to this account again. Sign out anyway?",
     "reason": {
-      "item_gone": "This item was deleted. Discard these changes.",
-      "item_modified": "This item was changed while you were offline.",
-      "location": "The location no longer exists. Edit and select another location.",
-      "category": "The category no longer exists. Edit and select another category.",
       "403": "Your account cannot create items. Check editing permissions.",
       "404": "Related data no longer exists. Edit and resend.",
       "409": "Data conflict. Edit and resend.",
       "410": "This item was deleted. Discard this record.",
-      "idempotent_item_deleted": "This item was deleted. Discard this record.",
       "422": "Validation failed. Edit and resend.",
+      "item_gone": "This item was deleted. Discard these changes.",
+      "item_modified": "This item was changed while you were offline.",
+      "location": "The location no longer exists. Edit and select another location.",
+      "category": "The category no longer exists. Edit and select another category.",
+      "idempotent_item_deleted": "This item was deleted. Discard this record.",
       "server": "The server failed five times. Edit and resend later.",
       "unknown": "Sync could not complete. Check the data and resend."
     }
@@ -2518,8 +2949,7 @@
       "useOne": "Use 1",
       "addOne": "Add 1",
       "fill": "Refill to {target, number}",
-      "undo": "Undo last action",
-      "custom": "Adjust an amount",
+      "custom": "Adjust quantity",
       "reason": "Reason",
       "amount": "Amount",
       "baseUnit": "unit",
@@ -2531,7 +2961,8 @@
       "undone": "Action undone. Stock is {quantity, number}.",
       "failed": "Could not update stock.",
       "undoFailed": "Could not undo this adjustment. Stock may have changed.",
-      "insufficient": "There is not enough stock for this adjustment."
+      "insufficient": "There is not enough stock for this adjustment.",
+      "useAll": "Use all"
     },
     "reasons": {
       "use": "Used",
@@ -2547,7 +2978,6 @@
     },
     "activity": {
       "title": "Household stock activity",
-      "empty": "Adjustments to shared items will appear here.",
       "failed": "Could not load household activity.",
       "unknownActor": "Former member",
       "adjusted": "Adjusted stock",
@@ -2568,9 +2998,6 @@
   },
   "household": {
     "sharing": "Sharing",
-    "sharingDetails": "Sharing includes location, cost, notes and reminders.",
-    "sharedHint": "Members of {name} can see this item.",
-    "privateHint": "Only you can see this item.",
     "family": "Shared with a household",
     "private": "Private",
     "mine": "Items I own",
@@ -2580,41 +3007,9 @@
     "failed": "Could not update sharing",
     "retry": "Retry",
     "manage": "Manage households",
-    "invite": "Invite a household member",
-    "inviteHint": "The link expires after 24 hours and can be used once. Creating a new link replaces the previous one.",
-    "inviteRole": "New member role",
-    "viewer": "Viewer",
-    "editor": "Editor",
-    "createLink": "Create invitation link",
-    "link": "Invitation link",
-    "copy": "Copy link",
-    "copied": "Invitation link copied",
-    "qr": "Household invitation QR code",
-    "qrFailed": "Could not generate a QR code. You can still copy the invitation link.",
-    "inviteFailed": "Could not create an invitation link",
-    "join": "Join a household",
-    "missingInvitation": "Open a household invitation link to continue.",
-    "joinSignIn": "Sign in or create an account to accept the invitation.",
-    "signIn": "Sign in",
-    "signUp": "Create an account",
-    "accept": "Accept invitation",
-    "joinFailed": "Could not join. The invitation may have expired or been used, or you may already be a member.",
-    "cancel": "Cancel",
-    "loading": "Working…",
-    "transfer": "Transfer ownership",
-    "transferHint": "Transfer ownership to {name}? You will become an admin, and any unused invitation link will expire.",
-    "transferred": "Household ownership transferred",
-    "transferFailed": "Could not transfer ownership",
-    "leaveHint": "You will lose access to this household's shared items, and any items you shared with it will become private.",
-    "leaveFailed": "Could not leave the household",
-    "loadFailed": "Could not load the household."
+    "fromLocation": "This location is shared with “{group}”, so the item is shared there by default."
   },
   "familyPlus": {
-    "sharingPrivacy": "Choose which information household members can see before sharing.",
-    "viewerDuration": "Viewer access duration",
-    "viewerUnlimited": "No expiration",
-    "viewerHours": "{hours, plural, one {# hour after joining} other {# hours after joining}}",
-    "viewerUntil": "Access ends {date}",
     "hideCost": "Hide cost from household members",
     "hideNotes": "Hide notes from household members",
     "saveDefault": "Set my default",
@@ -2628,21 +3023,15 @@
     "partitionProgress": "Progress by location",
     "unlocated": "No location",
     "progress": "{counted, number} of {total, number} counted",
-    "noPartitions": "No items are shared with this household.",
-    "progressFailed": "Could not load location progress.",
     "unassigned": "Anyone can count",
     "assigneeUnavailable": "Assignee unavailable",
     "assignLocation": "Assign {name}",
     "assignmentFailed": "Could not assign this location.",
-    "assignedElsewhere": "Another member is assigned to this location.",
-    "countConflict": "The count or stock level changed. Select the item again to review and recount."
+    "assignedElsewhere": "Another member is assigned to this location."
   },
   "foodPlus": {
     "unopenedToMove": "Move only unopened stock. Lower the amount and try again.",
     "food": "Food stock",
-    "loading": "Loading food stock…",
-    "retry": "Retry",
-    "loadFailed": "Could not load food stock.",
     "itemStock": "Open and stored stock",
     "opened": "Opened",
     "unopened": "Unopened",
@@ -2713,7 +3102,6 @@
   },
   "handoff": {
     "center": "Household handoffs",
-    "retry": "Retry loading handoffs",
     "noWork": "No pending handoffs.",
     "recent": "Recent handoffs and stock activity",
     "kind": {
@@ -2743,7 +3131,7 @@
     },
     "movement": {
       "buy": "Added {count, number} to stock",
-      "use": "Used {count, number} from stock"
+      "use": "Used {count, number}"
     },
     "make": {
       "reserve": "Reserve stock",
@@ -2780,7 +3168,14 @@
   },
   "consolidate": {
     "versions": "Earlier item versions",
-    "snapshot": {"name": "Name", "description": "Description", "quantity": "Quantity", "unit": "Unit", "cost": "Unit cost", "notes": "Notes"},
+    "snapshot": {
+      "name": "Name",
+      "description": "Description",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "cost": "Unit cost",
+      "notes": "Notes"
+    },
     "loading": "Working…",
     "retry": "Retry",
     "loadFailed": "Could not load item organization data.",
@@ -2804,7 +3199,6 @@
     "factor": "Base units per measure",
     "rescale": "Convert existing stock to a finer unit",
     "rescaleHint": "To count half-bottles, enter 2 per bottle. Stock, thresholds, refill target, and pack size are scaled together.",
-    "measureHint": "If you already count stock in grams, set 1 kilogram to 1000 grams.",
     "saveMeasure": "Save conversion",
     "reviewMerge": "Review merge",
     "confirmMerge": "Move stock from “{source}” into “{target}”. The source will be archived with its history.",
@@ -2866,7 +3260,6 @@
   "sharePreview": {
     "title": "What household members will see",
     "open": "Preview sharing",
-    "description": "Review the item details for the selected household.",
     "audience": "Members of {household} will be able to see these item details.",
     "sharedBy": "Shared by {name}",
     "hidden": "Hidden from household members",
@@ -2893,18 +3286,15 @@
     "empty": "No items match this review filter.",
     "loadFailed": "Could not load inventory review.",
     "verificationFailed": "Could not load the last stocktake.",
-    "retry": "Retry",
     "editItem": "Edit item",
     "checkDuplicates": "Review duplicates",
     "issueLabel": "Issues",
     "optionCount": "{label} ({count, number})",
     "noVerification": "No completed stocktake on record",
     "daysSince": "{days, number} days ago",
-    "recordedHint": "Older counts keep the submission time. For an offline count, this is when it synced.",
-    "offlineHint": "This date comes from the device that recorded the offline count.",
     "source": {
-      "online": "Last physically counted {date}",
-      "offline": "Counted offline {date}",
+      "online": "Last stocktake {date}",
+      "offline": "Offline stocktake {date}",
       "recorded": "Stocktake recorded {date}"
     },
     "linksDetail": "Invalid references in {fields}",
@@ -2937,5 +3327,498 @@
     "page": "Page {page, number} of {pages, number}",
     "previous": "Previous",
     "next": "Next"
+  },
+  "oauth": {
+    "providers": {
+      "line": "LINE",
+      "google": "Google"
+    },
+    "or": "or",
+    "continueWith": "Sign in with {provider}",
+    "signupWith": "Sign up with {provider}",
+    "startFailed": "Could not start {provider} sign-in. Try again.",
+    "errors": {
+      "cancelled": "Sign-in was cancelled.",
+      "invalid_state": "The sign-in timed out or was restarted in another tab. Try again.",
+      "provider_error": "We could not confirm your identity with the sign-in service. Try again.",
+      "not_linked": "This account is not linked to an IMS account. Registration is by invitation: open your invite link to create an account, or sign in with your password and link it under Settings → Sign-in methods.",
+      "invite_invalid": "This invite is no longer valid. Ask an administrator for a new one.",
+      "account_inactive": "This account has been deactivated. Contact an administrator.",
+      "throttled": "Too many attempts. Try again later.",
+      "identity_in_use": "That external account is already linked to a different IMS account.",
+      "already_linked": "You have already linked an account from this service. Unlink it first to switch.",
+      "session_expired": "Your session changed. Sign in again, then retry linking.",
+      "unknown": "Sign-in failed. Try again."
+    },
+    "callback": {
+      "title": "Finishing sign-in",
+      "working": "Finishing sign-in…",
+      "failed": "Go back to the sign-in page and try again.",
+      "backToLogin": "Back to sign in",
+      "failedTitle": "Could not finish sign-in"
+    },
+    "complete": {
+      "title": "Finish setting up your account",
+      "intro": "Your {provider} account is confirmed.",
+      "introNamed": "Your {provider} account ({name}) is confirmed.",
+      "username": "Username",
+      "usernameHint": "3 to 64 characters.",
+      "email": "Email",
+      "submit": "Create account",
+      "inviteInvalid": "The invite is no longer valid, so the account was not created. Ask an administrator for a new invite.",
+      "identityInUse": "That external account is already linked to an IMS account. Sign in instead.",
+      "expired": "This sign-in has expired. Go back to the sign-in page and start again.",
+      "error": "We could not create your account. Try again.",
+      "noPassword": "This account has no password. Sign in with {provider} from now on. You can add a password in Settings.",
+      "existingHint": "Already have an account? Do not create another one here. Sign in with your password, then link {provider} in Settings.",
+      "backToLogin": "Back to sign in"
+    },
+    "nav": {
+      "title": "Sign-in methods",
+      "keywords": "LINE, Google, password, sign in, linked accounts"
+    },
+    "settings": {
+      "loadError": "Could not load sign-in methods.",
+      "password": "Password",
+      "passwordSet": "Set",
+      "passwordUnset": "Not set",
+      "changePassword": "Change password",
+      "setPasswordIntro": "Set a password to also sign in with your username and password.",
+      "newPassword": "New password",
+      "passwordHint": "8 to 128 characters.",
+      "confirmPassword": "Confirm new password",
+      "mismatch": "The passwords do not match",
+      "savePassword": "Set password",
+      "passwordSaved": "Password set",
+      "passwordSavedOtherDevices": "Other devices were signed out. This device stays signed in.",
+      "passwordFailed": "Could not set the password. Try again.",
+      "linked": "Linked",
+      "notLinked": "Not linked",
+      "unavailable": ", disabled on this site",
+      "lastLogin": "Last sign-in {date}",
+      "neverLogin": "Never used to sign in",
+      "lastMethod": "This is your only way to sign in. Set a password or link another account before unlinking.",
+      "link": "Link",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink {provider}?",
+      "unlinkBody": "You will no longer be able to sign in with this {provider} account.",
+      "cancel": "Cancel",
+      "confirmUnlink": "Unlink",
+      "linkedToast": "{provider} account linked.",
+      "unlinkedToast": "{provider} unlinked",
+      "linkFailed": "Could not start linking. Try again.",
+      "unlinkFailed": "Could not unlink. Try again.",
+      "noProviders": "This site only uses a username and password to sign in.",
+      "noPasswordYet": "This account has no password yet. Set one under Sign-in methods.",
+      "goToLoginMethods": "Go to sign-in methods",
+      "separator": ", ",
+      "linkProvider": "Link {provider}",
+      "unlinkProvider": "Unlink {provider}"
+    }
+  },
+  "invites": {
+    "nav": {
+      "title": "Invites",
+      "keywords": "invite link, sign up, family, join, revoke"
+    },
+    "signup": {
+      "checking": "Checking your invite…",
+      "valid": "Your invite is valid. You can create an account.",
+      "validGroup": "Your invite is valid. You will join “{group}” after creating an account.",
+      "invalid": "This invite link has expired or was already used. Ask an administrator for a new one.",
+      "failed": "Could not reach the server to check your invite.",
+      "bootstrap": "This is the first account on this site. It will become the administrator.",
+      "required": "Registration is by invitation. Ask an administrator for an invite link and open this page from it."
+    },
+    "admin": {
+      "modeOpen": "Registration is open, so anyone can create an account. Invites only choose which household group to join.",
+      "create": {
+        "title": "Create an invite link",
+        "note": "Note (optional)",
+        "expires": "Valid for (days)",
+        "maxUses": "Number of uses",
+        "group": "Household group to join",
+        "groupNone": "None",
+        "role": "Group role",
+        "submit": "Create invite link",
+        "failed": "Could not create the invite link. Try again.",
+        "noteHint": "Only administrators see it. Use it to tell who the link is for.",
+        "expiresError": "Enter a whole number from 1 to 30.",
+        "maxUsesError": "Enter a whole number from 1 to 50."
+      },
+      "created": {
+        "title": "Invite link (shown only once)",
+        "copy": "Copy link",
+        "copied": "Link copied",
+        "copyFailed": "Could not copy. Select the link manually.",
+        "done": "Close",
+        "share": "Share link"
+      },
+      "roles": {
+        "editor": "Editor",
+        "viewer": "Viewer",
+        "admin": "Group admin"
+      },
+      "list": {
+        "title": "Invites",
+        "loadError": "Could not load invites.",
+        "empty": "No invites yet."
+      },
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "used_up": "Used up",
+        "revoked": "Revoked"
+      },
+      "noNote": "Code starting {prefix}",
+      "uses": "{used} of {max}",
+      "expires": "Expires {date}",
+      "group": "Joins “{group}” ({role})",
+      "createdBy": "{user}, {date}",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke the invite “{name}”?",
+      "revokeBody": "The link can no longer be used to create an account. Accounts already created are not affected.",
+      "cancel": "Cancel",
+      "confirmRevoke": "Revoke invite",
+      "revoked": "Invite revoked",
+      "revokeFailed": "Could not revoke the invite. Try again.",
+      "cols": {
+        "note": "Note",
+        "status": "Status",
+        "uses": "Uses",
+        "expires": "Expires",
+        "created": "Created",
+        "actions": "Actions"
+      },
+      "usesInline": ", {used} of {max} uses"
+    }
+  },
+  "lineBot": {
+    "code": {
+      "label": "Binding code",
+      "copy": "Copy",
+      "copied": "Copied. Paste it in LINE and send.",
+      "copyFailed": "Could not copy. Type the code manually.",
+      "expires": "Valid until {time}, single use. Generate a new one if you leave this page."
+    },
+    "personal": {
+      "intro": "Generate a code and send it to the official account in a one-to-one LINE chat to link it to this account.",
+      "addFriend": "First add the official account as a friend:",
+      "generate": "Generate binding code",
+      "regenerate": "Generate again",
+      "generateFailed": "Could not generate a code. Try again.",
+      "send": "Send this code to the official account in LINE. Use the one-to-one chat only, not a group.",
+      "waiting": "Waiting for LINE to receive the code…",
+      "verified": "Verified with a binding code. You can use query commands in a bound household LINE group.",
+      "unverified": "The current link is a manually entered user ID. It is not verified and cannot use group commands.",
+      "linkedToast": "LINE account linked",
+      "loadFailed": "Could not load the LINE binding status.",
+      "manualSummary": "Link with a user ID instead"
+    },
+    "group": {
+      "title": "LINE group (optional)",
+      "intro": "You can also link this family group to your family’s LINE group to get digests of shared items and look up locations and quantities there.",
+      "stepInvite": "Invite the official account to your family's LINE group",
+      "stepGenerate": "Generate a group binding code here",
+      "stepSend": "A family group member with a linked LINE account sends \"/綁定 code\" in that LINE group",
+      "generate": "Generate group binding code",
+      "regenerate": "Generate again",
+      "generateFailed": "Could not generate a binding code. Try again later.",
+      "send": "Send this in the LINE group: {message}",
+      "waiting": "Waiting for the code to arrive from the LINE group…",
+      "privacy": "Everyone in the LINE group sees the digests and query results. They only include items shared with this family group, never private items, costs or notes.",
+      "boundTo": "Bound to LINE group \"{name}\".",
+      "boundUnnamed": "Bound to a LINE group.",
+      "boundAt": " Bound on {date}.",
+      "pushMode": "Digest push",
+      "mode": {
+        "daily": "Daily",
+        "weekly": "Every Monday",
+        "off": "Off"
+      },
+      "digestTime": "Push time (Taipei time)",
+      "pushSummary": "Digest push: {mode} {time}",
+      "save": "Save settings",
+      "saved": "Push settings updated.",
+      "saveFailed": "Could not save push settings. Try again later.",
+      "quotaHint": "Pushes use the official account’s monthly message quota, counted per group member. Unchanged content is not pushed again, and queries in the group are free.",
+      "lastStatus": {
+        "none": "No digest has been pushed yet.",
+        "sent": "The latest digest was sent.",
+        "empty": "Nothing needed attention last time, so nothing was pushed.",
+        "unchanged": "The content was unchanged last time, so it was not pushed again.",
+        "quota": "The latest digest was skipped because the monthly message quota ran out.",
+        "failed": "The latest push failed. It will be retried at the next push time."
+      },
+      "lastPushedAt": " Last sent: {date}.",
+      "unbind": "Unbind",
+      "unbindHint": "This LINE group stops receiving digests and can no longer look up shared items. The official account stays in the group; remove it in LINE if needed.",
+      "unbound": "LINE group unbound.",
+      "unbindFailed": "Could not unbind. Try again later.",
+      "cancel": "Cancel",
+      "openSetup": "Set up LINE group",
+      "closeSetup": "Hide",
+      "unbindTitle": "Unlink LINE group “{name}”?",
+      "unbindTitleUnnamed": "Unlink the LINE group?"
+    }
+  },
+  "einvoice": {
+    "title": "E-invoice",
+    "source": "E-invoice",
+    "seller": "Tax ID {id}",
+    "noImage": "Imported from e-invoice QR codes; there is no receipt photo.",
+    "scanLeft": "Right QR code read. Now scan the QR code on the left of the invoice.",
+    "scanRight": "Left QR code read with {count, plural, one {# item} other {# items}}; the rest are in the right QR code. Scan the right QR code next.",
+    "skipRight": "Import only the items read so far",
+    "parsing": "Reading invoice…",
+    "fields": {
+      "number": "Invoice number",
+      "date": "Issued",
+      "seller": "Seller tax ID",
+      "buyer": "Buyer tax ID",
+      "total": "Total"
+    },
+    "items": {
+      "title": "Items ({count})",
+      "line": "{quantity} × {price}",
+      "adjustment": "Discount or adjustment; no draft will be created",
+      "untitled": "Unnamed item"
+    },
+    "notices": {
+      "truncated": "The QR codes list only {parsed} of {total} items. Add the rest from the paper invoice.",
+      "truncatedLimit": "Up to {count} items are imported at once. Add the rest from the paper invoice.",
+      "discrepancy": "Item total differs from the invoice total by {amount}. Check the paper invoice.",
+      "currencyUnknown": "This invoice does not state a currency; amounts are for reference only.",
+      "encoding": "Item names may be garbled. Fix them in the drafts after importing.",
+      "malformed": "Some item data was incomplete and has been skipped."
+    },
+    "merchant": {
+      "label": "Store name (optional)"
+    },
+    "import": "Import {count, plural, one {# item} other {# items}} as drafts",
+    "importing": "Importing…",
+    "imported": "{count, plural, one {# draft} other {# drafts}} created for review",
+    "cancel": "Cancel",
+    "scanNext": "Scan another",
+    "duplicate": {
+      "title": "This invoice has already been imported.",
+      "view": "View the imported invoice"
+    },
+    "errors": {
+      "invalid": "This QR code is not a recognisable e-invoice.",
+      "leftRequired": "The QR code on the left of the invoice is needed to identify it.",
+      "noItems": "The QR codes on this invoice list no items that can be stocked. Use receipt recognition or add items manually.",
+      "forbidden": "Read-only members cannot import invoices.",
+      "generic": "Could not process this invoice. Try again."
+    }
+  },
+  "barcodeLookup": {
+    "source": {
+      "label": "Source: {source}",
+      "history": "Household history"
+    },
+    "attribution": {
+      "openfoodfacts": "Data from Open Food Facts, made available under the Open Database License.",
+      "openlibrary": "Data from Open Library.",
+      "license": "Licence",
+      "viewSource": "View source page"
+    },
+    "history": {
+      "deletedIntro": "You recorded an item with this barcode before. You can reuse its details.",
+      "mergedIntro": "The item with this barcode was merged into “{name}”.",
+      "openMerged": "Open “{name}”",
+      "unit": "Unit: {unit}"
+    },
+    "nameMatches": {
+      "title": "Items with the same name already exist"
+    },
+    "status": {
+      "not_found": "No public record for this barcode. Open Food Facts covers only part of the products sold in Taiwan, so misses are common.",
+      "unavailable": "The external database is unreachable right now. The barcode is kept.",
+      "rate_limited": "External lookups have reached the limit. Try again later. The barcode is kept.",
+      "disabled": "External product lookup is turned off. The barcode is kept.",
+      "unsupported": "No public database covers this barcode. It may be an in-store or custom code."
+    },
+    "create": "Create new item",
+    "form": {
+      "prefilledHistory": "Prefilled from household history. You can change it before saving."
+    },
+    "checkDigit": "The check digit does not match. One digit may be mistyped."
+  },
+  "assetExport": {
+    "title": "Property inventory",
+    "description": "Collects items, photos, model and serial numbers, purchase details and estimated value into a PDF or CSV for insurance claims or moving.",
+    "open": "Export property inventory",
+    "dialogTitle": "Export property inventory",
+    "dialogDescription": "Choose which items to include, then download a PDF or CSV.",
+    "scope": {
+      "label": "Scope",
+      "mine": "Only my items",
+      "mineHint": "Includes your asset files: brand, model, serial number and purchase details.",
+      "visible": "My items and items shared with my household",
+      "visibleHint": "Shared items list only name, location, quantity, warranty and the cost their owner shares. Their asset files are not included."
+    },
+    "category": "Category",
+    "allCategories": "All categories",
+    "location": "Location",
+    "allLocations": "All locations",
+    "locationHint": "Includes every level below the selected location.",
+    "minValue": "Minimum estimated value",
+    "minValueHint": "Lists only items worth at least this amount. Leave empty for no limit.",
+    "minValueInvalid": "Enter an amount of 0 or more, with up to two decimals.",
+    "withAssetFile": "Only items with an asset file",
+    "preview": {
+      "heading": "Matching items",
+      "loading": "Counting matching items…",
+      "count": "{count, plural, one {# item} other {# items}}",
+      "total": "Total estimated value {value}",
+      "empty": "No items match. Adjust the filters.",
+      "unpriced": "{count, plural, one {# item has no cost recorded and is} other {# items have no cost recorded and are}} not in the total.",
+      "hidden": "{count, plural, one {# shared item keeps its cost private and is} other {# shared items keep their cost private and are}} not in the total.",
+      "overLimit": "The PDF lists up to {limit, number} items with the highest estimated value, the CSV up to {csvLimit, number}. Narrow the filters to export in parts.",
+      "photoLimit": "The PDF includes up to {limit, number} photos. Other items are listed as text only.",
+      "error": "Could not count matching items.",
+      "retry": "Retry"
+    },
+    "downloadPdf": "Download PDF",
+    "downloadCsv": "Download CSV",
+    "preparingPdf": "Preparing PDF…",
+    "preparingCsv": "Preparing CSV…",
+    "done": "Downloaded {filename}",
+    "partial": "Downloaded {filename} with {listed, number} of {total, number} items",
+    "failed": "Export failed. Your filters are kept, so try again.",
+    "busy": "Another inventory is being generated. Try again shortly.",
+    "auditNote": "Each export is recorded in the audit log."
+  },
+  "state": {
+    "loading": "Loading…",
+    "loadFailed": "Could not load this section.",
+    "retry": "Retry",
+    "retryAll": "Retry all",
+    "connectionLost": "{count} sections could not reach the server.",
+    "undo": "Undo",
+    "unavailable": "Not available right now."
+  },
+  "errors": {
+    "offline": "You are offline. Try again once you are connected.",
+    "timeout": "The server did not respond. Try again shortly.",
+    "network": "Could not reach the server. Check your connection and try again.",
+    "unauthorized": "Your session has expired. Sign in again.",
+    "forbidden": "You do not have permission to do this.",
+    "notFound": "This record could not be found. It may have been deleted.",
+    "conflict": "This was changed elsewhere. Refresh and try again.",
+    "validation": "Some fields are not valid. Fix them and submit again.",
+    "tooLarge": "The file is too large. Choose a smaller one.",
+    "rateLimited": "Too many attempts. Try again in {seconds} seconds.",
+    "rateLimitedMinutes": "Too many attempts. Try again in {minutes} minutes.",
+    "rateLimitedUnknown": "Too many attempts. Try again later.",
+    "server": "The server ran into a problem. Try again shortly.",
+    "unknown": "Could not complete this. Try again.",
+    "summaryTitle": "{count, plural, one {# field needs} other {# fields need}} fixing",
+    "summaryItem": "{label}: {message}",
+    "field": {
+      "missing": "Fill in this field.",
+      "tooShort": "Use at least {min} characters.",
+      "tooLong": "Use at most {max} characters.",
+      "min": "Must be {min} or more.",
+      "moreThan": "Must be more than {min}.",
+      "max": "Must be {max} or less.",
+      "lessThan": "Must be less than {max}.",
+      "integer": "Enter a whole number.",
+      "number": "Enter a number.",
+      "date": "Enter a valid date.",
+      "url": "Enter a URL that starts with http:// or https://.",
+      "choice": "Choose one of the options.",
+      "pattern": "The format is not valid.",
+      "email": "Enter a valid email address.",
+      "emailReservedDomain": "This email domain cannot be used (for example .local or .test). Use another address.",
+      "invalid": "This field is not valid."
+    },
+    "code": {
+      "invite_invalid": "This invite is no longer valid. Ask an administrator for a new one.",
+      "invite_required": "Registration is by invitation. Open your invite link to create an account.",
+      "username_already_taken": "This username is taken. Choose another.",
+      "email_already_registered": "This email is already registered. Sign in, or use another address.",
+      "email_already_taken": "This email is used by another account.",
+      "invalid_credentials": "Wrong username or password.",
+      "too_many_login_attempts": "Too many sign-in attempts. Try again later.",
+      "too_many_attempts": "Too many attempts. Try again later.",
+      "current_password_incorrect": "The current password is not correct.",
+      "invalid_or_expired_password_recovery_token": "This password reset link is no longer valid. Request a new one.",
+      "password_already_set": "This account already has a password.",
+      "provider_not_enabled": "This sign-in method is not enabled.",
+      "admin_only": "Only administrators can do this.",
+      "read_only_viewer_cannot_modify_data": "You have read-only access and cannot change data.",
+      "read_only_viewer_cannot_create_groups": "You have read-only access and cannot create family groups.",
+      "name_already_exists": "That name is already in use. Choose another.",
+      "name_cannot_be_empty": "Enter a name.",
+      "quantity_is_required": "Enter a quantity.",
+      "quantity_must_be_1": "The quantity must be at least 1.",
+      "insufficient_quantity": "There is not enough stock for this.",
+      "insufficient_batch_quantity": "This batch does not have enough stock.",
+      "batch_is_depleted": "This batch is used up.",
+      "item_is_currently_on_loan": "This item is on loan. Try again after it is returned.",
+      "item_already_has_a_pending_transfer": "This item already has a pending transfer.",
+      "transfer_already_resolved": "This transfer has already been handled.",
+      "cannot_transfer_to_self": "You cannot transfer an item to yourself.",
+      "already_returned": "This loan has already been returned.",
+      "already_a_member": "This person is already a member.",
+      "user_not_found": "No such user. Check the username.",
+      "borrower_username_not_found": "No such user. Check the username.",
+      "recipient_not_found": "No such user. Check the username.",
+      "cannot_deactivate_self": "You cannot deactivate your own account.",
+      "cannot_deactivate_last_admin": "At least one administrator must remain.",
+      "cannot_remove_group_owner": "The group owner cannot be removed.",
+      "category_parent_would_create_cycle": "A category cannot be moved under one of its own subcategories.",
+      "cannot_merge_a_tag_into_itself": "A tag cannot be merged into itself.",
+      "stocktake_is_not_open": "This stocktake has ended.",
+      "stocktake_already_resolved": "This stocktake has ended.",
+      "invalid_barcode": "The barcode is not valid.",
+      "end_date_before_start_date": "The end date cannot be before the start date.",
+      "invalid_date_range": "The end date cannot be before the start date.",
+      "file_too_large": "The file is too large. Choose a smaller one.",
+      "payload_too_large": "The file is too large. Choose a smaller one.",
+      "empty_file": "The file is empty. Choose another.",
+      "empty_upload": "The file is empty. Choose another.",
+      "test_delivery_available_once_per_minute": "You can send a test once per minute. Try again shortly.",
+      "asset_inventory_export_is_busy": "An asset inventory is already being generated. Try again shortly.",
+      "ai_disabled": "AI features are not enabled on this server.",
+      "ai_opt_in_required": "Turn on “AI data sharing” in Settings first.",
+      "quota_exhausted": "Today’s AI quota is used up. Try again tomorrow.",
+      "upstream_error": "The AI service is unavailable right now. Try again shortly."
+    }
+  },
+  "auth": {
+    "showPassword": "Show password",
+    "throttled": "Too many attempts. Try again later.",
+    "throttledSeconds": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "throttledMinutes": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+    "needsJavaScript": "This site needs JavaScript to sign you in. Turn it on in your browser settings, then reload."
+  },
+  "join": {
+    "title": "Join a family group",
+    "titleNamed": "Join “{name}”",
+    "group": "Family group",
+    "memberCount": " ({count, plural, one {# member} other {# members}} now)",
+    "owner": "Owner",
+    "role": "Your role",
+    "viewerHours": "Access lasts {hours, select, 1 {1 hour} 24 {1 day} 168 {7 days} other {{hours} hours}} after you join, then ends.",
+    "expires": "Link valid until",
+    "noDetails": "Accepting adds you to the family group that invited you.",
+    "signedInAs": "You are signed in as {username}.",
+    "accept": "Join family group",
+    "cancel": "Cancel",
+    "signInFirst": "Sign in to join.",
+    "signIn": "Sign in",
+    "signUp": "Create an account",
+    "inviteOnly": "No account yet? This site needs a sign-up invite link to create one. Ask the person who invited you.",
+    "missing": "Open this page from a family invitation link.",
+    "unavailable": "This invitation link has expired or was already used. Ask the person who invited you for a new one.",
+    "alreadyMember": "You are already a member of “{name}”.",
+    "alreadyMemberUnnamed": "You are already a member of this family group.",
+    "viewGroup": "View family group",
+    "goFamily": "Go to Family sharing",
+    "failed": "Could not join the family group. Try again.",
+    "joined": "Joined “{name}”"
   }
 }

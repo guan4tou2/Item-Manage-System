@@ -64,3 +64,24 @@ export async function transferGroupOwnership(groupId: string, userId: string, to
     method: "POST", accessToken: token, body: JSON.stringify({ user_id: userId }),
   })).json()
 }
+
+/**
+ * 邀請連結的內容（`POST /groups/join/preview`，不需登入、不消耗邀請）。
+ * 型別手寫：`packages/api-types` 尚未重新產生。
+ */
+export interface GroupInvitePreview {
+  group_id: string
+  group_name: string
+  owner_username: string
+  member_count: number
+  role: "editor" | "viewer"
+  viewer_hours: number | null
+  expires_at: string
+}
+
+/** 邀請 token 放在 body，不進網址。 */
+export async function previewGroupInvitation(inviteToken: string): Promise<GroupInvitePreview> {
+  return (await apiFetch("/groups/join/preview", {
+    method: "POST", body: JSON.stringify({ token: inviteToken }),
+  })).json()
+}

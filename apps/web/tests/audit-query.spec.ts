@@ -1,8 +1,7 @@
-import { execSync } from "node:child_process"
 import fs from "node:fs/promises"
-import path from "node:path"
-
 import { expect, test } from "@playwright/test"
+
+import { updateOneRow } from "./support/database"
 
 /**
  * Phase 39：稽核查詢台 e2e。
@@ -38,10 +37,8 @@ async function ensureAdminToken(
   const boot = await request.post("/api/auth/bootstrap-admin", { headers })
   if (boot.status() === 200) return token
 
-  execSync(
-    `docker compose exec -T postgres psql -U ims -d ims -c ` +
-      `"UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'"`,
-    { cwd: path.resolve(process.cwd(), "../.."), stdio: "pipe" },
+  updateOneRow(
+    `UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'`,
   )
   return token
 }
@@ -83,31 +80,33 @@ test("admin filters, searches, and exports audit logs", async ({ page, request }
 
   const table = page.getByTestId("audit-table")
   await expect(table).toBeVisible()
-  await expect(table.getByText("admin.user.set_active").first()).toBeVisible()
+  await expect(table.getByText("啟用或停用帳號", { exact: true }).first()).toBeVisible()
 
   // 依動作篩選
   await page.getByRole("combobox", { name: "動作" }).click()
   // Phase 40：新事件（登入）不需改 UI，會自動出現在 facets 下拉
   await expect(
-    page.getByRole("option", { name: "auth.login", exact: true }),
+    page.getByRole("option", { name: "登入", exact: true }),
   ).toBeVisible()
-  await page.getByRole("option", { name: "admin.user.set_active", exact: true }).click()
+  await page.getByRole("option", { name: "啟用或停用帳號", exact: true }).click()
   const actionCells = table.locator("tbody tr td:nth-child(3)")
-  await expect(actionCells.first()).toHaveText("admin.user.set_active")
+  // 畫面寫名稱，代碼留在提示文字與匯出檔
+  await expect(actionCells.first()).toHaveText("啟用或停用帳號")
+  await expect(actionCells.first()).toHaveAttribute("title", "admin.user.set_active")
   const filtered = await actionCells.allTextContents()
   expect(filtered.length).toBeGreaterThan(0)
-  expect(filtered.every((value) => value === "admin.user.set_active")).toBe(true)
+  expect(filtered.every((value) => value === "啟用或停用帳號")).toBe(true)
 
   // 清除篩選後以 resource_id 前綴搜尋（q 涵蓋 resource_id）
   await page.getByRole("button", { name: "清除篩選" }).click()
   const prefix = target!.id.slice(0, 8)
   await page.getByLabel("搜尋").fill(prefix)
-  await expect(table.getByText(`user / ${prefix}`).first()).toBeVisible({ timeout: 10_000 })
+  await expect(table.getByText(`帳號 / ${prefix}`).first()).toBeVisible({ timeout: 10_000 })
 
   // 匯出當前篩選（CSV 需含 BOM 與表頭）
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "匯出 CSV" }).click(),
+    page.getByRole("button", { name: "匯出CSV" }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/^audit-logs-\d{8}\.csv$/)
   const filePath = await download.path()
@@ -140,6 +139,6 @@ test("non-admin cannot open the audit page or query the API", async ({ page, req
 
   await loginUi(page, username)
   await page.goto("/settings/audit")
-  await expect(page.getByText("此頁僅限管理員檢視。")).toBeVisible()
+  await expect(page.getByText("這個頁面只有管理員可以使用。")).toBeVisible()
   await expect(page.getByTestId("audit-table")).toHaveCount(0)
 })

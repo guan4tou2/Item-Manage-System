@@ -8,11 +8,13 @@ import { DraftBulkBar } from "@/components/ai/draft-bulk-bar"
 import { DraftCard } from "@/components/ai/draft-card"
 import { DraftUploadZone } from "@/components/ai/draft-upload-zone"
 import { ReceiptGroupHeader } from "@/components/ai/receipt-group-header"
+import { showAiEntry } from "@/components/ai/ai-availability"
+import { useAiStatus } from "@/components/ai/use-ai-status"
+import { BlockEmpty, BlockError, BlockLoading } from "@/components/common/block-state"
 import { ViewerNotice } from "@/components/common/viewer-notice"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { ApiError, getApiErrorDetail } from "@/lib/api/client"
+import { ApiError } from "@/lib/api/client"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import type { DraftAcceptRequest, DraftRead } from "@/lib/api/ai-drafts"
 import type { CategoryTreeNode } from "@/lib/api/categories"
 import type { LocationRead } from "@/lib/api/locations"
@@ -53,6 +55,9 @@ export function DraftsClient() {
  */
 function DraftsQueue() {
   const t = useTranslations()
+  const describe = useApiErrorMessage()
+  // 預設部署沒有 AI 金鑰：不顯示會失敗的上傳區，只留一行說明
+  const ai = useAiStatus()
   const drafts = useDrafts({ limit: QUEUE_LIMIT })
   const categories = useCategories()
   const locations = useLocations()
@@ -126,7 +131,7 @@ function DraftsQueue() {
       await process.mutateAsync(id)
     } catch (error) {
       if (isTransportError(error)) {
-        toast.error(getApiErrorDetail(error) ?? t("ai.drafts.queue.paused"))
+        toast.error(describe(error, t("ai.drafts.queue.paused")))
       }
     } finally {
       setProcessingId(null)
@@ -146,7 +151,7 @@ function DraftsQueue() {
       await accept.mutateAsync({ id, body })
       toast.success(t("ai.drafts.toast.accepted", { name: body.name }))
     } catch (error) {
-      toast.error(getApiErrorDetail(error) ?? t("ai.drafts.toast.acceptFailed"))
+      toast.error(describe(error, t("ai.drafts.toast.acceptFailed")))
     } finally {
       setAcceptingId(null)
     }
@@ -158,7 +163,7 @@ function DraftsQueue() {
       await discard.mutateAsync(id)
       toast.success(t("ai.drafts.toast.discarded"))
     } catch (error) {
-      toast.error(getApiErrorDetail(error) ?? t("ai.drafts.toast.discardFailed"))
+      toast.error(describe(error, t("ai.drafts.toast.discardFailed")))
     } finally {
       setDiscardingId(null)
     }
@@ -190,7 +195,7 @@ function DraftsQueue() {
         await accept.mutateAsync({ id: draft.id, body })
         accepted += 1
       } catch (error) {
-        toast.error(getApiErrorDetail(error) ?? t("ai.drafts.toast.acceptFailed"))
+        toast.error(describe(error, t("ai.drafts.toast.acceptFailed")))
       }
       setBulk({ done: index + 1, total: ready.length })
     }
@@ -212,7 +217,7 @@ function DraftsQueue() {
       }
       setSelected(new Set())
     } catch (error) {
-      toast.error(getApiErrorDetail(error) ?? t("ai.drafts.toast.discardFailed"))
+      toast.error(describe(error, t("ai.drafts.toast.discardFailed")))
     } finally {
       setBulkDiscarding(false)
     }
@@ -220,17 +225,12 @@ function DraftsQueue() {
 
   return (
     <div className="space-y-4">
-      <DraftUploadZone />
-
-      {drafts.isError ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p role="alert" className="text-sm text-destructive">
-            {t("ai.drafts.queue.loadFailed")}
-          </p>
-          <Button size="sm" variant="outline" onClick={() => void drafts.refetch()}>
-            {t("ai.drafts.queue.retry")}
-          </Button>
-        </div>
+      {ai.enabled === false ? (
+        <p data-testid="ai-not-configured" className="text-sm text-muted-foreground">
+          {t("ai.drafts.notConfigured")}
+        </p>
+      ) : showAiEntry(ai) ? (
+        <DraftUploadZone />
       ) : null}
 
       {pausedId !== null ? (
@@ -258,26 +258,23 @@ function DraftsQueue() {
       ) : null}
 
       {drafts.isLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((index) => (
-            <Card key={index} data-testid="draft-card-skeleton">
-              <CardContent className="flex gap-3 p-4">
-                <Skeleton className="size-20 shrink-0" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-4 w-full" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+        <div data-testid="draft-card-skeleton">
+          <BlockLoading rows={3} />
         </div>
-      ) : drafts.isError ? null : items.length === 0 ? (
-        <Card data-testid="draft-empty">
-          <CardContent className="p-6 text-center text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">{t("ai.drafts.empty.title")}</p>
-            <p className="mt-1">{t("ai.drafts.empty.hint")}</p>
-          </CardContent>
-        </Card>
+      ) : drafts.isError ? (
+        <BlockError
+          message={t("ai.drafts.queue.loadFailed")}
+          error={drafts.error}
+          onRetry={() => void drafts.refetch()}
+          retrying={drafts.isFetching}
+        />
+      ) : items.length === 0 ? (
+        // AI 沒設定時上面那一行已經說明了，不再多一個空狀態
+        ai.enabled === false ? null : (
+          <div data-testid="draft-empty">
+            <BlockEmpty>{t("ai.drafts.empty.title")}</BlockEmpty>
+          </div>
+        )
       ) : (
         <div className="space-y-3">
           {groups.map((group) => (

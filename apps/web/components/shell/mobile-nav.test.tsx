@@ -1,14 +1,11 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import messages from "@/messages/zh-TW.json"
 
-const pushMock = vi.fn()
-
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock }),
   usePathname: () => "/dashboard",
 }))
 
@@ -27,7 +24,6 @@ async function openDrawer(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("MobileNav", () => {
-  beforeEach(() => pushMock.mockReset())
   afterEach(() => vi.restoreAllMocks())
 
   it("groups the entries under four labelled sections", async () => {
@@ -56,11 +52,11 @@ describe("MobileNav", () => {
     await openDrawer(user)
 
     const inventory = screen.getByTestId("nav-group-items-inventory")
-    expect(within(inventory).getByRole("button", { name: messages.nav.dashboard })).toHaveAttribute("aria-current", "page")
+    expect(within(inventory).getByRole("link", { name: messages.nav.dashboard })).toHaveAttribute("aria-current", "page")
     expect(within(inventory).getByText(messages.nav.items)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.scan)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.stocktakes)).toBeInTheDocument()
-    expect(within(inventory).getByText(messages.nav.categories)).toBeInTheDocument()
+    expect(within(inventory).getByText(messages.nav.taxonomy)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.locations)).toBeInTheDocument()
 
     expect(screen.getByTestId("nav-group-header-inventory")).toHaveAttribute(
@@ -99,33 +95,18 @@ describe("MobileNav", () => {
     expect(screen.getByTestId("nav-group-items-analysis")).toBeInTheDocument()
   })
 
-  it("navigates to reports and closes the drawer", async () => {
+  it("lists the entries as links, and closes the drawer when one is opened", async () => {
     const user = userEvent.setup()
     renderNav()
     await openDrawer(user)
 
-    await user.click(
-      within(screen.getByTestId("nav-group-items-analysis")).getByText(
-        messages.nav.reports,
-      ),
-    )
+    const reports = within(screen.getByTestId("nav-group-items-analysis")).getByRole("link", {
+      name: messages.nav.reports,
+    })
+    expect(reports).toHaveAttribute("href", "/reports")
+    await user.click(reports)
 
-    expect(pushMock).toHaveBeenCalledWith("/reports")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-  })
-
-  it("navigates to items from its group", async () => {
-    const user = userEvent.setup()
-    renderNav()
-    await openDrawer(user)
-
-    await user.click(
-      within(screen.getByTestId("nav-group-items-inventory")).getByText(
-        messages.nav.items,
-      ),
-    )
-
-    expect(pushMock).toHaveBeenCalledWith("/items")
   })
 
   it("does not emit dialog description warnings", async () => {

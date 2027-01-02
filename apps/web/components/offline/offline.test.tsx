@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { useAuthStore } from "@/lib/auth/auth-store"
+import { keepPageOffline } from "@/lib/offline/page-cache"
 import { editPending, getEditingPending, offlineQueue, useOfflineState } from "@/lib/offline/runtime"
 import type { PendingItem } from "@/lib/offline/storage"
 import messages from "@/messages/zh-TW.json"
@@ -11,6 +12,7 @@ import { PendingItems } from "./pending-items"
 
 const push = vi.hoisted(() => vi.fn())
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
+vi.mock("@/lib/offline/page-cache", () => ({ keepPageOffline: vi.fn() }))
 const row: PendingItem = {
   client_id: "key", owner_user_id: "owner", created_at: "2026-11-14T00:00:00Z",
   status: "failed", error_code: "location", attempts: 0, trackBatches: false, customFields: [],
@@ -44,9 +46,23 @@ it("外框在載入、登入與 online 事件同步，離線提示有 live regio
   act(() => useAuthStore.setState({ accessToken: "again", user: { id: "owner" } as never }))
   await waitFor(() => expect(sync).toHaveBeenCalledTimes(3))
 })
+it("登入且有連線時先存好物品清單頁，離線時不送請求", async () => {
+  vi.spyOn(offlineQueue, "sync").mockResolvedValue()
+  vi.spyOn(offlineQueue.storage, "list").mockResolvedValue([])
+  const keep = vi.mocked(keepPageOffline)
+  keep.mockClear()
+  useAuthStore.getState().clear()
+  render(wrapper(<OfflineStatus />))
+  expect(keep).not.toHaveBeenCalled()
+  act(() => useAuthStore.setState({ accessToken: "token", user: { id: "owner" } as never }))
+  expect(keep).toHaveBeenCalledExactlyOnceWith("/items")
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  fireEvent(window, new Event("offline"))
+  expect(keep).toHaveBeenCalledTimes(1)
+})
 it("徽章與待同步資料只顯示目前使用者", () => {
   const view = render(wrapper(<><PendingBadge /><PendingItems /></>))
-  expect(screen.getByRole("region", { name: "1 筆待同步" })).toBeInTheDocument()
+  expect(screen.getByRole("region", { name: "1筆待同步" })).toBeInTheDocument()
   act(() => useAuthStore.setState({ user: { id: "other" } as never }))
   expect(screen.queryByRole("region")).not.toBeInTheDocument()
   expect(view.container.textContent).toBe("")

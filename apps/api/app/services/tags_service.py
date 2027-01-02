@@ -10,7 +10,7 @@ from app.repositories import tags_repository as repo
 
 
 async def list_tags(session: AsyncSession, owner_id: UUID, q: str | None) -> list[Tag]:
-    return await repo.list_for_owner(session, owner_id, q)
+    return await repo.list_visible(session, owner_id, q)
 
 
 async def list_with_counts(

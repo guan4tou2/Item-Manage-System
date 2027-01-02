@@ -22,16 +22,18 @@ test('landing redirects to dashboard when logged in', async ({ page, request }) 
   await loginUi(page, u)
   await page.goto('/')
   await page.waitForURL('**/dashboard')
-  await expect(page.getByRole('heading', { name: '儀表板' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '首頁' })).toBeVisible()
 })
 
-test('dashboard shows stat cards and recent items', async ({ page, request }) => {
+test('dashboard shows one first-run action, then what needs attention', async ({ page, request }) => {
   const u = `dash2_${unique()}`
   await register(request, u)
   await loginUi(page, u)
 
-  await expect(page.getByRole('group', { name: '物品' })).toBeVisible()
-  await expect(page.getByText('尚無物品')).toBeVisible()
+  const firstRun = page.getByTestId('first-run')
+  await expect(firstRun.getByRole('heading', { name: '還沒有物品' })).toBeVisible()
+  await expect(firstRun.getByRole('button')).toHaveCount(1)
+  await expect(page.getByTestId('expiry-card')).toHaveCount(0)
 
   const login = await request.post('/api/auth/login', {
     data: { username: u, password: 'secret1234' },
@@ -39,19 +41,22 @@ test('dashboard shows stat cards and recent items', async ({ page, request }) =>
   const token = login.json ? (await login.json()).access_token : ''
   await request.post('/api/items', {
     headers: { Authorization: `Bearer ${token}` },
-    data: { name: '測試物品', quantity: 3 },
+    data: { name: '測試物品', quantity: 1, min_quantity: 3 },
   })
 
   await page.reload()
-  await expect(page.getByText('測試物品')).toBeVisible()
+  await expect(page.getByTestId('first-run')).toHaveCount(0)
+  await expect(page.getByTestId('expiry-card')).toContainText('沒有已過期或7天內到期的物品。')
+  const row = page.getByRole('region', { name: '低庫存' }).getByRole('link', { name: /測試物品/ })
+  await expect(row).toContainText('缺2')
 })
 
-test('view all on recent card navigates to items', async ({ page, request }) => {
+test('first run can skip setup and add an item directly', async ({ page, request }) => {
   const u = `dash3_${unique()}`
   await register(request, u)
   await loginUi(page, u)
-  await page.getByRole('link', { name: '查看全部' }).click()
-  await page.waitForURL('**/items')
+  await page.getByRole('link', { name: '直接新增物品' }).click()
+  await page.waitForURL('**/items/new')
 })
 
 test('窄螢幕保留長品名、搜尋焦點與放大英文介面', async ({ page, request }) => {
@@ -66,7 +71,7 @@ test('窄螢幕保留長品名、搜尋焦點與放大英文介面', async ({ pa
   await expect(
     await request.post('/api/items', {
       headers,
-      data: { name, quantity: 1000000, unit: '公克' },
+      data: { name, quantity: 1000000, min_quantity: 2000000, unit: '公克' },
     }),
   ).toBeOK()
 
@@ -77,7 +82,7 @@ test('窄螢幕保留長品名、搜尋焦點與放大英文介面', async ({ pa
   }
   await page.setViewportSize({ width: 320, height: 720 })
   await loginUi(page, username)
-  await expect(page.getByText(name, { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
   await checkWidth()
   const box = page.getByRole('searchbox')
   await box.fill('鮮奶粉')
@@ -104,7 +109,7 @@ test('窄螢幕保留長品名、搜尋焦點與放大英文介面', async ({ pa
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.locator('html')).toHaveClass(/ims-large/)
-  await expect(page.getByRole('link', { name: 'Configure categories & locations' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Add item' })).toBeVisible()
   await checkWidth()
   await page.goto('/home?tab=organize')
   await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
@@ -114,10 +119,16 @@ test('mobile keyboard navigation, filters and settings search', async ({ page, r
   await page.setViewportSize({ width: 320, height: 740 })
   const u = `mobile_${unique()}`
   await register(request, u)
+  const login = await request.post('/api/auth/login', {
+    data: { username: u, password: 'secret1234' },
+  })
+  const headers = { Authorization: `Bearer ${(await login.json()).access_token}` }
+  await expect(await request.post('/api/locations', { headers, data: { name: '儲藏室' } })).toBeOK()
+  await expect(await request.post('/api/items', { headers, data: { name: '延長線' } })).toBeOK()
   await loginUi(page, u)
 
   await page.goto('/items')
-  const toggle = page.getByRole('button', { name: '分類、位置與標籤' })
+  const toggle = page.getByRole('button', { name: '篩選', exact: true })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: '跳到主要內容' })).toBeFocused()
@@ -125,7 +136,8 @@ test('mobile keyboard navigation, filters and settings search', async ({ page, r
   await expect(page.getByRole('main')).toBeFocused()
 
   await toggle.click()
-  await expect(page.getByText('所有分類', { exact: true })).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('combobox', { name: '分類' })).toContainText('所有分類')
   await expect(page.getByTestId('filter-location-select')).toContainText('所有位置')
   await toggle.click()
   await expect(page.getByTestId('filter-location-select')).toBeHidden()
@@ -139,6 +151,6 @@ test('mobile keyboard navigation, filters and settings search', async ({ page, r
   await expect(search).toHaveValue('')
   await search.fill('備份')
   await expect(page.locator('a[href="/settings/operations"]')).toHaveCount(0)
-  await page.locator('a[href="/settings/backup"]').click()
+  await page.getByRole('link', { name: '備份', exact: true }).click()
   await expect(page).toHaveURL(/\/settings\/backup$/)
 })

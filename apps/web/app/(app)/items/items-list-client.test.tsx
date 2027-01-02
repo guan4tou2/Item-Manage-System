@@ -1,16 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ApiError } from "@/lib/api/client"
 import type { ItemRead } from "@/lib/api/items"
-import * as batchesApi from "@/lib/api/batches"
+import * as inventoryApi from "@/lib/api/inventory"
 import * as itemsApi from "@/lib/api/items"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import enMessages from "@/messages/en.json"
 import { toast } from "sonner"
 
 import { ItemsListClient } from "./items-list-client"
+import { itemFixture } from "@/lib/api/fixtures"
 
 const replace = vi.fn()
 const searchParamsRef = { current: new URLSearchParams() }
@@ -58,6 +60,30 @@ vi.mock("@/lib/hooks/use-tags", () => ({
   useTags: () => ({ data: [{ id: 1, name: "network" }] }),
 }))
 
+const aiStatus = vi.hoisted(() => ({ enabled: true as boolean | undefined }))
+vi.mock("@/components/ai/use-ai-status", () => ({
+  useAiStatus: () => ({ enabled: aiStatus.enabled, isPending: false }),
+}))
+
+// 位置選擇器（WS-5）在桌面是 Radix 下拉；這裡換成原生 select，只驗證批次列怎麼用它
+vi.mock("@/components/locations/location-select", () => ({
+  LocationSelect: (props: { label?: string; value: number | null; onChange: (id: number | null) => void; nodes?: Array<{ id: number; path: string }> }) => (
+    <select
+      aria-label={props.label}
+      value={props.value ?? ""}
+      onChange={(event) => props.onChange(event.target.value ? Number(event.target.value) : null)}
+    >
+      <option value="" />
+      {(props.nodes ?? []).map((node) => <option key={node.id} value={node.id}>{node.path}</option>)}
+    </select>
+  ),
+}))
+
+const undoToast = vi.hoisted(() => ({ show: vi.fn() }))
+vi.mock("@/components/common/undo-toast", () => ({
+  showUndoToast: undoToast.show,
+}))
+
 vi.mock("sonner", () => ({
   toast: {
     error: vi.fn(),
@@ -66,25 +92,7 @@ vi.mock("sonner", () => ({
 }))
 
 function item(id: string, name: string): ItemRead {
-  return {
-    id,
-    name,
-    description: null,
-    quantity: 1,
-    min_quantity: null,
-    track_batches: false,
-    notes: null,
-    is_favorite: false,
-    image_id: null,
-    warehouse_id: null,
-    owner_id: "owner-1",
-    owner_username: "owner",
-    created_at: "2026-06-23T00:00:00Z",
-    updated_at: "2026-06-23T00:00:00Z",
-    category: null,
-    location: null,
-    tags: [],
-  }
+  return itemFixture({ id, name })
 }
 
 function renderClient() {
@@ -119,19 +127,20 @@ describe("ItemsListClient bulk actions", () => {
     })
     vi.spyOn(itemsApi, "bulkUpdateItems").mockResolvedValue({ updated: 2, deleted: 0 })
     vi.spyOn(itemsApi, "bulkDeleteItems").mockResolvedValue({ updated: 0, deleted: 2 })
-    vi.spyOn(batchesApi, "consumeFefo").mockResolvedValue({
-      consumed: [{ batch_id: "batch-1", quantity: 1 }],
-    } as never)
+    vi.spyOn(itemsApi, "restoreItem").mockResolvedValue(undefined)
+    vi.spyOn(inventoryApi, "adjustInventory").mockResolvedValue({ id: "move-1", quantity: 0 } as never)
+    vi.spyOn(inventoryApi, "undoAdjustment").mockResolvedValue({ id: "move-2", quantity: 1 } as never)
+    undoToast.show.mockReset()
+    aiStatus.enabled = true
   })
 
   afterEach(() => useAuthStore.setState({ user: null }))
 
-  it("confirms and bulk deletes selected items", async () => {
+  it("moves the selection to Trash without a confirm dialog and offers undo", async () => {
     renderClient()
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select all items" }))
-    fireEvent.click(screen.getByRole("button", { name: "Delete selected" }))
-    fireEvent.click(screen.getByRole("button", { name: "Delete 2 items" }))
+    fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }))
 
     await waitFor(() => {
       expect(itemsApi.bulkDeleteItems).toHaveBeenCalledWith(
@@ -139,16 +148,30 @@ describe("ItemsListClient bulk actions", () => {
         "jwt",
       )
     })
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    await waitFor(() => expect(undoToast.show).toHaveBeenCalledWith("Moved 2 items to Trash", expect.anything()))
+
+    await act(async () => { await undoToast.show.mock.calls[0]![1].onUndo() })
+
+    expect(itemsApi.restoreItem).toHaveBeenCalledWith("item-1", "jwt")
+    expect(itemsApi.restoreItem).toHaveBeenCalledWith("item-2", "jwt")
   })
 
-  it("bulk replaces tags for selected items", async () => {
+  it("adds tags to the selection by default and can replace them", async () => {
     renderClient()
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select Router" }))
-    fireEvent.change(screen.getByLabelText("Bulk tags"), {
+    fireEvent.click(screen.getByRole("button", { name: "Tags" }))
+    const dialog = await screen.findByRole("dialog", { name: "Tag 1 item" })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply tags" }))
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Enter at least one tag.")
+    expect(itemsApi.bulkUpdateItems).not.toHaveBeenCalled()
+
+    fireEvent.change(within(dialog).getByLabelText("Tags"), {
       target: { value: "packed, ready" },
     })
-    fireEvent.click(screen.getByRole("button", { name: "Apply tags" }))
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Replace existing tags" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply tags" }))
 
     await waitFor(() => {
       expect(itemsApi.bulkUpdateItems).toHaveBeenCalledWith(
@@ -160,16 +183,34 @@ describe("ItemsListClient bulk actions", () => {
         "jwt",
       )
     })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    // RO-19：選取留著，加完標籤可以接著移動位置
+    expect(screen.getByRole("checkbox", { name: "Select Router" })).toBeChecked()
+  })
+
+  // RO-05：新增到一半離開或登入逾時留下的內容，在清單上提醒並一步回去
+  it("reminds about an unsaved new item and can discard it", async () => {
+    localStorage.setItem("ims-item-draft:new:owner-1", JSON.stringify({ savedAt: Date.now(), values: { name: "Half typed milk" } }))
+    renderClient()
+
+    const notice = await screen.findByTestId("new-item-draft-notice")
+    expect(notice).toHaveTextContent("You have an unsaved new item: Half typed milk")
+    expect(within(notice).getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/items/new")
+
+    fireEvent.click(within(notice).getByRole("button", { name: "Discard" }))
+
+    expect(screen.queryByTestId("new-item-draft-notice")).not.toBeInTheDocument()
+    expect(localStorage.getItem("ims-item-draft:new:owner-1")).toBeNull()
   })
 
   it("bulk moves selected items to a location", async () => {
     renderClient()
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select Router" }))
-    fireEvent.change(screen.getByLabelText("Move selected to"), {
-      target: { value: "7" },
-    })
     fireEvent.click(screen.getByRole("button", { name: "Move" }))
+    const dialog = await screen.findByRole("dialog", { name: "Move 1 item" })
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Move selected to" }), { target: { value: "7" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Move items" }))
 
     await waitFor(() => {
       expect(itemsApi.bulkUpdateItems).toHaveBeenCalledWith(
@@ -194,6 +235,21 @@ describe("ItemsListClient bulk actions", () => {
     )
   })
 
+  // RO-17：低庫存篩選與數量排序寫進網址，重新整理或分享連結都還在
+  it("toggles the low-stock filter in the URL", async () => {
+    renderClient()
+
+    fireEvent.click(await screen.findByTestId("low-stock-filter"))
+
+    expect(replace).toHaveBeenCalledWith("/items?low_stock=true", { scroll: false })
+  })
+
+  it("searches tags and notes too, and says so in the search box", async () => {
+    renderClient()
+
+    expect(await screen.findByPlaceholderText("Search by name, barcode, tag or notes…")).toBeInTheDocument()
+  })
+
   it("writes the expiry filter and sort when a chip is chosen", async () => {
     renderClient()
 
@@ -211,9 +267,9 @@ describe("ItemsListClient bulk actions", () => {
       vi.mocked(itemsApi.listItems).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 20 })
       renderClient()
 
-      expect(await screen.findByText("No items match your filters")).toBeInTheDocument()
-      expect(screen.queryByRole("link", { name: "Create your first item" })).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }))
+      expect(await screen.findByText("No items match your search or filters.")).toBeInTheDocument()
+      expect(screen.queryByRole("link", { name: "Add your first item" })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }))
       expect(replace).toHaveBeenCalledWith("/items", { scroll: false })
     },
   )
@@ -270,7 +326,7 @@ describe("ItemsListClient bulk actions", () => {
     expect(replace).toHaveBeenCalledWith("/items?q=router&location=7&page=2", { scroll: false })
   })
 
-  it("lands in expiry mode from a deep link and consumes FEFO one with clearing feedback", async () => {
+  it("takes one from the list in one tap, announces it and can undo", async () => {
     searchParamsRef.current = new URLSearchParams("expiry=expired&sort=expiry_asc")
     vi.spyOn(itemsApi, "listItems").mockResolvedValue({
       items: [
@@ -288,13 +344,64 @@ describe("ItemsListClient bulk actions", () => {
 
     renderClient()
 
-    fireEvent.click(await screen.findByRole("button", { name: "Consume 1: Milk" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use 1: Milk" }))
 
     await waitFor(() =>
-      expect(batchesApi.consumeFefo).toHaveBeenCalledWith("item-1", { quantity: 1 }, "jwt"),
+      expect(inventoryApi.adjustInventory).toHaveBeenCalledWith(
+        "item-1",
+        expect.objectContaining({ reason: "use", request_id: expect.any(String) }),
+        "jwt",
+      ),
     )
-    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Cleared: Milk"))
-    expect(screen.getByTestId("items-list-announce")).toHaveTextContent("Cleared: Milk")
+    await waitFor(() => expect(undoToast.show).toHaveBeenCalledWith("Used 1: Milk. 0 left", expect.anything()))
+    expect(screen.getByTestId("items-list-announce")).toHaveTextContent("Used 1: Milk. 0 left")
+
+    await act(async () => { await undoToast.show.mock.calls[0]![1].onUndo() })
+
+    expect(inventoryApi.undoAdjustment).toHaveBeenCalledWith("item-1", "move-1", "jwt")
+    expect(screen.getByTestId("items-list-announce")).toHaveTextContent("Undone: Milk. Now 1")
+  })
+
+  it("restores the quantity and says why when taking one fails", async () => {
+    vi.mocked(inventoryApi.adjustInventory).mockRejectedValue(new ApiError(409, { detail: "insufficient_quantity" }))
+    renderClient()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Use 1: Router" }))
+
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledWith(enMessages.inventory.actions.insufficient))
+    expect(undoToast.show).not.toHaveBeenCalled()
+  })
+
+  it("restocks one from the list", async () => {
+    vi.mocked(inventoryApi.adjustInventory).mockResolvedValue({ id: "move-3", quantity: 2 } as never)
+    renderClient()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Restock 1: Router" }))
+
+    await waitFor(() =>
+      expect(inventoryApi.adjustInventory).toHaveBeenCalledWith("item-1", expect.objectContaining({ reason: "restock" }), "jwt"),
+    )
+    await waitFor(() => expect(undoToast.show).toHaveBeenCalledWith("Restocked 1: Router. Now 2", expect.anything()))
+  })
+
+  it("offers AI search and photo intake only when the server has AI configured", async () => {
+    aiStatus.enabled = false
+    const off = renderClient()
+    expect(await screen.findByText("Router")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: enMessages.ai.search.toggle })).not.toBeInTheDocument()
+    off.unmount()
+
+    aiStatus.enabled = true
+    renderClient()
+    expect(await screen.findAllByRole("button", { name: enMessages.ai.search.toggle })).not.toHaveLength(0)
+  })
+
+  it("does not repeat the add button beside the first-run empty state", async () => {
+    vi.mocked(itemsApi.listItems).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 20 })
+    renderClient()
+
+    expect(await screen.findByRole("link", { name: "Add your first item" })).toHaveAttribute("href", "/items/new")
+    expect(screen.queryByRole("link", { name: "New item" })).not.toBeInTheDocument()
   })
 })
 
@@ -335,8 +442,8 @@ describe("ItemsListClient read-only viewer (Phase 30)", () => {
     useAuthStore.setState({ accessToken: "jwt", user: { id: "viewer-1", is_read_only: true } as never })
     renderClient()
 
-    expect(await screen.findByText("No items yet")).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: "Create your first item" })).not.toBeInTheDocument()
+    expect(await screen.findByText("No items yet.")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Add your first item" })).not.toBeInTheDocument()
   })
 
   it("keeps create entry points and selection for writers (zero regression)", async () => {

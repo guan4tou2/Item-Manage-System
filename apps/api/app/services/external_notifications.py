@@ -26,6 +26,12 @@ from app.services import url_guard
 logger = logging.getLogger(__name__)
 
 
+def smtp_tls_flags(security: str, port: int) -> tuple[bool, bool]:
+    """(MAIL_STARTTLS, MAIL_SSL_TLS)。兩者互斥；`auto` 依連接埠決定：465 是隱含 TLS，其餘 STARTTLS。"""
+    implicit = security == "ssl" or (security == "auto" and port == 465)
+    return (not implicit, implicit)
+
+
 async def deliver_email(
     to_email: str,
     subject: str,
@@ -46,14 +52,15 @@ async def deliver_email(
             MultipartSubtypeEnum,
         )
 
+        starttls, ssl_tls = smtp_tls_flags(getattr(s, "smtp_security", "auto"), s.smtp_port)
         conf = ConnectionConfig(
             MAIL_USERNAME=s.smtp_user,
             MAIL_PASSWORD=s.smtp_password,
             MAIL_FROM=s.smtp_from,
             MAIL_PORT=s.smtp_port,
             MAIL_SERVER=s.smtp_host,
-            MAIL_STARTTLS=True,
-            MAIL_SSL_TLS=False,
+            MAIL_STARTTLS=starttls,
+            MAIL_SSL_TLS=ssl_tls,
             USE_CREDENTIALS=bool(s.smtp_user),
             VALIDATE_CERTS=True,
         )

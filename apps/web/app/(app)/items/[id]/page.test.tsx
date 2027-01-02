@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import * as customizationApi from "@/lib/api/customization"
+import * as itemsApi from "@/lib/api/items"
 import enMessages from "@/messages/en.json"
 
 import ItemDetailPage from "./page"
@@ -12,19 +13,24 @@ import { ApiError, NetworkError } from "@/lib/api/client"
 import { toast } from "sonner"
 
 const push = vi.hoisted(() => vi.fn())
+const itemState = vi.hoisted(() => ({ overrides: {} as Record<string, unknown> }))
 const deleteMock = vi.hoisted(() => vi.fn())
 
 vi.mock("@/components/inventory/inventory-actions", () => ({ InventoryActions: () => null }))
 vi.mock("@/components/inventory/inventory-insights", () => ({ InventoryInsights: () => null }))
 vi.mock("@/components/home/reminders", () => ({ Reminders: () => null }))
 vi.mock("@/components/shopping/add-to-shopping-button", () => ({ ItemShoppingAction: () => null }))
+const undoToast = vi.hoisted(() => ({ show: vi.fn() }))
+vi.mock("@/components/common/undo-toast", () => ({ showUndoToast: undoToast.show }))
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "item-1" }),
   useRouter: () => ({ push }),
 }))
 
 vi.mock("@/components/collaboration/loan-card", () => ({
-  LoanCard: () => <div>Loan card</div>,
+  LoanCard: ({ canDeleteRecords }: { canDeleteRecords?: boolean }) => (
+    <div data-testid="loan-card" data-can-delete={String(canDeleteRecords)}>Loan card</div>
+  ),
 }))
 
 vi.mock("@/components/collaboration/new-transfer-dialog", () => ({
@@ -70,6 +76,9 @@ vi.mock("@/lib/hooks/use-items", () => ({
       warehouse_id: null,
       owner_id: "owner-1",
       owner_username: "owner",
+      can_edit: true,
+      loans_active: 0,
+      loan_overdue: false,
       created_at: "2026-06-19T00:00:00Z",
       updated_at: "2026-06-19T00:00:00Z",
       category: null,
@@ -86,6 +95,7 @@ vi.mock("@/lib/hooks/use-items", () => ({
         { id: 1, name: "network" },
         { id: 2, name: "rack" },
       ],
+      ...itemState.overrides,
     },
     isError: false,
     isLoading: false,
@@ -258,6 +268,66 @@ describe("ItemDetailPage read-only viewer (Phase 30)", () => {
 })
 
 
+describe("ItemDetailPage loans (RO-13)", () => {
+  afterEach(() => { itemState.overrides = {} })
+
+  it("marks an overdue loan beside the item name from the item's own fields", async () => {
+    itemState.overrides = { loans_active: 1, loan_due: "2020-01-01", loan_overdue: true }
+    renderPage()
+
+    expect(await screen.findByTestId("loan-overdue")).toHaveTextContent("Loan overdue")
+  })
+
+  it("says when the item is on loan and when it is due back", async () => {
+    itemState.overrides = { loans_active: 1, loan_due: "2999-01-05", loan_overdue: false }
+    renderPage()
+
+    expect(await screen.findByTestId("loan-active")).toHaveTextContent(/On loan, due back .*2999/)
+    expect(screen.queryByTestId("loan-overdue")).not.toBeInTheDocument()
+  })
+
+  it("shows no loan mark when nothing is lent out", async () => {
+    renderPage()
+
+    await screen.findByRole("link", { name: "Edit" })
+    expect(screen.queryByTestId("loan-overdue")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("loan-active")).not.toBeInTheDocument()
+  })
+})
+
+// RO-07：能不能改看伺服器給的 can_edit，不再比對擁有者
+describe("ItemDetailPage shared item (RO-07)", () => {
+  afterEach(() => {
+    itemState.overrides = {}
+    authState.user = { id: "owner-1", is_read_only: false }
+  })
+
+  it("lets a family editor edit, adjust and lend, but keeps owner-only actions hidden", async () => {
+    authState.user = { id: "editor-1", is_read_only: false }
+    itemState.overrides = { can_edit: true, household_id: "group-1" }
+    renderPage()
+
+    expect(await screen.findByRole("link", { name: "Edit" })).toBeInTheDocument()
+    expect(screen.getByTestId("shared-item-notice")).toHaveTextContent("owner shared this item")
+    expect(screen.getByTestId("loan-card")).toHaveAttribute("data-can-delete", "false")
+    expect(screen.queryByRole("button", { name: "Favorite" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Transfer" })).not.toBeInTheDocument()
+    expect(screen.getByTestId("batch-section")).toHaveAttribute("data-can-edit", "false")
+  })
+
+  it("is read-only for a member the server says cannot edit", async () => {
+    authState.user = { id: "viewer-1", is_read_only: false }
+    itemState.overrides = { can_edit: false, household_id: "group-1" }
+    renderPage()
+
+    await screen.findByTestId("batch-section")
+    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument()
+    expect(screen.queryByTestId("loan-card")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("shared-item-notice")).not.toBeInTheDocument()
+  })
+})
+
 describe("Phase 52 offline delete", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -266,19 +336,15 @@ describe("Phase 52 offline delete", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
   })
   afterEach(() => { vi.restoreAllMocks(); useOfflineState.setState({ rows: [], error: null }) })
-  async function confirmDelete() {
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }))
-    const dialog = screen.getByRole("alertdialog")
-    fireEvent.click(dialog.querySelector("button:last-child")!)
+  // 移到垃圾桶可以復原（線上有「復原」toast，離線可在待同步捨棄），所以不再跳確認框
+  async function moveToTrash() {
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Trash" }))
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   }
-  it("queues deletion only after confirmation and stays on the page while offline", async () => {
+  it("queues deletion and stays on the page while offline", async () => {
     const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
     renderPage()
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }))
-    expect(save).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
-    expect(save).not.toHaveBeenCalled()
-    await confirmDelete()
+    await moveToTrash()
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: "delete", item_id: "item-1", item_name: "Network switch", base_updated_at: "2026-06-19T00:00:00Z", owner_user_id: "owner-1" })))
     expect(deleteMock).not.toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledWith(enMessages.offline.saved)
@@ -289,8 +355,21 @@ describe("Phase 52 offline delete", () => {
     deleteMock.mockRejectedValueOnce(kind === "network" ? new NetworkError("offline") : new ApiError(403, null))
     const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
     renderPage()
-    await confirmDelete()
+    await moveToTrash()
     if (kind === "network") await waitFor(() => expect(save).toHaveBeenCalled())
-    else { await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.items.toast.saveFailed)); expect(save).not.toHaveBeenCalled() }
+    else { await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.errors.forbidden)); expect(save).not.toHaveBeenCalled() }
+    expect(undoToast.show).not.toHaveBeenCalled()
+  })
+  it("moves the item to Trash, returns to the list and offers undo", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+    deleteMock.mockResolvedValueOnce(undefined)
+    const restore = vi.spyOn(itemsApi, "restoreItem").mockResolvedValue(undefined)
+    renderPage()
+    await moveToTrash()
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/items"))
+    expect(undoToast.show).toHaveBeenCalledWith("Moved Network switch to Trash", expect.objectContaining({ undoLabel: "Undo" }))
+    await act(async () => { await undoToast.show.mock.calls[0]![1].onUndo() })
+    expect(restore).toHaveBeenCalledWith("item-1", "jwt")
   })
 })

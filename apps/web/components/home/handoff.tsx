@@ -3,20 +3,20 @@
 import type { components } from "@ims/api-types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
-import { useFormatter, useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { useRef, useState, type FormEvent } from "react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
+import { BlockError, BlockLoading } from "@/components/common/block-state"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { apiFetch, getApiErrorDetail } from "@/lib/api/client"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useAuthStore } from "@/lib/auth/auth-store"
+import { formatDateTime } from "@/lib/format/date"
 import { useGroup } from "@/lib/hooks/use-groups"
 
 type CreateBody = components["schemas"]["HandoffCreate"]
@@ -70,7 +70,7 @@ function useHandoffChanges() {
 
 function TaskCard({ task, showItem }: { task: Task; showItem: boolean }) {
   const t = useTranslations("handoff")
-  const f = useFormatter()
+  const locale = useLocale()
   const { change } = useHandoffChanges()
   const [action, setAction] = useState<HandoffAction | null>(null)
   const [note, setNote] = useState("")
@@ -82,15 +82,15 @@ function TaskCard({ task, showItem }: { task: Task; showItem: boolean }) {
   }
 
   return (
-    <li className="space-y-2 rounded-md border p-3">
+    <li className="space-y-2 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="min-w-0 break-words font-medium">
           {showItem ? (
-            <><Link href={`/items/${task.item_id}`} className="underline-offset-4 hover:underline">{task.item_name}</Link>{" · "}</>
+            <><Link href={`/items/${task.item_id}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{task.item_name}</Link>{" · "}</>
           ) : null}
           {t(`kind.${task.kind}`)}
         </p>
-        <Badge variant="secondary">{t(`status.${task.status}`)}</Badge>
+        <span className={task.status === "open" || task.status === "reported" ? "shrink-0 text-sm font-medium" : "shrink-0 text-sm text-muted-foreground"}>{t(`status.${task.status}`)}</span>
       </div>
       <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
         {task.assignee_name ? <div><dt className="inline">{t("assignee")} </dt><dd className="inline text-foreground">{task.assignee_name}</dd></div> : null}
@@ -98,7 +98,7 @@ function TaskCard({ task, showItem }: { task: Task; showItem: boolean }) {
         {task.reported_by_name ? <div><dt className="inline">{t("reporter")} </dt><dd className="inline text-foreground">{task.reported_by_name}</dd></div> : null}
         {task.location_name ? <div><dt className="inline">{t("destination")} </dt><dd className="inline text-foreground">{task.location_name}</dd></div> : null}
         {task.quantity !== null ? <div><dt className="inline">{t("held")} </dt><dd className="inline tabular-nums text-foreground">{task.quantity}</dd></div> : null}
-        {task.expires_at && task.status === "open" ? <div><dt className="inline">{t("ends")} </dt><dd className="inline tabular-nums text-foreground">{f.dateTime(new Date(task.expires_at), { dateStyle: "short", timeStyle: "short" })}</dd></div> : null}
+        {task.expires_at && task.status === "open" ? <div><dt className="inline">{t("ends")} </dt><dd className="inline tabular-nums text-foreground">{formatDateTime(task.expires_at, locale)}</dd></div> : null}
       </dl>
       {task.note ? <p className="whitespace-pre-wrap break-words text-sm">{task.note}</p> : null}
       {task.report_note ? <p className="whitespace-pre-wrap break-words border-l-2 pl-2 text-sm">{task.report_note}</p> : null}
@@ -119,7 +119,7 @@ function TaskCard({ task, showItem }: { task: Task; showItem: boolean }) {
               <DialogTitle>{t(`action.${action}`)}</DialogTitle>
               <DialogDescription>{t(`confirm.${action}`, { item: task.item_name })}</DialogDescription>
             </DialogHeader>
-            <form onSubmit={submit} className="space-y-3">
+            <form method="post" onSubmit={submit} className="space-y-3">
               {action === "report" ? (
                 <Label className="block space-y-2">
                   <span>{task.kind === "find" ? t("foundAt") : t("reportNote")}</span>
@@ -140,33 +140,33 @@ function TaskCard({ task, showItem }: { task: Task; showItem: boolean }) {
 
 function HandoffActivity({ data, showItem }: { data: Overview; showItem: boolean }) {
   const t = useTranslations("handoff")
-  const f = useFormatter()
+  const locale = useLocale()
   const history = [
     ...data.history.map((task) => ({ type: "task" as const, at: task.updated_at, task })),
     ...data.movements.map((movement) => ({ type: "movement" as const, at: movement.at, movement })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15)
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {data.work.length ? (
-        <ul className="space-y-2">
+        <ul className="divide-y border-y">
           {data.work.map((task) => <TaskCard key={task.id} task={task} showItem={showItem} />)}
         </ul>
-      ) : <p className="text-sm text-muted-foreground">{t("noWork")}</p>}
+      ) : <p className="py-2 text-sm text-muted-foreground">{t("noWork")}</p>}
       {history.length ? (
         <details>
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">{t("recent")}</summary>
-          <ul className="space-y-2">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm">{t("recent")}</summary>
+          <ul className="divide-y border-y">
             {history.map((entry) => entry.type === "task" ? (
               <TaskCard key={entry.task.id} task={entry.task} showItem={showItem} />
             ) : (
-              <li key={entry.movement.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 rounded-md border p-3 text-sm">
+              <li key={entry.movement.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3 text-sm">
                 <p className="break-words">
-                  {showItem ? <><Link href={`/items/${entry.movement.item_id}`} className="font-medium hover:underline">{entry.movement.item_name}</Link>{" · "}</> : null}
+                  {showItem ? <><Link href={`/items/${entry.movement.item_id}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{entry.movement.item_name}</Link>{" · "}</> : null}
                   {t(`movement.${entry.movement.kind}`, { count: entry.movement.quantity })}
                   {entry.movement.actor_name ? ` · ${entry.movement.actor_name}` : null}
                 </p>
                 <time className="tabular-nums text-muted-foreground" dateTime={entry.at}>
-                  {f.dateTime(new Date(entry.at), { dateStyle: "short", timeStyle: "short" })}
+                  {formatDateTime(entry.at, locale)}
                 </time>
               </li>
             ))}
@@ -185,11 +185,15 @@ export function HandoffPanel() {
     queryFn: async (): Promise<Overview> => (await apiFetch("/handoff", { accessToken: token })).json(),
   })
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
-      <h2 className="text-base font-semibold">{t("center")}</h2>
-      {query.isPending ? <Skeleton className="h-16" /> : null}
-      {query.isError ? <Button variant="outline" onClick={() => void query.refetch()}>{t("retry")}</Button> : null}
-      {query.data ? <HandoffActivity data={query.data} showItem /> : null}
+    <section className="min-w-0 space-y-2" aria-label={t("center")}>
+      <h2 className="flex min-h-11 items-center text-base font-semibold">{t("center")}</h2>
+      {query.data ? (
+        <HandoffActivity data={query.data} showItem />
+      ) : query.isError ? (
+        <BlockError error={query.error} retrying={query.isFetching} onRetry={() => void query.refetch()} />
+      ) : (
+        <BlockLoading rows={2} />
+      )}
     </section>
   )
 }
@@ -238,10 +242,13 @@ export function ItemHandoff({ id }: { id: string }) {
   }
 
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
-      <h2 className="text-base font-semibold">{t("center")}</h2>
-      {query.isPending ? <Skeleton className="h-16" /> : null}
-      {query.isError ? <Button variant="outline" onClick={() => void query.refetch()}>{t("retry")}</Button> : null}
+    // 放在物品頁的收合列裡：標題由收合列提供，這裡不再加卡片外框
+    <section className="space-y-3" aria-label={t("center")}>
+      {data ? null : query.isError ? (
+        <BlockError error={query.error} retrying={query.isFetching} onRetry={() => void query.refetch()} />
+      ) : (
+        <BlockLoading rows={2} />
+      )}
       {data ? (
         <>
           <p className="tabular-nums text-sm text-muted-foreground">{t("availability", { available: data.available, held: data.reserved })}</p>
@@ -262,7 +269,7 @@ export function ItemHandoff({ id }: { id: string }) {
         {kind ? (
           <DialogContent>
             <DialogHeader><DialogTitle>{t(`make.${kind}`)}</DialogTitle><DialogDescription>{t(`about.${kind}`)}</DialogDescription></DialogHeader>
-            <form className="space-y-3" onSubmit={submit}>
+            <form method="post" className="space-y-3" onSubmit={submit}>
               {kind === "reserve" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Label className="block space-y-2"><span>{t("quantity")}</span>

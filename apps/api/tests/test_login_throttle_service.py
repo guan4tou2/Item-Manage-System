@@ -272,3 +272,47 @@ def test_throttle_status_retry_after_is_non_negative(retry_after: int) -> None:
         blocked=retry_after > 0, retry_after_seconds=retry_after
     )
     assert status.retry_after_seconds >= 0
+
+
+# --- 安全複查：未登入流程的節流鍵不與使用者名稱相撞 ---------------------------
+
+
+@pytest.mark.parametrize("scope", ["invite", "oauth:line", "oauth:google"])
+async def test_login_username_cannot_collide_with_a_source_key(db_session, scope) -> None:
+    ip = "203.0.113.9"
+    lookalike = throttle.source_key(scope, ip)  # 例如 "oauth:line:203.0.113.9"
+    for _ in range(5):
+        await throttle.record_failure(db_session, username=lookalike, ip="198.51.100.1")
+    assert (await throttle.check(db_session, username=lookalike, ip="198.51.100.2")).blocked
+    assert not (await throttle.check(db_session, source=lookalike, ip=ip)).blocked
+
+    # 反方向：來源被鎖，不會把同名的登入帳號一起鎖住。
+    other = throttle.source_key(scope, "203.0.113.10")
+    for _ in range(5):
+        await throttle.record_failure(db_session, source=other, ip="198.51.100.3")
+    assert (await throttle.check(db_session, source=other, ip="198.51.100.4")).blocked
+    assert not (await throttle.check(db_session, username=other, ip="198.51.100.4")).blocked
+    await throttle.reset_account(db_session, username=other)
+    assert (await throttle.check(db_session, source=other, ip="198.51.100.4")).blocked
+    await throttle.reset_account(db_session, source=other)
+    assert not (await throttle.check(db_session, source=other, ip="198.51.100.4")).blocked
+
+
+def test_login_lock_key_is_unchanged() -> None:
+    """登入鎖定的鍵不動（升級後既有的失敗紀錄仍然算數）。"""
+    assert throttle.account_key_hash(username=" Alice ") == throttle.key_hash("account", "Alice")
+    assert throttle.account_key_hash(source="invite:1.2.3.4") != throttle.key_hash("account", "invite:1.2.3.4")
+    with pytest.raises(ValueError):
+        throttle.account_key_hash()
+    with pytest.raises(ValueError):
+        throttle.account_key_hash(username="a", source="b")
+
+
+async def test_failed_logins_as_invite_lookalike_do_not_lock_invite_checks(client) -> None:
+    for _ in range(5):
+        wrong = await client.post(
+            "/api/auth/login", json={"username": "invite:127.0.0.1", "password": "wrong-password-1"},
+        )
+        assert wrong.status_code == 401
+    checked = await client.post("/api/auth/invites/check", json={"token": "E" * 43})
+    assert checked.status_code == 200 and checked.json()["valid"] is False

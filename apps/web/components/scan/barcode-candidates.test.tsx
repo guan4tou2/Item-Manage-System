@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { describe, expect, it, vi } from "vitest"
 
@@ -50,8 +50,8 @@ describe("BarcodeCandidates", () => {
     expect(screen.getByText("2 matching items")).toBeInTheDocument()
     expect(screen.getByText("Milk")).toBeInTheDocument()
     expect(screen.getByText("1F / Kitchen / Top shelf")).toBeInTheDocument()
-    expect(screen.getByText("Qty 2")).toBeInTheDocument()
-    expect(screen.getByText("Qty 1")).toBeInTheDocument()
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(screen.getByText("1")).toBeInTheDocument()
     // 縮圖需 Bearer：經 AuthImage 轉 object URL 呈現
     // 只斷言是 blob URL：實際字串取決於執行環境有沒有原生的 URL.createObjectURL
     // （有的話 vitest.setup 的替身不會安裝），不該寫死成 "blob:mock"。
@@ -68,6 +68,15 @@ describe("BarcodeCandidates", () => {
       "/items/item-1",
       "/items/item-2",
     ])
+  })
+
+  it("keeps the user on the scan page when a selection handler is given", () => {
+    const onSelect = vi.fn()
+    render(<BarcodeCandidates matches={matches} onSelect={onSelect} />, { wrapper: Provider })
+
+    fireEvent.click(screen.getAllByRole("link")[1] as HTMLElement)
+
+    expect(onSelect).toHaveBeenCalledWith("item-2")
   })
 
   it("renders nothing for an empty match list", () => {

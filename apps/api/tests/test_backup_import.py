@@ -179,7 +179,7 @@ async def test_import_dry_run_writes_nothing(client, auth):
 async def test_import_dry_run_summary_counts_partial(client, auth):
     doc = {
         "format_version": 4,
-        "items": [_item("好的"), {"id": "33333333-3333-3333-3333-333333333333", "name": "  "}],
+        "items": [_item("好的"), {"id": "33333333-3333-3333-3333-333333333333"}],
         "tags": [{"id": 1, "name": "標"}],
     }
     r = await _post(client, auth, doc=doc)
@@ -676,7 +676,7 @@ async def test_partial_import_applies_valid_rows(client, auth):
         "format_version": 4,
         "items": [
             _item("好的"),
-            {"id": "bad", "name": "  "},
+            {"id": "bad"},
             {"id": "bad2", "name": "其次", "quantity": -1},
         ],
     }
@@ -893,18 +893,18 @@ async def test_replace_isolation_other_account(client, auth, db_session):
     ).scalars().all()
     assert len(rows) == 1
 
-    # 「B 對 A 群組」的 membership 屬 A 資料範圍 → 隨 A 群組一併清除
+    # A 的家庭裡有 B：家庭不是 A 一個人的資料，連同 B 的成員資格都保留（N-02）。
     rows = (
         await db_session.execute(
             sa_select(GroupMember).where(GroupMember.group_id == a_group["id"])
         )
     ).scalars().all()
-    assert rows == []
+    assert len(rows) == 2  # A 自己與 B
 
 
 async def test_replace_row_error_aborts_without_writes(client, auth, db_session):
     await client.post("/api/items", headers=auth, json={"name": "原本"})
-    doc = {"format_version": 4, "items": [_item("新"), {"id": "bad", "name": "  "}]}
+    doc = {"format_version": 4, "items": [_item("新"), {"id": "bad", "name": "壞", "quantity": -1}]}
     r = await _post(client, auth, doc=doc, mode="replace", dry_run=False, confirm="REPLACE")
     assert r.status_code == 200
     body = r.json()

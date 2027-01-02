@@ -15,7 +15,7 @@ export default function PageError({
     <PageFrame width="form">
       <PageTitle role="alert">{t('interface.loadFailed')}</PageTitle>
       <div className="flex flex-wrap gap-3">
-        <Button onClick={reset}>{t('home.retry')}</Button>
+        <Button onClick={reset}>{t('state.retry')}</Button>
         <Button asChild variant="outline">
           <Link href="/dashboard">{t('interface.backHome')}</Link>
         </Button>

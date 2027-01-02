@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.types import TrimmedStr
+
 #: Stored membership roles. `owner` is never stored — it is derived from
 #: `groups.owner_id` (single source of truth, checked before the role).
 MemberRole = Literal["admin", "editor", "viewer"]
@@ -13,11 +15,11 @@ EffectiveRole = Literal["owner", "admin", "editor", "viewer"]
 
 
 class GroupCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: TrimmedStr = Field(min_length=1, max_length=100)
 
 
 class GroupUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=100)
     model_config = ConfigDict(extra="forbid")
 
 
@@ -73,6 +75,18 @@ class GroupInviteRead(BaseModel):
 
 class GroupInviteAccept(BaseModel):
     token: str = Field(min_length=32, max_length=128)
+
+
+class GroupInvitePreview(BaseModel):
+    """邀請連結的內容：接受前（含登入前）讓受邀者知道是誰邀請加入哪個家庭群組。"""
+
+    group_id: UUID
+    group_name: str
+    owner_username: str
+    member_count: int
+    role: Literal["editor", "viewer"]
+    viewer_hours: int | None = None
+    expires_at: datetime
 
 
 class GroupOwnershipTransfer(BaseModel):

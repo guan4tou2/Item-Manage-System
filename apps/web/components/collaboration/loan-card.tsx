@@ -1,14 +1,20 @@
 'use client'
 import { useAvailability } from '@/lib/hooks/use-availability'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { daysFromToday, formatDate } from '@/lib/format/date'
 import { NewLoanDialog } from '@/components/collaboration/new-loan-dialog'
 import { useDeleteLoan, useLoans, useReturnLoan } from '@/lib/hooks/use-loans'
 
-export function LoanCard({ itemId, quantity = 1 }: { itemId: string; quantity?: number }) {
+export function LoanCard({ itemId, quantity = 1, canDeleteRecords = true }: {
+  itemId: string
+  quantity?: number
+  /** 刪除借用紀錄只有物品擁有者可以；家庭的編輯者只能借出與歸還。 */
+  canDeleteRecords?: boolean
+}) {
   const t = useTranslations()
+  const locale = useLocale()
   const { data } = useLoans(itemId)
   const ret = useReturnLoan(itemId)
   const del = useDeleteLoan(itemId)
@@ -21,16 +27,15 @@ export function LoanCard({ itemId, quantity = 1 }: { itemId: string; quantity?: 
   const history = all.filter((l) => l.returned_at !== null)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t('collab.loan.card.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm">
+    // 物品頁的一個區段：不加卡片外框，與同欄其他區段一致
+    <section className="min-w-0 space-y-3" aria-label={t('collab.loan.card.title')}>
+      <h2 className="text-base font-semibold">{t('collab.loan.card.title')}</h2>
+      <div className="space-y-2 text-sm">
         <p>{t('living.available', { n: Math.max(0, available) })}</p>
         {active.map((loan) => {
           const left = (loan.quantity ?? 1) - (loan.returned_quantity ?? 0)
           return (
-            <form
+            <form method="post"
               key={loan.id}
               className="space-y-2 border-t py-3"
               onSubmit={(e) => {
@@ -46,7 +51,14 @@ export function LoanCard({ itemId, quantity = 1 }: { itemId: string; quantity?: 
                 {t('living.outstanding', { left, total: loan.quantity ?? 1 })}
               </p>
               {loan.expected_return && (
-                <p>{t('collab.loan.card.expectedReturn', { date: loan.expected_return })}</p>
+                <p>
+                  {t('collab.loan.card.expectedReturn', { date: formatDate(loan.expected_return, locale) })}
+                  {daysFromToday(loan.expected_return.slice(0, 10)) < 0 && (
+                    <span className="ml-2 font-medium text-destructive">
+                      {t('home.overdue', { days: -daysFromToday(loan.expected_return.slice(0, 10)) })}
+                    </span>
+                  )}
+                </p>
               )}
               {loan.notes && <p>{loan.notes}</p>}
               <div className="flex flex-wrap items-end gap-2">
@@ -80,18 +92,18 @@ export function LoanCard({ itemId, quantity = 1 }: { itemId: string; quantity?: 
               {history.map((l) => (
                 <li key={l.id} className="flex items-center justify-between">
                   <span>{l.borrower_username ?? l.borrower_label}</span>
-                  <Button size="sm" variant="ghost" onClick={() => del.mutate(l.id)}>
-                    {t('collab.loan.actions.delete')}
-                  </Button>
+                  {canDeleteRecords ? (
+                    <Button size="sm" variant="ghost" onClick={() => del.mutate(l.id)}>
+                      {t('collab.loan.actions.delete')}
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </details>
         ) : null}
-      </CardContent>
-      <CardFooter className="gap-2">
-        {available > 0 && <NewLoanDialog itemId={itemId} available={available} />}
-      </CardFooter>
-    </Card>
+      </div>
+      {available > 0 && <NewLoanDialog itemId={itemId} available={available} />}
+    </section>
   )
 }

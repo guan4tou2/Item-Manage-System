@@ -68,7 +68,7 @@ test("單張物品標籤：QR ＋ Code128 條碼圖 ＋ 條碼數字", async ({ 
   await expect(page.getByTestId("label-barcode").locator("svg")).toBeVisible()
   await expect(page.getByText("4710085200016")).toBeVisible()
   // QR 亦在（既有行為）
-  await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible()
+  await expect(page.getByRole("img", { name: /QR碼/ })).toBeVisible()
 })
 
 test("批量標籤：每張都含條碼圖", async ({ page, request }) => {
@@ -99,7 +99,7 @@ test("批量標籤：下載伺服器端 PDF（Phase 41）", async ({ page, reque
   await expect(page.getByText("PDF 標籤物品")).toBeVisible()
 
   const downloadPromise = page.waitForEvent("download")
-  await page.getByRole("button", { name: "下載 PDF" }).click()
+  await page.getByRole("button", { name: "下載PDF" }).click()
   const download = await downloadPromise
 
   expect(download.suggestedFilename()).toMatch(/^item-labels-\d{8}\.pdf$/)

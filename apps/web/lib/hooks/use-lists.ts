@@ -41,7 +41,9 @@ export function useUpdateList(listId: string) {
   const token = useAccessToken()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: ListUpdateBody) => api.updateList(listId, body, token),
+    // ifMatch：讀到的 updated_at；別人先存了會回 412（見 api.listConflict）
+    mutationFn: ({ body, ifMatch }: { body: ListUpdateBody; ifMatch?: string }) =>
+      api.updateList(listId, body, token, ifMatch),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["lists", "index"] })
       qc.invalidateQueries({ queryKey: ["lists", "detail", listId] })
@@ -74,8 +76,8 @@ export function useUpdateEntry(listId: string) {
   const token = useAccessToken()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ entryId, body }: { entryId: string; body: EntryUpdateBody }) =>
-      api.updateEntry(listId, entryId, body, token),
+    mutationFn: ({ entryId, body, ifMatch }: { entryId: string; body: EntryUpdateBody; ifMatch?: string }) =>
+      api.updateEntry(listId, entryId, body, token, ifMatch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["lists", "detail", listId] }),
   })
 }

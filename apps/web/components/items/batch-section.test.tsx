@@ -68,7 +68,7 @@ describe("BatchSection", () => {
     vi.clearAllMocks()
   })
 
-  it("顯示到期 badge：過期紅、7 天內橙、其餘中性", async () => {
+  it("顯示到期 badge：過期紅、7天內橙、其餘中性", async () => {
     vi.mocked(api.listBatches).mockResolvedValue([
       batch({ id: "b-exp", expiry_date: iso(-3) }),
       batch({ id: "b-soon", expiry_date: iso(2) }),
@@ -77,15 +77,15 @@ describe("BatchSection", () => {
 
     renderSection()
 
-    const expired = await screen.findByText("過期 3 天")
+    const expired = await screen.findByText("過期3天")
     expect(expired).toHaveAttribute("data-status", "expired")
     expect(expired).toHaveClass("bg-badge-expired", "text-badge-expired-foreground")
 
-    const soon = screen.getByText("剩 2 天")
+    const soon = screen.getByText("剩2天")
     expect(soon).toHaveAttribute("data-status", "expiring")
     expect(soon).toHaveClass("bg-badge-expiring", "text-badge-expiring-foreground")
 
-    expect(screen.getByText(iso(30))).toHaveAttribute("data-status", "ok")
+    expect(screen.getByText(new Intl.DateTimeFormat("zh-TW", { year: "numeric", month: "numeric", day: "numeric" }).format(new Date(`${iso(30)}T00:00:00`)))).toHaveAttribute("data-status", "ok")
   })
 
   it("載入中顯示 skeleton", () => {
@@ -102,9 +102,9 @@ describe("BatchSection", () => {
 
     renderSection()
 
-    fireEvent.click(await screen.findByRole("button", { name: "消耗 1（剩餘 5）" }))
+    fireEvent.click(await screen.findByRole("button", { name: "取用1（剩餘5）" }))
 
-    expect(await screen.findByText("剩 4")).toBeInTheDocument()
+    expect(await screen.findByText("剩4")).toBeInTheDocument()
   })
 
   it("鍵盤可達操作鈕且消耗回饋走 aria-live", async () => {
@@ -113,18 +113,18 @@ describe("BatchSection", () => {
 
     renderSection()
 
-    const restock = await screen.findByRole("button", { name: "進貨／調整" })
+    const restock = await screen.findByRole("button", { name: "補貨或調整" })
     restock.focus()
     expect(restock).toHaveFocus()
 
-    const consumeButton = screen.getByRole("button", { name: "消耗 1（剩餘 2）" })
+    const consumeButton = screen.getByRole("button", { name: "取用1（剩餘2）" })
     consumeButton.focus()
     expect(consumeButton).toHaveFocus()
 
     fireEvent.click(consumeButton)
 
     await waitFor(() =>
-      expect(screen.getByText("已消耗 1", { selector: "[aria-live]" })).toBeInTheDocument(),
+      expect(screen.getByText("已取用1", { selector: "[aria-live]" })).toBeInTheDocument(),
     )
   })
 
@@ -134,10 +134,10 @@ describe("BatchSection", () => {
 
     renderSection()
 
-    fireEvent.click(await screen.findByRole("button", { name: "消耗 1（剩餘 5）" }))
+    fireEvent.click(await screen.findByRole("button", { name: "取用1（剩餘5）" }))
 
     await waitFor(() => expect(toastError).toHaveBeenCalled())
-    await waitFor(() => expect(screen.getByText("剩 5")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("剩5")).toBeInTheDocument())
   })
 
   it("已耗盡區塊預設收起、點擊後展開", async () => {
@@ -168,10 +168,10 @@ describe("BatchSection", () => {
 
     renderSection()
 
-    fireEvent.click(await screen.findByRole("button", { name: "消耗 1（剩餘 1）" }))
+    fireEvent.click(await screen.findByRole("button", { name: "取用1（剩餘1）" }))
 
     expect(await screen.findByRole("button", { name: /已耗盡（1）/ })).toBeInTheDocument()
-    expect(screen.queryByText("剩 1")).not.toBeInTheDocument()
+    expect(screen.queryByText("剩1")).not.toBeInTheDocument()
   })
 
   it("關閉追蹤：對話框文案與呼叫 disable 端點", async () => {
@@ -184,7 +184,7 @@ describe("BatchSection", () => {
 
     const dialog = await screen.findByRole("alertdialog")
     expect(
-      within(dialog).getByText("批次將合併為單一數量，所有批次到期日與成本資訊將被刪除。"),
+      within(dialog).getByText("批次會合併成單一數量，各批的到期日與成本會刪除，無法復原。"),
     ).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole("button", { name: "關閉追蹤" }))
@@ -192,13 +192,13 @@ describe("BatchSection", () => {
     await waitFor(() => expect(api.disableBatches).toHaveBeenCalledWith("item-1", "jwt"))
   })
 
-  it("空狀態顯示建立第一批引導", async () => {
+  it("空狀態只有一句話，旁邊就是「補貨或調整」", async () => {
     vi.mocked(api.listBatches).mockResolvedValue([])
 
     renderSection()
 
     expect(await screen.findByText("尚未建立任何批次。")).toBeInTheDocument()
-    expect(screen.getByText("按「進貨／調整」建立第一批。")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "補貨或調整" })).toBeInTheDocument()
   })
 
   it("進貨表單送出建立批次", async () => {
@@ -207,10 +207,10 @@ describe("BatchSection", () => {
 
     renderSection()
 
-    fireEvent.click(await screen.findByRole("button", { name: "進貨／調整" }))
+    fireEvent.click(await screen.findByRole("button", { name: "補貨或調整" }))
     fireEvent.change(screen.getByLabelText("數量"), { target: { value: "3" } })
     fireEvent.change(screen.getByLabelText("到期日"), { target: { value: "2026-12-01" } })
-    fireEvent.click(screen.getByRole("button", { name: "建立" }))
+    fireEvent.click(screen.getByRole("button", { name: "建立批次" }))
 
     await waitFor(() =>
       expect(api.createBatch).toHaveBeenCalledWith(
@@ -226,9 +226,9 @@ describe("BatchSection", () => {
 
     renderSection(false)
 
-    expect(await screen.findByText("剩 5")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "進貨／調整" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /消耗 1/ })).not.toBeInTheDocument()
+    expect(await screen.findByText("剩5")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "補貨或調整" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /取用1/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "關閉追蹤" })).not.toBeInTheDocument()
   })
 })
@@ -240,12 +240,12 @@ describe("批次成本", () => {
   it.each(["-1", "1.234", "NaN", "10000000000"])("成本 %s 即時提示且阻擋新增", async (cost) => {
     vi.mocked(api.listBatches).mockResolvedValue([])
     renderSection()
-    fireEvent.click(await screen.findByRole("button", { name: "進貨／調整" }))
+    fireEvent.click(await screen.findByRole("button", { name: "補貨或調整" }))
     fireEvent.change(screen.getByLabelText("數量"), { target: { value: "3" } })
     fireEvent.change(screen.getByLabelText("單位成本（NT$）"), { target: { value: cost } })
     expect(screen.getByRole("alert")).toHaveTextContent("成本需為數字")
-    expect(screen.getByRole("button", { name: "建立" })).toBeDisabled()
-    fireEvent.click(screen.getByRole("button", { name: "建立" }))
+    expect(screen.getByRole("button", { name: "建立批次" })).toBeDisabled()
+    fireEvent.click(screen.getByRole("button", { name: "建立批次" }))
     expect(api.createBatch).not.toHaveBeenCalled()
   })
 
@@ -253,11 +253,11 @@ describe("批次成本", () => {
     vi.mocked(api.listBatches).mockResolvedValue([])
     vi.mocked(api.createBatch).mockResolvedValue(batch())
     renderSection(true, "10", "USD")
-    fireEvent.click(await screen.findByRole("button", { name: "進貨／調整" }))
+    fireEvent.click(await screen.findByRole("button", { name: "補貨或調整" }))
     expect(screen.getByText(/留白時使用物品的預設單價（US\$10）/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText("數量"), { target: { value: "3" } })
     fireEvent.change(screen.getByLabelText("單位成本（US$）"), { target: { value: "12.30" } })
-    fireEvent.click(screen.getByRole("button", { name: "建立" }))
+    fireEvent.click(screen.getByRole("button", { name: "建立批次" }))
     await waitFor(() => expect(api.createBatch).toHaveBeenCalledWith("item-1", {
       quantity: 3, expiry_date: null, note: null, unit_cost: "12.30",
     }, "jwt"))
@@ -267,13 +267,13 @@ describe("批次成本", () => {
     vi.mocked(api.listBatches).mockResolvedValue([batch({ unit_cost: "12.30", expiry_date: "2027-01-01", note: "保留" })])
     vi.mocked(api.updateBatch).mockResolvedValue(batch({ unit_cost: null }))
     renderSection(true, "10")
-    fireEvent.click(await screen.findByRole("button", { name: "編輯" }))
+    fireEvent.click(await screen.findByRole("button", { name: "編輯批次（剩5）" }))
     const input = screen.getByLabelText("單位成本（NT$）")
     expect(input).toHaveValue("12.30")
     fireEvent.change(input, { target: { value: "-1" } })
-    expect(screen.getByRole("button", { name: "儲存" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "儲存批次" })).toBeDisabled()
     fireEvent.change(input, { target: { value: "  " } })
-    fireEvent.click(screen.getByRole("button", { name: "儲存" }))
+    fireEvent.click(screen.getByRole("button", { name: "儲存批次" }))
     await waitFor(() => expect(api.updateBatch).toHaveBeenCalledWith("item-1", "batch-1", {
       quantity: 5, expiry_date: "2027-01-01", note: "保留", unit_cost: null,
     }, "jwt"))
@@ -290,14 +290,14 @@ describe("批次成本", () => {
     expect(await screen.findByText("NT$3")).toHaveClass("tabular-nums")
     expect(screen.getByText("NT$0")).toBeInTheDocument()
     expect(screen.queryByText("NT$10")).not.toBeInTheDocument()
-    expect(screen.getByTestId("batch-valuation")).toHaveTextContent("估值 NT$26")
-    expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument()
+    expect(screen.getByTestId("batch-valuation")).toHaveTextContent("估值NT$26")
+    expect(screen.queryByRole("button", { name: /編輯批次/ })).not.toBeInTheDocument()
   })
 
   it("沒有批次成本不顯示小計", async () => {
     vi.mocked(api.listBatches).mockResolvedValue([batch({ unit_cost: null })])
     renderSection(true, "10")
-    await screen.findByText("剩 5")
+    await screen.findByText("剩5")
     expect(screen.queryByTestId("batch-valuation")).not.toBeInTheDocument()
   })
 
@@ -307,6 +307,6 @@ describe("批次成本", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("無法載入批次")
     expect(screen.queryByText("尚未建立任何批次。")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "重試" }))
-    expect(await screen.findByText("剩 5")).toBeInTheDocument()
+    expect(await screen.findByText("剩5")).toBeInTheDocument()
   })
 })

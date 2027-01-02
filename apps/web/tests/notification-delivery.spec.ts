@@ -17,12 +17,13 @@ test('reports a real in-app test notification and limits repeated delivery', asy
   await expect(page).toHaveURL(/\/dashboard$/)
   await page.goto('/settings/reminders')
   await page.getByRole('button', { name: '傳送測試通知' }).click()
-  await expect(page.getByText('站內通知已建立；尚未設定外部通知管道。')).toBeVisible()
+  // 這組服務沒有設定任何站外管道：結果只說站內通知，不提還沒連結的管道
+  await expect(page.getByText('站內通知已建立。', { exact: true })).toBeVisible()
   const notifications = await request.get('/api/notifications', {
     headers: { Authorization: `Bearer ${access_token}` },
   })
   await expect(notifications).toBeOK()
   expect((await notifications.json()).items.some((row: { type: string }) => row.type === 'system.delivery_test')).toBe(true)
   await page.getByRole('button', { name: '傳送測試通知' }).click()
-  await expect(page.getByText('每分鐘只能測試一次，請稍後再試。')).toBeVisible()
+  await expect(page.getByText('測試傳送每分鐘只能一次，請稍後再試。')).toBeVisible()
 })

@@ -61,7 +61,7 @@ const searchResponse: SearchResponse = {
 }
 
 const askResponse: AskResponse = {
-  answer: "有 1 件[#1]。",
+  answer: "有1件[#1]。",
   citations: [{ item_id: "item-1", name: "感冒藥", path: "1F / 廚房" }],
   grounded: true,
 }

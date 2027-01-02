@@ -10,50 +10,65 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.category import CategoryRead
 from app.schemas.location import LocationRead
 from app.schemas.tag import TagRead
+from app.schemas.types import INT32_MAX, DbId, TagName, TrimmedStr
 
 
 COST_FIELD = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
 class ItemCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: TrimmedStr = Field(min_length=1, max_length=200)
     description: Optional[str] = None
     barcode: Optional[str] = Field(default=None, max_length=32)
-    category_id: Optional[int] = None
-    location_id: Optional[int] = None
+    category_id: Optional[DbId] = None
+    location_id: Optional[DbId] = None
     household_id: UUID | None = None
     hide_cost: bool = Field(default_factory=lambda: False)
     hide_notes: bool = Field(default_factory=lambda: False)
-    warehouse_id: Optional[int] = None
-    quantity: int = Field(default=1, ge=0)
-    min_quantity: Optional[int] = Field(default=None, ge=0)
+    warehouse_id: Optional[DbId] = None
+    quantity: int = Field(default=1, ge=0, le=INT32_MAX)
+    min_quantity: Optional[int] = Field(default=None, ge=0, le=INT32_MAX)
     unit: str = Field(default_factory=str, max_length=32)
     pack_size: int = Field(default_factory=lambda: 1, ge=1, le=2_147_483_647)
     target_quantity: int | None = Field(default=None, ge=0, le=2_147_483_647)
     cost: Optional[Decimal] = COST_FIELD
     notes: Optional[str] = None
     image_id: Optional[UUID] = None
-    tag_names: list[str] = Field(default_factory=list)
+    tag_names: list[TagName] = Field(default_factory=list)
+    #: 建立時即開啟批次追蹤。此時 `quantity` 必須由用戶端明確送出才會成為第一批；
+    #: 省略（或 0）代表尚未進貨，數量為 0、不建立任何批次。
+    track_batches: bool = Field(default_factory=lambda: False)
+    #: 第一批的到期日；只在 `track_batches=true` 且有明確數量時有意義。
+    expiry_date: Optional[date] = None
+
+    @model_validator(mode="after")
+    def batch_fields_consistent(self) -> "ItemCreate":
+        if self.expiry_date is not None:
+            if not self.track_batches:
+                raise ValueError("expiry_date requires track_batches")
+            if "quantity" not in self.model_fields_set or self.quantity < 1:
+                raise ValueError("expiry_date requires an explicit quantity >= 1")
+        return self
 
 
 class ItemUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=200)
     description: Optional[str] = None
     barcode: Optional[str] = Field(default=None, max_length=32)
-    category_id: Optional[int] = None
-    location_id: Optional[int] = None
+    category_id: Optional[DbId] = None
+    location_id: Optional[DbId] = None
     household_id: UUID | None = None
     hide_cost: bool = Field(default_factory=lambda: False)
     hide_notes: bool = Field(default_factory=lambda: False)
-    warehouse_id: Optional[int] = None
-    quantity: Optional[int] = Field(default=None, ge=0)
-    min_quantity: Optional[int] = Field(default=None, ge=0)
+    warehouse_id: Optional[DbId] = None
+    quantity: Optional[int] = Field(default=None, ge=0, le=INT32_MAX)
+    min_quantity: Optional[int] = Field(default=None, ge=0, le=INT32_MAX)
     unit: str = Field(default_factory=str, max_length=32)
     pack_size: int = Field(default_factory=lambda: 1, ge=1, le=2_147_483_647)
     target_quantity: int | None = Field(default=None, ge=0, le=2_147_483_647)
     cost: Optional[Decimal] = COST_FIELD
     notes: Optional[str] = None
     image_id: Optional[UUID] = None
-    tag_names: Optional[list[str]] = None
+    tag_names: Optional[list[TagName]] = None
 
     model_config = ConfigDict(extra="forbid")
 
@@ -64,9 +79,9 @@ class ItemBulkUpdate(BaseModel):
     household_id: UUID | None = None
     hide_cost: bool = Field(default_factory=lambda: False)
     hide_notes: bool = Field(default_factory=lambda: False)
-    category_id: Optional[int] = None
-    location_id: Optional[int] = None
-    tag_names: Optional[list[str]] = None
+    category_id: Optional[DbId] = None
+    location_id: Optional[DbId] = None
+    tag_names: Optional[list[TagName]] = None
     tag_mode: Literal["replace", "append"] = Field(default_factory=lambda: "replace")
 
     model_config = ConfigDict(extra="forbid")
@@ -113,6 +128,12 @@ class ItemRead(BaseModel):
     warehouse_id: Optional[int]
     owner_id: UUID
     owner_username: str
+    #: 目前使用者能不能修改這件物品（擁有者，或所屬家庭的擁有者／管理員／編輯者）。
+    can_edit: bool = True
+    #: 未歸還的借出筆數、最早的預計歸還日、是否已逾期（清單與物品頁標示用）。
+    loans_active: int = 0
+    loan_due: Optional[date] = None
+    loan_overdue: bool = False
     created_at: datetime
     updated_at: datetime
     category: Optional[CategoryRead]

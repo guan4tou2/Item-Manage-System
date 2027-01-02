@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, expect, it, vi } from "vitest"
@@ -12,6 +12,8 @@ import { InventoryActions } from "./inventory-actions"
 vi.mock("@/lib/api/inventory", () => ({
   adjustInventory: vi.fn(), undoAdjustment: vi.fn(), getStockLocations: vi.fn(), relocateStock: vi.fn(),
 }))
+const undoToast = vi.hoisted(() => ({ show: vi.fn() }))
+vi.mock("@/components/common/undo-toast", () => ({ showUndoToast: undoToast.show }))
 vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "token" }))
 vi.mock("@/lib/offline/runtime", () => ({ useOnline: () => true }))
 
@@ -46,7 +48,9 @@ it("retries a lost response with the same request ID and undoes the adjustment",
   const requests = vi.mocked(api.adjustInventory).mock.calls
   expect(requests).toHaveLength(2)
   expect(requests[0]).toEqual(requests[1])
-  await user.click(screen.getByRole("button", { name: "Undo last action" }))
+  // 復原在 toast 上，不在按鈕列插入新按鈕
+  expect(undoToast.show).toHaveBeenCalledWith("Stock updated to 1.", expect.objectContaining({ undoLabel: "Undo" }))
+  await act(async () => { await undoToast.show.mock.calls[0]![1].onUndo() })
   expect(await screen.findByText("Action undone. Stock is 2.")).toBeInTheDocument()
   expect(api.undoAdjustment).toHaveBeenCalledWith(item.id, "movement-id", "token")
 })
@@ -63,4 +67,33 @@ it("shows multi-location stock to a read-only household viewer", async () => {
   expect(await screen.findByRole("link", { name: "Pantry" })).toHaveAttribute("href", "/items/other-item")
   expect(screen.getByText("5 across locations (bottle)")).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole("button", { name: "Use 1" })).not.toBeInTheDocument())
+})
+
+// RO-15：最後一點用掉只要一下，不必打開調整表單輸入剩餘數量
+it("uses up everything in one tap", async () => {
+  vi.mocked(api.adjustInventory).mockResolvedValue({ id: "movement-1", quantity: 0 } as never)
+  renderActions()
+
+  await userEvent.click(screen.getByRole("button", { name: "Use all" }))
+
+  await waitFor(() => expect(api.adjustInventory).toHaveBeenCalledWith(
+    "item-id",
+    expect.objectContaining({ reason: "use", amount: 2, measure: "unit" }),
+    expect.anything(),
+  ))
+})
+
+it("does not offer Use all when one tap of Use 1 already empties the item", () => {
+  renderActions({ item: { ...item, quantity: 1 } })
+
+  expect(screen.queryByRole("button", { name: "Use all" })).not.toBeInTheDocument()
+})
+
+it("makes restock the primary action once the item has run out", () => {
+  renderActions({ item: { ...item, quantity: 0 } })
+
+  expect(screen.getByRole("button", { name: "Use 1" })).toBeDisabled()
+  expect(screen.getByRole("button", { name: "Add 1" })).toBeEnabled()
+  expect(screen.getByRole("button", { name: "Add 1" }).className).toContain("bg-primary")
+  expect(screen.getByRole("button", { name: "Use 1" }).className).not.toContain("bg-primary")
 })

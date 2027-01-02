@@ -1,12 +1,13 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { useFormatter, useTranslations } from "next-intl"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { BlockError, BlockLoading } from "@/components/common/block-state"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
+import { formatDate } from "@/lib/format/date"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -56,7 +57,7 @@ function SplitForm({ group, data, onClose }: { group: string; data: SettlementBo
   })
 
   return (
-    <form className="space-y-4" onSubmit={(event) => {
+    <form method="post" className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
       if (!match || !payer || !receipt) return
       const fields = { payer_id: payer, shares: rows.map((row) => ({ member_id: row.member_id, amount: decimal(row.amount!) })) }
@@ -139,7 +140,7 @@ function ConfirmForm({ group, advance, share, onClose }: {
     onError: () => toast.error(t("paymentError")),
   })
   return (
-    <form className="space-y-4" onSubmit={(event) => {
+    <form method="post" className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
       if (!value || value > max) return
       const signed = `${reverse ? "-" : ""}${decimal(value)}`
@@ -163,6 +164,7 @@ function ConfirmForm({ group, advance, share, onClose }: {
 export function SettlementPanel({ groups, scope }: { groups: GroupSummary[]; scope: string }) {
   const t = useTranslations("settlement")
   const f = useFormatter()
+  const locale = useLocale()
   const token = useAccessToken()
   const actor = useAuthStore((state) => state.user?.id)
   const [opened, setOpened] = useState(false)
@@ -180,7 +182,7 @@ export function SettlementPanel({ groups, scope }: { groups: GroupSummary[]; sco
     style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
   })
   return (
-    <Card className="rounded-none border-0 bg-transparent px-4 py-1 has-[details[open]]:pb-4">
+    <div className="has-[details[open]]:pb-4">
       <details className="group/panel" onToggle={(event) => setOpened(event.currentTarget.open)}>
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium text-foreground hover:text-primary after:text-muted-foreground after:content-['＋'] group-open/panel:after:content-['−']">{t("title")}</summary>
         <div className="space-y-4">
@@ -192,21 +194,16 @@ export function SettlementPanel({ groups, scope }: { groups: GroupSummary[]; sco
               </select>
             </Label>
           ) : null}
-          {board.isPending ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
-          {board.isError ? (
-            <div role="alert" className="space-y-2">
-              <p className="text-sm">{t("loadError")}</p>
-              <Button variant="outline" onClick={() => void board.refetch()}>{t("retry")}</Button>
-            </div>
-          ) : null}
+          {board.isPending ? <BlockLoading rows={2} label={t("loading")} /> : null}
+          {board.isError ? <BlockError error={board.error} onRetry={() => void board.refetch()} /> : null}
           {board.data?.can_create && board.data.candidates.length ? (
             <Button type="button" onClick={() => setModal("create")}>{t("create")}</Button>
           ) : null}
           {board.data && board.data.advances.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p> : null}
           {board.data?.advances.map((advance) => (
-            <article className="space-y-3 rounded-md border p-3" key={advance.id}>
+            <article className="space-y-2 border-t pt-3" key={advance.id}>
               <header className="space-y-1">
-                <h3 className="break-words text-sm font-semibold">{advance.receipt.item_name}</h3>
+                <h3 className="break-words text-sm font-medium">{advance.receipt.item_name}</h3>
                 <p className="text-sm text-muted-foreground tabular-nums">
                   {t("paidBy", { name: advance.payer_name, amount: money(advance.receipt.amount, advance.receipt.currency) })}
                   {Number(advance.refunded) > 0 ? ` · ${t("refunded", { amount: money(advance.refunded, advance.receipt.currency) })}` : ""}
@@ -238,7 +235,7 @@ export function SettlementPanel({ groups, scope }: { groups: GroupSummary[]; sco
                           <ol className="space-y-1">
                             {share.payments.map((payment) => (
                               <li key={payment.id} className="tabular-nums">
-                                {payment.actor_name} · {money(String(payment.amount), advance.receipt.currency)} · {f.dateTime(new Date(payment.created_at), { dateStyle: "short", timeZone: "Asia/Taipei" })}
+                                {payment.actor_name} · {money(String(payment.amount), advance.receipt.currency)} · {formatDate(payment.created_at, locale, "Asia/Taipei")}
                               </li>
                             ))}
                           </ol>
@@ -268,6 +265,6 @@ export function SettlementPanel({ groups, scope }: { groups: GroupSummary[]; sco
           </DialogContent>
         ) : null}
       </Dialog>
-    </Card>
+    </div>
   )
 }

@@ -54,24 +54,33 @@ function renderDialog(overrides: Partial<React.ComponentProps<typeof LocationDel
   return render(<LocationDeleteDialog {...props} />, { wrapper: Provider })
 }
 
-describe("LocationDeleteDialog（刪除限制）", () => {
-  it("shows item and child counts and blocks confirmation", () => {
+describe("LocationDeleteDialog", () => {
+  it("says what is inside and offers no delete action while the location is not empty", () => {
     renderDialog({ childCount: 2 })
 
-    expect(screen.getByText(/This location holds 3 item\(s\)/)).toBeInTheDocument()
-    expect(screen.getByText(/It has 2 child node\(s\)/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled()
+    const dialog = screen.getByRole("alertdialog")
+    expect(screen.getByRole("heading", { name: "“Kitchen” cannot be deleted yet" })).toBeInTheDocument()
+    expect(dialog).toHaveTextContent("3 items are stored here. Move them to another location first.")
+    expect(dialog).toHaveTextContent("It still contains 2 locations. Move or delete them first.")
+    expect(screen.queryByRole("button", { name: "Delete location" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument()
   })
 
-  it("allows confirming a clean node", async () => {
+  it("asks by name before deleting an empty location and keeps the dialog in the caller's hands", async () => {
     const user = userEvent.setup()
     const onDelete = vi.fn()
-    renderDialog({ itemCount: 0, childCount: 0, onDelete })
+    const onOpenChange = vi.fn()
+    renderDialog({ itemCount: 0, childCount: 0, onDelete, onOpenChange })
 
-    const confirm = screen.getByRole("button", { name: "Delete" })
-    expect(confirm).toBeEnabled()
+    expect(screen.getByRole("heading", { name: "Delete location “Kitchen”?" })).toBeInTheDocument()
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Deleting it cannot be undone.")
+    const confirm = screen.getByRole("button", { name: "Delete location" })
+    expect(confirm.className).toContain("bg-destructive")
     await user.click(confirm)
     expect(onDelete).toHaveBeenCalled()
+    // 失敗時要留在對話框裡：由呼叫端在成功後關閉
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument()
   })
 
   it("moves all items to the chosen target", async () => {
@@ -79,19 +88,20 @@ describe("LocationDeleteDialog（刪除限制）", () => {
     const onMoveItems = vi.fn()
     renderDialog({ onMoveItems })
 
-    await user.click(screen.getByLabelText("Move target 1"))
+    expect(screen.getByRole("button", { name: "Move 3 items" })).toBeDisabled()
+    await user.click(screen.getByLabelText("Move items to 1"))
     await user.click(await screen.findByRole("option", { name: "Roof" }))
-    await user.click(screen.getByRole("button", { name: "Move 3 item(s)" }))
+    await user.click(screen.getByRole("button", { name: "Move 3 items" }))
 
     expect(onMoveItems).toHaveBeenCalledWith(9)
   })
 
-  it("offers handling child nodes first", async () => {
+  it("leads to the locations inside", async () => {
     const user = userEvent.setup()
-    const onFocusFirstChild = vi.fn()
-    renderDialog({ childCount: 2, onFocusFirstChild })
+    const onShowChildren = vi.fn()
+    renderDialog({ itemCount: 0, childCount: 2, onShowChildren })
 
-    await user.click(screen.getByRole("button", { name: "Handle child nodes first" }))
-    expect(onFocusFirstChild).toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "Show the locations inside" }))
+    expect(onShowChildren).toHaveBeenCalled()
   })
 })

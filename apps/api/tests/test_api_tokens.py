@@ -35,3 +35,28 @@ async def test_pat_authenticates(client, auth):
 async def test_pat_invalid_401(client):
     r = await client.get("/api/users/me", headers={"Authorization": "Bearer ims_pat_invalid"})
     assert r.status_code == 401
+
+
+async def test_pat_cannot_change_email_but_session_can(client, auth):
+    # Email 是密碼重設信的收件處：外流的 PAT 不能用它接管帳號。
+    created = (await client.post("/api/users/me/tokens", headers=auth, json={"name": "api"})).json()
+    pat_headers = {"Authorization": f"Bearer {created['token']}"}
+    before = (await client.get("/api/users/me", headers=auth)).json()
+
+    denied = await client.patch(
+        "/api/users/me", headers=pat_headers, json={"email": "attacker@example.com"}
+    )
+    assert denied.status_code == 403
+    assert (await client.get("/api/users/me", headers=auth)).json()["email"] == before["email"]
+
+    # 其他欄位仍可用 PAT 更新；送同一個 email 不算變更。
+    same = await client.patch(
+        "/api/users/me", headers=pat_headers, json={"email": before["email"]}
+    )
+    assert same.status_code == 200
+
+    allowed = await client.patch(
+        "/api/users/me", headers=auth, json={"email": "new-address@example.com"}
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["email"] == "new-address@example.com"

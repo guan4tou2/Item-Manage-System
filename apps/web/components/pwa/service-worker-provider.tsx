@@ -15,13 +15,39 @@ import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/lib/auth/auth-store'
 import {
   applyUpdate,
-  wireUpdateDetector,
+  canRegisterServiceWorker,
   shouldReloadOnControllerChange,
+  SW_FAILED_KEY,
+  wireUpdateDetector,
 } from './sw-update-detector'
 import { checkReadiness, matchesReview, type Readiness } from './update-readiness'
 
 const toastId = 'ims-app-update'
 const checkEvent = 'ims-check-update'
+
+/** 這個環境能不能有 service worker（正式建置、瀏覽器支援、安全來源）。 */
+function swPossible(): boolean {
+  return (
+    process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator && window.isSecureContext
+  )
+}
+
+function failedBefore(): boolean {
+  try {
+    return sessionStorage.getItem(SW_FAILED_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+function rememberFailure(failed: boolean) {
+  try {
+    if (failed) sessionStorage.setItem(SW_FAILED_KEY, '1')
+    else sessionStorage.removeItem(SW_FAILED_KEY)
+  } catch {
+    // 不能用 sessionStorage 時，下次載入再試一次也無妨
+  }
+}
 
 export function CheckForUpdate() {
   const t = useTranslations('operations')
@@ -30,8 +56,7 @@ export function CheckForUpdate() {
       className="min-h-11"
       variant="outline"
       onClick={() => {
-        if (!('serviceWorker' in navigator) || process.env.NODE_ENV !== 'production')
-          toast.info(t('unsupported'))
+        if (!swPossible()) toast.info(t('unsupported'))
         else window.dispatchEvent(new Event(checkEvent))
       }}
     >
@@ -48,62 +73,96 @@ export function ServiceWorkerProvider() {
   const changed = useRef(false)
   const accepted = useRef(false)
   const timer = useRef<number | undefined>(undefined)
+  // 使用者按了「稍後再說」或關掉提示：這個分頁不再自動跳出，手動「檢查新版本」仍可更新。
+  const snoozed = useRef(false)
   const owner = useAuthStore((s) => s.user?.id)
   const inspect = useCallback(async () => {
     const data = await checkReadiness(useAuthStore.getState().user?.id)
     if (data.owner === useAuthStore.getState().user?.id) setReview(data)
   }, [])
   const announce = useCallback(() => {
+    if (snoozed.current) return
     toast(t('ready'), {
       id: toastId,
       duration: Infinity,
-      description: t('intro'),
       action: { label: t('review'), onClick: () => void inspect() },
+      cancel: {
+        label: t('later'),
+        onClick: () => {
+          snoozed.current = true
+        },
+      },
+      onDismiss: () => {
+        snoozed.current = true
+      },
     })
   }, [t, inspect])
   useEffect(() => {
-    if (!('serviceWorker' in navigator) || process.env.NODE_ENV !== 'production') return
+    if (!swPossible()) return
     const sw = navigator.serviceWorker
     let controlled = !!sw.controller
     let disposed = false,
       reloaded = false
     let cleanup: (() => void) | undefined
-    const registration = sw.register('/sw.js', { updateViaCache: 'none' })
-    registration
-      .then((reg) => {
-        if (disposed) return
-        cleanup = wireUpdateDetector(reg, sw, {
-          onUpdateReady: (worker) => {
-            waiting.current = worker
-            announce()
-          },
-          onControllerChange: () => {
-            if (
-              !shouldReloadOnControllerChange({
-                reloaded,
-                initiallyControlled: controlled,
-                updateAccepted: accepted.current,
-              })
-            ) {
-              controlled = true
-              return
-            }
-            // A different tab may have accepted the update while this tab is editing.
-            changed.current = true
-            if (!accepted.current) {
+    let registration: Promise<ServiceWorkerRegistration> | null = null
+    const start = () => {
+      const attempt = sw.register('/sw.js', { updateViaCache: 'none' })
+      registration = attempt
+      attempt
+        .then((reg) => {
+          rememberFailure(false)
+          if (disposed) return
+          cleanup?.()
+          cleanup = wireUpdateDetector(reg, sw, {
+            onUpdateReady: (worker) => {
+              waiting.current = worker
               announce()
-              return
-            }
-            clearTimeout(timer.current)
-            reloaded = true
-            window.location.reload()
-          },
+            },
+            onControllerChange: () => {
+              if (
+                !shouldReloadOnControllerChange({
+                  reloaded,
+                  initiallyControlled: controlled,
+                  updateAccepted: accepted.current,
+                })
+              ) {
+                controlled = true
+                return
+              }
+              // A different tab may have accepted the update while this tab is editing.
+              changed.current = true
+              if (!accepted.current) {
+                announce()
+                return
+              }
+              clearTimeout(timer.current)
+              reloaded = true
+              window.location.reload()
+            },
+          })
         })
+        .catch(() => {
+          // 註冊不了（腳本抓不到、憑證或瀏覽器政策）：離線功能停用，頁面照常運作。
+          // 連線中才記下來，離線造成的失敗下次載入再試。
+          if (navigator.onLine) rememberFailure(true)
+          if (registration === attempt) registration = null
+        })
+      return attempt
+    }
+    if (
+      canRegisterServiceWorker({
+        production: true,
+        supported: true,
+        secure: true,
+        failedBefore: failedBefore(),
       })
-      .catch(() => {})
+    )
+      void start()
     const check = async (manual: boolean) => {
       try {
-        const reg = await registration
+        // 自動檢查不重試失敗過的註冊；使用者手動檢查才再試一次。
+        if (!registration && !manual) return
+        const reg = await (registration ?? start())
         if (!changed.current && !reg.waiting) await reg.update()
         if (disposed) return
         if (reg.waiting) waiting.current = reg.waiting
@@ -183,23 +242,25 @@ export function ServiceWorkerProvider() {
           <AlertDialogTitle>{t('ready')}</AlertDialogTitle>
           <AlertDialogDescription>{t('unsaved')}</AlertDialogDescription>
         </AlertDialogHeader>
-        {owner && (
-          <div className="space-y-2 rounded-md bg-muted p-3 text-sm">
-            <p>{t('queued', { items: review.items, counts: review.counts })}</p>
-            {review.unreadable && (
+        {owner && (pending || review.unreadable) ? (
+          <div className="space-y-2 text-sm">
+            {pending ? <p>{t('queued', { items: review.items, counts: review.counts })}</p> : null}
+            {review.unreadable ? (
               <p role="alert" className="font-medium">
                 {t('unknown')}
               </p>
-            )}
-            {pending && <p>{t('syncHint')}</p>}
+            ) : null}
           </div>
-        )}
+        ) : null}
         <AlertDialogFooter>
           <Button
             className="min-h-11"
             variant="outline"
             disabled={busy}
-            onClick={() => setReview(null)}
+            onClick={() => {
+              snoozed.current = true
+              setReview(null)
+            }}
           >
             {t('later')}
           </Button>

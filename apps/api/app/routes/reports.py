@@ -33,7 +33,7 @@ def _to_read(row: Report) -> ReportRead:
 @router.get("", response_model=ReportListResponse)
 async def list_reports(
     limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> ReportListResponse:

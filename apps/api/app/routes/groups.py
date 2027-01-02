@@ -13,6 +13,7 @@ from app.schemas.group import (
     GroupDetail,
     GroupInviteAccept,
     GroupInviteCreate,
+    GroupInvitePreview,
     GroupInviteRead,
     GroupOwnershipTransfer,
     GroupMemberRead,
@@ -49,6 +50,15 @@ async def join_group(
     session: AsyncSession = Depends(get_db),
 ):
     return await svc.accept_invitation(session, user.id, body.token)
+
+
+@router.post("/join/preview", response_model=GroupInvitePreview)
+async def preview_invitation(
+    body: GroupInviteAccept,
+    session: AsyncSession = Depends(get_db),
+):
+    """公開端點：持有邀請連結的人在登入前就能看到邀請內容。不消耗邀請。"""
+    return await svc.preview_invitation(session, body.token)
 
 
 @router.post("/{group_id}/invitation", response_model=GroupInviteRead)

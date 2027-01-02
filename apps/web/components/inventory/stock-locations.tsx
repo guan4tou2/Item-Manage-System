@@ -67,13 +67,13 @@ export function StockLocations({
   if (data && !data.can_relocate && data.positions.length === 1 && data.positions[0]?.item_ids.length === 1) return null
   const locked = disabled || relocation.isPending || retry !== null
   return (
-    <section aria-labelledby={`${id}-title`} className="space-y-3 rounded-lg border p-4">
+    <section aria-labelledby={`${id}-title`} className="space-y-2 border-t pt-4">
       <h2 id={`${id}-title`} className="text-sm font-semibold">{t("locations.title")}</h2>
       {!data && locations.isPending && <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>}
       {locations.isError && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-destructive">{t("locations.loadFailed")}</p>
-          <Button type="button" variant="ghost" className="min-h-11" onClick={() => void locations.refetch()}>{t("retry")}</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void locations.refetch()}>{t("retry")}</Button>
         </div>
       )}
       {data && (
@@ -94,23 +94,23 @@ export function StockLocations({
             })}
           </ul>
           {data.can_relocate && (
-            <details className="border-t pt-2">
-              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("locations.move")}</summary>
-              <form onSubmit={(event) => {
+            <details className="border-t">
+              <summary className="cursor-pointer py-3 text-sm font-medium">{t("locations.move")}</summary>
+              <form method="post" onSubmit={(event) => {
                 event.preventDefault()
                 if (locked || location == null || location === data.current_location_id) return
                 void move({ request_id: crypto.randomUUID(), location_id: location, amount: Number(amount) })
               }}>
-                <fieldset disabled={locked} className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium">{t("locations.destination")}</p>
+                <fieldset disabled={locked} className="grid gap-3 pb-2 sm:grid-cols-2">
+                  <div className="space-y-2" role="group" aria-labelledby={`${id}-destination`}>
+                    <p id={`${id}-destination`} className="text-sm font-medium leading-none">{t("locations.destination")}</p>
                     <LocationSelect value={location} onChange={setLocation} allowNone={false} label={t("locations.destination")} />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     <Label htmlFor={`${id}-amount`}>{t("actions.amount")}</Label>
-                    <Input id={`${id}-amount`} type="number" min={1} max={quantity} value={amount} onChange={(event) => setAmount(event.target.value)} className="min-h-11" required />
+                    <Input id={`${id}-amount`} type="number" min={1} max={quantity} inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} className="tabular-nums" required />
                   </div>
-                  <Button type="submit" variant="outline" className="min-h-11 justify-self-start"
+                  <Button type="submit" variant="outline" className="justify-self-start"
                     disabled={locked || quantity === 0 || location == null || location === data.current_location_id}>{t("locations.submit")}</Button>
                 </fieldset>
               </form>
@@ -118,7 +118,7 @@ export function StockLocations({
           )}
           {(relocation.isPending || message) && <p role="status" className="text-sm tabular-nums text-muted-foreground">{relocation.isPending ? t("loading") : message}</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          {retry && <Button type="button" variant="outline" className="min-h-11" disabled={disabled || relocation.isPending} onClick={() => void move(retry)}>{t("retry")}</Button>}
+          {retry && <Button type="button" variant="outline" size="sm" disabled={disabled || relocation.isPending} onClick={() => void move(retry)}>{t("retry")}</Button>}
         </>
       )}
     </section>

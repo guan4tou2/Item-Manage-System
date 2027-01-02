@@ -1,33 +1,86 @@
 # 排程與到期提醒
 
-IMS v2 的排程採「**外部 cron ＋ 冪等 job 端點**」：應用本身不內建排程器（`apscheduler` 已於 Phase 24 移除），由你既有的排程工具（crontab／systemd timer／GitHub Actions／任何能發 HTTP 的機制）依下列頻率呼叫對應端點。
+IMS v2 的排程由 Compose 的 **`scheduler` 服務**執行：`docker compose up -d` 之後，到期提醒、週報、月報、個人每日摘要與 webhook 重送就會在 Asia/Taipei 時區按時執行，不需要管理員 PAT，也不需要主機的 cron。
 
-- **冪等**：同日重跑不會重複發送提醒；補跑、手動觸發、排程器重試都安全
+- **同一條路徑**：排程器呼叫的就是 `POST /api/jobs/{job_name}/run` 背後的 `jobs_service.run_job`，沒有另一套邏輯
+- **冪等**：同日重跑不會重複發送提醒；補跑、手動觸發、重試都安全
 - **可觀測**：每次執行寫入 `job_runs`；設定頁「提醒排程」（`/settings/reminders`）顯示上次執行與停跑警示
-- **Jobs**：`expiry-scan`（批次到期掃描與摘要提醒；每日一次）＋ `report.monthly`（月報表；每月 1 日一次）＋ `report.weekly`（週報表；每週一一次）
+- **可替換**：job 端點仍然保留。要用自己的 cron／systemd timer／GitHub Actions 觸發，見[改用外部排程](#改用外部排程)
 
-> 未知名稱一律 404；目前提供的 job 為 `expiry-scan`、`report.monthly` 與 `report.weekly`。到期掃描請外掛「每日」、月報請外掛「每月 1 日」、週報請外掛「每週一」呼叫。
+> 未知名稱一律 404；目前註冊的 job 為 `expiry-scan`、`report.monthly`、`report.weekly`、`notification-digest` 與 `line-group-digest`。
 
 ---
 
-## 三分鐘上手
+## 內建排程器
 
-### 1. 建立管理員 PAT
+### 排程表
+
+| 工作 | 預設時刻（Asia/Taipei） | 調整 |
+|------|-------------------------|------|
+| `expiry-scan` | 每日 09:00 | `SCHEDULER_DAILY_TIME` |
+| `report.weekly` | 每週一 09:00 | `SCHEDULER_DAILY_TIME` |
+| `report.monthly` | 每月 1 日 09:00 | `SCHEDULER_DAILY_TIME` |
+| `notification-digest` | 每 15 分鐘（整點起算） | `SCHEDULER_DIGEST_MINUTES`，`0` 停用 |
+| `line-group-digest` | 每 15 分鐘（整點起算） | 同上；實際推播時間由各家庭群組在頁面上設定 |
+| webhook 失敗重送 | 每 5 分鐘 | `SCHEDULER_WEBHOOK_RETRY_MINUTES`，`0` 停用 |
+
+在 `.env` 設定後 `docker compose up -d scheduler` 套用。`SCHEDULER_ENABLED=false` 時容器待命、不執行任何工作。
+
+webhook 重送不是註冊的 job：排程器呼叫的是 `POST /api/webhooks/process-retries` 背後的 `webhooks_service.process_due_retries`，和該端點一樣不寫 `job_runs`，結果只出現在 `scheduler` 的日誌。
+
+### 重啟與補跑
+
+排程器不在記憶體裡記「下次什麼時候跑」。每 30 秒它對每個工作算出「不晚於現在的最近一個排定時刻」（稱為時段），再查 `job_runs`：
+
+- 這個時段開始後沒有任何執行記錄 → 立即執行。容器重啟、主機關機數日後開機、第一次部署，都走這條路，**只補最近一個時段**，不會把錯過的每一天各跑一次。
+- 這個時段已有成功記錄 → 不執行。記錄來自排程器、設定頁、管理員手動呼叫或外部 cron 都算，所以不會重複。
+- 最新記錄是失敗 → 至少隔 15 分鐘重試，同一時段最多執行 3 次。
+- 最新記錄是 `running` 且開始不到 30 分鐘 → 視為仍在執行，不插隊；超過則視為前一個行程中斷，重新執行。
+
+補跑的結果是正確的：`expiry-scan` 以執行當天的台北日期判斷到期狀態，同一物品同一門檻同一天只提醒一次；`report.weekly`／`report.monthly` 產生的是「執行當天所屬週／月的上一個完整週／月」，週四才補跑的週報內容與週一執行相同；`notification-digest` 以每位使用者的 `last_digest_on` 去重。
+
+只執行一個 `scheduler` 容器。同時跑兩個不會造成重複通知（job 冪等），但會多出重複的 `job_runs`。
+
+### 操作
+
+```bash
+docker compose logs -f scheduler
+# 排程、目前時段、上次執行，以及是否到期
+docker compose exec scheduler python scripts/scheduler.py --list
+# 立即執行一次（等同管理員呼叫 run 端點，會寫入 job_runs）
+docker compose exec scheduler python scripts/scheduler.py --run expiry-scan
+```
+
+`docker compose ps` 的 `scheduler` 應為 `healthy`；連續 10 分鐘沒有完成一輪檢查會轉為 `unhealthy`。
+
+### 新增 job 時
+
+在 `apps/api/scripts/scheduler.py` 的 `build_plans()` 加一列。已註冊卻沒有排程的 job，排程器啟動時會記一筆 warning，`tests/test_scheduler_script.py` 也會失敗。
+
+---
+
+## 改用外部排程
+
+以下做法與內建排程器可以並存：同一時段已有成功記錄時排程器不會再跑。若只想用外部排程，設 `SCHEDULER_ENABLED=false`。
+
+### 三分鐘上手
+
+#### 1. 建立管理員 PAT
 
 `POST /api/jobs/{job_name}/run` 需要**管理員**身分。以管理員帳號登入後：
 
-1. 前往 **設定 → API Tokens**（`/settings/tokens`）
+1. 前往 **設定 → API 權杖**（`/settings/tokens`）
 2. 輸入名稱（例如 `cron-expiry`）→「建立 Token」
 3. **立即複製 Token**（只會顯示這一次）
 
-### 2. 設定環境變數
+#### 2. 設定環境變數
 
 ```bash
 export IMS_BASE_URL="https://ims.example.com"   # 你的站台網址
 export IMS_PAT="ims_pat_xxxxxxxxxxxxxxxx"       # 步驟 1 的 Token
 ```
 
-### 3. 設定 cron（每日台北時間 09:00）
+#### 3. 設定 cron（每日台北時間 09:00）
 
 ```cron
 0 9 * * * curl -fsS -X POST "$IMS_BASE_URL/api/jobs/expiry-scan/run" -H "Authorization: Bearer $IMS_PAT"
@@ -35,7 +88,7 @@ export IMS_PAT="ims_pat_xxxxxxxxxxxxxxxx"       # 步驟 1 的 Token
 
 （crontab 的時區依主機設定；請確認主機時區為 Asia/Taipei，或改用下方 systemd／GitHub Actions 範例。）
 
-### 3b. 設定月報 cron（每月 1 日台北時間 09:00）
+#### 3b. 設定月報 cron（每月 1 日台北時間 09:00）
 
 ```cron
 0 9 1 * * curl -fsS -X POST "$IMS_BASE_URL/api/jobs/report.monthly/run" -H "Authorization: Bearer $IMS_PAT"
@@ -43,7 +96,7 @@ export IMS_PAT="ims_pat_xxxxxxxxxxxxxxxx"       # 步驟 1 的 Token
 
 月報 job 生成**上一個完整月**（台北時區）的報表；漏跑補跑安全（冪等），但請設在每月 1 日以確保當月送達。
 
-### 3c. 設定週報 cron（每週一台北時間 09:00）
+#### 3c. 設定週報 cron（每週一台北時間 09:00）
 
 ```cron
 0 9 * * 1 curl -fsS -X POST "$IMS_BASE_URL/api/jobs/report.weekly/run" -H "Authorization: Bearer $IMS_PAT"
@@ -51,7 +104,7 @@ export IMS_PAT="ims_pat_xxxxxxxxxxxxxxxx"       # 步驟 1 的 Token
 
 週報 job 生成**上一個完整 ISO 週**（週一 00:00 至週日 24:00，台北時區）；週一執行生成前一週，其他日子補跑也生成「最近一個已結束的完整週」。週報預設**關閉**，使用者需在 `/settings/reports` 開啟「每週摘要」才會收到。
 
-### 3d. 家庭未讀摘要
+#### 3d. 家庭未讀摘要
 
 使用者在通知設定中選擇摘要時間、時區與一個可用管道。建議每 15 分鐘檢查一次，實際處理時間取決於排程執行時間與安靜時段。
 
@@ -63,7 +116,17 @@ export IMS_PAT="ims_pat_xxxxxxxxxxxxxxxx"       # 步驟 1 的 Token
 
 可透過 `GET /api/jobs/notification-digest/status` 核對工作結果，再由測試帳號核對收到的站內摘要。外部送達要另行確認收件端。
 
-### 4. 驗證
+#### 3e. 家庭 LINE 群組摘要
+
+只有設定了 LINE 官方帳號、且有家庭群組綁定 LINE 群組時才需要。每個群組的頻率（每天、每週一或關閉）與推播時間在家庭群組頁設定，job 只負責定期檢查哪些群組到了時間。
+
+```cron
+*/15 * * * * curl -fsS -X POST "$IMS_BASE_URL/api/jobs/line-group-digest/run" -H "Authorization: Bearer $IMS_PAT"
+```
+
+檢查間隔決定推播時間的精確度：15 分鐘一次時，設定 09:00 的群組會在 09:00 至 09:15 之間收到。
+
+#### 4. 驗證
 
 ```bash
 # 立即手動觸發一次（補跑安全）
@@ -73,7 +136,7 @@ curl -fsS -X POST "$IMS_BASE_URL/api/jobs/expiry-scan/run" -H "Authorization: Be
 curl -fsS "$IMS_BASE_URL/api/jobs/expiry-scan/status" -H "Authorization: Bearer $IMS_PAT"
 ```
 
-也可以直接在 UI 檢查：**設定 → 通知與提醒 → 提醒排程**。剛觸發過應顯示「成功」＋時間；超過 26 小時未執行會出現停跑警示與 cron 片段。
+也可以直接在 UI 檢查：**設定 → 提醒排程**。剛觸發過應顯示「成功」＋時間；超過 26 小時未執行會出現停跑警示與 cron 片段。
 
 同頁的「傳送測試通知」會建立一則站內通知，並顯示已設定的 Email、LINE、Telegram、Web Push 管道本次送出成功或失敗。每位使用者每分鐘最多測試一次。這能檢查通知投遞；排程是否正常仍以 job 上次執行時間為準。
 
@@ -252,18 +315,30 @@ jobs:
 
 ---
 
+## 行為語義（`line-group-digest`）
+
+- 對象是已綁定 LINE 群組、且推播設定不是「關閉」的家庭群組；「每週一」只在週一（Asia/Taipei）送出
+- 內容為該家庭群組共享物品的即將到期、低庫存與待採買，各區塊最多 5 筆；不含私人物品、成本與備註
+- 三個區塊都沒有項目時不推播；內容與上次相同時約 6.5 天內不重送
+- 送出前查詢官方帳號的剩餘額度與群組人數，額度不足時略過，並把結果記在該群組的最近狀態
+- 每個群組各自處理，單一群組失敗不影響其他群組；下個推播時間會再試
+- 沒有設定 `LINE_CHANNEL_ACCESS_TOKEN` 或沒有任何綁定時，job 正常結束、不做事
+- 尚未對真實的 LINE 平台驗證推播與額度查詢
+
 ## 疑難排解
 
 | 症狀 | 可能原因 | 處置 |
 |------|----------|------|
 | `401` | Token 無效、被刪除或未帶 `Authorization` | 於 `/settings/tokens` 重新建立 |
-| `403` | Token 所屬帳號不是管理員 | 以管理員帳號建立 Token（系統首位註冊者可於 `/settings` 取得管理員） |
-| `404` | `job_name` 拼錯 | 目前有 `expiry-scan`、`report.monthly` 與 `report.weekly` |
+| `403` | Token 所屬帳號不是管理員 | 以管理員帳號建立 Token（全新安裝的第一個帳號即為管理員） |
+| `404` | `job_name` 拼錯 | 目前有 `expiry-scan`、`report.monthly`、`report.weekly`、`notification-digest` 與 `line-group-digest` |
 | 報表只建了列、沒有任何通知／Email | 該期間沒有動態（空月／空週只建列不通知） | 開報表詳情頁確認是否標示「本月無動態」／「本週無動態」 |
 | 報表完全沒有列 | 對應報表開關關閉、帳號停用，或沒有任何可見物品 | 於 `/settings/reports` 確認「每月報表」／「每週摘要」開關（使用者本人可自行切換；週報預設關閉） |
-| Email 報表的連結網域不對 | `PUBLIC_WEB_URL` 未設（預設 `http://localhost:3000`） | 於 `.env` 設定實際站台網址後重啟 API |
+| Email 報表的連結網域不對 | `PUBLIC_WEB_URL` 未設（預設 `http://localhost:3000`） | 於 `.env` 設定實際站台網址後執行 `docker compose up -d`（報表由 `scheduler` 寄出，API 與排程器都要重建） |
 | 站內完全沒有提醒 | 使用者關閉了站內偏好；或該使用者沒有符合門檻的批次 | 檢查 `/settings/notifications` 與物品到期日 |
 | 站內有、Email 沒有 | `expiring_soon`／`expired` 的 Email 預設為關 | 於 `/settings/notifications` 開啟 |
 | Email／LINE／Telegram／推播沒收到 | 管道未綁定 | 於 `/settings/channels` 完成綁定 |
-| 設定頁出現停跑警示 | cron 未設定、主機時區錯誤或排程器失敗 | 依上方範例設定，並以手動觸發驗證 |
+| 設定頁出現停跑警示 | `scheduler` 容器未執行或設了 `SCHEDULER_ENABLED=false`；改用外部排程時則是 cron 未設定或主機時區錯誤 | `docker compose ps scheduler`、`docker compose logs scheduler`；以 `scheduler.py --run expiry-scan` 手動觸發驗證 |
+| 家庭 LINE 群組沒有收到摘要 | 群組推播設為關閉、沒有需要提醒的項目、內容與上次相同，或本月額度不足 | 在家庭群組頁的「LINE 群組」查看最近一次的結果；`GET /api/jobs/line-group-digest/status` 查看執行紀錄 |
+| 排程器日誌出現「已註冊但沒有排程」 | 新增了 job 卻沒加進排程表 | 在 `apps/api/scripts/scheduler.py` 的 `build_plans()` 加入 |
 | 提醒重複 | 幾乎不會：同（批次 × 級別 × 日期）有唯一鍵防護 | 若仍發生請回報，附 `GET status` 的 `last_run.result` |

@@ -62,7 +62,7 @@ async def delete_webhook(
 async def list_deliveries(
     webhook_id: UUID,
     limit: int = Query(default=50, ge=1, le=500),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
     status_filter: Literal["success", "failed", "pending"] | None = Query(
         default=None, alias="status"
     ),

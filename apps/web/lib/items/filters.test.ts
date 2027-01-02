@@ -9,6 +9,14 @@ describe("filtersFromSearchParams", () => {
     })
   })
 
+  it("round-trips the low-stock filter and the quantity sorts", () => {
+    const parsed = filtersFromSearchParams(new URLSearchParams("low_stock=true&sort=quantity_asc"))
+    expect(parsed).toEqual({ lowStock: true, sort: "quantity_asc" })
+    expect(filtersToSearchParams(parsed).toString()).toBe("low_stock=true&sort=quantity_asc")
+    expect(filtersFromSearchParams(new URLSearchParams("sort=quantity_desc")).sort).toBe("quantity_desc")
+    expect(filtersFromSearchParams(new URLSearchParams("low_stock=maybe&sort=price"))).toEqual({})
+  })
+
   it("returns empty object when nothing set", () => {
     expect(filtersFromSearchParams(new URLSearchParams())).toEqual({})
   })

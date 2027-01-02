@@ -19,10 +19,11 @@ export function FavoriteButton({ itemId, isFavorite }: Props) {
       size="icon"
       variant="ghost"
       aria-label={isFavorite ? t("items.detail.removeFavorite") : t("items.detail.addFavorite")}
+      aria-pressed={isFavorite}
       onClick={() => toggle.mutate(itemId)}
       disabled={toggle.isPending}
     >
-      <Star className={cn("h-4 w-4", isFavorite && "fill-amber-400 text-amber-400")} />
+      <Star aria-hidden="true" className={cn("size-5", isFavorite ? "fill-warning text-warning" : "text-muted-foreground")} />
     </Button>
   )
 }

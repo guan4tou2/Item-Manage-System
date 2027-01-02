@@ -2,25 +2,21 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, CheckCircle2, Clock3, PlugZap, RefreshCcw, Trash2, XCircle } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { CheckCircle2, Clock3, XCircle } from 'lucide-react'
+import { useLocale, useTranslations } from 'next-intl'
+import { toast } from 'sonner'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
+import { BlockEmpty, BlockError, BlockLoading } from '@/components/common/block-state'
+import { ConfirmAction } from '@/components/settings/confirm-action'
+import { PasswordField, TextField } from '@/components/settings/form-field'
+import { SettingsSection } from '@/components/settings/settings-page-shell'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { getApiErrorMessages } from '@/lib/api/client'
+import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import {
   WEBHOOK_EVENTS,
   createWebhook,
@@ -37,8 +33,8 @@ import {
   type WebhookEvent,
   type WebhookRead,
 } from '@/lib/api/webhooks'
-import { getApiErrorMessages } from '@/lib/api/client'
 import { useAccessToken } from '@/lib/auth/use-auth'
+import { formatDateTime } from '@/lib/format/date'
 import { cn } from '@/lib/utils'
 
 const DEFAULT_EVENTS: WebhookEvent[] = ['item.created', 'item.updated']
@@ -54,23 +50,10 @@ const DELIVERY_FILTERS: { value: DeliveryFilter; labelKey: string }[] = [
   { value: 'pending', labelKey: 'settings.webhooks.filter.pending' },
 ]
 
+const th = 'py-2 pr-4 text-left font-medium text-muted-foreground'
+
 function isSuccess(status: number | null) {
   return status !== null && status >= 200 && status < 300
-}
-
-function isRetryable(delivery: WebhookDeliveryRead) {
-  return !isSuccess(delivery.status_code)
-}
-
-function statusTone(status: number | null) {
-  if (isSuccess(status)) return 'text-emerald-600 dark:text-emerald-400'
-  if (status === null) return 'text-amber-600 dark:text-amber-400'
-  return 'text-destructive'
-}
-
-function formatDate(value: string | null) {
-  if (!value) return '—'
-  return new Date(value).toLocaleString()
 }
 
 function statusLabel(t: ReturnType<typeof useTranslations>, status: number | null) {
@@ -83,193 +66,172 @@ function eventLabel(t: ReturnType<typeof useTranslations>, event: string) {
   if (event === 'item.created' || event === 'item.updated' || event === 'item.deleted') {
     return t(`settings.webhooks.events.${event}`)
   }
-  if (event === "inventory.low") return t("living.lowEvent")
+  if (event === 'inventory.low') return t('living.lowEvent')
   return event
 }
 
-function WebhookStatusBadge({ webhook }: { webhook: WebhookRead }) {
+/** 接收網址目前的狀況：一行文字，只有「需處理」用警示色。 */
+function WebhookState({ webhook }: { webhook: WebhookRead }) {
   const t = useTranslations()
-  if (!webhook.is_active) {
-    return <Badge variant="secondary">{t('settings.webhooks.inactive')}</Badge>
-  }
-  if (isSuccess(webhook.last_status)) {
-    return (
-      <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-        {t('settings.webhooks.healthy')}
-      </Badge>
-    )
-  }
+  if (!webhook.is_active) return <span className="text-muted-foreground">{t('settings.webhooks.inactive')}</span>
+  if (isSuccess(webhook.last_status)) return <span>{t('settings.webhooks.healthy')}</span>
   if (webhook.last_status !== null) {
-    return <Badge variant="destructive">{t('settings.webhooks.needsAttention')}</Badge>
+    return <span className="font-medium text-destructive">{t('settings.webhooks.needsAttention')}</span>
   }
-  return <Badge variant="outline">{t('settings.webhooks.waiting')}</Badge>
+  return <span className="text-muted-foreground">{t('settings.webhooks.waiting')}</span>
 }
 
 function DeliveryStatus({ delivery }: { delivery: WebhookDeliveryRead }) {
   const t = useTranslations()
-  const Icon = isSuccess(delivery.status_code)
-    ? CheckCircle2
-    : delivery.status_code === null
-      ? Clock3
-      : XCircle
-
+  const ok = isSuccess(delivery.status_code)
+  const Icon = ok ? CheckCircle2 : delivery.status_code === null ? Clock3 : XCircle
   return (
-    <div
+    <span
       className={cn(
-        'flex items-center gap-2 text-sm font-medium',
-        statusTone(delivery.status_code),
+        'inline-flex items-center gap-2 font-medium tabular-nums',
+        ok ? 'text-success' : delivery.status_code === null ? 'text-warning' : 'text-destructive',
       )}
     >
-      <Icon className="h-4 w-4" aria-hidden="true" />
-      <span>{statusLabel(t, delivery.status_code)}</span>
-    </div>
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {statusLabel(t, delivery.status_code)}
+    </span>
   )
 }
 
-function RetryButton({
-  retryPending,
-  onClick,
-}: {
-  retryPending: boolean
-  onClick: () => void
-}) {
-  const t = useTranslations()
-  return (
-    <Button variant="outline" size="sm" onClick={onClick} disabled={retryPending}>
-      <RefreshCcw className="h-4 w-4" aria-hidden="true" />
-      {retryPending ? t('settings.webhooks.retrying') : t('settings.webhooks.retryNow')}
-    </Button>
-  )
-}
-
-function ExcerptButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  const t = useTranslations()
-  return (
-    <Button variant="ghost" size="sm" aria-expanded={open} onClick={onToggle}>
-      {open ? t('settings.webhooks.excerptHide') : t('settings.webhooks.excerptShow')}
-    </Button>
-  )
-}
-
-function DeliveryTableRow({
+function DeliveryActions({
   delivery,
+  open,
+  onToggle,
   retryPending,
   onRetry,
 }: {
   delivery: WebhookDeliveryRead
+  open: boolean
+  onToggle: () => void
   retryPending: boolean
   onRetry: () => void
 }) {
   const t = useTranslations()
-  const [showExcerpt, setShowExcerpt] = useState(false)
-
   return (
     <>
-      <TableRow>
-        <TableCell className="text-muted-foreground whitespace-nowrap text-sm">
-          {formatDate(delivery.created_at)}
-        </TableCell>
-        <TableCell className="text-sm font-medium">{eventLabel(t, delivery.event)}</TableCell>
-        <TableCell>
-          <DeliveryStatus delivery={delivery} />
-        </TableCell>
-        <TableCell>
-          <Badge variant="outline">
-            {t('settings.webhooks.attempt', { attempt: delivery.attempt })}
-          </Badge>
-        </TableCell>
-        <TableCell className="text-muted-foreground whitespace-nowrap text-sm">
-          {delivery.next_retry_at ? formatDate(delivery.next_retry_at) : '—'}
-        </TableCell>
-        <TableCell>
-          <div className="flex justify-end gap-2">
-            {delivery.response_excerpt ? (
-              <ExcerptButton
-                open={showExcerpt}
-                onToggle={() => setShowExcerpt((open) => !open)}
-              />
-            ) : null}
-            {isRetryable(delivery) ? (
-              <RetryButton retryPending={retryPending} onClick={onRetry} />
-            ) : null}
-          </div>
-        </TableCell>
-      </TableRow>
-      {showExcerpt && delivery.response_excerpt ? (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={6} className="pt-0">
-            <pre
-              data-testid="delivery-excerpt"
-              className="bg-muted text-muted-foreground max-h-24 overflow-auto whitespace-pre-wrap rounded-md p-3 text-xs"
-            >
-              {delivery.response_excerpt}
-            </pre>
-          </TableCell>
-        </TableRow>
+      {delivery.response_excerpt ? (
+        <Button variant="ghost" size="sm" aria-expanded={open} onClick={onToggle}>
+          {open ? t('settings.webhooks.excerptHide') : t('settings.webhooks.excerptShow')}
+        </Button>
+      ) : null}
+      {!isSuccess(delivery.status_code) ? (
+        <Button variant="outline" size="sm" onClick={onRetry} disabled={retryPending} aria-busy={retryPending}>
+          {t('settings.webhooks.retryNow')}
+        </Button>
       ) : null}
     </>
   )
 }
 
-function DeliveryCard({
-  delivery,
-  retryPending,
-  onRetry,
-}: {
-  delivery: WebhookDeliveryRead
-  retryPending: boolean
-  onRetry: () => void
-}) {
-  const t = useTranslations()
-  const [showExcerpt, setShowExcerpt] = useState(false)
+const excerptClass = 'max-h-24 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs text-muted-foreground'
 
+type DeliveryProps = { delivery: WebhookDeliveryRead; retryPending: boolean; onRetry: () => void }
+
+function DeliveryTableRow({ delivery, retryPending, onRetry }: DeliveryProps) {
+  const t = useTranslations()
+  const locale = useLocale()
+  const [open, setOpen] = useState(false)
   return (
-    <div className="rounded-lg border p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <DeliveryStatus delivery={delivery} />
-        <Badge variant="outline">
-          {t('settings.webhooks.attempt', { attempt: delivery.attempt })}
-        </Badge>
-        {delivery.next_retry_at ? (
-          <Badge variant="secondary">{t('settings.webhooks.retryScheduled')}</Badge>
-        ) : null}
-      </div>
-      <p className="mt-2 text-sm font-medium">{eventLabel(t, delivery.event)}</p>
-      <p className="text-muted-foreground mt-1 text-xs">
-        {t('settings.webhooks.createdAt', { date: formatDate(delivery.created_at) })}
-        {delivery.next_retry_at
-          ? ` · ${t('settings.webhooks.nextRetryAt', { date: formatDate(delivery.next_retry_at) })}`
-          : ''}
-      </p>
-      {showExcerpt && delivery.response_excerpt ? (
-        <pre
-          data-testid="delivery-excerpt"
-          className="bg-muted text-muted-foreground mt-3 max-h-24 overflow-auto whitespace-pre-wrap rounded-md p-3 text-xs"
-        >
-          {delivery.response_excerpt}
-        </pre>
+    <>
+      <tr className="border-b">
+        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-muted-foreground">
+          {formatDateTime(delivery.created_at, locale)}
+        </td>
+        <td className="py-2 pr-4">{eventLabel(t, delivery.event)}</td>
+        <td className="py-2 pr-4">
+          <DeliveryStatus delivery={delivery} />
+        </td>
+        <td className="py-2 pr-4 tabular-nums">{t('settings.webhooks.attempt', { attempt: delivery.attempt })}</td>
+        <td className="whitespace-nowrap py-2 pr-4 tabular-nums text-muted-foreground">
+          {delivery.next_retry_at ? formatDateTime(delivery.next_retry_at, locale) : null}
+        </td>
+        <td className="py-1">
+          <div className="flex justify-end gap-2">
+            <DeliveryActions
+              delivery={delivery}
+              open={open}
+              onToggle={() => setOpen((value) => !value)}
+              retryPending={retryPending}
+              onRetry={onRetry}
+            />
+          </div>
+        </td>
+      </tr>
+      {open && delivery.response_excerpt ? (
+        <tr className="border-b">
+          <td colSpan={6} className="pb-2">
+            <pre data-testid="delivery-excerpt" className={excerptClass}>
+              {delivery.response_excerpt}
+            </pre>
+          </td>
+        </tr>
       ) : null}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {delivery.response_excerpt ? (
-          <ExcerptButton open={showExcerpt} onToggle={() => setShowExcerpt((open) => !open)} />
-        ) : null}
-        {isRetryable(delivery) ? (
-          <RetryButton retryPending={retryPending} onClick={onRetry} />
-        ) : null}
-      </div>
-    </div>
+    </>
   )
 }
 
+function DeliveryListRow({ delivery, retryPending, onRetry }: DeliveryProps) {
+  const t = useTranslations()
+  const locale = useLocale()
+  const [open, setOpen] = useState(false)
+  return (
+    <li className="space-y-1 py-3 text-sm">
+      <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <DeliveryStatus delivery={delivery} />
+        <span className="text-xs tabular-nums text-muted-foreground">{formatDateTime(delivery.created_at, locale)}</span>
+      </p>
+      <p>
+        {eventLabel(t, delivery.event)}
+        <span className="text-muted-foreground"> · </span>
+        <span className="text-muted-foreground">{t('settings.webhooks.attempt', { attempt: delivery.attempt })}</span>
+      </p>
+      {delivery.next_retry_at ? (
+        <p className="text-xs tabular-nums text-muted-foreground">
+          <span>{t('settings.webhooks.retryScheduled')}</span> ·{' '}
+          <span>{t('settings.webhooks.nextRetryAt', { date: formatDateTime(delivery.next_retry_at, locale) })}</span>
+        </p>
+      ) : null}
+      {open && delivery.response_excerpt ? (
+        <pre data-testid="delivery-excerpt" className={excerptClass}>
+          {delivery.response_excerpt}
+        </pre>
+      ) : null}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <DeliveryActions
+          delivery={delivery}
+          open={open}
+          onToggle={() => setOpen((value) => !value)}
+          retryPending={retryPending}
+          onRetry={onRetry}
+        />
+      </div>
+    </li>
+  )
+}
+
+/**
+ * Webhook：建立接收網址、暫停或刪除、看傳送紀錄並重送失敗的通知。
+ * 刪除無法復原，先確認並寫出名稱；開關立即生效。
+ */
 export function WebhookPanel() {
   const t = useTranslations()
+  const fieldError = useTranslations('errors.field')
+  const locale = useLocale()
   const token = useAccessToken()
+  const describe = useApiErrorMessage()
+  const when = (value: string | null) => (value ? formatDateTime(value, locale) : t('settings.webhooks.never'))
   const queryClient = useQueryClient()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
   const [secret, setSecret] = useState('')
   const [events, setEvents] = useState<WebhookEvent[]>(DEFAULT_EVENTS)
+  const [errors, setErrors] = useState<{ name?: string; url?: string; events?: string; form?: string }>({})
   const [processResult, setProcessResult] = useState<ProcessRetriesResult | null>(null)
   const [deliveryFilter, setDeliveryFilter] = useState<DeliveryFilter>('all')
 
@@ -347,6 +309,15 @@ export function WebhookPanel() {
       setEvents(DEFAULT_EVENTS)
       setSelectedId(webhook.id)
       queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+      toast.success(t('settings.webhooks.createdToast', { name: webhook.name }))
+    },
+    onError: (error) => {
+      if (getApiErrorMessages(error).some((m) => m.includes('webhook_url_not_allowed'))) {
+        setErrors({ url: t('settings.webhooks.urlNotAllowed') })
+        document.getElementById('webhook-url')?.focus()
+      } else {
+        setErrors({ form: describe(error, t('settings.webhooks.tryAgain')) })
+      }
     },
   })
 
@@ -357,14 +328,21 @@ export function WebhookPanel() {
       setSelectedId(webhook.id)
       queryClient.invalidateQueries({ queryKey: ['webhooks'] })
     },
+    onError: (error) => toast.error(describe(error, t('settings.webhooks.toggleFailed'))),
   })
 
   const remove = useMutation({
-    mutationFn: (webhookId: string) => deleteWebhook(webhookId, token),
-    onSuccess: (_, webhookId) => {
-      if (selectedId === webhookId) setSelectedId(null)
-      queryClient.invalidateQueries({ queryKey: ['webhooks'] })
+    mutationFn: (webhook: WebhookRead) => deleteWebhook(webhook.id, token),
+    onSuccess: (_, webhook) => {
+      if (selectedId === webhook.id) setSelectedId(null)
+      // 先把它從清單快取拿掉並丟掉它的傳送紀錄，再重新抓清單；
+      // 否則清單還沒更新時會再選到它，對已刪除的 id 多問一次而得到 404
+      queryClient.setQueryData<WebhookRead[]>(['webhooks'], (rows) => rows?.filter((row) => row.id !== webhook.id))
+      queryClient.removeQueries({ queryKey: ['webhooks', webhook.id] })
+      queryClient.invalidateQueries({ queryKey: ['webhooks'], exact: true })
+      toast.success(t('settings.webhooks.deletedToast', { name: webhook.name }))
     },
+    onError: (error) => toast.error(describe(error, t('settings.webhooks.deleteFailed'))),
   })
 
   const retry = useMutation({
@@ -374,6 +352,7 @@ export function WebhookPanel() {
       queryClient.invalidateQueries({ queryKey: ['webhooks'] })
       queryClient.invalidateQueries({ queryKey: ['webhooks', delivery.webhook_id, 'deliveries'] })
     },
+    onError: (error) => toast.error(describe(error, t('settings.webhooks.retryFailed'))),
   })
 
   const processRetries = useMutation({
@@ -384,278 +363,202 @@ export function WebhookPanel() {
       if (selectedId)
         queryClient.invalidateQueries({ queryKey: ['webhooks', selectedId, 'deliveries'] })
     },
+    onError: (error) => toast.error(describe(error, t('settings.webhooks.retryFailed'))),
   })
 
-  const canCreate = name.trim().length > 0 && url.trim().length > 0 && events.length > 0
 
   const onEventChange = (event: WebhookEvent, checked: boolean | 'indeterminate') => {
+    setErrors((current) => ({ ...current, events: undefined }))
     setEvents((current) => {
       if (checked === true) return current.includes(event) ? current : [...current, event]
       return current.filter((item) => item !== event)
     })
   }
 
+  const onCreate = () => {
+    if (create.isPending) return
+    const next = {
+      name: name.trim() ? undefined : fieldError('missing'),
+      url: url.trim() ? undefined : fieldError('missing'),
+      events: events.length > 0 ? undefined : t('settings.webhooks.eventsRequired'),
+    }
+    setErrors(next)
+    if (next.name || next.url || next.events) {
+      document.getElementById(next.name ? 'webhook-name' : next.url ? 'webhook-url' : `webhook-event-${WEBHOOK_EVENTS[0]}`)?.focus()
+      return
+    }
+    create.mutate()
+  }
+
+  const eventsText = (webhook: WebhookRead) =>
+    webhook.events.length === 0
+      ? t('settings.webhooks.allEvents')
+      : webhook.events.map((event) => eventLabel(t, event)).join(t('settings.webhooks.listSeparator'))
+
+  const activeSwitch = (webhook: WebhookRead) => (
+    <label className="inline-flex min-h-11 shrink-0 items-center">
+    <Switch
+      checked={webhook.is_active}
+      onCheckedChange={() => toggleActive.mutate(webhook)}
+      aria-label={t('settings.webhooks.toggleActive', { name: webhook.name })}
+      disabled={toggleActive.isPending}
+    />
+    </label>
+  )
+  const rowActions = (webhook: WebhookRead) => (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-pressed={selectedId === webhook.id}
+        aria-label={t('settings.webhooks.viewDeliveries', { name: webhook.name })}
+        onClick={() => setSelectedId(webhook.id)}
+      >
+        {t('settings.webhooks.deliveriesTitle')}
+      </Button>
+      <ConfirmAction
+        trigger={
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t('settings.webhooks.deleteWebhook', { name: webhook.name })}
+            disabled={remove.isPending}
+          >
+            {t('settings.webhooks.delete')}
+          </Button>
+        }
+        title={t('settings.webhooks.deleteTitle', { name: webhook.name })}
+        body={t('settings.webhooks.deleteBody')}
+        confirmLabel={t('settings.webhooks.deleteConfirm')}
+        cancelLabel={t('settings.cancel')}
+        onConfirm={() => remove.mutate(webhook)}
+      />
+    </>
+  )
+
   return (
-    <div className="max-w-6xl space-y-6">
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        <section className="bg-card rounded-lg border p-4">
-          <div className="flex items-start gap-3">
-            <div className="bg-primary/10 text-primary grid h-10 w-10 shrink-0 place-items-center rounded-md">
-              <PlugZap className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold">{t('settings.webhooks.createTitle')}</h2>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {t('settings.webhooks.createDescription')}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="webhook-name">{t('settings.webhooks.nameLabel')}</Label>
-              <Input
-                id="webhook-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder={t('settings.webhooks.namePlaceholder')}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="webhook-url">{t('settings.webhooks.urlLabel')}</Label>
-              <Input
-                id="webhook-url"
-                type="url"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://example.com/webhook"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="webhook-secret">{t('settings.webhooks.secretLabel')}</Label>
-              <Input
-                id="webhook-secret"
-                value={secret}
-                onChange={(event) => setSecret(event.target.value)}
-                placeholder={t('settings.webhooks.secretPlaceholder')}
-              />
-              <p className="text-muted-foreground text-xs">{t('settings.webhooks.secretHelp')}</p>
-            </div>
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-medium">{t('settings.webhooks.eventsTitle')}</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {WEBHOOK_EVENTS.map((event) => (
-                  <div
-                    key={event}
-                    className="flex min-h-11 items-center gap-2 rounded-md border px-3"
-                  >
-                    <Checkbox
-                      id={`webhook-event-${event}`}
-                      checked={events.includes(event)}
-                      onCheckedChange={(checked) => onEventChange(event, checked)}
-                    />
-                    <Label htmlFor={`webhook-event-${event}`} className="cursor-pointer leading-5">
-                      {eventLabel(t, event)}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-            {create.isError ? (
-              <Alert variant="destructive">
-                <AlertTitle>{t('settings.webhooks.createFailed')}</AlertTitle>
-                <AlertDescription>
-                  {getApiErrorMessages(create.error).some((m) => m.includes('webhook_url_not_allowed'))
-                    ? t('settings.webhooks.urlNotAllowed')
-                    : t('settings.webhooks.tryAgain')}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            <Button
-              className="w-full sm:w-auto"
-              onClick={() => create.mutate()}
-              disabled={!canCreate || create.isPending}
-            >
-              {create.isPending ? t('settings.webhooks.creating') : t('settings.webhooks.create')}
-            </Button>
-          </div>
-        </section>
-
-        <section className="bg-card rounded-lg border p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-base font-semibold">{t('settings.webhooks.endpointsTitle')}</h2>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {t('settings.webhooks.endpointsDescription')}
-              </p>
-            </div>
+    <>
+      <SettingsSection
+        id="webhook-list-title"
+        title={t('settings.webhooks.endpointsTitle')}
+        actions={
+          webhooks.length > 0 ? (
             <Button
               variant="outline"
               size="sm"
               onClick={() => processRetries.mutate()}
               disabled={processRetries.isPending}
+              aria-busy={processRetries.isPending}
             >
-              <RefreshCcw className="h-4 w-4" aria-hidden="true" />
-              {processRetries.isPending
-                ? t('settings.webhooks.processing')
-                : t('settings.webhooks.processRetries')}
+              {t('settings.webhooks.processRetries')}
             </Button>
-          </div>
-
-          {processResult ? (
-            <Alert className="mt-4">
-              <Activity className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>{t('settings.webhooks.processedTitle')}</AlertTitle>
-              <AlertDescription>
-                {t('settings.webhooks.processedSummary', {
-                  processed: processResult.processed,
-                  succeeded: processResult.succeeded,
-                  remaining: processResult.remaining,
-                })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          <div className="mt-4 space-y-3">
-            {webhooksQuery.isLoading ? (
-              <p className="text-muted-foreground text-sm">{t('settings.webhooks.loading')}</p>
-            ) : webhooksQuery.isError ? (
-              <Alert variant="destructive">
-                <AlertTitle>{t('settings.webhooks.listLoadFailed')}</AlertTitle>
-                <AlertDescription>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-2"
-                    onClick={() => webhooksQuery.refetch()}
-                  >
-                    {t('settings.webhooks.retryLoad')}
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : webhooks.length === 0 ? (
-              <div className="rounded-md border border-dashed p-4">
-                <p className="font-medium">{t('settings.webhooks.emptyTitle')}</p>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  {t('settings.webhooks.emptyBody')}
-                </p>
-              </div>
-            ) : (
-              webhooks.map((webhook) => (
-                <div
-                  key={webhook.id}
-                  className={cn(
-                    'rounded-lg border p-4 transition-colors',
-                    selectedId === webhook.id && 'border-primary bg-primary/5',
-                  )}
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(webhook.id)}
-                      className="focus-visible:ring-ring min-w-0 flex-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{webhook.name}</p>
-                        <WebhookStatusBadge webhook={webhook} />
-                      </div>
-                      <p className="text-muted-foreground mt-1 break-all text-sm">{webhook.url}</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {webhook.events.length === 0 ? (
-                          <Badge variant="outline">{t('settings.webhooks.allEvents')}</Badge>
-                        ) : (
-                          webhook.events.map((event) => (
-                            <Badge key={event} variant="secondary">
-                              {eventLabel(t, event)}
-                            </Badge>
-                          ))
-                        )}
-                      </div>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-3">
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={webhook.is_active}
-                          onClick={(event) => event.stopPropagation()}
-                          onCheckedChange={() => toggleActive.mutate(webhook)}
-                          aria-label={t('settings.webhooks.toggleActive', { name: webhook.name })}
-                          disabled={toggleActive.isPending}
-                        />
-                        <span className="text-muted-foreground text-sm">
-                          {webhook.is_active
-                            ? t('settings.webhooks.active')
-                            : t('settings.webhooks.inactive')}
-                        </span>
-                      </div>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={t('settings.webhooks.deleteWebhook', { name: webhook.name })}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          remove.mutate(webhook.id)
-                        }}
-                        disabled={remove.isPending}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      </div>
-
-      <section className="bg-card rounded-lg border p-4">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold">{t('settings.webhooks.deliveriesTitle')}</h2>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {selectedWebhook
-                ? t('settings.webhooks.deliveriesFor', { name: selectedWebhook.name })
-                : t('settings.webhooks.selectWebhook')}
-            </p>
-          </div>
-          {selectedWebhook ? (
-            <p className="text-muted-foreground text-xs">
-              {t('settings.webhooks.lastFired', {
-                date: formatDate(selectedWebhook.last_fired_at),
-              })}
-            </p>
-          ) : null}
-        </div>
-
-        {selectedWebhook && deliveryStats && deliveryStats.total > 0 ? (
-          <p className="text-muted-foreground mt-2 text-sm" data-testid="deliveries-stats">
-            {t('settings.webhooks.stats.successRate', {
-              pct: Math.round((deliveryStats.succeeded / deliveryStats.total) * 100),
-              succeeded: deliveryStats.succeeded,
-              total: deliveryStats.total,
-            })}
-            {' · '}
-            {t('settings.webhooks.stats.lastSuccess', {
-              date: formatDate(deliveryStats.last_success_at),
+          ) : undefined
+        }
+      >
+        {processResult ? (
+          <p role="status" className="text-sm tabular-nums">
+            {t('settings.webhooks.processedSummary', {
+              processed: processResult.processed,
+              succeeded: processResult.succeeded,
+              remaining: processResult.remaining,
             })}
           </p>
-        ) : selectedWebhook && statsQuery.isLoading ? (
-          <Skeleton
-            className="mt-2 h-4 w-72"
-            data-testid="deliveries-stats-loading"
-          />
         ) : null}
 
-        {selectedWebhook ? (
-          <div className="mt-4 flex flex-wrap gap-2">
+        {webhooksQuery.isError ? (
+          <BlockError
+            message={t('settings.webhooks.listLoadFailed')}
+            onRetry={() => void webhooksQuery.refetch()}
+            retrying={webhooksQuery.isFetching}
+          />
+        ) : webhooksQuery.isPending ? (
+          <BlockLoading rows={2} />
+        ) : webhooks.length === 0 ? (
+          <BlockEmpty>{t('settings.webhooks.emptyTitle')}</BlockEmpty>
+        ) : (
+          <>
+            <table data-testid="webhooks-table" className="hidden w-full text-sm lg:table">
+              <thead>
+                <tr className="border-b">
+                  <th scope="col" className={th}>{t('settings.webhooks.cols.name')}</th>
+                  <th scope="col" className={th}>{t('settings.webhooks.eventsTitle')}</th>
+                  <th scope="col" className={th}>{t('settings.webhooks.table.status')}</th>
+                  <th scope="col" className={th}>{t('settings.webhooks.cols.enabled')}</th>
+                  <th scope="col" className="py-2">
+                    <span className="sr-only">{t('settings.webhooks.table.actions')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {webhooks.map((webhook) => (
+                  <tr key={webhook.id} className={cn('border-b align-top', selectedId === webhook.id && 'bg-muted/50')}>
+                    <th scope="row" className="py-2 pl-2 pr-4 text-left font-normal">
+                      <span className="block font-medium [overflow-wrap:anywhere]">{webhook.name}</span>
+                      <span className="block break-all text-xs text-muted-foreground">{webhook.url}</span>
+                    </th>
+                    <td className="py-2 pr-4">{eventsText(webhook)}</td>
+                    <td className="py-2 pr-4">
+                      <WebhookState webhook={webhook} />
+                    </td>
+                    <td className="pr-4">{activeSwitch(webhook)}</td>
+                    <td className="py-1">
+                      <div className="flex justify-end gap-1">{rowActions(webhook)}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ul role="list" data-testid="webhooks-list" className="divide-y border-y lg:hidden">
+              {webhooks.map((webhook) => (
+                <li key={webhook.id} className={cn('space-y-1 py-3 text-sm', selectedId === webhook.id && 'bg-muted/50')}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium [overflow-wrap:anywhere]">{webhook.name}</p>
+                      <p className="break-all text-xs text-muted-foreground">{webhook.url}</p>
+                    </div>
+                    {activeSwitch(webhook)}
+                  </div>
+                  <p className="text-xs">
+                    <WebhookState webhook={webhook} />
+                    <span className="text-muted-foreground"> · {eventsText(webhook)}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1">{rowActions(webhook)}</div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </SettingsSection>
+
+      {selectedWebhook ? (
+        <SettingsSection
+          id="webhook-deliveries-title"
+          title={t('settings.webhooks.deliveriesFor', { name: selectedWebhook.name })}
+        >
+          <p className="text-sm tabular-nums text-muted-foreground">
+            {t('settings.webhooks.lastFired', { date: when(selectedWebhook.last_fired_at) })}
+          </p>
+          {deliveryStats && deliveryStats.total > 0 ? (
+            <p className="text-sm tabular-nums text-muted-foreground" data-testid="deliveries-stats">
+              {t('settings.webhooks.stats.successRate', {
+                pct: Math.round((deliveryStats.succeeded / deliveryStats.total) * 100),
+                succeeded: deliveryStats.succeeded,
+                total: deliveryStats.total,
+              })}
+              {' · '}
+              {t('settings.webhooks.stats.lastSuccess', { date: when(deliveryStats.last_success_at) })}
+            </p>
+          ) : statsQuery.isLoading ? (
+            <Skeleton className="h-4 w-72" data-testid="deliveries-stats-loading" />
+          ) : null}
+
+          <div role="group" aria-label={t('settings.webhooks.filterLabel')} className="flex flex-wrap gap-2">
             {DELIVERY_FILTERS.map(({ value, labelKey }) => (
               <Button
                 key={value}
                 type="button"
                 size="sm"
-                variant={deliveryFilter === value ? 'default' : 'outline'}
-                className="min-h-11"
+                variant={deliveryFilter === value ? 'secondary' : 'ghost'}
                 aria-pressed={deliveryFilter === value}
                 onClick={() => setDeliveryFilter(value)}
               >
@@ -663,74 +566,46 @@ export function WebhookPanel() {
               </Button>
             ))}
           </div>
-        ) : null}
 
-        <div className="mt-4 space-y-3">
-          {!selectedWebhook ? (
-            <div className="text-muted-foreground rounded-md border border-dashed p-4 text-sm">
-              {t('settings.webhooks.noSelection')}
-            </div>
-          ) : deliveriesQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>{t('settings.webhooks.loadFailed')}</AlertTitle>
-              <AlertDescription>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-2"
-                  onClick={() => deliveriesQuery.refetch()}
-                >
-                  {t('settings.webhooks.retryLoad')}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : deliveriesQuery.isLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-11 w-full" />
-              <Skeleton className="h-11 w-full" />
-              <Skeleton className="h-11 w-full" />
-            </div>
+          {deliveriesQuery.isError ? (
+            <BlockError
+              message={t('settings.webhooks.loadFailed')}
+              onRetry={() => void deliveriesQuery.refetch()}
+              retrying={deliveriesQuery.isFetching}
+            />
+          ) : deliveriesQuery.isPending ? (
+            <BlockLoading rows={3} />
           ) : deliveries.length === 0 ? (
             deliveryFilter !== 'all' ? (
-              <div className="rounded-md border border-dashed p-4">
-                <p className="font-medium">{t('settings.webhooks.filterEmptyTitle')}</p>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  {t('settings.webhooks.filterEmptyBody')}
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => setDeliveryFilter('all')}
-                >
-                  {t('settings.webhooks.clearFilter')}
-                </Button>
-              </div>
+              <BlockEmpty
+                action={
+                  <Button variant="outline" size="sm" onClick={() => setDeliveryFilter('all')}>
+                    {t('settings.webhooks.clearFilter')}
+                  </Button>
+                }
+              >
+                {t('settings.webhooks.filterEmptyTitle')}
+              </BlockEmpty>
             ) : (
-              <div className="rounded-md border border-dashed p-4">
-                <p className="font-medium">{t('settings.webhooks.noDeliveriesTitle')}</p>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  {t('settings.webhooks.noDeliveriesBody')}
-                </p>
-              </div>
+              <BlockEmpty>{t('settings.webhooks.noDeliveriesTitle')}</BlockEmpty>
             )
           ) : (
             <>
               <div data-testid="deliveries-table" className="hidden md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('settings.webhooks.table.time')}</TableHead>
-                      <TableHead>{t('settings.webhooks.table.event')}</TableHead>
-                      <TableHead>{t('settings.webhooks.table.status')}</TableHead>
-                      <TableHead>{t('settings.webhooks.table.attempt')}</TableHead>
-                      <TableHead>{t('settings.webhooks.table.nextRetry')}</TableHead>
-                      <TableHead className="text-right">
-                        {t('settings.webhooks.table.actions')}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th scope="col" className={th}>{t('settings.webhooks.table.time')}</th>
+                      <th scope="col" className={th}>{t('settings.webhooks.table.event')}</th>
+                      <th scope="col" className={th}>{t('settings.webhooks.table.status')}</th>
+                      <th scope="col" className={th}>{t('settings.webhooks.table.attempt')}</th>
+                      <th scope="col" className={th}>{t('settings.webhooks.table.nextRetry')}</th>
+                      <th scope="col" className="py-2">
+                        <span className="sr-only">{t('settings.webhooks.table.actions')}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {deliveries.map((delivery) => (
                       <DeliveryTableRow
                         key={delivery.id}
@@ -739,36 +614,109 @@ export function WebhookPanel() {
                         onRetry={() => retry.mutate(delivery)}
                       />
                     ))}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </table>
               </div>
-              <div data-testid="deliveries-cards" className="space-y-3 md:hidden">
+              <ul role="list" data-testid="deliveries-cards" className="divide-y border-y md:hidden">
                 {deliveries.map((delivery) => (
-                  <DeliveryCard
+                  <DeliveryListRow
                     key={delivery.id}
                     delivery={delivery}
                     retryPending={retry.isPending}
                     onRetry={() => retry.mutate(delivery)}
                   />
                 ))}
-              </div>
+              </ul>
               {deliveriesQuery.hasNextPage ? (
-                <div className="mt-3 flex justify-center">
-                  <Button
-                    variant="outline"
-                    onClick={() => deliveriesQuery.fetchNextPage()}
-                    disabled={deliveriesQuery.isFetchingNextPage}
-                  >
-                    {deliveriesQuery.isFetchingNextPage
-                      ? t('settings.webhooks.loadingMore')
-                      : t('settings.webhooks.loadMore')}
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void deliveriesQuery.fetchNextPage()}
+                  disabled={deliveriesQuery.isFetchingNextPage}
+                  aria-busy={deliveriesQuery.isFetchingNextPage}
+                >
+                  {t('settings.webhooks.loadMore')}
+                </Button>
               ) : null}
             </>
           )}
-        </div>
-      </section>
-    </div>
+        </SettingsSection>
+      ) : null}
+
+      <SettingsSection id="webhook-create-title" title={t('settings.webhooks.createTitle')}>
+        <form method="post"
+          noValidate
+          className="max-w-md space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onCreate()
+          }}
+        >
+          <TextField
+            id="webhook-name"
+            label={t('settings.webhooks.nameLabel')}
+            maxLength={100}
+            value={name}
+            error={errors.name}
+            onChange={(event) => {
+              setName(event.target.value)
+              setErrors((current) => ({ ...current, name: undefined }))
+            }}
+          />
+          <TextField
+            id="webhook-url"
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            label={t('settings.webhooks.urlLabel')}
+            hint={t('settings.webhooks.urlHint')}
+            value={url}
+            error={errors.url}
+            onChange={(event) => {
+              setUrl(event.target.value)
+              setErrors((current) => ({ ...current, url: undefined }))
+            }}
+          />
+          <PasswordField
+            id="webhook-secret"
+            autoComplete="off"
+            label={t('settings.webhooks.secretLabel')}
+            hint={t('settings.webhooks.secretHelp')}
+            value={secret}
+            onChange={(event) => setSecret(event.target.value)}
+          />
+          <fieldset aria-describedby={errors.events ? 'webhook-events-error' : undefined}>
+            <legend className="text-sm font-medium">{t('settings.webhooks.eventsTitle')}</legend>
+            <div className="mt-1 flex flex-wrap gap-x-6">
+              {WEBHOOK_EVENTS.map((event) => (
+                <div key={event} className="flex min-h-11 items-center gap-2">
+                  <Checkbox
+                    id={`webhook-event-${event}`}
+                    checked={events.includes(event)}
+                    onCheckedChange={(checked) => onEventChange(event, checked)}
+                  />
+                  <Label htmlFor={`webhook-event-${event}`} className="cursor-pointer font-normal">
+                    {eventLabel(t, event)}
+                  </Label>
+                </div>
+              ))}
+            </div>
+            {errors.events ? (
+              <p id="webhook-events-error" role="alert" className="text-sm text-destructive">
+                {errors.events}
+              </p>
+            ) : null}
+          </fieldset>
+          {errors.form ? (
+            <p role="alert" className="text-sm text-destructive">
+              {errors.form}
+            </p>
+          ) : null}
+          <Button type="submit" disabled={create.isPending} aria-busy={create.isPending}>
+            {t('settings.webhooks.create')}
+          </Button>
+        </form>
+      </SettingsSection>
+    </>
   )
 }

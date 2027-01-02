@@ -9,6 +9,7 @@
 | [`product/`](product/README.md) | 使用者需求、功能對照、角色、端到端操作路徑 | [需求與功能對照](product/requirements-features.md) · [使用者流程](product/user-flows.md) |
 | [`qa/`](qa/README.md) | 需要操作驗證的情境與檢查清單 | [v2 驗收清單](qa/acceptance.md) |
 | [`operations/`](operations/service-backup.md) | 家庭服務備份、自動排程與還原演練 | [完整服務備份與還原](operations/service-backup.md) |
+| [`design/`](design/ux-guidelines-checklist.md) | [用語表](design/glossary.md)、UI／UX 準則檢核表與外部準則對照、[Phase 59 改版筆記](design/redesign-notes) | 現行規範以根目錄 [DESIGN.md](../DESIGN.md) 為準；介面用語以用語表為準 |
 | [`plans/`](plans/README.md) | 依日期或 Phase 保存的實作計畫 | 僅供追溯，不作現行操作說明 |
 | [`superpowers/`](superpowers/README.md) | v2 重寫時的規格與計畫 | 僅供追溯；現行 UI 規則以根目錄 [DESIGN.md](../DESIGN.md) 為準 |
 | [`archive/`](archive/README.md) | 已下線版本的原始文件 | 僅供歷史查詢 |

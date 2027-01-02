@@ -1,6 +1,6 @@
 "use client"
 
-import type { Route } from "next"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { ChevronDown } from "lucide-react"
 import { useState } from "react"
@@ -8,13 +8,14 @@ import { useState } from "react"
 import { PendingBadge } from "@/components/offline/offline-status"
 import { cn } from "@/lib/utils"
 
-import type { NavGroup as NavGroupDef } from "./nav-items"
+import { isNavActive, type NavGroup as NavGroupDef } from "./nav-items"
 
 interface Props {
   group: NavGroupDef
   /** 目前路徑，用於 active 樣式。 */
   pathname: string
-  onSelect: (href: Route) => void
+  /** 點了入口之後呼叫（關閉抽屜）；前往由連結本身負責。 */
+  onSelect: () => void
 }
 
 /** 行動 drawer 的二層群組（D8）：群組標題可收合，預設展開。 */
@@ -46,22 +47,22 @@ export function NavGroup({ group, pathname, onSelect }: Props) {
           className="mt-1 flex flex-col gap-1"
         >
           {group.items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+            const active = isNavActive(item, pathname)
             return (
-              <button
+              <Link
                 key={item.key}
-                type="button"
+                href={item.href}
                 aria-current={active ? (pathname === item.href ? "page" : "location") : undefined}
-                onClick={() => onSelect(item.href)}
+                onClick={onSelect}
                 className={cn(
-                  "min-h-11 rounded-md px-3 py-2 text-left text-sm",
+                  "flex min-h-11 items-center rounded-md px-3 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   active
                     ? "bg-accent text-accent-foreground"
                     : "hover:bg-accent hover:text-accent-foreground",
                 )}
               >
                 {t(item.labelKey as never)}{item.key === "items" && <PendingBadge />}
-              </button>
+              </Link>
             )
           })}
         </div>

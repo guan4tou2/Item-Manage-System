@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import errors
 from app.config import get_settings
 from app.logging_config import configure_logging
 from app.middleware.observability import ObservabilityMiddleware
@@ -10,6 +11,7 @@ from app.routes import (
     ai_drafts,
     ai_receipts,
     ai_search,
+    asset_inventory,
     auth,
     backup,
     barcodes,
@@ -27,6 +29,7 @@ from app.routes import (
     items_bulk,
     jobs,
     labels,
+    line_bot,
     lists,
     living,
     inventory_review,
@@ -49,6 +52,8 @@ from app.routes import (
     warehouses,
     webhooks,
 )
+from app.routes import invites as invite_routes, oauth as oauth_routes  # Phase 54
+from app.routes import einvoice
 
 
 def create_app() -> FastAPI:
@@ -69,8 +74,12 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(ObservabilityMiddleware)
+    errors.install(app)
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(oauth_routes.router)
+    app.include_router(oauth_routes.account_router)
+    app.include_router(invite_routes.router)
     app.include_router(users.router)
     app.include_router(categories.router)
     app.include_router(locations.router)
@@ -103,18 +112,21 @@ def create_app() -> FastAPI:
     app.include_router(ai.router)
     app.include_router(ai_drafts.router)
     app.include_router(ai_receipts.router)
+    app.include_router(einvoice.router)
     app.include_router(ai_search.router)
     app.include_router(customization.router)
     app.include_router(item_history.router)
     app.include_router(shopping.router)
     app.include_router(stocktake.router)
     app.include_router(external_channels.router)
+    app.include_router(line_bot.router)
     app.include_router(warehouses.router)
     app.include_router(backup.router)
     app.include_router(webhooks.router)
     app.include_router(jobs.router)
     app.include_router(labels.location_router)
     app.include_router(barcodes.router)
+    app.include_router(asset_inventory.router)
     return app
 
 

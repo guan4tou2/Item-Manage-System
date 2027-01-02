@@ -2,11 +2,13 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.user import User
+from app.repositories.stats_repository import activity_reason
 from app.schemas.customization import ItemVersionRead, QuantityLogRead
 from app.services import item_history_service
 from app.services.household_service import get_item
@@ -22,7 +24,20 @@ async def list_quantity_logs(
 ):
     await get_item(session, user.id, item_id)
     rows = await item_history_service.list_quantity_logs(session, item_id)
-    return [QuantityLogRead.model_validate(r) for r in rows]
+    user_ids = {row.user_id for row in rows if row.user_id is not None}
+    names: dict[UUID, str] = {}
+    if user_ids:
+        names = dict((await session.execute(
+            select(User.id, User.username).where(User.id.in_(user_ids))
+        )).all())
+    out = []
+    for row in rows:
+        code, detail = activity_reason(row.reason)
+        out.append(QuantityLogRead.model_validate(row).model_copy(update={
+            "username": names.get(row.user_id), "delta": row.new_quantity - row.old_quantity,
+            "reason_code": code, "detail": detail,
+        }))
+    return out
 
 
 @router.get("/versions", response_model=list[ItemVersionRead])

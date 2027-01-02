@@ -1,7 +1,6 @@
-import { execSync } from "node:child_process"
-import path from "node:path"
-
 import { expect, test } from "@playwright/test"
+
+import { updateOneRow } from "./support/database"
 
 const unique = () => Date.now().toString()
 
@@ -68,10 +67,8 @@ async function ensureAdminToken(
   const boot = await request.post("/api/auth/bootstrap-admin", { headers })
   if (boot.status() === 200) return token
 
-  execSync(
-    `docker compose exec -T postgres psql -U ims -d ims -c ` +
-      `"UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'"`,
-    { cwd: path.resolve(process.cwd(), "../.."), stdio: "pipe" },
+  updateOneRow(
+    `UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'`,
   )
   return token
 }
@@ -121,10 +118,8 @@ function backdateItemToPeriod(itemId: string, period: string) {
 }
 
 function backdateItemToDate(itemId: string, isoDate: string) {
-  execSync(
-    `docker compose exec -T postgres psql -U ims -d ims -c ` +
-      `"UPDATE items SET created_at = '${isoDate}T02:00:00Z' WHERE id = '${itemId}'"`,
-    { cwd: path.resolve(process.cwd(), "../.."), stdio: "pipe" },
+  updateOneRow(
+    `UPDATE items SET created_at = '${isoDate}T02:00:00Z' WHERE id = '${itemId}'`,
   )
 }
 
@@ -176,6 +171,9 @@ function zhWeekLabel(start: string, end: string): string {
   return `${sy} 年 ${sm} 月 ${sd} 日–${ey} 年 ${em} 月 ${ed} 日`
 }
 
+/** 網頁端 `formatPeriodRange` 的寫法：數字與年月日之間不手打空白。 */
+const pageWeekLabel = (start: string, end: string) => zhWeekLabel(start, end).replace(/ /g, "")
+
 /** 以台北時區推得「上一個完整月」（與 `report.monthly` 一致）。 */
 function previousPeriodTaipei(): string {
   const current = new Intl.DateTimeFormat("en-CA", {
@@ -193,6 +191,10 @@ const serverPeriodLabel = (period: string) => {
   const [year, month] = period.split("-").map((part) => Number(part))
   return `${year} 年 ${month} 月`
 }
+
+/** 通知整列是一個連到報表的連結，標題是連結名稱的一部分。 */
+const reportNotice = (page: import("@playwright/test").Page, title: string) =>
+  page.getByRole("main").getByRole("listitem").getByRole("link", { name: title })
 
 test("月報：job 生成、通知 deep link、詳情頁與冪等重跑", async ({ page, request }) => {
   const suffix = unique()
@@ -232,15 +234,14 @@ test("月報：job 生成、通知 deep link、詳情頁與冪等重跑", async 
   await page.goto("/reports")
   const card = page.getByRole("link", { name: new RegExp(webPeriodLabel(report.period)) })
   await expect(card).toBeVisible()
-  await expect(page.getByTestId("report-summary").first()).toContainText("新增")
+  await expect(page.getByTestId("report-row").first()).toBeVisible()
+  await expect(page.getByRole("columnheader", { name: "新增", exact: true })).toBeVisible()
 
   // 站內通知：deep link 落點為詳情頁
   await page.goto("/notifications")
-  const notice = page.getByRole("listitem", {
-    name: `月報已生成：${serverPeriodLabel(report.period)}`,
-  })
+  const notice = reportNotice(page, `月報已生成：${serverPeriodLabel(report.period)}`)
   await expect(notice).toHaveCount(1)
-  await notice.getByRole("button", { name: "Open notification" }).click()
+  await notice.click()
   await page.waitForURL(`**/reports/${report.id}`)
   await expect(page.getByTestId("report-inventory")).toBeVisible()
   await expect(page.getByTestId("report-valuation")).toContainText("庫存估值")
@@ -250,12 +251,10 @@ test("月報：job 生成、通知 deep link、詳情頁與冪等重跑", async 
   const rerunList = await request.get("/api/reports", { headers: auth })
   expect(((await rerunList.json()) as { total: number }).total).toBe(1)
   await page.goto("/reports")
-  await expect(page.getByTestId("report-summary")).toHaveCount(1)
+  await expect(page.getByTestId("report-row")).toHaveCount(1)
   await page.goto("/notifications")
   await expect(
-    page.getByRole("listitem", {
-      name: `月報已生成：${serverPeriodLabel(report.period)}`,
-    }),
+    reportNotice(page, `月報已生成：${serverPeriodLabel(report.period)}`),
   ).toHaveCount(1)
 })
 
@@ -274,7 +273,7 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
   // 尚未建立任何物品 → 首月空狀態（無設定連結）
   await page.goto("/reports")
   await expect(page.getByText("還沒有報表")).toBeVisible()
-  await expect(page.getByText("第一份月報將於次月 1 日生成")).toBeVisible()
+  await expect(page.getByText("第一份月報會在下個月1日產生")).toBeVisible()
 
   // 建立物品後關閉月報總開關
   const created = await request.post("/api/items", {
@@ -287,7 +286,6 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
   const toggle = page.getByRole("switch", { name: "每月報表" })
   await expect(toggle).toBeChecked()
   await toggle.click()
-  await expect(page.getByText("月報已關閉")).toBeVisible()
   await expect(toggle).not.toBeChecked()
 
   // 關閉後：job 跳過、API 無列
@@ -298,7 +296,7 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
 
   // 清單頁：關閉說明＋設定連結
   await page.goto("/reports")
-  await expect(page.getByText("月報與週報的生成與寄送都已關閉")).toBeVisible()
+  await expect(page.getByText("月報與週報都已關閉")).toBeVisible()
   await expect(page.getByRole("link", { name: "前往報表設定" })).toHaveAttribute(
     "href",
     "/settings/reports",
@@ -307,7 +305,7 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
   // 重新開啟 → 再跑 job → 報表出現
   await page.goto("/settings/reports")
   await page.getByRole("switch", { name: "每月報表" }).click()
-  await expect(page.getByText("月報已開啟")).toBeVisible()
+  await expect(page.getByRole("switch", { name: "每月報表" })).toBeChecked()
 
   await runMonthlyReportJob(request, admin)
   const onList = await request.get("/api/reports", { headers: auth })
@@ -356,7 +354,6 @@ test("週報：開關、job 生成、通知 deep link 與冪等重跑", async ({
   const toggle = page.getByRole("switch", { name: "每週摘要" })
   await expect(toggle).not.toBeChecked()
   await toggle.click()
-  await expect(page.getByText("週報已開啟")).toBeVisible()
   await expect(toggle).toBeChecked()
 
   // 管理員觸發週報 job（cron 語義）：上一個完整 ISO 週
@@ -375,17 +372,16 @@ test("週報：開關、job 生成、通知 deep link 與冪等重跑", async ({
 
   // 清單頁：週報徽章＋日期範圍
   await page.goto("/reports")
-  await expect(page.getByText("週報")).toBeVisible()
-  await expect(page.getByText(range)).toBeVisible()
-  await expect(page.getByTestId("report-summary").first()).toContainText("新增")
+  await expect(page.getByTestId("report-row")).toContainText("週報")
+  await expect(page.getByTestId("report-row")).toContainText(pageWeekLabel(week.start, week.end))
+  await expect(page.getByTestId("report-row").first()).toBeVisible()
+  await expect(page.getByRole("columnheader", { name: "新增", exact: true })).toBeVisible()
 
   // 站內通知：deep link 落點為週報詳情
   await page.goto("/notifications")
-  const notice = page.getByRole("listitem", {
-    name: `週報已生成：${range}`,
-  })
+  const notice = reportNotice(page, `週報已生成：${range}`)
   await expect(notice).toHaveCount(1)
-  await notice.getByRole("button", { name: "Open notification" }).click()
+  await notice.click()
   await page.waitForURL(`**/reports/${report.id}`)
   await expect(page.getByTestId("report-activity")).toContainText("本週動態")
   await expect(page.getByTestId("report-expiry")).toContainText("到期狀態（週末）")
@@ -395,11 +391,9 @@ test("週報：開關、job 生成、通知 deep link 與冪等重跑", async ({
   const rerun = await request.get("/api/reports", { headers: auth })
   expect(((await rerun.json()) as { total: number }).total).toBe(1)
   await page.goto("/reports")
-  await expect(page.getByTestId("report-summary")).toHaveCount(1)
+  await expect(page.getByTestId("report-row")).toHaveCount(1)
   await page.goto("/notifications")
-  await expect(
-    page.getByRole("listitem", { name: `週報已生成：${range}` }),
-  ).toHaveCount(1)
+  await expect(reportNotice(page, `週報已生成：${range}`)).toHaveCount(1)
 })
 
 test("導覽：桌面統計下拉與行動二層群組皆可到達報表", async ({ page, request }) => {
@@ -412,7 +406,7 @@ test("導覽：桌面統計下拉與行動二層群組皆可到達報表", async
   await page.getByRole("button", { name: "統計" }).click()
   await page.getByRole("menuitem", { name: "報表" }).click()
   await page.waitForURL("**/reports")
-  await expect(page.getByRole("button", { name: "統計" })).toHaveClass(/bg-accent/)
+  await expect(page.getByRole("button", { name: "統計" })).toHaveClass(/(^|\s)bg-accent(\s|$)/)
 
   // 行動：drawer 四群組、分析群組 → 報表
   await page.setViewportSize({ width: 375, height: 800 })
@@ -420,11 +414,11 @@ test("導覽：桌面統計下拉與行動二層群組皆可到達報表", async
   await page.getByRole("button", { name: /開啟選單/ }).click()
   const drawer = page.getByRole("dialog")
   await expect(drawer.getByTestId("nav-group-header-analysis")).toContainText("分析")
-  await expect(drawer.getByTestId("nav-group-header-collab")).toContainText("協作")
+  await expect(drawer.getByTestId("nav-group-header-collab")).toContainText("共用")
   await expect(drawer.getByTestId("nav-group-header-system")).toContainText("系統")
   await drawer
     .getByTestId("nav-group-items-analysis")
-    .getByRole("button", { name: "報表", exact: true })
+    .getByRole("link", { name: "報表", exact: true })
     .click()
   await page.waitForURL("**/reports")
   await expect(page.getByRole("dialog")).toHaveCount(0)

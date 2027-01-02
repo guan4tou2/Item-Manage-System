@@ -146,6 +146,11 @@ jobs:
         run: |
           cp .env.example .env
           echo "ENABLE_DEV_ROUTES=1" >> .env
+          # e2e 自由註冊測試帳號；排程與備份服務不在測試範圍，避免干擾結果
+          sed -i -e 's/^REGISTRATION_MODE=.*/REGISTRATION_MODE=open/' \
+                 -e 's/^SCHEDULER_ENABLED=.*/SCHEDULER_ENABLED=false/' \
+                 -e 's/^BACKUP_ENABLED=.*/BACKUP_ENABLED=false/' .env
+          grep -qx 'REGISTRATION_MODE=open' .env
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
           pip install uv
           cd apps/api
@@ -173,6 +178,9 @@ jobs:
       - run: pnpm --filter @ims/web exec playwright install --with-deps chromium
       - name: Chromium e2e
         run: pnpm --filter @ims/web exec playwright test --project=chromium --workers=1
+        env:
+          # 測試前置以 SQL 寫入這個 Compose 專案的資料庫；名稱同 docker-compose.yml
+          E2E_COMPOSE_PROJECT: ims-v2
       - name: 重啟 API 為 AI stub
         run: AI_MODE=stub docker compose up -d --no-deps --force-recreate --wait --wait-timeout 120 api
       - name: AI stub e2e

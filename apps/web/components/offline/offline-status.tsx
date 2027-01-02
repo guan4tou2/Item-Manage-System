@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { registerOfflineSync } from "@/lib/offline/background"
 import { Badge } from "@/components/ui/badge"
 import { useAuthStore } from "@/lib/auth/auth-store"
+import { keepPageOffline } from "@/lib/offline/page-cache"
 import { currentSession, offlineQueue, refreshOffline, useOnline, usePendingItems, useOfflineState } from "@/lib/offline/runtime"
 
 /** 同一個瀏覽器的其他分頁：一個分頁同步完，其餘分頁要跟著更新畫面。 */
@@ -69,6 +70,11 @@ export function OfflineStatus() {
     // 同步回呼只讀取最新 session，不因 toast／query client 的 render 重新啟動。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, token])
+  const signedIn = Boolean(owner && token)
+  useEffect(() => {
+    // 待同步的內容都列在物品清單：離線儲存、修改或刪除之後要到得了，趁有連線先存好這一頁
+    if (signedIn && online) void keepPageOffline("/items")
+  }, [signedIn, online])
   return (
     <div aria-live="polite" className="min-w-0 break-words">
       {!online && <p className="bg-muted px-4 py-2 text-sm text-muted-foreground">{t("banner")}</p>}

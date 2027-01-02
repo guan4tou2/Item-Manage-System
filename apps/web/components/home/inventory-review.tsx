@@ -1,11 +1,13 @@
 'use client'
 
 import type { components } from '@ims/api-types'
+import { formatQuantity } from '@/lib/format/quantity'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
 
+import { BlockError, BlockLoading } from '@/components/common/block-state'
 import { Button } from '@/components/ui/button'
 import { apiFetch, isApiError } from '@/lib/api/client'
 import { useAuthStore } from '@/lib/auth/auth-store'
@@ -28,7 +30,7 @@ type Verification = components['schemas']['Verification']
 type ReviewItem = components['schemas']['ReviewItem']
 type ReviewResponse = components['schemas']['InventoryReviewRead']
 
-function VerificationText({ value, compact = false }: { value: Verification; compact?: boolean }) {
+function VerificationText({ value }: { value: Verification }) {
   const t = useTranslations('inventoryReview')
   const fmt = useFormatter()
   if (!value.at || !value.source) return <span>{t('noVerification')}</span>
@@ -38,12 +40,6 @@ function VerificationText({ value, compact = false }: { value: Verification; com
       {t(`source.${value.source}`, { date: at })}
       {value.state === 'stale' && value.days_since !== null && (
         <span> · {t('daysSince', { days: value.days_since })}</span>
-      )}
-      {!compact && value.source === 'recorded' && (
-        <span className="mt-1 block">{t('recordedHint')}</span>
-      )}
-      {!compact && value.source === 'offline' && (
-        <span className="mt-1 block">{t('offlineHint')}</span>
       )}
     </span>
   )
@@ -63,16 +59,12 @@ export function LastVerified({ id }: { id: string }) {
   if (!token || (isApiError(query.error) && query.error.status === 404)) return null
   return (
     <div className="space-y-1 text-sm text-muted-foreground">
-      {query.isPending && <span role="status">{t('checking')}</span>}
-      {query.isError && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span role="alert" className="text-destructive">
-            {t('verificationFailed')}
-          </span>
-          <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
-            {t('retry')}
-          </Button>
-        </div>
+      {!query.data && query.isError && (
+        <BlockError
+          message={t('verificationFailed')}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
       )}
       {query.data && <VerificationText value={query.data} />}
     </div>
@@ -99,11 +91,11 @@ function ReviewRow({ item, readOnly }: { item: ReviewItem; readOnly: boolean }) 
             {item.name}
           </Link>
           <span className="max-w-32 text-right text-sm font-medium tabular-nums">
-            {fmt.number(item.quantity)} {item.unit}
+            {formatQuantity(item.quantity, item.unit)}
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          <VerificationText value={item.verification} compact />
+          <VerificationText value={item.verification} />
         </p>
       </div>
       <div className="space-y-1 min-w-0">
@@ -195,7 +187,7 @@ export function InventoryReview() {
           </Button>
         )}
       </div>
-      <div className="grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:max-w-3xl">
         <label htmlFor={filterId} className="space-y-1 min-w-0 text-sm">
           {t('filter')}
           <select
@@ -238,28 +230,18 @@ export function InventoryReview() {
           </select>
         </label>
       </div>
-      {query.isPending && (
-        <div role="status" className="min-h-32 border-y py-4 text-sm text-muted-foreground">
-          <p>{t('checking')}</p>
-          <div aria-hidden className="mt-4 h-3 w-2/3 rounded-sm bg-muted" />
-          <div aria-hidden className="mt-3 h-3 w-1/3 rounded-sm bg-muted" />
-        </div>
-      )}
-      {query.isError && (
-        <div className="flex min-h-32 flex-wrap items-center gap-2 border-y">
-          <p role="alert" className="text-sm text-destructive">
-            {t('loadFailed')}
-          </p>
-          <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
-            {t('retry')}
-          </Button>
-        </div>
-      )}
+      {!query.data &&
+        (query.isError ? (
+          <BlockError
+            message={t('loadFailed')}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <BlockLoading rows={5} label={t('checking')} />
+        ))}
       {query.data?.items.length === 0 && (
-        <p
-          role="status"
-          className="flex min-h-32 items-center border-y text-sm text-muted-foreground"
-        >
+        <p role="status" className="border-y py-4 text-sm text-muted-foreground">
           {t('empty')}
         </p>
       )}

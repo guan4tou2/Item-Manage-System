@@ -79,7 +79,7 @@ describe("PreferencesForm", () => {
   })
 })
 
-describe("PreferencesForm — AI 資料分享（Phase 34）", () => {
+describe("PreferencesForm — AI資料分享（Phase 34）", () => {
   it("renders the AI data sharing toggle, off by default", () => {
     renderForm()
 

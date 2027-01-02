@@ -1,43 +1,71 @@
 "use client"
 
-import { truncatePath } from "@/lib/locations/tree"
-import { ChevronDown, ChevronRight, Minus } from "lucide-react"
+import { ArrowDownAZ, ChevronDown, ChevronRight, Minus, Plus } from "lucide-react"
+import { formatQuantity } from "@/lib/format/quantity"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Fragment, useState } from "react"
 
 import { ExpiryBadge } from "./expiry-badge"
-import { Badge } from "@/components/ui/badge"
+import { ListRow, RowList } from "@/components/common/list-row"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table"
-import type { ItemRead } from "@/lib/api/items"
+import type { ItemFilters, ItemRead } from "@/lib/api/items"
 import { useBatches } from "@/lib/hooks/use-batches"
+import { useIsMobile } from "@/lib/hooks/use-is-mobile"
+import { truncatePath } from "@/lib/locations/tree"
+
+export type QuickAdjust = "use" | "restock"
 
 interface ItemsTableProps {
   items: ItemRead[]
   selectedIds?: string[]
   onSelectionChange?: (ids: string[]) => void
   getRowDisabled?: (item: ItemRead) => boolean
-  /** 到期模式（§5.5）：行內 −1 與批次展開。 */
+  /** 手機：列首的核取方塊只在「選取」模式出現，平常讓出寬度給名稱。桌面一律顯示。 */
+  selecting?: boolean
+  /** 到期檢視：可展開批次。 */
   expiryMode?: boolean
-  onConsumeOne?: (item: ItemRead) => void
-  canConsume?: (item: ItemRead) => boolean
+  /** 取用 1／補貨 1；未提供時不顯示數量按鈕（檢視者）。 */
+  onAdjust?: (item: ItemRead, kind: QuickAdjust) => void
+  canAdjust?: (item: ItemRead) => boolean
+  /** 正在送出調整的物品；該列的按鈕暫時停用，避免連點送出兩次。 */
+  adjustingId?: string | null
+  sort?: ItemFilters["sort"]
+  onSortChange?: (sort: ItemFilters["sort"]) => void
 }
 
+function quantityText(item: ItemRead) {
+  return formatQuantity(item.quantity, item.unit)
+}
+
+function isLow(item: ItemRead) {
+  return item.min_quantity != null && item.quantity < item.min_quantity
+}
+
+/**
+ * 物品清單。手機（< md）是 `ListRow` 收據行：名稱、位置、數量與一枚狀態；
+ * md 以上是表格，欄位對齊、名稱可排序。兩種寬度都能直接取用 1 或補貨 1。
+ */
 export function ItemsTable({
   items,
   selectedIds,
   onSelectionChange,
   getRowDisabled,
+  selecting = false,
   expiryMode = false,
-  onConsumeOne,
-  canConsume,
+  onAdjust,
+  canAdjust,
+  adjustingId = null,
+  sort,
+  onSortChange,
 }: ItemsTableProps) {
   const t = useTranslations()
+  const isMobile = useIsMobile()
   const [expandedIds, setExpandedIds] = useState<string[]>([])
   const selectionEnabled = selectedIds !== undefined && onSelectionChange !== undefined
   const selectedSet = new Set(selectedIds ?? [])
@@ -47,9 +75,6 @@ export function ItemsTable({
   const selectedSelectableIds = selectableIds.filter((id) => selectedSet.has(id))
   const allSelected = selectableIds.length > 0 && selectedSelectableIds.length === selectableIds.length
   const someSelected = selectedSelectableIds.length > 0 && !allSelected
-  const columnCount = 5 + (selectionEnabled ? 1 : 0) + (expiryMode ? 1 : 0)
-  const mobileCellClass =
-    "grid min-w-0 grid-cols-[minmax(3.5rem,24%)_minmax(0,1fr)] items-center gap-3 px-3 py-1.5 text-sm [overflow-wrap:anywhere] before:text-xs before:font-medium before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:py-3 md:before:content-none"
 
   const updateSelection = (ids: string[]) => {
     onSelectionChange?.(Array.from(new Set(ids)))
@@ -75,12 +100,136 @@ export function ItemsTable({
     setExpandedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   }
 
+  const status = (item: ItemRead) =>
+    item.track_batches && item.soonest_expiry ? (
+      <ExpiryBadge date={item.soonest_expiry} fallback="none" />
+    ) : null
+
+  /** 借出狀態直接讀物品上的欄位（RO-13）：逾期用警示色，其餘只說借出中。 */
+  const loan = (item: ItemRead) =>
+    item.loan_overdue ? (
+      <span data-testid="loan-overdue" className="text-xs font-medium text-destructive">{t("items.detail.loanOverdue")}</span>
+    ) : item.loans_active > 0 ? (
+      <span data-testid="loan-active" className="text-xs text-muted-foreground">{t("items.detail.onLoan")}</span>
+    ) : null
+
+  const lowStock = (item: ItemRead) =>
+    isLow(item) ? <span className="text-xs font-medium text-warning">{t("items.list.lowStock")}</span> : null
+
+  const adjustButtons = (item: ItemRead, size: string) => {
+    if (!onAdjust || !(canAdjust?.(item) ?? true)) return null
+    const busy = adjustingId === item.id
+    return (
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className={size}
+          aria-label={t("items.list.consumeOneAria", { name: item.name })}
+          disabled={busy || item.quantity <= 0}
+          onClick={() => onAdjust(item, "use")}
+        >
+          <Minus className="size-4" aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className={size}
+          aria-label={t("items.list.restockOneAria", { name: item.name })}
+          disabled={busy}
+          onClick={() => onAdjust(item, "restock")}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+        </Button>
+      </>
+    )
+  }
+
+  const expandButton = (item: ItemRead, size: string) => {
+    if (!expiryMode || !item.track_batches) return null
+    const expanded = expandedIds.includes(item.id)
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={size}
+        aria-expanded={expanded}
+        aria-label={
+          expanded
+            ? t("items.list.collapseBatchesOf", { name: item.name })
+            : t("items.list.expandBatchesOf", { name: item.name })
+        }
+        onClick={() => toggleExpanded(item.id)}
+      >
+        {expanded ? (
+          <ChevronDown className="size-4" aria-hidden="true" />
+        ) : (
+          <ChevronRight className="size-4" aria-hidden="true" />
+        )}
+      </Button>
+    )
+  }
+
+  if (isMobile) {
+    return (
+      <RowList aria-label={t("nav.items")} data-testid="items-rows">
+        {items.map((item) => {
+          const expanded = expiryMode && expandedIds.includes(item.id)
+          const where = [item.location?.path, item.category?.name].filter(Boolean).join(" · ")
+          return (
+            <Fragment key={item.id}>
+              <ListRow
+                href={`/items/${item.id}`}
+                title={item.name}
+                subtitle={where || undefined}
+                value={quantityText(item)}
+                badge={status(item) ?? (item.loan_overdue ? loan(item) : (lowStock(item) ?? loan(item)))}
+                leading={
+                  selectionEnabled && selecting ? (
+                    <span className="grid size-11 place-items-center">
+                      <Checkbox
+                        aria-label={t("items.list.selectItem", { name: item.name })}
+                        checked={selectedSet.has(item.id)}
+                        disabled={Boolean(getRowDisabled?.(item))}
+                        onCheckedChange={(checked) => toggleItem(item.id, checked === true)}
+                      />
+                    </span>
+                  ) : undefined
+                }
+                actions={
+                  selecting ? undefined : (
+                    <>
+                      {expandButton(item, "size-11")}
+                      {adjustButtons(item, "size-11")}
+                    </>
+                  )
+                }
+              />
+              {expanded ? (
+                <li className="pb-3 pl-1" data-testid="items-table-batches-cell">
+                  <ItemBatchesPreview itemId={item.id} />
+                </li>
+              ) : null}
+            </Fragment>
+          )
+        })}
+      </RowList>
+    )
+  }
+
+  const showActions = Boolean(onAdjust) || expiryMode
+  const columnCount = 5 + (selectionEnabled ? 1 : 0) + (showActions ? 1 : 0)
+  const nameSorted = sort === "name_asc"
+
   return (
-    <Table className="block min-w-0 border-separate border-spacing-0 md:table md:table-fixed md:overflow-hidden md:rounded-lg md:border md:bg-card">
-      <TableHeader className="sr-only md:not-sr-only md:table-header-group">
+    <Table className="table-fixed overflow-hidden rounded-lg border bg-card [&_td]:py-1.5">
+      <TableHeader>
         <TableRow>
           {selectionEnabled ? (
-            <TableHead className="w-12">
+            <TableHead scope="col" className="w-12">
               <Checkbox
                 aria-label={t("items.list.selectAll")}
                 checked={allSelected ? true : someSelected ? "indeterminate" : false}
@@ -89,147 +238,99 @@ export function ItemsTable({
               />
             </TableHead>
           ) : null}
-          <TableHead className="w-[28%]">{t("items.list.columnName")}</TableHead>
-          <TableHead>{t("items.list.columnCategory")}</TableHead>
-          <TableHead>{t("items.list.columnLocation")}</TableHead>
-          <TableHead className="w-36 text-right">{t("items.list.columnQuantity")}</TableHead>
-          <TableHead>{t("items.list.columnTags")}</TableHead>
-          {expiryMode ? <TableHead className="w-32">{t("items.list.columnActions")}</TableHead> : null}
+          <TableHead scope="col" className="w-[30%]" aria-sort={nameSorted ? "ascending" : "none"}>
+            {onSortChange ? (
+              <button
+                type="button"
+                className="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-sm px-2 hover:bg-accent hover:text-accent-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => onSortChange(nameSorted ? undefined : "name_asc")}
+              >
+                {t("items.list.columnName")}
+                <ArrowDownAZ
+                  aria-hidden="true"
+                  className={nameSorted ? "size-4 text-foreground" : "size-4 opacity-40"}
+                />
+                <span className="sr-only">
+                  {nameSorted ? t("items.list.sortedByName") : t("items.list.sortByName")}
+                </span>
+              </button>
+            ) : (
+              t("items.list.columnName")
+            )}
+          </TableHead>
+          <TableHead scope="col">{t("items.list.columnCategory")}</TableHead>
+          <TableHead scope="col">{t("items.list.columnLocation")}</TableHead>
+          <TableHead scope="col" className="w-28 text-right">{t("items.list.columnQuantity")}</TableHead>
+          <TableHead scope="col" className="hidden lg:table-cell">{t("items.list.columnTags")}</TableHead>
+          {showActions ? (
+            <TableHead scope="col" className={expiryMode ? "w-36" : "w-24"}>
+              <span className="sr-only">{t("items.list.columnActions")}</span>
+            </TableHead>
+          ) : null}
         </TableRow>
       </TableHeader>
-      <TableBody className="block w-full md:table-row-group md:[&_td]:border-t">
-        {items.map((i) => {
-          const rowDisabled = Boolean(getRowDisabled?.(i))
-          const selected = selectedSet.has(i.id)
-          const expanded = expandedIds.includes(i.id)
-          const categoryLabel = t("items.list.columnCategory")
-          const locationLabel = t("items.list.columnLocation")
-          const nameLabel = t("items.list.columnName")
-          const quantityLabel = t("items.list.columnQuantity")
-          const tagsLabel = t("items.list.columnTags")
-          const actionsLabel = t("items.list.columnActions")
+      <TableBody>
+        {items.map((item) => {
+          const selected = selectedSet.has(item.id)
+          const expanded = expiryMode && expandedIds.includes(item.id)
           return (
-            <Fragment key={i.id}>
-              <TableRow
-                className="relative mb-3 block w-full rounded-lg border bg-card py-2 transition-colors last:mb-0 md:table-row md:rounded-none md:border-x-0 md:border-t-0 md:bg-transparent"
-                data-state={selected ? "selected" : undefined}
-              >
+            <Fragment key={item.id}>
+              <TableRow data-state={selected ? "selected" : undefined}>
                 {selectionEnabled ? (
-                  <TableCell className="absolute top-2 right-1 grid size-11 place-items-center p-0 md:static md:table-cell md:p-3">
+                  <TableCell>
                     <Checkbox
-                      aria-label={t("items.list.selectItem", { name: i.name })}
+                      aria-label={t("items.list.selectItem", { name: item.name })}
                       checked={selected}
-                      disabled={rowDisabled}
-                      onCheckedChange={(checked) => toggleItem(i.id, checked === true)}
+                      disabled={Boolean(getRowDisabled?.(item))}
+                      onCheckedChange={(checked) => toggleItem(item.id, checked === true)}
                     />
                   </TableCell>
                 ) : null}
-                <TableCell
-                  className={`${mobileCellClass} py-0 md:py-1 ${selectionEnabled ? 'pr-12 md:pr-3' : ''}`}
-                  data-label={nameLabel}
-                  data-testid="items-table-name-cell"
-                >
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <TableCell data-testid="items-table-name-cell">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <Link
-                      className="flex min-h-11 min-w-0 items-center font-semibold underline-offset-2 [overflow-wrap:anywhere] hover:underline"
-                      href={`/items/${i.id}`}
+                      className="min-w-0 rounded-sm font-medium underline-offset-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      href={`/items/${item.id}`}
                     >
-                      {i.name}
+                      {item.name}
                     </Link>
-                    {i.track_batches && i.soonest_expiry ? (
-                      <ExpiryBadge date={i.soonest_expiry} fallback="none" />
-                    ) : null}
+                    {status(item)}
+                    {loan(item)}
                   </div>
                 </TableCell>
-                <TableCell
-                  className={mobileCellClass}
-                  data-label={categoryLabel}
-                  data-testid="items-table-category-cell"
-                >
-                  {i.category?.name ?? "—"}
+                <TableCell className="[overflow-wrap:anywhere]" data-testid="items-table-category-cell">
+                  {item.category?.name ?? <span className="text-muted-foreground">—</span>}
                 </TableCell>
-                <TableCell
-                  className={`${mobileCellClass} break-words`}
-                  data-label={locationLabel}
-                  data-testid="items-table-location-cell"
-                >
-                  {i.location ? (
-                    <span title={i.location.path}>{truncatePath(i.location.path)}</span>
+                <TableCell className="[overflow-wrap:anywhere]" data-testid="items-table-location-cell">
+                  {item.location ? (
+                    <span title={item.location.path}>{truncatePath(item.location.path)}</span>
                   ) : (
-                    "—"
+                    <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell
-                  className={`${mobileCellClass} tabular-nums md:text-right`}
-                  data-label={quantityLabel}
-                  data-testid="items-table-quantity-cell"
-                >
-                  <span>{i.quantity.toLocaleString("en-US")} {i.unit}</span>
+                <TableCell className="text-right tabular-nums" data-testid="items-table-quantity-cell">
+                  <span className="block [overflow-wrap:anywhere]">{quantityText(item)}</span>
+                  {lowStock(item)}
                 </TableCell>
                 <TableCell
-                  className={`${mobileCellClass} min-w-0 ${!i.tags?.length ? 'hidden md:table-cell' : ''}`}
-                  data-label={tagsLabel}
+                  className="hidden text-muted-foreground [overflow-wrap:anywhere] lg:table-cell"
                   data-testid="items-table-tags-cell"
                 >
-                  <div className="flex min-w-0 flex-wrap gap-1 md:inline-flex">
-                  {i.tags.map((tag) => <Badge key={tag.id} variant="secondary">{tag.name}</Badge>)}
-                  </div>
+                  {item.tags.map((tag) => tag.name).join("、")}
                 </TableCell>
-                {expiryMode ? (
-                  <TableCell
-                    className={`${mobileCellClass} md:w-32`}
-                    data-label={actionsLabel}
-                    data-testid="items-table-actions-cell"
-                  >
-                    {i.track_batches ? (
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-expanded={expanded}
-                          aria-label={
-                            expanded
-                              ? t("items.list.collapseBatches")
-                              : t("items.list.expandBatches")
-                          }
-                          onClick={() => toggleExpanded(i.id)}
-                        >
-                          {expanded ? (
-                            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </Button>
-                        {onConsumeOne && (canConsume?.(i) ?? true) ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="h-11 min-w-11 px-3"
-                            aria-label={t("items.list.consumeOneAria", { name: i.name })}
-                            disabled={i.quantity <= 0}
-                            onClick={() => onConsumeOne?.(i)}
-                          >
-                            <Minus className="h-4 w-4" aria-hidden="true" />1
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : (
-                      "—"
-                    )}
+                {showActions ? (
+                  <TableCell data-testid="items-table-actions-cell">
+                    <div className="flex items-center justify-end gap-1">
+                      {expandButton(item, "size-9")}
+                      {adjustButtons(item, "size-9")}
+                    </div>
                   </TableCell>
                 ) : null}
               </TableRow>
-              {expiryMode && expanded ? (
-                <TableRow className="mb-3 block rounded-md border border-t-0 bg-card md:table-row md:rounded-none md:border-x-0 md:border-t-0 md:bg-transparent">
-                  <TableCell
-                    colSpan={columnCount}
-                    className="block px-4 pb-3 pt-0 md:table-cell"
-                    data-testid="items-table-batches-cell"
-                  >
-                    <div className="rounded-md border bg-muted/30 p-3">
-                      <ItemBatchesPreview itemId={i.id} />
-                    </div>
+              {expanded ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={columnCount} className="bg-muted/40" data-testid="items-table-batches-cell">
+                    <ItemBatchesPreview itemId={item.id} />
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -247,6 +348,9 @@ function ItemBatchesPreview({ itemId }: { itemId: string }) {
 
   if (batches.isLoading) {
     return <Skeleton className="h-6 w-40" />
+  }
+  if (batches.isError) {
+    return <p role="alert" className="text-xs text-destructive">{t("items.list.batchesLoadFailed")}</p>
   }
 
   const active = (batches.data ?? []).filter(

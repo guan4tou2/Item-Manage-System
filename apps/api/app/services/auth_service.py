@@ -5,7 +5,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import create_token
-from app.auth.password import hash_password, verify_password
+from app.auth.password import has_usable_password, hash_password, verify_password
 from app.config import get_settings
 from app.models.user import User
 from app.repositories.user_repo import UserRepository
@@ -53,6 +53,10 @@ class AuthService:
         user = await self.repo.get_by_username(username)
         if user is None:
             # 帳號不存在時仍付一次 Argon2 成本，避免用回應時間列舉帳號。
+            verify_password(password, _DUMMY_PASSWORD_HASH)
+            raise InvalidCredentials()
+        if not has_usable_password(user.password_hash):
+            # 沒有密碼的帳號（僅外部登入）同樣付一次 Argon2 成本，回應時間不洩漏差異。
             verify_password(password, _DUMMY_PASSWORD_HASH)
             raise InvalidCredentials()
         if not verify_password(password, user.password_hash):

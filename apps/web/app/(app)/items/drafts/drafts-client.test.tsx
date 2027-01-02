@@ -14,7 +14,11 @@ import { toast } from "sonner"
 
 import { DraftsClient } from "./drafts-client"
 
-const flags = vi.hoisted(() => ({ readOnly: false }))
+const flags = vi.hoisted(() => ({ readOnly: false, aiEnabled: true as boolean | undefined }))
+
+vi.mock("@/components/ai/use-ai-status", () => ({
+  useAiStatus: () => ({ enabled: flags.aiEnabled, isPending: false }),
+}))
 
 vi.mock("@/lib/auth/use-readonly", () => ({ useReadOnly: () => flags.readOnly }))
 vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "jwt" }))
@@ -152,6 +156,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks()
   flags.readOnly = false
+  flags.aiEnabled = true
   vi.spyOn(aiApi, "listDrafts").mockResolvedValue(listOf([]))
   vi.spyOn(aiApi, "createDrafts").mockResolvedValue({ created: [], skipped_image_ids: [] })
   vi.spyOn(aiApi, "processDraft").mockResolvedValue(draft({ status: "ready" }))
@@ -200,7 +205,7 @@ describe("DraftsClient 上傳區", () => {
     )
 
     // 僅前 10 張進列，其餘以提示說明
-    expect(screen.getByText("Up to 10 photos at a time — 2 ignored")).toBeInTheDocument()
+    expect(screen.getByText("Up to 10 photos at a time. 2 ignored")).toBeInTheDocument()
     expect(screen.getByTestId("upload-file-9")).toBeInTheDocument()
     expect(screen.queryByTestId("upload-file-10")).not.toBeInTheDocument()
 
@@ -255,13 +260,13 @@ describe("DraftsClient 上傳區", () => {
     renderClient()
     await user.upload(screen.getByLabelText("Choose photos to intake"), [photo("a.png")])
 
-    expect(await screen.findByText("Could not create drafts, please retry")).toBeInTheDocument()
+    expect(await screen.findByText("Could not create drafts. Try again")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Retry" }))
 
     await waitFor(() => expect(aiApi.createDrafts).toHaveBeenCalledTimes(2))
     await waitFor(() =>
-      expect(screen.queryByText("Could not create drafts, please retry")).not.toBeInTheDocument(),
+      expect(screen.queryByText("Could not create drafts. Try again")).not.toBeInTheDocument(),
     )
   })
 
@@ -388,11 +393,10 @@ describe("DraftsClient 處理迴圈", () => {
 
     renderClient()
 
-    expect(screen.getAllByTestId("draft-card-skeleton")).toHaveLength(3)
+    expect(screen.getByTestId("draft-card-skeleton")).toBeInTheDocument()
 
     pending.resolve(listOf([]))
-    expect(await screen.findByText("No drafts yet")).toBeInTheDocument()
-    expect(screen.getByText("Upload photos above to start")).toBeInTheDocument()
+    expect(await screen.findByText("No drafts yet.")).toBeInTheDocument()
     // 空狀態仍保留上傳入口
     expect(screen.getByTestId("draft-upload-zone")).toBeInTheDocument()
   })
@@ -403,7 +407,7 @@ describe("DraftsClient 處理迴圈", () => {
 
     renderClient()
 
-    expect(await screen.findByText("Could not load drafts")).toBeInTheDocument()
+    expect(await screen.findByText("Could not load drafts.")).toBeInTheDocument()
     vi.mocked(aiApi.listDrafts).mockResolvedValue(listOf([readyDraft("d1")]))
 
     await user.click(screen.getByRole("button", { name: "Retry" }))
@@ -419,8 +423,8 @@ describe("DraftsClient 批量條", () => {
     renderClient()
 
     const bar = await screen.findByTestId("draft-bulk-bar")
-    expect(within(bar).getByRole("button", { name: "Accept all" })).toBeDisabled()
-    expect(within(bar).getByRole("button", { name: "Discard all" })).toBeDisabled()
+    expect(within(bar).getByRole("button", { name: "Accept selected" })).toBeDisabled()
+    expect(within(bar).getByRole("button", { name: "Discard selected" })).toBeDisabled()
   })
 
   it("accepts only the selected ready drafts and reports the skipped ones", async () => {
@@ -435,7 +439,7 @@ describe("DraftsClient 批量條", () => {
 
     expect(within(bar).getByText("2 selected")).toBeInTheDocument()
 
-    await user.click(within(bar).getByRole("button", { name: "Accept all" }))
+    await user.click(within(bar).getByRole("button", { name: "Accept selected" }))
 
     await waitFor(() => expect(aiApi.acceptDraft).toHaveBeenCalledTimes(1))
     expect(vi.mocked(aiApi.acceptDraft).mock.calls[0]?.[0]).toBe("d1")
@@ -458,7 +462,7 @@ describe("DraftsClient 批量條", () => {
     renderClient()
     const bar = await screen.findByTestId("draft-bulk-bar")
     await user.click(within(bar).getByRole("button", { name: "Select all" }))
-    await user.click(within(bar).getByRole("button", { name: "Discard all" }))
+    await user.click(within(bar).getByRole("button", { name: "Discard selected" }))
 
     await waitFor(() =>
       expect(aiApi.discardDrafts).toHaveBeenCalledWith(["d1", "d2"], "jwt"),
@@ -483,6 +487,31 @@ describe("DraftsClient 批量條", () => {
     await user.click(await screen.findByRole("button", { name: "Discard" }))
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Draft discarded"))
+  })
+})
+
+describe("DraftsClient 沒有設定 AI", () => {
+  it("只留一行說明，不顯示會失敗的上傳區", async () => {
+    flags.aiEnabled = false
+
+    renderClient()
+
+    expect(await screen.findByTestId("ai-not-configured")).toHaveTextContent(
+      "AI is not set up on this server, so photos and receipts cannot be read.",
+    )
+    expect(screen.queryByTestId("draft-upload-zone")).not.toBeInTheDocument()
+    await waitFor(() => expect(aiApi.listDrafts).toHaveBeenCalled())
+    expect(screen.queryByTestId("draft-empty")).not.toBeInTheDocument()
+  })
+
+  it("既有的草稿（例如電子發票匯入）仍然可以審核", async () => {
+    flags.aiEnabled = false
+    vi.mocked(aiApi.listDrafts).mockResolvedValue(listOf([draft({ id: "d-1", status: "ready" })]))
+
+    renderClient()
+
+    expect(await screen.findByTestId("draft-card-d-1")).toBeInTheDocument()
+    expect(screen.queryByTestId("draft-upload-zone")).not.toBeInTheDocument()
   })
 })
 
@@ -519,7 +548,7 @@ describe("DraftsClient 收據模式（Phase 33）", () => {
     await user.click(screen.getByRole("tab", { name: "Receipt" }))
 
     expect(screen.getByLabelText("Choose receipt pages")).toBeInTheDocument()
-    expect(screen.getByText("Choose all pages of one purchase — up to 10 pages")).toBeInTheDocument()
+    expect(screen.getByText("Select every page of the same purchase together, up to 10 pages")).toBeInTheDocument()
     expect(screen.queryByLabelText("Choose photos to intake")).not.toBeInTheDocument()
   })
 

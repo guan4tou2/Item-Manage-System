@@ -10,7 +10,6 @@ export default function SettingsPreferencesPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.preferences.title")}
-      description={t("settings.index.pages.preferences.description")}
     >
       <PreferencesForm />
     </SettingsPageShell>

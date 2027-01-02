@@ -4,6 +4,8 @@ import { Search } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useEffect, useMemo, useState } from "react"
 
+import { BlockError, BlockLoading } from "@/components/common/block-state"
+import { SharedMark } from "@/components/taxonomy/sharing"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,6 +14,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import type { LocationRead } from "@/lib/api/locations"
 import { useLocations } from "@/lib/hooks/use-locations"
 import { useIsMobile } from "@/lib/hooks/use-is-mobile"
+import { useReturnFocus } from "@/lib/hooks/use-return-focus"
 import {
   ancestorChain,
   childrenOf,
@@ -52,7 +55,12 @@ export function LocationSelect({
     () => flattenList(nodes ?? queried.data ?? []),
     [nodes, queried.data],
   )
+  // 呼叫端給的 nodes 也來自同一個查詢：還沒讀到、讀不到、真的沒有，三種說法要分開（N-07）
+  const unread = flat.length === 0 && queried.data === undefined
+  const loading = unread && queried.isPending && queried.fetchStatus !== "paused"
+  const unavailable = unread && !loading && (queried.isError || queried.fetchStatus === "paused")
   const isMobile = useIsMobile()
+  const returnFocus = useReturnFocus()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [levels, setLevels] = useState<number[]>([])
@@ -69,8 +77,17 @@ export function LocationSelect({
   }, [value, flat])
 
   const noneLabel = noneText ?? t("items.form.noneOption")
-  const selectedPath =
-    value !== null ? (flat.find((node) => node.id === value)?.path ?? null) : null
+  const selected = value !== null ? flat.find((node) => node.id === value) : undefined
+  const selectedPath = selected?.path ?? null
+  const status = loading ? (
+    <BlockLoading rows={isMobile ? 4 : 1} />
+  ) : unavailable ? (
+    <BlockError
+      error={queried.error ?? undefined}
+      onRetry={() => void queried.refetch()}
+      retrying={queried.isFetching}
+    />
+  ) : null
 
   if (isMobile) {
     const results = searchNodes(flat, query)
@@ -81,12 +98,22 @@ export function LocationSelect({
           variant="outline"
           className="w-full justify-start font-normal"
           aria-label={label}
-          onClick={() => setSheetOpen(true)}
+          onClick={(event) => {
+            returnFocus.remember(event.currentTarget)
+            setSheetOpen(true)
+          }}
         >
-          {selectedPath ?? noneLabel}
+          <span className="min-w-0 truncate">
+            {selectedPath ?? (loading && value !== null ? t("state.loading") : noneLabel)}
+          </span>
+          <SharedMark node={selected} />
         </Button>
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto">
+          <SheetContent
+            side="bottom"
+            className="max-h-[80vh] overflow-y-auto"
+            onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+          >
             <SheetHeader>
               <SheetTitle>{label ?? t("items.form.location")}</SheetTitle>
             </SheetHeader>
@@ -128,16 +155,18 @@ export function LocationSelect({
                         setSheetOpen(false)
                       }}
                     >
-                      <span className="truncate">{node.path}</span>
+                      <span className="min-w-0 truncate">{node.path}</span>
+                      <SharedMark node={node} />
                     </Button>
                   </li>
                 ))}
-                {results.length === 0 ? (
+                {results.length === 0 && !status ? (
                   <li className="px-2 py-3 text-sm text-muted-foreground">
-                    {t("locations.select.empty")}
+                    {t(flat.length === 0 ? "locations.select.noNodes" : "locations.select.empty")}
                   </li>
                 ) : null}
               </ul>
+              {status}
             </div>
           </SheetContent>
         </Sheet>
@@ -195,12 +224,14 @@ export function LocationSelect({
             {options.map((option) => (
               <SelectItem key={option.id} value={String(option.id)}>
                 {option.name}
+                {level === 0 ? <SharedMark node={option} /> : null}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       ))}
-      {columns.length === 0 ? (
+      {status}
+      {columns.length === 0 && !status ? (
         <div className="space-y-1">
           <Label className="text-muted-foreground">
             {t("locations.select.noNodes")}
@@ -210,6 +241,7 @@ export function LocationSelect({
       {selectedPath ? (
         <p className="text-xs text-muted-foreground" data-testid="location-select-path">
           {selectedPath}
+          <SharedMark node={selected} />
         </p>
       ) : null}
     </div>

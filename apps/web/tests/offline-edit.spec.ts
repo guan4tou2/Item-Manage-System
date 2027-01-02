@@ -17,26 +17,31 @@ async function setup(page: Page, request: APIRequestContext) {
   await page.waitForURL("**/dashboard")
   // Visit the list/detail before disconnecting; offline browsing of unopened pages is out of scope.
   await page.goto("/items")
-  await page.getByRole("link", { name: "原來的備用電池", exact: true }).click()
+  // 手機的清單列把數量也唸進連結名稱
+  await page.getByRole("link", { name: /^原來的備用電池/ }).click()
   await page.waitForURL(`**/items/${id}`)
   await expect(page.getByRole("heading", { name: "原來的備用電池", exact: true })).toBeVisible()
+  // 前置：登入後 service worker 會先存好清單頁；首次造訪時安裝要一點時間，存好才模擬斷線。
+  await page.waitForFunction(async () => Boolean(await caches.match("/items")))
   return { id, headers }
 }
 async function offlineEdit(page: Page) {
   await page.getByRole("link", { name: "編輯", exact: true }).click()
   await expect(page.getByLabel("名稱", { exact: true })).toHaveValue("原來的備用電池")
-  await expect(page.getByRole("button", { name: "儲存", exact: true })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "儲存變更" })).toBeEnabled()
   await page.context().setOffline(true)
   await page.getByLabel("名稱", { exact: true }).fill("我改的備用電池")
+  await page.getByRole("button", { name: "條碼與圖片" }).click()
   await expect(page.getByRole("button", { name: "上傳圖片" })).toBeDisabled()
-  await expect(page.getByRole("button", { name: "使用 AI 辨識填入" })).toBeDisabled()
+  await page.getByRole("button", { name: "庫存與成本" }).click()
   await expect(page.getByRole("switch", { name: "追蹤批次" })).toBeDisabled()
-  await page.getByRole("button", { name: "儲存", exact: true }).click()
+  await page.getByRole("button", { name: "儲存變更" }).click()
   // 離線時留在表單上（導頁需要連線），表單保留我改的值。
   await expect(page.getByText("有尚未同步的修改")).toBeVisible()
   await expect(page.getByLabel("名稱", { exact: true })).toHaveValue("我改的備用電池")
-  await page.getByRole("link", { name: "物品", exact: true }).first().click()
-  const pending = page.getByRole("region", { name: "1 筆待同步" })
+  // 桌面導覽列的「物品」此時帶有待同步數量徽章。
+  await page.getByRole("navigation").getByRole("link", { name: /^物品/ }).click()
+  const pending = page.getByRole("region", { name: "1筆待同步" })
   await expect(pending).toBeVisible()
   return pending
 }
@@ -63,17 +68,16 @@ test("離線時另一台裝置改過 → 顯示衝突 → 用我的版本", asyn
   await expect(pending).toHaveCount(0)
   await expect.poll(async () => (await (await request.get(`/api/items/${id}`, { headers })).json()).name).toBe("我改的備用電池")
 })
-test("開著詳情頁時離線刪除 → 清單隱藏 → 連線後 API 為 404", async ({ page, request }) => {
+test("開著詳情頁時離線刪除 → 清單隱藏 → 連線後 API 為404", async ({ page, request }) => {
   const { id, headers } = await setup(page, request)
   await page.context().setOffline(true)
-  await page.getByRole("button", { name: "刪除", exact: true }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "刪除", exact: true }).click()
+  await page.getByRole("button", { name: "移到垃圾桶" }).click()
   // 離線時留在詳情頁顯示已排入刪除；清單是先前載入過的頁面，離線仍可開啟。
   await expect(page.getByText("這個物品已排入刪除")).toBeVisible()
   // 導覽列的「物品」此時帶有待同步數量徽章。
   await page.getByRole("navigation").getByRole("link", { name: /^物品/ }).click()
   await page.waitForURL("**/items")
-  const pending = page.getByRole("region", { name: "1 筆待同步" })
+  const pending = page.getByRole("region", { name: "1筆待同步" })
   await expect(pending).toBeVisible()
   await expect(page.getByRole("link", { name: "原來的備用電池", exact: true })).toHaveCount(0)
   await page.context().setOffline(false)

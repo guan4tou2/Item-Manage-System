@@ -1,5 +1,4 @@
 import type { ItemFormValues } from "@/components/items/item-form"
-import { createBatch } from "@/lib/api/batches"
 import { saveItemCustomValues, type CustomFieldRead } from "@/lib/api/customization"
 import { createItem, type ItemCreate, type ItemRead } from "@/lib/api/items"
 import { createBody } from "./steps"
@@ -18,16 +17,10 @@ export async function submitItem(
   create: (body: ItemCreate) => Promise<ItemRead> = (body) => createItem(body, token, key),
 ) {
   const { values } = draft
-  const item = await create(createBody(values))
-  let partial: "batch" | "custom" | null = null
+  // 批次追蹤與第一批隨建立一次送出（RO-03），不再補一個 POST /batches
+  const item = await create(createBody(values, draft.trackBatches))
+  let partial: "custom" | null = null
   try {
-    if (draft.trackBatches) {
-      try {
-        await createBatch(item.id, {}, token)
-      } catch {
-        return { item, partial: "batch" as const }
-      }
-    }
     await saveItemCustomValues(item.id, draft.customFields, values.custom_values, token)
   } catch {
     partial = "custom"

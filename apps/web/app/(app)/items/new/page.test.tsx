@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
-import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useAuthStore } from "@/lib/auth/auth-store"
@@ -22,7 +21,13 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+const aiStatus = vi.hoisted(() => ({ enabled: true as boolean | undefined }))
+vi.mock("@/components/ai/use-ai-status", () => ({
+  useAiStatus: () => ({ enabled: aiStatus.enabled, isPending: false }),
+}))
+
 vi.mock("@/components/items/item-form", () => ({
+  ItemFormMessageError: class ItemFormMessageError extends Error {},
   ItemForm: (props: {
     itemTemplates?: Array<{ id: number; name: string }>
     onSubmit: (values: ItemFormValues) => void | Promise<void>
@@ -69,6 +74,7 @@ vi.mock("@/lib/hooks/use-categories", () => ({
 
 vi.mock("@/lib/hooks/use-items", () => ({
   useCreateItem: () => ({ isPending: false, mutateAsync: createItemMock }),
+  useItem: () => ({ data: undefined, isLoading: false }),
 }))
 
 vi.mock("@/lib/hooks/use-locations", () => ({
@@ -93,7 +99,7 @@ vi.mock("@/lib/api/customization", () => ({
     {
       id: 10,
       name: "Restock pack",
-      payload: { name: "AA Battery", quantity: 12 },
+      payload: { name: "AA battery", quantity: 12 },
       created_at: "2026-06-19T00:00:00Z",
     },
   ]),
@@ -136,44 +142,27 @@ describe("NewItemPage", () => {
     expect(await screen.findByRole("button", { name: "Restock pack" })).toBeInTheDocument()
   })
 
-  it("creates the item first, then the first batch when tracking is on", async () => {
-    const order: string[] = []
-    createItemMock.mockImplementation(async () => {
-      order.push("item")
-      return { id: "item-9" }
-    })
-    vi.mocked(batchApi.createBatch).mockImplementation(async () => {
-      order.push("batch")
-      return {} as never
-    })
-
-    renderPage()
-    fireEvent.click(screen.getByRole("button", { name: "enable-tracking" }))
-    fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
-
-    await waitFor(() => expect(batchApi.createBatch).toHaveBeenCalled())
-    expect(batchApi.createBatch).toHaveBeenCalledWith("item-9", {}, "jwt")
-    expect(order).toEqual(["item", "batch"])
-  })
-
-  it("surfaces a toast when the first batch fails", async () => {
+  // RO-03：批次追蹤隨建立一次送出，數量 N 就是 N，不再補一個 POST /batches
+  it("sends track_batches with the visible quantity in the create request", async () => {
     createItemMock.mockResolvedValue({ id: "item-9" })
-    vi.mocked(batchApi.createBatch).mockRejectedValue(new Error("boom"))
 
     renderPage()
     fireEvent.click(screen.getByRole("button", { name: "enable-tracking" }))
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
-    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled())
+    await waitFor(() => expect(createItemMock).toHaveBeenCalled())
+    expect(createItemMock.mock.calls[0]?.[0]).toMatchObject({ track_batches: true, quantity: 4 })
+    expect(batchApi.createBatch).not.toHaveBeenCalled()
   })
 
-  it("skips batch creation when tracking stays off", async () => {
+  it("does not send track_batches when tracking stays off", async () => {
     createItemMock.mockResolvedValue({ id: "item-9" })
 
     renderPage()
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
     await waitFor(() => expect(createItemMock).toHaveBeenCalled())
+    expect(createItemMock.mock.calls[0]?.[0]).not.toHaveProperty("track_batches")
     expect(batchApi.createBatch).not.toHaveBeenCalled()
   })
 })
@@ -228,17 +217,19 @@ describe("NewItemPage AI batch intake entry (Phase 32)", () => {
   it("offers the batch intake entry card next to the manual form", async () => {
     renderPage()
 
-    expect(await screen.findByTestId("batch-entry-card")).toBeInTheDocument()
-    expect(screen.getByText("AI batch intake")).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        "Upload several photos; each one is recognized in turn with category, location, and tag suggestions.",
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open draft queue" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Add from photos or receipts" })).toHaveAttribute(
       "href",
       "/items/drafts",
     )
+  })
+
+  it("does not mention photo intake when the server has no AI configured", async () => {
+    aiStatus.enabled = false
+    renderPage()
+
+    expect(await screen.findByRole("button", { name: "submit-item" })).toBeInTheDocument()
+    expect(screen.queryByTestId("batch-entry-card")).not.toBeInTheDocument()
+    aiStatus.enabled = true
   })
 
   it("badges the number of drafts awaiting review", async () => {
@@ -249,7 +240,7 @@ describe("NewItemPage AI batch intake entry (Phase 32)", () => {
     })
     renderPage()
 
-    expect(await screen.findByTestId("batch-entry-badge")).toHaveTextContent("7 awaiting review")
+    expect(await screen.findByTestId("batch-entry-badge")).toHaveTextContent("(7 to review)")
   })
 
   it("hides the badge when nothing awaits review", async () => {
@@ -264,16 +255,7 @@ describe("NewItemPage AI batch intake entry (Phase 32)", () => {
     renderPage()
 
     expect(await screen.findByTestId("batch-entry-card")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open draft queue" })).toBeInTheDocument()
-    expect(screen.queryByTestId("batch-entry-badge")).not.toBeInTheDocument()
-  })
-
-  it("shows a checking hint while the counts load", async () => {
-    draftCountsMock.mockReturnValue({ data: undefined, isLoading: true, isError: false })
-    renderPage()
-
-    expect(await screen.findByTestId("batch-entry-card")).toBeInTheDocument()
-    expect(screen.getByText("Checking…")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Add from photos or receipts" })).toBeInTheDocument()
     expect(screen.queryByTestId("batch-entry-badge")).not.toBeInTheDocument()
   })
 

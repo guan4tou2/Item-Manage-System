@@ -6,7 +6,7 @@ import type { Route } from 'next'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale, useFormatter } from 'next-intl'
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AuthImage } from '@/components/common/auth-image'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,10 +21,33 @@ type Recognizer = {
   start(): void
   abort(): void
   onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void
+  onstart: () => void
   onerror: () => void
   onend: () => void
 }
 type Speech = new () => Recognizer
+
+type SpeechWindow = Window & { SpeechRecognition?: Speech; webkitSpeechRecognition?: Speech }
+type PolicyDocument = Document & {
+  permissionsPolicy?: { allowsFeature: (name: string) => boolean }
+  featurePolicy?: { allowsFeature: (name: string) => boolean }
+}
+
+/**
+ * 語音輸入真的能用才顯示按鈕：瀏覽器要支援語音辨識，站台的 Permissions-Policy 也要允許麥克風。
+ * 正式站送出 `microphone=()` 時按鈕不會出現，不會再有按了只顯示「正在聆聽」卻永遠沒反應的情況。
+ */
+export function voiceAvailable() {
+  const browser = window as SpeechWindow
+  if (!(browser.SpeechRecognition ?? browser.webkitSpeechRecognition)) return false
+  const policy = (document as PolicyDocument).permissionsPolicy ?? (document as PolicyDocument).featurePolicy
+  try {
+    return policy ? policy.allowsFeature('microphone') : true
+  } catch {
+    return false
+  }
+}
+const never = () => () => {}
 
 function path(hit: Hit) {
   switch (hit.kind) {
@@ -81,11 +104,9 @@ export function HouseholdSearch() {
     change('')
     input.current?.focus()
   }
+  const voice = useSyncExternalStore(never, voiceAvailable, () => false)
   function listen() {
-    const browser = window as Window & {
-      SpeechRecognition?: Speech
-      webkitSpeechRecognition?: Speech
-    }
+    const browser = window as SpeechWindow
     const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
     if (!Speech) {
       setSpeech('voiceNo')
@@ -101,7 +122,9 @@ export function HouseholdSearch() {
         active.current = null
         setSpeech((s) => (s === 'listen' ? 'idle' : s))
       }
-      setSpeech('listen')
+      // 麥克風真的開始收音才說「正在聆聽」。
+      r.onstart = () => setSpeech('listen')
+      setSpeech('idle')
       r.start()
     } catch {
       setSpeech('voiceNo')
@@ -109,7 +132,7 @@ export function HouseholdSearch() {
   }
   return (
     <div className="space-y-2 min-w-0 flex-1">
-      <form
+      <form method="post"
         role="search"
         className="flex min-h-12 items-center rounded-lg border border-input bg-background p-0.5 transition-colors duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25 motion-reduce:transition-none"
         onKeyDown={(e) => {
@@ -138,18 +161,19 @@ export function HouseholdSearch() {
           placeholder={t('living.searchShort')}
           title={t('living.search')}
         />
-        <Button
-          type="button"
-          title={t('living.voiceHint')}
-          aria-label={t('living.voice')}
-          variant="ghost"
-          size="icon"
-          className="shrink-0 text-muted-foreground"
-          disabled={speech === 'listen'}
-          onClick={listen}
-        >
-          <Mic />
-        </Button>
+        {voice && (
+          <Button
+            type="button"
+            aria-label={t('living.voice')}
+            variant="ghost"
+            size="icon"
+            className="shrink-0 text-muted-foreground"
+            disabled={speech === 'listen'}
+            onClick={listen}
+          >
+            <Mic />
+          </Button>
+        )}
         <Button
           type="submit"
           variant="ghost"

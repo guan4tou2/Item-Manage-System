@@ -13,8 +13,16 @@ function stockSettings(values: ItemFormValues) {
   }
 }
 
-export function createBody(values: ItemFormValues): ItemCreate {
+/**
+ * 批次追蹤的物品在建立時一次送出（RO-03）：`track_batches` 加上表單上看得到的數量，
+ * 伺服器建一筆該數量的批次（可帶到期日）；數量 0 代表尚未進貨，不建批次。
+ */
+export function createBody(values: ItemFormValues, tracking = false): ItemCreate {
   return {
+    ...(tracking && {
+      track_batches: true,
+      ...(values.expiry_date && values.quantity >= 1 ? { expiry_date: values.expiry_date } : {}),
+    }),
     ...stockSettings(values),
     ...(values.household_id !== undefined && { household_id: values.household_id }),
     ...(values.hide_cost !== undefined && { hide_cost: values.hide_cost }),
@@ -41,9 +49,8 @@ export function buildSteps(row: PendingItem): OfflineStep[] {
   const headers = row.base_updated_at ? { "If-Match": row.base_updated_at } : undefined
   if (kind === "delete") return [{ method: "DELETE", path, headers }]
   const steps: OfflineStep[] = kind === "create"
-    ? [{ method: "POST", path: "/items", body: createBody(row.values), headers: { "Idempotency-Key": row.client_id } }]
+    ? [{ method: "POST", path: "/items", body: createBody(row.values, row.trackBatches), headers: { "Idempotency-Key": row.client_id } }]
     : [{ method: "PATCH", path, body: updateBody(row.values, row.trackBatches), headers }]
-  if (kind === "create" && row.trackBatches) steps.push({ method: "POST", path: `${path}/batches`, body: {} })
   for (const field of row.customFields) {
     const value = row.values.custom_values[String(field.id)]
     steps.push(value === null || value === undefined || value === ""

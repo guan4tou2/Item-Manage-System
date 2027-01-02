@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories import list_entries_repository, lists_repository
+from app.services import versioning
 from app.schemas.list import (
     ListCreate,
     ListDetail,
@@ -101,9 +102,11 @@ async def get_list_detail(
 
 
 async def update_list(
-    session: AsyncSession, owner_id: UUID, list_id: UUID, body: ListUpdate
+    session: AsyncSession, owner_id: UUID, list_id: UUID, body: ListUpdate,
+    *, if_match: str | None = None,
 ) -> ListSummary:
     lst = await _ensure_owned(session, owner_id, list_id)
+    versioning.ensure_current(if_match, lst.updated_at, code="list_modified")
     fields = body.model_dump(exclude_unset=True)
     new_start = fields.get("start_date", lst.start_date)
     new_end = fields.get("end_date", lst.end_date)
@@ -145,11 +148,14 @@ async def update_entry(
     list_id: UUID,
     entry_id: UUID,
     body: ListEntryUpdate,
+    *,
+    if_match: str | None = None,
 ) -> ListEntryRead:
     await _ensure_owned(session, owner_id, list_id)
     entry = await list_entries_repository.get(session, list_id, entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="entry not found")
+    versioning.ensure_current(if_match, entry.updated_at, code="list_entry_modified")
     fields = body.model_dump(exclude_unset=True)
     updated = await list_entries_repository.update(session, entry, fields)
     return ListEntryRead.model_validate(updated)

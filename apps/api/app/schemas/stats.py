@@ -90,6 +90,10 @@ class ActivityEntry(BaseModel):
     item_id: UUID | None = None
     item_name: str | None = None
     summary: str
+    # 結構化欄位（RO-13）：介面用這些組出在地化文字，不必解析 summary。
+    delta: int | None = None  # kind="quantity"：數量變化
+    reason: str | None = None  # kind="quantity"：穩定代碼，例如 batch:add、inventory:use、stocktake
+    detail: str | None = None  # 盤點名稱、自填原因，或 kind="loan_out" 的借用人
 
 
 class CategoryValueBucket(BaseModel):

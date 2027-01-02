@@ -2,9 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
-import { useFormatter, useTranslations } from "next-intl"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 
-import { Button } from "@/components/ui/button"
+import { BlockError } from "@/components/common/block-state"
+import { formatRelativeTime } from "@/lib/format/date"
 import { listHouseholdActivity } from "@/lib/api/inventory"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
@@ -12,25 +13,23 @@ export function HouseholdActivity() {
   const t = useTranslations("inventory")
   const tf = useTranslations("foodPlus")
   const format = useFormatter()
+  const locale = useLocale()
   const token = useAccessToken()
   const activity = useQuery({
     queryKey: ["inventory", "activity"],
     queryFn: () => listHouseholdActivity(token),
     enabled: token !== null,
   })
+  // 沒有紀錄時不畫空殼（DESIGN.md §2.1）；讀取中也不佔位，避免出現後又消失。
+  if (!activity.data?.length && !activity.isError) return null
   return (
-    <section className="space-y-3 rounded-lg border p-4">
-      <h2 className="text-sm font-semibold">{t("activity.title")}</h2>
-      {!activity.data && activity.isPending && <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>}
-      {activity.isError && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p role="alert" className="text-sm text-destructive">{t("activity.failed")}</p>
-          <Button type="button" variant="ghost" className="min-h-11" onClick={() => void activity.refetch()}>{t("retry")}</Button>
-        </div>
+    <section className="min-w-0 space-y-2" aria-label={t("activity.title")}>
+      <h2 className="flex min-h-11 items-center text-base font-semibold">{t("activity.title")}</h2>
+      {!activity.data && activity.isError && (
+        <BlockError message={t("activity.failed")} retrying={activity.isFetching} onRetry={() => void activity.refetch()} />
       )}
-      {activity.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("activity.empty")}</p>}
       {!!activity.data?.length && (
-        <ul className="divide-y">
+        <ul className="divide-y border-y">
           {activity.data.map((row) => (
             <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-2 text-sm">
               <div className="min-w-0">
@@ -48,7 +47,7 @@ export function HouseholdActivity() {
               <div className="text-right tabular-nums">
                 <p>{format.number(row.delta, { signDisplay: "always" })}</p>
                 <time dateTime={row.created_at} className="text-xs text-muted-foreground">
-                  {format.dateTime(new Date(row.created_at), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Taipei" })}
+                  {formatRelativeTime(row.created_at, locale)}
                 </time>
               </div>
             </li>

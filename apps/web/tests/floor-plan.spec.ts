@@ -87,7 +87,7 @@ test("區域連結進入正確位置的物品清單", async ({ page, request }) 
   await page.goto(`/locations/${floor}/plan`)
   await expect(page.getByRole("img", { name: "一樓的平面圖" })).toBeVisible()
   const canvas = page.getByTestId("floor-plan-canvas")
-  await canvas.getByRole("link", { name: "廚房，1 件物品" }).click()
+  await canvas.getByRole("link", { name: "廚房，1件物品" }).click()
   await expect(page).toHaveURL(new RegExp(`/items\\?location=${kitchen}$`))
   await expect(page.getByText("廚房專用鍋", { exact: true })).toBeVisible()
   await expect(page.getByText("客廳專用燈", { exact: true })).toHaveCount(0)
@@ -102,7 +102,7 @@ test("拖曳標示後重新載入仍保留區域，手機無橫向溢出", async
   const image = page.getByRole("img", { name: "一樓的平面圖" })
   await expect(image).toBeVisible()
   await page.getByRole("button", { name: "開始標示" }).click()
-  await page.getByRole("button", { name: "選取子位置 廚房" }).click()
+  await page.getByRole("button", { name: "選取 廚房" }).click()
   const box = await image.boundingBox()
   expect(box).not.toBeNull()
   const saved = page.waitForResponse(
@@ -115,7 +115,7 @@ test("拖曳標示後重新載入仍保留區域，手機無橫向溢出", async
   expect((await saved).status()).toBe(200)
   await page.reload()
   await expect(
-    page.getByTestId("floor-plan-canvas").getByRole("link", { name: "廚房，1 件物品" }),
+    page.getByTestId("floor-plan-canvas").getByRole("link", { name: "廚房，1件物品" }),
   ).toBeVisible()
   const rows = await request.get("/api/locations", { headers: auth(token) })
   const region = (await rows.json()).find((row: { id: number }) => row.id === kitchen).plan_region
@@ -151,7 +151,7 @@ test("viewer 可看圖及區域但不渲染任何編輯入口", async ({ page, r
   await page.goto(`/locations/${floor}/plan`)
   await expect(page.getByRole("img", { name: "一樓的平面圖" })).toBeVisible()
   await expect(
-    page.getByTestId("floor-plan-canvas").getByRole("link", { name: "廚房，1 件物品" }),
+    page.getByTestId("floor-plan-canvas").getByRole("link", { name: "廚房，1件物品" }),
   ).toBeVisible()
   for (const action of ["編輯區域", "更換平面圖", "移除平面圖", "上傳平面圖", "開始標示"])
     await expect(page.getByRole("button", { name: action })).toHaveCount(0)

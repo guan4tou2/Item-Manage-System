@@ -57,13 +57,13 @@ function makeWeeklyPayload(
   })
 }
 
-function renderSummary(payload: ReportPayload, locale = "en", heading = "September 2026 report") {
+function renderSummary(payload: ReportPayload, locale = "en") {
   return render(
     <NextIntlClientProvider
       locale={locale}
       messages={locale === "zh-TW" ? zhMessages : enMessages}
     >
-      <ReportSummary payload={payload} heading={heading} />
+      <ReportSummary payload={payload} />
     </NextIntlClientProvider>,
   )
 }
@@ -91,7 +91,7 @@ describe("ReportSummary", () => {
 
     const delta = screen.getByTestId("report-valuation-delta")
     expect(delta).toHaveTextContent("+NT$300")
-    expect(delta.className).toContain("emerald")
+    expect(delta.innerHTML).toContain("text-success")
   })
 
   it("shows a negative valuation delta in destructive color", () => {
@@ -108,7 +108,7 @@ describe("ReportSummary", () => {
 
     const delta = screen.getByTestId("report-valuation-delta")
     expect(delta).toHaveTextContent("-NT$300")
-    expect(delta.className).toContain("text-destructive")
+    expect(delta.innerHTML).toContain("text-destructive")
   })
 
   it("notes unpriced items only when some exist", () => {
@@ -131,10 +131,47 @@ describe("ReportSummary", () => {
     expect(screen.queryByTestId("report-unpriced")).not.toBeInTheDocument()
   })
 
-  it("badges a month without activity", () => {
-    renderSummary(makePayload({ has_activity: false }))
+  it("replaces a column of zeros with one sentence when nothing happened", () => {
+    renderSummary(
+      makePayload({
+        has_activity: false,
+        activity: {
+          items_created: 0, items_deleted: 0, quantity_in: 0, quantity_out: 0,
+          loans_out: 0, loans_returned: 0, loans_overdue: 0,
+        },
+      }),
+    )
 
-    expect(screen.getByText(enMessages.reports.noActivity)).toBeInTheDocument()
+    const activity = screen.getByTestId("report-activity")
+    expect(activity).toHaveTextContent(enMessages.reports.detail.noActivity)
+    expect(within(activity).queryByText("0")).not.toBeInTheDocument()
+  })
+
+  it("still reports overdue loans in a period without activity", () => {
+    renderSummary(
+      makePayload({
+        has_activity: false,
+        activity: {
+          items_created: 0, items_deleted: 0, quantity_in: 0, quantity_out: 0,
+          loans_out: 0, loans_returned: 0, loans_overdue: 2,
+        },
+      }),
+    )
+
+    const activity = screen.getByTestId("report-activity")
+    expect(activity).toHaveTextContent(enMessages.reports.detail.loansOverdue)
+    expect(within(activity).getByText("2")).toBeInTheDocument()
+  })
+
+  it("groups thousands in counts", () => {
+    renderSummary(makePayload({ totals: { item_count: 51, quantity: 1234734 } }))
+    expect(within(screen.getByTestId("report-inventory")).getByText("1,234,734")).toBeInTheDocument()
+  })
+
+  it("leaves out top lists that have no rows", () => {
+    renderSummary(makePayload({ top_categories: [], top_locations: [] }))
+    expect(screen.queryByTestId("report-top-categories")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("report-top-locations")).not.toBeInTheDocument()
   })
 
   it("falls back to uncategorized and unassigned labels", () => {
@@ -149,36 +186,24 @@ describe("ReportSummary", () => {
     expect(within(locations).getByText("Unassigned")).toBeInTheDocument()
   })
 
-  it("uses a mobile-first grid for the activity section", () => {
+  it("puts each figure in a labelled row instead of a card per number", () => {
     renderSummary(makePayload())
 
-    const content = screen.getByTestId("report-activity").querySelector(
-      "[class*='grid-cols-2']",
-    )
-    expect(content?.className).toContain("grid-cols-2")
-    expect(content?.className).toContain("sm:grid-cols-4")
+    const activity = screen.getByTestId("report-activity")
+    expect(within(activity).getAllByRole("term")).toHaveLength(7)
+    expect(activity.querySelector("[data-slot='card']")).toBeNull()
   })
 
   it("renders zh-TW copy and heading", () => {
-    renderSummary(makePayload(), "zh-TW", "2026年9月月報")
+    renderSummary(makePayload(), "zh-TW")
 
-    expect(screen.getByRole("heading", { name: "2026年9月月報" })).toBeInTheDocument()
     expect(screen.getByTestId("report-valuation")).toHaveTextContent("庫存估值")
     expect(screen.getByTestId("report-top-categories")).toHaveTextContent("未分類")
   })
 
   it("uses weekly copy for a weekly payload", () => {
-    renderSummary(
-      makeWeeklyPayload(),
-      "en",
-      "Weekly report: Oct 12–18, 2026",
-    )
+    renderSummary(makeWeeklyPayload(), "en")
 
-    expect(
-      screen.getByRole("heading", {
-        name: "Weekly report: Oct 12–18, 2026",
-      }),
-    ).toBeInTheDocument()
     expect(screen.getByTestId("report-activity")).toHaveTextContent("This week")
     expect(screen.getByTestId("report-expiry")).toHaveTextContent(
       "Expiry at week end",
@@ -198,7 +223,6 @@ describe("ReportSummary", () => {
     renderSummary(
       makeWeeklyPayload(),
       "zh-TW",
-      "2026 年 10 月 12–18 日 週報",
     )
 
     expect(screen.getByTestId("report-activity")).toHaveTextContent("本週動態")
@@ -212,14 +236,14 @@ describe("ReportSummary", () => {
     )
   })
 
-  it("badges a week without activity with weekly copy", () => {
+  it("describes a week without activity with weekly copy", () => {
     renderSummary(makeWeeklyPayload({ has_activity: false }))
 
     expect(
-      screen.getByText(enMessages.reports.noActivityWeekly),
+      screen.getByText(enMessages.reports.detail.noActivityWeekly),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText(enMessages.reports.noActivity),
+      screen.queryByText(enMessages.reports.detail.noActivity),
     ).not.toBeInTheDocument()
   })
 })

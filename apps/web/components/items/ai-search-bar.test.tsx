@@ -247,7 +247,7 @@ describe("AiSearchBar", () => {
     await user.type(screen.getByLabelText("Describe what you are looking for"), "不存在")
     await user.click(screen.getByRole("button", { name: "Search" }))
 
-    expect(await screen.findByText("No matches — try rephrasing")).toBeInTheDocument()
+    expect(await screen.findByText("No matches. Try rephrasing")).toBeInTheDocument()
   })
 
   it("shows the result count without leaking translation keys", async () => {

@@ -1,5 +1,6 @@
 'use client'
 import type { components } from '@ims/api-types'
+import { formatQuantity } from '@/lib/format/quantity'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -69,7 +70,7 @@ export function UseSupply({ record }: { record: components['schemas']['Record'] 
                   <option value="">{t('living.choose')}</option>
                   {parts.data.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} · {p.quantity} {p.unit}
+                      {p.name} · {formatQuantity(p.quantity, p.unit)}
                     </option>
                   ))}
                 </select>

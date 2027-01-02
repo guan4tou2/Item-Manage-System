@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.types import INT32_MAX, DbId, TrimmedStr
+
 
 class PlanRegion(BaseModel):
     """相對父位置平面圖的正規化矩形。"""
@@ -29,22 +31,26 @@ class PlanRegion(BaseModel):
 
 
 class LocationCreate(BaseModel):
-    parent_id: Optional[int] = None
-    name: str = Field(min_length=1, max_length=50)
+    parent_id: Optional[DbId] = None
+    name: TrimmedStr = Field(min_length=1, max_length=50)
     kind: Optional[str] = Field(default=None, max_length=20)
-    sort_order: int = Field(default=0, ge=0)
+    sort_order: int = Field(default=0, ge=0, le=INT32_MAX)
     floor_plan_image_id: Optional[UUID] = None
+    #: 根位置要與哪個家庭共用；省略＝私人。子位置一律跟著父位置，不必送。
+    household_id: Optional[UUID] = None
 
     model_config = ConfigDict(extra="forbid")
 
 
 class LocationUpdate(BaseModel):
     plan_region: Optional[PlanRegion] = None
-    parent_id: Optional[int] = None
-    name: Optional[str] = Field(default=None, min_length=1, max_length=50)
+    parent_id: Optional[DbId] = None
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=50)
     kind: Optional[str] = Field(default=None, max_length=20)
-    sort_order: Optional[int] = Field(default=None, ge=0)
+    sort_order: Optional[int] = Field(default=None, ge=0, le=INT32_MAX)
     floor_plan_image_id: Optional[UUID] = None
+    #: 只能用在根位置、只有樹的擁有者可以改；套用到整棵樹。`null`＝收回共用。
+    household_id: Optional[UUID] = None
 
     model_config = ConfigDict(extra="forbid")
 
@@ -58,6 +64,10 @@ class LocationRead(BaseModel):
     sort_order: int = 0
     floor_plan_image_id: Optional[UUID] = None
     path: str
+    #: 這棵樹的擁有者、共用的家庭（`null`＝私人），以及目前使用者能不能修改。
+    owner_id: Optional[UUID] = None
+    household_id: Optional[UUID] = None
+    can_edit: bool = True
 
 
 class LocationTreeNode(LocationRead):
@@ -78,8 +88,8 @@ class LocationPath(BaseModel):
 
 
 class LocationReorder(BaseModel):
-    parent_id: Optional[int] = None
-    location_ids: list[int] = Field(min_length=1)
+    parent_id: Optional[DbId] = None
+    location_ids: list[DbId] = Field(min_length=1)
 
 
 LocationTreeNode.model_rebuild()

@@ -10,6 +10,10 @@ _DEFAULT_JWT_SECRET = "change-me-in-production-please"
 #: AI 執行模式（Phase 35）：`live` 走真實 Gemini；`stub` 走確定性 stub 供應器。
 AiMode = Literal["live", "stub"]
 
+#: 註冊模式（Phase 54）：`open` 任何人可註冊；`invite` 需要有效邀請（第一個帳號例外）。
+RegistrationMode = Literal["open", "invite"]
+SmtpSecurity = Literal["auto", "starttls", "ssl"]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
@@ -37,14 +41,26 @@ class Settings(BaseSettings):
     ai_mode: AiMode = Field(default="live")
     # AI 每日配額（per-user，Asia/Taipei 換日；<= 0 表示不設限）
     ai_daily_quota: int = Field(default=50)
+    # 家庭的擁有者／管理員「新建」根位置或根分類、而且請求沒有指定 household_id 時，
+    # 是否預設與他的家庭共用（環境變數 SHARE_NEW_ROOTS_WITH_HOUSEHOLD）。
+    # false → 一律預設私人。只影響之後新建的根節點，不會改動既有資料；
+    # 一般成員（編輯者／檢視者）新建的根節點不受影響，一律預設私人。
+    share_new_roots_with_household: bool = Field(default=True)
     # Email (SMTP)
     smtp_host: str = Field(default="")
     smtp_port: int = Field(default=587)
+    # 連線加密：starttls（先明文再升級，常見於 587）、ssl（一連上就是 TLS，常見於 465）、
+    # auto（預設：465 用 ssl，其餘用 starttls）。兩種都驗證伺服器憑證。
+    smtp_security: SmtpSecurity = Field(default="auto")
     smtp_user: str = Field(default="")
     smtp_password: str = Field(default="")
     smtp_from: str = Field(default="")
     # LINE Messaging API
     line_channel_access_token: str = Field(default="")
+    # Phase 55：LINE webhook 簽章驗證用的 channel secret；未設定時 webhook 一律 503。
+    line_channel_secret: str = Field(default="")
+    # Phase 55：官方帳號的 Basic ID（如 @123abcde），僅用於介面顯示「加入好友」連結。
+    line_bot_basic_id: str = Field(default="")
     # Telegram Bot
     telegram_bot_token: str = Field(default="")
     # Web Push (VAPID)
@@ -54,6 +70,19 @@ class Settings(BaseSettings):
     # Phase 44 D12：webhook 出站預設只允許公網位址（防 SSRF）；自架要把 webhook
     # 指向 LAN 服務（Home Assistant／n8n）時由營運者明確開啟。仍只允許 http／https。
     webhook_allow_private_hosts: bool = Field(default=False)
+    # Phase 54：註冊模式。未設定時一律 invite；公開註冊需明確設為 open。
+    registration_mode: RegistrationMode | None = None
+    # Phase 54：LINE Login（與 Messaging API 是不同的 channel；兩者都設定才啟用）
+    line_login_channel_id: str = Field(default="")
+    line_login_channel_secret: str = Field(default="")
+    # Phase 54：Google OAuth 2.0 用戶端（兩者都設定才啟用）
+    google_oauth_client_id: str = Field(default="")
+    google_oauth_client_secret: str = Field(default="")
+    # Phase 57：條碼外查（Open Food Facts／Open Library）會把條碼與本機對外 IP 送給第三方，
+    # 預設關閉，由營運者明確開啟。關閉時仍可用家中既有紀錄帶入。
+    barcode_external_lookup_enabled: bool = Field(default=False)
+    # 外查 User-Agent 的聯絡資訊（網址或信箱）；留空則用專案網址。
+    barcode_lookup_contact: str = Field(default="")
 
     @model_validator(mode="after")
     def _environment_defaults(self) -> "Settings":
@@ -61,6 +90,10 @@ class Settings(BaseSettings):
             self.log_format = "text" if self.environment == "dev" else "json"
         if self.api_docs_enabled is None:
             self.api_docs_enabled = self.environment == "dev"
+        if self.registration_mode is None:
+            # 安全預設：沒有明確設定就一律邀請制，不看 ENVIRONMENT——自架者常保留
+            # ENVIRONMENT=dev 就對外開放。要公開註冊必須寫明 REGISTRATION_MODE=open。
+            self.registration_mode = "invite"
         return self
 
     @model_validator(mode="after")

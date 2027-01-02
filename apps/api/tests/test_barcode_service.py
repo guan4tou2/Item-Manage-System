@@ -3,13 +3,24 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import pytest
 from sqlalchemy import select
 
 from app.auth.password import hash_password
+from app.config import get_settings
 from app.models.barcode_lookup import BarcodeLookup
 from app.models.category import Category
 from app.models.user import User
-from app.services import barcode_service
+from app.services import barcode_guard, barcode_service
+
+
+@pytest.fixture(autouse=True)
+def _external_lookup_on(monkeypatch):
+    """Phase 57：外查預設關閉；本檔測的是開啟後的行為。頻率限制／斷路器逐案重置。"""
+    monkeypatch.setattr(get_settings(), "barcode_external_lookup_enabled", True)
+    barcode_guard.reset()
+    yield
+    barcode_guard.reset()
 
 
 def with_check(body: str) -> str:
@@ -57,7 +68,7 @@ def off_hit(code: str) -> httpx.Response:
                 "brands": "瑞穗",
                 "categories": "乳製品, 飲料",
                 "quantity": "936ml",
-                "image_front_small_url": "https://img.example/milk.jpg",
+                "image_front_small_url": "https://images.openfoodfacts.org/images/products/milk.jpg",
             },
         },
     )
@@ -72,7 +83,7 @@ def ol_hit(code: str) -> httpx.Response:
                 "authors": [{"name": "Robert C. Martin"}],
                 "publish_date": "2008",
                 "publishers": [{"name": "Prentice Hall"}],
-                "cover": {"medium": "https://covers.example/clean.jpg"},
+                "cover": {"medium": "https://covers.openlibrary.org/b/id/clean-M.jpg"},
                 "subjects": [{"name": "Computer programming"}],
             }
         },
@@ -130,7 +141,7 @@ async def test_off_hit_maps_and_caches(db_session, monkeypatch):
     assert first.cached is False
     assert first.external["name"] == "鮮奶"
     assert first.external["description"] == "瑞穗，乳製品, 飲料，936ml"
-    assert first.external["image_url"] == "https://img.example/milk.jpg"
+    assert first.external["image_url"] == "https://images.openfoodfacts.org/images/products/milk.jpg"
     assert first.categories_text == "乳製品, 飲料"
     assert calls["n"] == 1
 
@@ -229,7 +240,7 @@ async def test_openlibrary_hit_maps(db_session, monkeypatch):
     assert result.status == "ok"
     assert result.external["name"] == "Clean Code"
     assert result.external["description"] == "作者：Robert C. Martin；出版：2008；出版社：Prentice Hall"
-    assert result.external["image_url"] == "https://covers.example/clean.jpg"
+    assert result.external["image_url"] == "https://covers.openlibrary.org/b/id/clean-M.jpg"
     assert result.categories_text == "Computer programming"
     assert calls["n"] == 1
     # 請求打到 openlibrary

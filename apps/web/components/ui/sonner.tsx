@@ -19,6 +19,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // 手機與平板有 64px 底欄：toast 停在底欄上方，不蓋住導覽（DESIGN.md §7.2）。
+      offset={{ bottom: "var(--ims-toast-bottom)" }}
+      mobileOffset={{ bottom: "var(--ims-toast-bottom)" }}
       icons={{
         success: <CircleCheck className="h-4 w-4" />,
         info: <Info className="h-4 w-4" />,
@@ -29,10 +32,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
+            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-md",
           description: "group-[.toast]:text-muted-foreground",
           actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
+            // 外觀維持 36px 高，命中區用 hit-area 擴到 44×44px（DESIGN.md §5）
+            "hit-area [--hit-x:4px] [--hit-y:4px] group-[.toast]:bg-primary group-[.toast]:text-primary-foreground group-[.toast]:min-h-9",
           cancelButton:
             "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
         },

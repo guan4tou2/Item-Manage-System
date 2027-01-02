@@ -21,7 +21,7 @@ from app.models.home import HomeRecord
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.repositories import expiry_alerts_repository as alerts_repo
-from app.services import food_service, jobs_service, notifications_service
+from app.services import food_service, household_service, jobs_service, notifications_service
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +64,7 @@ def _levels_for(expiry_date: date, today: date) -> list[str]:
     ]
 
 
-async def _candidates(session: AsyncSession) -> list[_Candidate]:
+async def _candidates(session: AsyncSession, item_id: UUID | None = None) -> list[_Candidate]:
     opened = select(func.coalesce(func.sum(HomeRecord.remaining_quantity), 0)).where(
         HomeRecord.batch_id == ItemBatch.id, HomeRecord.kind == "opened", HomeRecord.completed_at.is_(None),
     ).correlate(ItemBatch).scalar_subquery()
@@ -78,7 +78,50 @@ async def _candidates(session: AsyncSession) -> list[_Candidate]:
             Item.is_deleted.is_(False),
         )
     )
+    if item_id is not None:
+        stmt = stmt.where(Item.id == item_id)
     return [_Candidate(*row) for row in (await session.execute(stmt)).all()]
+
+
+async def _pending(
+    session: AsyncSession, candidates: list[_Candidate], day: date,
+) -> dict[UUID, list[tuple[_Candidate, list[str]]]]:
+    """每位擁有者今天還沒發過的 (批次, 級別)。"""
+    batch_ids = [c.batch_id for c in candidates]
+    fired_advance = await alerts_repo.advance_levels_for(session, batch_ids)
+    fired_expired = await alerts_repo.expired_on(session, batch_ids, day)
+    by_owner: dict[UUID, list[tuple[_Candidate, list[str]]]] = {}
+    for c in candidates:
+        new_levels = [
+            level
+            for level in _levels_for(c.expiry_date, day)
+            if (c.batch_id, level) not in fired_advance
+            and not (level == EXPIRED_LEVEL and c.batch_id in fired_expired)
+        ]
+        if new_levels:
+            by_owner.setdefault(c.owner_id, []).append((c, new_levels))
+    return by_owner
+
+
+async def check_item(session: AsyncSession, item_id: UUID, today: date | None = None) -> int:
+    """新增或修改到期日之後立刻檢查這件物品，不必等隔天的排程。
+
+    判級與去重和每日掃描完全相同（同一批同一級只會通知一次），所以排程之後不會重複發。
+    失敗只記錄、不影響已經完成的儲存。回傳送出的通知數。
+    """
+    day = today if today is not None else today_taipei()
+    try:
+        by_owner = await _pending(session, await _candidates(session, item_id), day)
+        emitted = 0
+        for owner_id, entries in by_owner.items():
+            emitted += (await _process_owner(session, owner_id, entries, day))[1]
+        if by_owner:
+            await session.commit()
+        return emitted
+    except Exception:  # noqa: BLE001 — 通知失敗不得讓物品儲存回報錯誤
+        await session.rollback()
+        logger.exception("expiry check for item %s failed", item_id)
+        return 0
 
 
 async def _due_reminders(session: AsyncSession, day: date) -> tuple[int, int]:
@@ -126,6 +169,14 @@ async def scan(
     result = jobs_service.JobResult()
 
     try:
+        # 限時檢視者的期限是查詢時才判斷的，沒有「到期」事件；每日在這裡收尾。
+        if await household_service.detach_lost_taxonomy(session):
+            await session.commit()
+    except Exception as exc:  # noqa: BLE001 — 不影響到期掃描
+        await session.rollback()
+        logger.exception("解除失效的位置／分類連結失敗")
+        result.errors.append(f"taxonomy: {type(exc).__name__}")
+    try:
         result.processed, result.emitted = await _due_reminders(session, day)
     except Exception as exc:
         await session.rollback()
@@ -135,20 +186,7 @@ async def scan(
     if not candidates:
         return result
 
-    batch_ids = [c.batch_id for c in candidates]
-    fired_advance = await alerts_repo.advance_levels_for(session, batch_ids)
-    fired_expired = await alerts_repo.expired_on(session, batch_ids, day)
-
-    by_owner: dict[UUID, list[tuple[_Candidate, list[str]]]] = {}
-    for c in candidates:
-        new_levels = [
-            level
-            for level in _levels_for(c.expiry_date, day)
-            if (c.batch_id, level) not in fired_advance
-            and not (level == EXPIRED_LEVEL and c.batch_id in fired_expired)
-        ]
-        if new_levels:
-            by_owner.setdefault(c.owner_id, []).append((c, new_levels))
+    by_owner = await _pending(session, candidates, day)
 
     for owner_id, entries in by_owner.items():
         try:

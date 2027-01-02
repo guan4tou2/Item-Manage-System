@@ -23,10 +23,13 @@ async function setup(page: Page, request: APIRequestContext) {
 }
 
 async function openForm(page: Page) {
-  await page.getByRole("link", { name: "新增物品" }).first().click()
+  // 還沒有物品時只有空白狀態的建立入口
+  await page.getByRole("link", { name: "新增第一件物品" }).click()
   await page.waitForURL("**/items/new")
   await expect(page.getByLabel("名稱")).toBeVisible()
-  await expect(page.getByRole("button", { name: /^儲存$/ })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "儲存物品" })).toBeEnabled()
+  // 前置：登入後 service worker 會先存好清單頁；首次造訪時安裝要一點時間，存好才模擬斷線。
+  await page.waitForFunction(async () => Boolean(await caches.match("/items")))
 }
 
 for (const width of [1280, 375]) {
@@ -35,16 +38,17 @@ for (const width of [1280, 375]) {
     const headers = await setup(page, request)
     await openForm(page)
     await page.getByLabel("名稱").fill("離線記下的備用電池")
-    await page.getByLabel("數量").fill("3")
+    await page.getByLabel("數量", { exact: true }).fill("3")
     // 必須在線上把新增頁載入完成，再模擬斷線。
     await page.context().setOffline(true)
-    await expect(page.getByText("目前離線——新增、修改與刪除會先存在這台裝置")).toBeVisible()
+    await expect(page.getByText("目前離線。已開啟的表單可以照常儲存")).toBeVisible()
+    // 圖片收在「條碼與圖片」裡；AI 辨識要先有圖片才會出現
+    await page.getByRole("button", { name: "條碼與圖片" }).click()
     await expect(page.getByRole("button", { name: "上傳圖片" })).toBeDisabled()
-    await expect(page.getByRole("button", { name: "使用 AI 辨識填入" })).toBeDisabled()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.getByRole("button", { name: /^儲存$/ }).click()
+    await page.getByRole("button", { name: "儲存物品" }).click()
     await page.waitForURL("**/items")
-    const pending = page.getByRole("region", { name: "1 筆待同步" })
+    const pending = page.getByRole("region", { name: "1筆待同步" })
     await expect(pending).toBeVisible()
     await pending.getByText("查看待同步物品").click()
     await expect(pending.getByText("離線記下的備用電池")).toBeVisible()
@@ -60,6 +64,26 @@ for (const width of [1280, 375]) {
   })
 }
 
+test("清單頁沒有預先載入時，離線存檔後仍回到清單而不是「連不上伺服器」", async ({ page, request }) => {
+  // 路由的預先載入會過期（開著表單超過五分鐘）或還沒完成；擋掉它，離線時 Next 會改成整頁載入。
+  await page.route(
+    (url) => url.pathname === "/items" && url.searchParams.has("_rsc"),
+    (route) => route.abort(),
+  )
+  await setup(page, request)
+  await openForm(page)
+  await page.getByLabel("名稱").fill("離線記下的備用電池")
+  await page.context().setOffline(true)
+  await page.getByRole("button", { name: "儲存物品" }).click()
+  await page.waitForURL("**/items")
+  const pending = page.getByRole("region", { name: "1筆待同步" })
+  await expect(pending).toBeVisible()
+  await expect(page.getByRole("heading", { name: "連不上伺服器" })).toHaveCount(0)
+  await page.context().setOffline(false)
+  await expect(pending).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "離線記下的備用電池" })).toBeVisible()
+})
+
 test("離線期間位置被刪除 → 顯示原因並確認捨棄", async ({ page, request }) => {
   const headers = await setup(page, request)
   const location = await request.post("/api/locations", { headers, data: { name: "暫存櫃" } })
@@ -73,9 +97,9 @@ test("離線期間位置被刪除 → 顯示原因並確認捨棄", async ({ pag
   await page.getByLabel("位置 1").click()
   await page.getByRole("option", { name: "暫存櫃" }).click()
   await page.context().setOffline(true)
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await page.waitForURL("**/items")
-  const pending = page.getByRole("region", { name: "1 筆待同步" })
+  const pending = page.getByRole("region", { name: "1筆待同步" })
   await expect(pending).toBeVisible()
   // APIRequestContext 不受瀏覽器離線狀態影響，模擬另一台裝置刪除位置。
   const deleted = await request.delete(`/api/locations/${id}`, { headers })

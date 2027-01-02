@@ -28,10 +28,11 @@
     --destructive: 0 72% 44%;
     --destructive-foreground: 210 20% 98%;
 
-    --warning: 32 95% 44%;
+    /* 2027-01-02：warning／success 只調明度，當文字與當底色都 ≥ 4.5:1（見 DESIGN.md §3.5）。 */
+    --warning: 32 95% 30%;
     --warning-foreground: 210 20% 98%;
 
-    --success: 142 71% 35%;
+    --success: 142 71% 26%;
     --success-foreground: 210 20% 98%;
 
     --badge-expired: 0 72% 45%;
@@ -39,11 +40,29 @@
     --badge-expiring: 32 95% 44%;
     --badge-expiring-foreground: 28 100% 10%;
 
+    /* --border 是分隔線；--input 是控制項邊界，對底色 ≥ 3:1（WCAG 1.4.11）。 */
     --border: 214 32% 91%;
-    --input: 214 32% 91%;
+    --input: 215 16% 55%;
     --ring: 221 83% 53%;
 
+    /* 圖表資料色：只用於圖形與色塊，圖例與標籤文字用 foreground。 */
+    --chart-1: 221 83% 53%;
+    --chart-2: 190 90% 30%;
+    --chart-3: 262 60% 52%;
+    --chart-4: 32 95% 38%;
+    --chart-5: 215 16% 42%;
+
     --radius: 0.5rem;
+
+    /* 固定頁首與底部（底欄、批次工具列）佔用的高度；有額外固定列的頁面可在容器上覆寫。 */
+    --ims-top-inset: 5rem;
+    --ims-bottom-inset: 5rem;
+    /* toast 距離底部：lg 以下要讓開 64px 的底欄與安全區。 */
+    --ims-toast-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    /* 頁面結尾留白：底欄 4rem 加上一條 toast 的位置，捲到底時頁尾的按鈕不會被 toast 蓋住。 */
+    --ims-page-end: calc(9rem + env(safe-area-inset-bottom));
+
+    color-scheme: light;
   }
 
   .dark {
@@ -69,8 +88,9 @@
     --accent: 217 33% 17%;
     --accent-foreground: 210 20% 98%;
 
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 20% 98%;
+    /* 暗色的 destructive 提亮到可當文字（bg 5.97／card 5.80），實心底改配深色字（5.49）。 */
+    --destructive: 0 72% 65%;
+    --destructive-foreground: 222 47% 11%;
 
     --warning: 38 92% 60%;
     --warning-foreground: 222 47% 11%;
@@ -82,8 +102,16 @@
     --badge-expiring-foreground: 30 100% 8%;
 
     --border: 217 33% 17%;
-    --input: 217 33% 17%;
+    --input: 217 20% 48%;
     --ring: 217 91% 60%;
+
+    --chart-1: 214 96% 69%;
+    --chart-2: 188 78% 56%;
+    --chart-3: 262 85% 76%;
+    --chart-4: 38 92% 60%;
+    --chart-5: 215 20% 68%;
+
+    color-scheme: dark;
   }
 
   *,
@@ -102,7 +130,16 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: #9ca3af;
+    color: hsl(var(--muted-foreground));
+  }
+
+  html {
+    /* 固定頁首／底欄不蓋住捲動目標與鍵盤焦點（WCAG 2.4.11）。 */
+    scroll-padding-block: var(--ims-top-inset) calc(var(--ims-bottom-inset) + env(safe-area-inset-bottom));
+    /* 中英數混排間距與行首標點交給瀏覽器處理（漸進增強）；文案裡不手打空白。 */
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+    line-break: strict;
   }
 
   body {
@@ -162,6 +199,29 @@
   }
 }
 
+@media (min-width: 1024px) {
+  :root {
+    --ims-toast-bottom: 1.5rem;
+    --ims-page-end: 5rem;
+  }
+}
+
+/* 命中區擴大到 44px，不放大可見尺寸：用在開關、核取方塊、單選與小型圖示按鈕。
+   --hit-x／--hit-y 是往外延伸的距離；偽元素屬於控制項本身，點到就是點到控制項。 */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
+  }
+}
+
+/* 說明段落的行長上限：40 個全形字（DESIGN.md §4）。 */
+@utility max-w-measure {
+  max-width: 40em;
+}
+
 .ims-page {
   overflow-wrap: anywhere;
 }
@@ -177,7 +237,7 @@
   html.ims-large .ims-dashboard-actions svg { display: none; }
 }
 :where(a, button, input, summary, select, textarea, [tabindex]) {
-  scroll-margin-block: 5rem calc(5rem + env(safe-area-inset-bottom));
+  scroll-margin-block: var(--ims-top-inset) calc(var(--ims-bottom-inset) + env(safe-area-inset-bottom));
   touch-action: manipulation;
 }
 :where(a, button, summary, select, [tabindex]):focus-visible {

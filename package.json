@@ -17,9 +17,9 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
-    "prettier": "3.10.1",
+    "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "turbo": "2.11.11",
+    "turbo": "2.11.17",
     "typescript": "6.0.3"
   },
   "pnpm": {
@@ -30,7 +30,8 @@
       "baseline-browser-mapping": "^2.11.37",
       "source-map-js": "^1.2.2",
       "postcss-selector-parser@6": "^6.1.6",
-      "@babel/core@7": "^7.29.13"
+      "@babel/core@7": "^7.29.13",
+      "semver@6": "^6.3.2"
     }
   }
 }

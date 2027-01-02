@@ -61,7 +61,8 @@ async def list_loans(session, user_id, item_id) -> list[LoanRead]:
 async def create_loan(
     session: AsyncSession, user_id: UUID, item_id: UUID, body: LoanCreate
 ) -> LoanRead:
-    item = await _ensure_owner(session, user_id, item_id)
+    # 擁有者，或物品所屬家庭的擁有者／管理員／編輯者（與調整庫存相同的權限）。
+    item = await get_item(session, user_id, item_id, write=True, for_update=True)
     await ensure_available(session, item_id, item.quantity - body.quantity)
     borrower: User | None = None
     borrower_user_id = None
@@ -86,7 +87,7 @@ async def create_loan(
 async def mark_returned(
     session: AsyncSession, user_id: UUID, item_id: UUID, loan_id: UUID, quantity: int | None = None
 ) -> LoanRead:
-    await _ensure_owner(session, user_id, item_id)
+    await get_item(session, user_id, item_id, write=True, for_update=True)
     loan = await loans_repository.get(session, item_id, loan_id)
     if loan is None:
         raise HTTPException(status_code=404, detail="loan not found")

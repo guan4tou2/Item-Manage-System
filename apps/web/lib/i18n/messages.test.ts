@@ -38,7 +38,6 @@ const PHASE_32_KEYS = [
   "ai.mark.tooltip",
   // 佇列頁
   "ai.drafts.title",
-  "ai.drafts.subtitle",
   "ai.drafts.backToNew",
   "ai.drafts.status.pending",
   "ai.drafts.status.processing",
@@ -74,17 +73,14 @@ const PHASE_32_KEYS = [
   "ai.drafts.upload.uploadFailed",
   "ai.drafts.upload.retry",
   "ai.drafts.upload.tooMany",
-  "ai.drafts.upload.create",
   "ai.drafts.upload.creating",
   "ai.drafts.upload.createFailed",
   "ai.drafts.upload.skipped",
   // 佇列狀態
   "ai.drafts.queue.loadFailed",
-  "ai.drafts.queue.retry",
   "ai.drafts.queue.paused",
   "ai.drafts.queue.resume",
   "ai.drafts.empty.title",
-  "ai.drafts.empty.hint",
   // 批量條與提示
   "ai.drafts.bulk.selectAll",
   "ai.drafts.bulk.clear",
@@ -92,7 +88,6 @@ const PHASE_32_KEYS = [
   "ai.drafts.bulk.acceptAll",
   "ai.drafts.bulk.accepting",
   "ai.drafts.bulk.discardAll",
-  "ai.drafts.bulk.discarding",
   "ai.drafts.toast.accepted",
   "ai.drafts.toast.acceptFailed",
   "ai.drafts.toast.discarded",
@@ -101,11 +96,7 @@ const PHASE_32_KEYS = [
   "ai.drafts.toast.bulkDiscarded",
   "ai.drafts.toast.bulkSkipped",
   // 手動新增頁入口
-  "items.new.batchEntry.title",
-  "items.new.batchEntry.description",
-  "items.new.batchEntry.cta",
   "items.new.batchEntry.badge",
-  "items.new.batchEntry.badgeLoading",
   // 收據辨識（Phase 33）
   "ai.receipts.tabPhoto",
   "ai.receipts.tabReceipt",
@@ -114,7 +105,6 @@ const PHASE_32_KEYS = [
   "ai.receipts.choose",
   "ai.receipts.aria",
   "ai.receipts.extracting",
-  "ai.receipts.extractingHint",
   "ai.receipts.errors.ai_disabled",
   "ai.receipts.errors.quota_exhausted",
   "ai.receipts.errors.upstream_error",
@@ -165,11 +155,9 @@ const PHASE_32_KEYS = [
   "ai.search.sort.created_desc",
   // 物品問答（Phase 34）
   "ai.ask.title",
-  "ai.ask.description",
   "ai.ask.placeholder",
   "ai.ask.aria",
   "ai.ask.submit",
-  "ai.ask.thinking",
   "ai.ask.disclaimer",
   "ai.ask.insufficient",
   "ai.ask.citations",
@@ -190,9 +178,9 @@ describe("i18n messages", () => {
       "locations.labels.title",
       "locations.labels.summary",
       "locations.labels.pickerTitle",
-      "locations.labels.pickerHint",
       "locations.labels.empty",
-      "locations.labels.backToLocations",
+      "locations.labels.goLocations",
+      "locations.labels.qrAlt",
       "locations.labels.skipped",
       "locations.labels.notFound",
       "locations.labels.itemCount",
@@ -245,13 +233,11 @@ describe("i18n messages", () => {
       "settings.audit.prev",
       "settings.audit.next",
       "settings.audit.export",
-      "settings.audit.exporting",
       "settings.audit.exportFailed",
       "settings.audit.details",
       "settings.audit.hideDetails",
       "settings.audit.noMatches",
       "settings.audit.loadFailed",
-      "settings.audit.retry",
     ]
     const missingEn = phase39Keys.filter((key) => !enKeys.includes(key))
     const missingZh = phase39Keys.filter((key) => !zhKeys.includes(key))
@@ -263,7 +249,10 @@ describe("i18n messages", () => {
       .map((relative) => fs.readFileSync(path.resolve(__dirname, "..", "..", relative), "utf8"))
       .join("\n")
 
-    const keys = enKeys.filter((key) => key.startsWith("settings.audit."))
+    // 動作與資源的名稱由代碼組出鍵，是否齊全由 audit-log-panel.test.tsx 對照 API 原始碼
+    const keys = enKeys.filter(
+      (key) => key.startsWith("settings.audit.") && !/^settings\.audit\.(actions|resources)\./.test(key),
+    )
     const missing = keys.filter((key) => !sources.includes(key))
     expect(missing).toEqual([])
   })
@@ -381,5 +370,61 @@ describe("i18n messages", () => {
       .map(([key]) => key)
 
     expect({ en: emptyEn, zhTW: emptyZh }).toEqual({ en: [], zhTW: [] })
+  })
+})
+
+/**
+ * 用語與標點守門（docs/design/glossary.md）。新增文案時若踩到這裡，請改用用語表的說法，
+ * 不要放寬這份清單。
+ */
+describe("catalogue wording", () => {
+  const zhLeaves = leafValues(zhTW as Messages) as Array<[string, string]>
+  const enLeaves = leafValues(en as Messages) as Array<[string, string]>
+  const offenders = (leaves: Array<[string, string]>, pattern: RegExp) =>
+    leaves.filter(([, value]) => pattern.test(value)).map(([key]) => key)
+
+  it.each([
+    ["掃碼", "掃描"],
+    ["儀表板", "首頁"],
+    ["回收站", "垃圾桶"],
+    ["您", "你"],
+    ["實盤|清點", "盤點"],
+    ["進貨", "補貨"],
+    ["消耗|領用", "取用"],
+    ["快照", "寫出實際內容，例如「離線資料」"],
+    ["——", "句號或逗號"],
+    ["即可", "直接寫結果"],
+    ["歡迎", "（刪除）"],
+    ["[✓✔✗✕]", "文字或具名圖示"],
+    ["[!！]", "句號"],
+  ])("zh-TW 不使用「%s」（改用：%s）", (pattern) => {
+    expect(offenders(zhLeaves, new RegExp(pattern))).toEqual([])
+  })
+
+  it("zh-TW 不在中文與英數之間手打空白", () => {
+    const cjk = "\\u3400-\\u9fff\\u3000-\\u303f\\uff00-\\uffef"
+    const pattern = new RegExp(`[${cjk}] +[A-Za-z0-9{#]|[A-Za-z0-9}%] +[${cjk}]`)
+    expect(offenders(zhLeaves, pattern)).toEqual([])
+  })
+
+  it("zh-TW 的中文句子用全形標點", () => {
+    expect(offenders(zhLeaves, /[\u3400-\u9fff][?!,;]|[?!,;(][\u3400-\u9fff]|[\u3400-\u9fff]\)/)).toEqual([])
+  })
+
+  it.each([
+    ["\\bDashboard\\b", "Home"],
+    ["\\bCollaboration\\b", "Family sharing"],
+    ["\\bplease\\b", "the plain instruction"],
+    ["\\bsnapshot\\b", "what it actually is"],
+    [" — ", "a full stop"],
+    ["!", "a full stop"],
+    ["\\bWelcome\\b", "(delete)"],
+  ])("en does not use %s (use %s)", (pattern) => {
+    expect(offenders(enLeaves, new RegExp(pattern, "i"))).toEqual([])
+  })
+
+  it("errors.code 的鍵都是 API detail 字串正規化後的形式", () => {
+    const codes = Object.keys((zhTW as { errors: { code: Record<string, string> } }).errors.code)
+    expect(codes.filter((code) => !/^[a-z0-9]+(_[a-z0-9]+)*$/.test(code))).toEqual([])
   })
 })

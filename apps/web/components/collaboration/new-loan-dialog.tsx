@@ -51,7 +51,8 @@ export function NewLoanDialog({ itemId, available = 1 }: { itemId: string; avail
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">{t('collab.loan.actions.new')}</Button>
+        {/* 物品頁的主要動作是取用與補貨；借出用次要樣式 */}
+        <Button size="sm" variant="outline">{t('collab.loan.actions.new')}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

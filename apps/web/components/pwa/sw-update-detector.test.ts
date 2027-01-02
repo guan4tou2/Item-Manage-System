@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  canRegisterServiceWorker,
   applyUpdate,
   shouldReloadOnControllerChange,
   wireUpdateDetector,
@@ -244,5 +245,20 @@ describe('shouldReloadOnControllerChange', () => {
         updateAccepted: true,
       }),
     ).toBe(false)
+  })
+})
+
+describe('canRegisterServiceWorker', () => {
+  const ok = { production: true, supported: true, secure: true, failedBefore: false }
+
+  it('registers only in a production build on a secure origin with browser support', () => {
+    expect(canRegisterServiceWorker(ok)).toBe(true)
+    expect(canRegisterServiceWorker({ ...ok, production: false })).toBe(false)
+    expect(canRegisterServiceWorker({ ...ok, supported: false })).toBe(false)
+    expect(canRegisterServiceWorker({ ...ok, secure: false })).toBe(false)
+  })
+
+  it('does not retry automatically after a failed registration in this session', () => {
+    expect(canRegisterServiceWorker({ ...ok, failedBefore: true })).toBe(false)
   })
 })

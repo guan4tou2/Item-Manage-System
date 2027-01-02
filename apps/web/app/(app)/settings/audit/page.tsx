@@ -10,8 +10,8 @@ export default function SettingsAuditPage() {
   const t = useTranslations()
   return (
     <SettingsPageShell
+      width="wide"
       title={t("settings.index.pages.audit.title")}
-      description={t("settings.index.pages.audit.description")}
     >
       <AdminOnly>
         <AuditLogPanel />

@@ -32,13 +32,13 @@ async function prepareCount({
   await page.getByLabel('盤點名稱').fill('廚房盤點')
   await page.getByRole('button', { name: '開始盤點', exact: true }).click()
   await page.getByRole('button', { name: '準備離線盤點' }).click()
-  await expect(page.getByText('已準備 1 件物品供離線盤點。')).toBeVisible()
+  await expect(page.getByText('已準備1件物品供離線盤點。')).toBeVisible()
 
   await context.setOffline(true)
   await expect(page.getByText('離線中', { exact: true })).toBeVisible()
-  await page.getByLabel('物品', { exact: true }).selectOption(itemId)
-  await page.getByLabel('實際數量').fill('8')
-  await page.getByRole('button', { name: '記錄數量' }).click()
+  const row = page.getByTestId('stocktake-row').filter({ hasText: 'Rice bin' })
+  await row.getByLabel(/的實際數量$/).fill('8')
+  await row.getByRole('button', { name: /^記錄/ }).click()
   await expect(page.getByText('待同步', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: '完成盤點', exact: true })).toBeDisabled()
 
@@ -53,8 +53,8 @@ test('reviews unsent counts before a worker update, preserves other tabs and pen
 }) => {
   await prepareCount({ page, request, context })
   const settings = await context.newPage()
-  await settings.goto('/settings')
-  await expect(settings.getByRole('button', { name: '檢查更新' })).toBeVisible()
+  await settings.goto('/settings/preferences')
+  await expect(settings.getByRole('button', { name: '檢查新版本' })).toBeVisible()
   await settings.evaluate(async () => {
     await navigator.serviceWorker.ready
     // Change the script URL to exercise the browser's actual waiting/activation lifecycle.
@@ -63,10 +63,10 @@ test('reviews unsent counts before a worker update, preserves other tabs and pen
   const marker = await page.evaluate(() => performance.timeOrigin)
   await settings.getByRole('button', { name: '查看更新' }).click()
   const dialog = settings.getByRole('alertdialog')
-  await expect(dialog).toContainText('1 筆盤點待同步')
+  await expect(dialog).toContainText('1筆盤點待同步')
   await dialog.getByRole('button', { name: '稍後再說' }).click()
-  await settings.getByRole('button', { name: '檢查更新' }).click()
-  await expect(dialog).toContainText('1 筆盤點待同步')
+  await settings.getByRole('button', { name: '檢查新版本' }).click()
+  await expect(dialog).toContainText('1筆盤點待同步')
   const reload = settings.waitForEvent('load')
   await dialog.getByRole('button', { name: '仍要更新' }).click()
   await reload
@@ -85,7 +85,7 @@ test('counts offline, syncs, and reconciles stock once', async ({ page, request,
   await expect(page.getByRole('button', { name: '完成盤點', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '完成盤點', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: '仍要完成' }).click()
-  await expect(page.getByRole('button', { name: /廚房盤點.*已完成/ })).toBeVisible()
+  await expect(page.getByText(/^已完成 ·/)).toBeVisible()
   const final = await request.get(`/api/items/${itemId}`, { headers })
   await expect(final).toBeOK()
   expect((await final.json()).quantity).toBe(8)

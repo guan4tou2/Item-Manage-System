@@ -11,12 +11,12 @@ import type { ItemFormValues } from "@/components/items/item-form"
 import EditItemPage from "./page"
 import { offlineQueue, clearEditingPending, editPending, useOfflineState } from "@/lib/offline/runtime"
 import { ApiError, NetworkError } from "@/lib/api/client"
-import { listItemCustomValues } from "@/lib/api/customization"
+import { listItemCustomValues, saveItemCustomValues } from "@/lib/api/customization"
 import { OfflineStorageError, type PendingItem } from "@/lib/offline/storage"
 
 const push = vi.hoisted(() => vi.fn())
 const updateMock = vi.hoisted(() => vi.fn())
-const createBatchMock = vi.hoisted(() => vi.fn())
+const enableBatchesMock = vi.hoisted(() => vi.fn())
 
 const itemFixture = {
   id: "item-1",
@@ -31,6 +31,9 @@ const itemFixture = {
   warehouse_id: null,
   owner_id: "user_1",
   owner_username: "owner",
+  can_edit: true,
+  loans_active: 0,
+  loan_overdue: false,
   created_at: "2026-06-19T00:00:00Z",
   updated_at: "2026-06-19T00:00:00Z",
   category: null,
@@ -47,15 +50,22 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+const formMocks = vi.hoisted(() => ({ failed: vi.fn() }))
+// 真的表單會接住 onSubmit 丟出的錯誤並顯示在欄位或表單頂端；這裡只記下丟出了什麼
 vi.mock("@/components/items/item-form", () => ({
+  ItemFormMessageError: class ItemFormMessageError extends Error {},
   ItemForm: (props: {
     defaultValues: ItemFormValues
-    onSubmit: (values: ItemFormValues) => void | Promise<void>
+    onSubmit: (values: ItemFormValues) => Promise<void>
     trackBatches?: boolean
     trackBatchesLocked?: boolean
     onTrackBatchesChange?: (value: boolean) => void
+    hidden?: string[]
+    customFields?: unknown[]
   }) => (
     <div>
+      <span data-testid="hidden-fields">{(props.hidden ?? []).join(",")}</span>
+      <span data-testid="custom-field-count">{props.customFields?.length ?? 0}</span>
       <span data-testid="item-name">{props.defaultValues.name}</span>
       <span data-testid="custom-value">{String(props.defaultValues.custom_values["1"] ?? "")}</span>
       <span data-testid="tracking">{String(props.trackBatches)}</span>
@@ -76,7 +86,7 @@ vi.mock("@/components/items/item-form", () => ({
             image_id: null,
             tag_names: [],
             custom_values: { "1": "local" },
-          })
+          }).catch(formMocks.failed)
         }
       >
         submit-item
@@ -96,7 +106,7 @@ vi.mock("@/lib/hooks/use-items", async (importOriginal) => ({
 }))
 
 vi.mock("@/lib/hooks/use-batches", () => ({
-  useCreateBatch: () => ({ isPending: false, mutateAsync: createBatchMock }),
+  useEnableBatches: () => ({ isPending: false, mutateAsync: enableBatchesMock }),
 }))
 
 vi.mock("@/lib/hooks/use-categories", () => ({
@@ -133,53 +143,135 @@ function renderPage(queryClient = new QueryClient({
 describe("EditItemPage batch tracking", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    updateMock.mockResolvedValue({})
-    createBatchMock.mockResolvedValue({})
+    updateMock.mockResolvedValue({ updated_at: "2026-06-19T00:00:01Z" })
+    enableBatchesMock.mockResolvedValue({})
   })
 
-  it("posts the first batch immediately when tracking is enabled", async () => {
+  // RO-21：開關跟其他欄位一樣，按「儲存變更」才送出；按取消就什麼都沒變
+  it("does not call the API when the switch is flipped, and enables tracking after the save", async () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole("button", { name: "enable-tracking" }))
 
-    await waitFor(() => expect(createBatchMock).toHaveBeenCalledWith({}))
     await waitFor(() => expect(screen.getByTestId("tracking")).toHaveTextContent("true"))
-    expect(screen.getByTestId("locked")).toHaveTextContent("true")
-    expect(vi.mocked(toast.success)).toHaveBeenCalled()
-  })
-
-  it("omits quantity from the update body while tracking", async () => {
-    renderPage()
-
-    fireEvent.click(await screen.findByRole("button", { name: "enable-tracking" }))
-    await waitFor(() => expect(screen.getByTestId("tracking")).toHaveTextContent("true"))
+    expect(screen.getByTestId("locked")).toHaveTextContent("false")
+    expect(enableBatchesMock).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
-    await waitFor(() => expect(updateMock).toHaveBeenCalled())
-    const body = updateMock.mock.calls[0]?.[0] as Record<string, unknown>
-    expect("quantity" in body).toBe(false)
+    await waitFor(() => expect(enableBatchesMock).toHaveBeenCalledWith())
+    expect(updateMock.mock.invocationCallOrder[0] ?? 0).toBeLessThan(enableBatchesMock.mock.invocationCallOrder[0] ?? 0)
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
   })
 
-  it("keeps quantity in the update body for untracked items", async () => {
+  it("keeps the form and explains when enabling tracking fails after the save", async () => {
+    enableBatchesMock.mockRejectedValue(new Error("boom"))
+
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "enable-tracking" }))
+    fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
+
+    await waitFor(() => expect(formMocks.failed).toHaveBeenCalled())
+    expect(push).not.toHaveBeenCalled()
+  })
+})
+
+describe("EditItemPage stale-write protection (RO-04)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    updateMock.mockResolvedValue({ updated_at: "2026-06-19T00:00:01Z" })
+  })
+
+  it("sends only the fields that changed, with the version the form was loaded from", async () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
 
     await waitFor(() => expect(updateMock).toHaveBeenCalled())
-    const body = updateMock.mock.calls[0]?.[0] as Record<string, unknown>
-    expect(body.quantity).toBe(5)
+    // 數量、備註等沒動的欄位不送：伺服器不會去碰別人剛改的內容
+    expect(updateMock).toHaveBeenCalledWith({
+      body: { name: "Spare batteries" },
+      ifMatch: "2026-06-19T00:00:00Z",
+    })
   })
 
-  it("shows a toast and stays untracked when enabling fails", async () => {
-    createBatchMock.mockRejectedValue(new Error("boom"))
+  it("on 412 keeps the input, shows what the other person changed, and retries with the new version", async () => {
+    const current = { ...itemFixture, name: "Renamed elsewhere", quantity: 3, updated_at: "2026-06-20T08:00:00Z" }
+    updateMock.mockRejectedValueOnce(new ApiError(412, { detail: { code: "item_modified", current } }))
 
     renderPage()
+    fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
 
-    fireEvent.click(await screen.findByRole("button", { name: "enable-tracking" }))
+    const panel = await screen.findByTestId("edit-conflict")
+    expect(panel).toHaveTextContent("Someone else just changed this item")
+    expect(panel).toHaveTextContent("Batteries → Renamed elsewhere")
+    expect(panel).toHaveTextContent("5 → 3")
+    expect(formMocks.failed).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining("your changes are not saved yet"),
+    }))
+    expect(push).not.toHaveBeenCalled()
+    // 表單沒有被換掉：還是使用者載入時的那一份
+    expect(screen.getByTestId("item-name")).toHaveTextContent("Batteries")
 
-    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled())
-    expect(screen.getByTestId("tracking")).toHaveTextContent("false")
+    fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
+
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(2))
+    expect(updateMock).toHaveBeenLastCalledWith({
+      body: { name: "Spare batteries" },
+      ifMatch: "2026-06-20T08:00:00Z",
+    })
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
+  })
+
+  it("can drop the local changes and continue from the server's current values", async () => {
+    const current = { ...itemFixture, name: "Renamed elsewhere", updated_at: "2026-06-20T08:00:00Z" }
+    updateMock.mockRejectedValueOnce(new ApiError(412, { detail: { code: "item_modified", current } }))
+
+    renderPage()
+    fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
+    await screen.findByTestId("edit-conflict")
+
+    fireEvent.click(screen.getByRole("button", { name: "Discard my changes and use the current values" }))
+
+    await waitFor(() => expect(screen.getByTestId("item-name")).toHaveTextContent("Renamed elsewhere"))
+    expect(screen.queryByTestId("edit-conflict")).not.toBeInTheDocument()
+  })
+})
+
+// RO-07：家庭的編輯者可以改家人分享的物品；能不能改看 can_edit
+describe("EditItemPage shared item (RO-07)", () => {
+  const original = { ...itemFixture }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    updateMock.mockResolvedValue({ updated_at: "2026-06-19T00:00:01Z" })
+    useAuthStore.setState({ accessToken: "jwt", user: { id: "editor-1", is_read_only: false } as never })
+  })
+  afterEach(() => {
+    Object.assign(itemFixture, original)
+    useAuthStore.setState({ accessToken: null, user: null })
+  })
+
+  it("lets an editor save content but hides owner-only fields and skips custom values", async () => {
+    Object.assign(itemFixture, { hide_cost: true })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
+
+    expect(screen.getByTestId("shared-edit-notice")).toHaveTextContent("owner shared this item")
+    expect(screen.getByTestId("hidden-fields")).toHaveTextContent("image,tracking,cost")
+    expect(screen.getByTestId("custom-field-count")).toHaveTextContent("0")
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
+    expect(updateMock).toHaveBeenCalledWith({ body: { name: "Spare batteries" }, ifMatch: "2026-06-19T00:00:00Z" })
+    expect(saveItemCustomValues).not.toHaveBeenCalled()
+  })
+
+  it("shows no form when the server says the item cannot be edited", async () => {
+    Object.assign(itemFixture, { can_edit: false })
+    renderPage()
+
+    expect(await screen.findByTestId("edit-not-allowed")).toHaveTextContent("owner shared this item and you can only view it")
+    expect(screen.queryByRole("button", { name: "submit-item" })).not.toBeInTheDocument()
   })
 })
 
@@ -261,13 +353,13 @@ describe("Phase 52 offline edit", () => {
     fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
     await waitFor(() => expect(updateMock).toHaveBeenCalled())
     if (kind === "network") await waitFor(() => expect(save).toHaveBeenCalled())
-    else { await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.items.toast.saveFailed)); expect(save).not.toHaveBeenCalled() }
+    else { await waitFor(() => expect(formMocks.failed).toHaveBeenCalledWith(expect.any(ApiError))); expect(save).not.toHaveBeenCalled() }
   })
   it("keeps the form when device storage fails and shows a useful error", async () => {
     vi.spyOn(offlineQueue, "save").mockRejectedValue(new OfflineStorageError("quota"))
     renderPage()
     fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enMessages.offline.quota))
+    await waitFor(() => expect(formMocks.failed).toHaveBeenCalledWith(expect.objectContaining({ message: enMessages.offline.quota })))
     expect(push).not.toHaveBeenCalled()
   })
   it("resending a failed update replaces its identity and original base, and offline tracking does not call the API", async () => {
@@ -277,7 +369,7 @@ describe("Phase 52 offline edit", () => {
     const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
     renderPage()
     fireEvent.click(await screen.findByRole("button", { name: "enable-tracking" }))
-    expect(createBatchMock).not.toHaveBeenCalled()
+    expect(enableBatchesMock).not.toHaveBeenCalled()
     expect(screen.getByText(enMessages.offline.unsyncedChanges)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ client_id: "original-key", base_updated_at: "original-base", created_at: "original-date", status: "pending" })))

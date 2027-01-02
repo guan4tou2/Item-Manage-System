@@ -39,10 +39,7 @@ async def get_by_category(session: AsyncSession, owner_id: UUID) -> list[Categor
 async def get_by_location(session: AsyncSession, owner_id: UUID) -> list[LocationBucket]:
     rows = await stats_repository.by_location(session, owner_id)
     ids = [r["location_id"] for r in rows if r["location_id"] is not None]
-    paths: dict[int, str] = {}
-    if ids:
-        locations = await locations_repository.fetch_all(session, owner_id)
-        paths = locations_repository.paths_for(locations, ids)
+    paths = await locations_repository.paths_for_ids(session, ids)
     out: list[LocationBucket] = []
     for row in rows:
         location_id = row["location_id"]
@@ -69,9 +66,14 @@ async def get_by_warehouse(
 
 
 async def get_recent(session: AsyncSession, owner_id: UUID, *, limit: int) -> list[ItemRead]:
-    from app.services.items_service import _to_read
+    from app.services.items_service import _to_read, paths_for_items
     items = await stats_repository.recent_items(session, owner_id, limit=limit)
-    return [_to_read(i) for i in items]
+    paths = await paths_for_items(session, items)
+    # viewer_id：家人隱藏的成本與備註不得經由儀表板外洩。
+    return [
+        _to_read(i, viewer_id=owner_id, location_path=paths.get(i.location_id) if i.location_id else None)
+        for i in items
+    ]
 
 
 async def get_low_stock(
@@ -124,10 +126,7 @@ async def get_value(session: AsyncSession, owner_id: UUID) -> ValueStats:
     whs = await stats_repository.value_by_warehouse(session, owner_id)
 
     ids = [r["location_id"] for r in locs if r["location_id"] is not None]
-    paths: dict[int, str] = {}
-    if ids:
-        locations = await locations_repository.fetch_all(session, owner_id)
-        paths = locations_repository.paths_for(locations, ids)
+    paths = await locations_repository.paths_for_ids(session, ids)
 
     return ValueStats(
         currency=currency,

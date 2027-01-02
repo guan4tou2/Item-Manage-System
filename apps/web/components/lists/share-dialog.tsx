@@ -1,6 +1,8 @@
 "use client"
 
 import { useLocale, useTranslations } from "next-intl"
+
+import { formatDateTime } from "@/lib/format/date"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -26,7 +28,7 @@ function ShareDialogBody({ listId }: { listId: string }) {
   const [createdId, setCreatedId] = useState("")
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle")
   const [error, setError] = useState("")
-  const date = (value: string | null) => value ? new Date(value).toLocaleString(locale) : t("never")
+  const date = (value: string | null) => value ? formatDateTime(value, locale, "Asia/Taipei") : t("never")
   const limit = (list.data?.length ?? 0) >= 5
 
   async function onCreate() {
@@ -89,7 +91,7 @@ function ShareDialogBody({ listId }: { listId: string }) {
         <Button className="min-h-11" variant="outline" onClick={copy}>{t("copy")}</Button>
         <p aria-live="polite">{copyState === "copied" ? t("copied") : copyState === "failed" ? t("copyFallback") : ""}</p>
       </div>}
-      <h2 className="font-semibold">{t("existing")}</h2>
+      <h3 className="font-semibold">{t("existing")}</h3>
       {list.isLoading ? <div role="status" aria-label={t("loading")}><Skeleton className="h-24 w-full" /></div>
         : list.isError ? <div role="alert"><p>{t("loadError")}</p><Button className="min-h-11" variant="outline" onClick={() => list.refetch()}>{t("retry")}</Button></div>
         : !list.data?.length ? <p className="text-muted-foreground">{t("empty")}</p>
@@ -108,7 +110,7 @@ function ShareDialogBody({ listId }: { listId: string }) {
               <AlertDialogHeader><AlertDialogTitle>{t("confirmRevoke")}</AlertDialogTitle><AlertDialogDescription>{t("revokeDescription")}</AlertDialogDescription></AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel className="min-h-11">{t("cancel")}</AlertDialogCancel>
-                <AlertDialogAction className="min-h-11" onClick={async () => {
+                <AlertDialogAction variant="destructive" className="min-h-11" onClick={async () => {
                   setError("")
                   try {
                     await revoke.mutateAsync(share.id)

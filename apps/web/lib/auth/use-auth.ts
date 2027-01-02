@@ -7,7 +7,10 @@ import { useAuthStore } from './auth-store'
 import type { paths } from '@ims/api-types'
 
 type LoginBody = paths['/api/auth/login']['post']['requestBody']['content']['application/json']
-type RegisterBody = paths['/api/auth/register']['post']['requestBody']['content']['application/json']
+// Phase 54：`invite_token` 另外宣告，產生的型別重新生成前後都能通過型別檢查。
+type RegisterBody = paths['/api/auth/register']['post']['requestBody']['content']['application/json'] & {
+  invite_token?: string | null
+}
 type TokenResponse = paths['/api/auth/login']['post']['responses']['200']['content']['application/json']
 
 export function useLogin() {

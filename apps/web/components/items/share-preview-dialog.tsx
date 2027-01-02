@@ -1,6 +1,7 @@
 "use client"
 
 import type { components } from "@ims/api-types"
+import { formatQuantity } from "@/lib/format/quantity"
 import { useQuery } from "@tanstack/react-query"
 import { useLocale, useTranslations } from "next-intl"
 import { useState } from "react"
@@ -34,7 +35,7 @@ function SharedItemCard({ item, currency }: { item: SharedItem; currency: Curren
   const locale = useLocale()
   const fields = [
     [t("items.form.description"), item.description],
-    [t("items.form.quantity"), `${item.quantity} ${item.unit}`.trim()],
+    [t("items.form.quantity"), formatQuantity(item.quantity, item.unit, locale)],
     [t("items.form.category"), item.category],
     [t("items.form.location"), item.location],
     [t("items.form.barcode"), item.barcode],
@@ -122,12 +123,17 @@ function SharePreviewDialogContent({
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => { if (!open) close() }}>
       {request ? (
-        <DialogContent overlayClassName="bg-background" className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent
+          overlayClassName="bg-background"
+          className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
+          // 還不知道是哪個家庭時不放說明文字（標題已經說明這是什麼）
+          {...(data?.household_name ? {} : { "aria-describedby": undefined })}
+        >
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
-            <DialogDescription>
-              {data?.household_name ? t("audience", { household: data.household_name }) : t("description")}
-            </DialogDescription>
+            {data?.household_name ? (
+              <DialogDescription>{t("audience", { household: data.household_name })}</DialogDescription>
+            ) : null}
           </DialogHeader>
           {useLocal ? <p role="status" className="text-sm text-muted-foreground">{t("offline")}</p> : null}
           {changed ? (

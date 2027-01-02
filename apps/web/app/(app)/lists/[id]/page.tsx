@@ -1,6 +1,5 @@
 "use client"
 
-import { PageFrame, PageTitle } from "@/components/common/page-frame"
 import {
   DndContext,
   KeyboardSensor,
@@ -10,18 +9,18 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core"
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable"
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useParams, useRouter } from "next/navigation"
-import { useState } from "react"
-import { useTranslations } from "next-intl"
+import { useRef, useState } from "react"
+import { useLocale, useTranslations } from "next-intl"
+import { toast } from "sonner"
 
-import { ResetChecklist } from "@/components/home/checklists"
+import { BackLink } from "@/components/common/back-link"
+import { BlockError, BlockLoading } from "@/components/common/block-state"
 import { EditableOnly } from "@/components/common/editable-only"
-import { KindBadge } from "@/components/lists/kind-badge"
+import { PageFrame, PageTitle } from "@/components/common/page-frame"
+import { showUndoToast } from "@/components/common/undo-toast"
+import { ResetChecklist } from "@/components/home/checklists"
 import { ShareDialog } from "@/components/lists/share-dialog"
 import { SortableEntry } from "@/components/lists/sortable-entry"
 import {
@@ -33,19 +32,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { isApiError } from "@/lib/api/client"
+import type { ListEntry, ListKind } from "@/lib/api/lists"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
+import { useReadOnly } from "@/lib/auth/use-readonly"
+import { formatCurrency } from "@/lib/format/currency"
+import { formatDateRange } from "@/lib/format/date"
 import {
   useCreateEntry,
   useDeleteEntry,
@@ -54,215 +49,228 @@ import {
   useReorderEntries,
   useToggleEntry,
 } from "@/lib/hooks/use-lists"
-import { useReadOnly } from "@/lib/auth/use-readonly"
-import type { ListKind } from "@/lib/api/lists"
 
 export default function ListDetailPage() {
   const t = useTranslations()
+  const locale = useLocale()
   const readOnly = useReadOnly()
   const params = useParams()
   const router = useRouter()
+  const explain = useApiErrorMessage()
   const listId = String(params.id)
-
   const query = useList(listId)
   const createEntry = useCreateEntry(listId)
   const toggleEntry = useToggleEntry(listId)
   const deleteEntry = useDeleteEntry(listId)
   const deleteList = useDeleteList()
   const reorder = useReorderEntries(listId)
-
   const [newName, setNewName] = useState("")
+  const [addError, setAddError] = useState<string | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const nameInput = useRef<HTMLInputElement>(null)
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  if (query.isLoading) {
+  if (query.isPending) {
     return (
       <PageFrame width="reading">
-        <Skeleton className="h-8 w-60" />
-        <Skeleton className="h-32 w-full" />
+        <BackLink href="/lists">{t("lists.title")}</BackLink>
+        <BlockLoading rows={5} />
       </PageFrame>
     )
   }
   if (!query.data) {
+    const missing = isApiError(query.error) && query.error.status === 404
     return (
       <PageFrame width="reading">
-        <PageTitle>{t("lists.title")}</PageTitle>
-        <p role="alert">{t("interface.listUnavailable")}</p>
-        <Button variant="outline" onClick={() => void query.refetch()}>{t("home.retry")}</Button>
+        <BackLink href="/lists">{t("lists.title")}</BackLink>
+        <BlockError
+          error={query.error}
+          message={missing ? t("lists.unavailable") : undefined}
+          onRetry={missing ? undefined : () => void query.refetch()}
+        />
       </PageFrame>
     )
   }
 
   const list = query.data
   const kind = list.kind as ListKind
+  const ids = list.entries.map((entry) => entry.id)
+  const failed = (error: unknown) => toast.error(explain(error, t("lists.entry.failed")))
 
-  const onDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event
-    if (!over || active.id === over.id) return
-    const ids = list.entries.map((e) => e.id)
-    const from = ids.indexOf(String(active.id))
-    const to = ids.indexOf(String(over.id))
-    if (from === -1 || to === -1) return
+  const moveTo = (from: number, to: number) => {
+    if (from === -1 || to < 0 || to >= ids.length || from === to) return
     const next = [...ids]
     const [moved] = next.splice(from, 1)
     if (moved === undefined) return
     next.splice(to, 0, moved)
-    reorder.mutate(next)
+    reorder.mutate(next, { onError: failed })
+  }
+  const onDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    moveTo(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
   }
 
   const onAdd = () => {
     const name = newName.trim()
-    if (!name) return
-    createEntry.mutate({ name, is_done: false })
-    setNewName("")
+    if (!name || createEntry.isPending) return
+    setAddError(null)
+    createEntry.mutate({ name, is_done: false }, {
+      onSuccess: () => {
+        setNewName("")
+        nameInput.current?.focus()
+      },
+      // 留著打好的名稱，修正後可以直接再送
+      onError: (error) => setAddError(explain(error, t("lists.entry.failed"))),
+    })
+  }
+
+  // 刪除可以復原：把同樣內容放回原來的位置
+  const onDelete = (entry: ListEntry) => {
+    const position = ids.indexOf(entry.id)
+    deleteEntry.mutate(entry.id, {
+      onSuccess: () => showUndoToast(t("lists.entry.deleted", { name: entry.name }), {
+        undoLabel: t("state.undo"),
+        onUndo: () => createEntry.mutateAsync({
+          name: entry.name, quantity: entry.quantity, note: entry.note, price: entry.price,
+          link: entry.link, is_done: entry.is_done, position,
+        }).then(() => undefined, () => { toast.error(t("lists.entry.restoreFailed")) }),
+      }),
+      onError: failed,
+    })
   }
 
   const spent = list.entries
-    .filter((e) => e.is_done && e.price !== null)
-    .reduce((acc, e) => acc + Number(e.price) * (e.quantity ?? 1), 0)
+    .filter((entry) => entry.is_done && entry.price !== null)
+    .reduce((sum, entry) => sum + Number(entry.price) * (entry.quantity ?? 1), 0)
+  const money = (value: string | number) => formatCurrency(value, "TWD", locale)
+  const summary = [
+    t(`lists.kind.${kind}`),
+    t("lists.detail.progress", { done: list.done_count, count: list.entry_count }),
+    list.start_date || list.end_date ? formatDateRange(list.start_date, list.end_date, locale) : null,
+    list.budget !== null ? t("lists.detail.budget", { amount: money(list.budget) }) : null,
+    list.budget !== null ? t("lists.detail.spent", { amount: money(spent) }) : null,
+  ].filter(Boolean)
 
   return (
     <PageFrame width="reading">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink href="/lists">{t("lists.title")}</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{list.title}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-2 break-words">
-          <PageTitle>{list.title}</PageTitle>
-          <div className="flex flex-wrap items-center gap-2">
-            <KindBadge kind={kind} />
-            <span className="text-sm text-muted-foreground">
-              {t("lists.detail.entryCount", {
-                count: list.entry_count,
-                done: list.done_count,
-              })}
-            </span>
-          </div>
-          {kind === "travel" && list.start_date && list.end_date ? (
-            <p className="text-sm text-muted-foreground">
-              {t("lists.detail.dateRange", {
-                start: list.start_date,
-                end: list.end_date,
-              })}
-            </p>
-          ) : null}
-          {kind === "shopping" && list.budget !== null ? (
-            <div className="text-sm">
-              <span className="text-muted-foreground">
-                {t("lists.detail.budget", { amount: list.budget })} ·{" "}
-                {t("lists.detail.spent", { amount: spent.toFixed(2) })}
-              </span>
-              {spent > Number(list.budget) ? (
+      <div>
+        <BackLink href="/lists">{t("lists.title")}</BackLink>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1 break-words">
+            <PageTitle>{list.title}</PageTitle>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {summary.join(" · ")}
+              {list.budget !== null && spent > Number(list.budget) ? (
                 <span className="ml-2 text-destructive">
-                  {t("lists.detail.overBudget", {
-                    amount: (spent - Number(list.budget)).toFixed(2),
-                  })}
+                  {t("lists.detail.overBudget", { amount: money(spent - Number(list.budget)) })}
                 </span>
               ) : null}
+            </p>
+            {list.description ? <p className="max-w-measure whitespace-pre-wrap text-sm">{list.description}</p> : null}
+          </div>
+          <EditableOnly>
+            <div className="flex flex-wrap gap-2">
+              {list.done_count > 0 ? <ResetChecklist id={listId} /> : null}
+              <ShareDialog listId={listId} />
             </div>
-          ) : null}
+          </EditableOnly>
         </div>
+      </div>
 
-        <EditableOnly>
-          <div className="flex flex-wrap gap-2">
-          {list.done_count > 0 && <ResetChecklist id={listId} />}
-          <ShareDialog listId={listId} />
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="outline" size="sm">
-                {t("lists.actions.delete")}
-              </Button>
-            </AlertDialogTrigger>
+      <EditableOnly>
+        <form method="post"
+          className="space-y-1"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onAdd()
+          }}
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <Input
+              ref={nameInput}
+              className="h-11"
+              maxLength={200}
+              enterKeyHint="done"
+              aria-label={t("lists.entry.addLabel")}
+              aria-invalid={addError ? true : undefined}
+              value={newName}
+              onChange={(event) => {
+                setNewName(event.target.value)
+                setAddError(null)
+              }}
+              placeholder={t("lists.entry.placeholder")}
+            />
+            <Button type="submit" disabled={!newName.trim() || createEntry.isPending}>
+              {t("lists.entry.add")}
+            </Button>
+          </div>
+          {addError ? <p role="alert" className="text-sm text-destructive">{addError}</p> : null}
+        </form>
+      </EditableOnly>
+
+      {list.entries.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          {t(readOnly ? "lists.entry.emptyReadOnly" : "lists.entry.empty")}
+        </p>
+      ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+            <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+              {list.entries.map((entry, index) => (
+                <SortableEntry
+                  key={entry.id}
+                  entry={entry}
+                  readOnly={readOnly}
+                  onToggle={(id) => toggleEntry.mutate(id, { onError: failed })}
+                  onDelete={() => onDelete(entry)}
+                  onMove={(id, direction) => moveTo(ids.indexOf(id), ids.indexOf(id) + direction)}
+                  canMoveUp={index > 0}
+                  canMoveDown={index < list.entries.length - 1}
+                />
+              ))}
+            </ul>
+          </SortableContext>
+        </DndContext>
+      )}
+
+      <EditableOnly>
+        <div>
+          <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleteOpen(true)}>
+            {t("lists.actions.delete")}
+          </Button>
+        </div>
+        <AlertDialog open={deleteOpen} onOpenChange={(open) => { if (!deleteList.isPending) setDeleteOpen(open) }}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{t("lists.actions.confirmDelete")}</AlertDialogTitle>
+              <AlertDialogTitle>{t("lists.actions.confirmDelete", { name: list.title })}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("lists.actions.confirmDeleteBody")}
+                {t("lists.actions.confirmDeleteBody", { count: list.entry_count })}
               </AlertDialogDescription>
             </AlertDialogHeader>
+            {deleteList.isError ? (
+              <p role="alert" className="text-sm text-destructive">{explain(deleteList.error, t("lists.entry.failed"))}</p>
+            ) : null}
             <AlertDialogFooter>
-              <AlertDialogCancel>{t("lists.new.cancel")}</AlertDialogCancel>
+              <AlertDialogCancel disabled={deleteList.isPending}>{t("lists.new.cancel")}</AlertDialogCancel>
               <AlertDialogAction
-                onClick={async () => {
-                  await deleteList.mutateAsync(listId)
-                  router.push("/lists")
+                variant="destructive"
+                disabled={deleteList.isPending}
+                onClick={(event) => {
+                  event.preventDefault()
+                  deleteList.mutate(listId, { onSuccess: () => router.push("/lists") })
                 }}
               >
                 {t("lists.actions.delete")}
               </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-          </div>
-        </EditableOnly>
-      </div>
-
-      <div className="rounded-lg border bg-card">
-        {list.entries.length === 0 ? (
-          <p className="p-6 text-center text-sm text-muted-foreground">
-            {t("lists.entry.empty")}
-          </p>
-        ) : (
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={onDragEnd}
-          >
-            <SortableContext
-              items={list.entries.map((e) => e.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              <ul>
-                {list.entries.map((entry) => (
-                  <SortableEntry
-                    key={entry.id}
-                    entry={entry}
-                    readOnly={readOnly}
-                    onToggle={(id) => toggleEntry.mutate(id)}
-                    onDelete={(id) => deleteEntry.mutate(id)}
-                  />
-                ))}
-              </ul>
-            </SortableContext>
-          </DndContext>
-        )}
-
-        <EditableOnly>
-          <div className="border-t p-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              onAdd()
-            }}
-            className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"
-          >
-            <Input
-              aria-label={t("lists.entry.placeholder")}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder={t("lists.entry.placeholder")}
-            />
-            <Button type="submit" disabled={!newName.trim() || createEntry.isPending}>
-              {t("lists.new.create")}
-            </Button>
-          </form>
-          </div>
-        </EditableOnly>
-      </div>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </EditableOnly>
     </PageFrame>
   )
 }

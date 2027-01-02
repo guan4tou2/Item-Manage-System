@@ -186,11 +186,238 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Bootstrap Admin Status
+         * @description 站台是否還沒有任何管理員（舊資料庫或開放註冊模式）。
+         *
+         *     設定頁只在 `available` 為真時顯示「成為管理員」；第一個帳號自動成為管理員的站台永遠是 False。
+         */
+        get: operations["bootstrap_admin_status_api_auth_bootstrap_admin_get"];
         put?: never;
         /** Bootstrap Admin */
         post: operations["bootstrap_admin_api_auth_bootstrap_admin_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Options
+         * @description 登入／註冊頁用：啟用的外部登入、註冊模式、現在註冊是否需要邀請。
+         */
+        get: operations["auth_options_api_auth_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invites/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Invite
+         * @description 註冊頁先確認邀請是否還能用（不消耗次數）。token 走 body，不進網址。
+         */
+        post: operations["check_invite_api_auth_invites_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oauth/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oauth Start
+         * @description 登入（或以邀請註冊）：建立流程狀態 cookie 並回傳供應商的授權網址。
+         *
+         *     前端拿到網址後以頂層導覽前往。用 POST＋JSON 而不是直接連結：邀請 token
+         *     不會出現在網址或伺服器 log 裡，nginx 的 CSP `form-action 'self'` 也不受影響。
+         */
+        post: operations["oauth_start_api_auth_oauth__provider__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oauth/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oauth Pending
+         * @description 「補資料」頁讀取剛驗證過、尚未建立帳號的外部身分（不含 subject）。
+         */
+        get: operations["oauth_pending_api_auth_oauth_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oauth/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oauth Complete
+         * @description 以外部身分建立帳號。邀請在這裡才消耗；回應與一般註冊相同。
+         */
+        post: operations["oauth_complete_api_auth_oauth_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/identities/{provider}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Start
+         * @description 已登入者連結外部帳號：流程 cookie 記住是誰、哪個 session 版本發起的。
+         */
+        post: operations["link_start_api_users_me_identities__provider__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/login-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Login Methods */
+        get: operations["login_methods_api_users_me_login_methods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/identities/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink Identity */
+        delete: operations["unlink_identity_api_users_me_identities__provider__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/initial-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Initial Password
+         * @description 沒有密碼的帳號（以外部登入建立）第一次設定密碼。
+         *
+         *     已經有密碼的帳號不能走這裡（要用需要目前密碼的 change-password）。
+         *     與改密碼相同：遞增 session 版本，並重新簽發目前裝置的 token。
+         */
+        post: operations["set_initial_password_api_users_me_initial_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Invites */
+        get: operations["list_invites_api_admin_invites_get"];
+        put?: never;
+        /**
+         * Create Invite
+         * @description 建立邀請；回應裡的 `token` 只會出現這一次。
+         */
+        post: operations["create_invite_api_admin_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Invite
+         * @description 撤銷邀請（保留紀錄）；重複撤銷不報錯。
+         */
+        delete: operations["revoke_invite_api_admin_invites__invite_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -563,8 +790,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export Items Csv */
+        /**
+         * Export Items Csv
+         * @description 物品 CSV（UTF-8 含 BOM）。`lang=zh-TW` 用中文標題；`scope=visible` 含家人分享的物品。
+         *
+         *     欄位與 `/import-template.csv` 相同（另加唯讀的 id、owner、建立／更新時間），可原樣匯回。
+         */
         get: operations["export_items_csv_api_items_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/import-template.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Import Template Csv
+         * @description 只有標題列的匯入範本（UTF-8 含 BOM）。
+         */
+        get: operations["import_template_csv_api_items_import_template_csv_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -582,7 +834,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bulk Import Items */
+        /**
+         * Bulk Import Items
+         * @description 從 CSV 建立物品。`dry_run=true` 做同樣的解析與驗證，但不寫入任何資料。
+         *
+         *     已經存在的物品（編號相符）與家人的物品不會重複建立，列在 `skipped_rows`。
+         */
         post: operations["bulk_import_items_api_items_bulk_import_post"];
         delete?: never;
         options?: never;
@@ -671,6 +928,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/permanent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Purge Item
+         * @description 永久刪除回收站裡的物品（無法復原）。只有擁有者可以，而且物品必須已在回收站。
+         */
+        delete: operations["purge_item_api_items__item_id__permanent_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -999,6 +1276,26 @@ export interface paths {
         put?: never;
         /** Create Batch */
         post: operations["create_batch_api_items__item_id__batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/batches/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable Tracking
+         * @description 開啟批次追蹤（冪等）。數量為 0 的物品不會多出一筆批次。
+         */
+        post: operations["enable_tracking_api_items__item_id__batches_enable_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1641,6 +1938,26 @@ export interface paths {
         put?: never;
         /** Join Group */
         post: operations["join_group_api_groups_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/join/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Invitation
+         * @description 公開端點：持有邀請連結的人在登入前就能看到邀請內容。不消耗邀請。
+         */
+        post: operations["preview_invitation_api_groups_join_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2676,6 +2993,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/einvoice/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Einvoice */
+        post: operations["parse_einvoice_api_einvoice_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/einvoice/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Einvoice */
+        post: operations["import_einvoice_api_einvoice_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/search": {
         parameters: {
             query?: never;
@@ -3214,6 +3565,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/channels/line/binding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Binding Status */
+        get: operations["binding_status_api_channels_line_binding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/channels/line/binding-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Binding Code */
+        post: operations["create_binding_code_api_channels_line_binding_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/{group_id}/line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Group Line Status */
+        get: operations["group_line_status_api_groups__group_id__line_get"];
+        put?: never;
+        post?: never;
+        /** Unbind Group Line */
+        delete: operations["unbind_group_line_api_groups__group_id__line_delete"];
+        options?: never;
+        head?: never;
+        /** Update Group Line */
+        patch: operations["update_group_line_api_groups__group_id__line_patch"];
+        trace?: never;
+    };
+    "/api/groups/{group_id}/line/binding-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Group Binding Code */
+        post: operations["create_group_binding_code_api_groups__group_id__line_binding_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/warehouses": {
         parameters: {
             query?: never;
@@ -3484,9 +3905,62 @@ export interface paths {
         };
         /**
          * Lookup Barcode
-         * @description 內查（本人或家庭共用物品、canonical 精確比對）；無命中才外查（含快取）。
+         * @description 查詢順序：現有物品 → 家中紀錄（已合併／自己刪除過）→ 外部資料庫（含快取）。
+         *
+         *     前兩步只用請求者看得到的資料，且命中就不外查；外查預設關閉。
          */
         get: operations["lookup_barcode_api_barcodes__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asset-inventory/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_asset_inventory_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asset-inventory/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Pdf */
+        get: operations["export_pdf_api_asset_inventory_export_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asset-inventory/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Csv */
+        get: operations["export_csv_api_asset_inventory_export_csv_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3574,6 +4048,12 @@ export interface components {
             item_name?: string | null;
             /** Summary */
             summary: string;
+            /** Delta */
+            delta?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Detail */
+            detail?: string | null;
         };
         /** ActivityResult */
         ActivityResult: {
@@ -3925,6 +4405,31 @@ export interface components {
              */
             note: string;
         };
+        /**
+         * AssetInventorySummary
+         * @description 財產清冊的預覽摘要（符合條件的全部物品，不受列數上限影響）。
+         */
+        AssetInventorySummary: {
+            /** Item Count */
+            item_count: number;
+            /** Total Value */
+            total_value: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "TWD" | "USD" | "EUR" | "JPY" | "CNY" | "HKD";
+            /** Unpriced Items */
+            unpriced_items: number;
+            /** Hidden Value Items */
+            hidden_value_items: number;
+            /** Pdf Limit */
+            pdf_limit: number;
+            /** Csv Limit */
+            csv_limit: number;
+            /** Photo Limit */
+            photo_limit: number;
+        };
         /** Assignee */
         Assignee: {
             /**
@@ -4012,6 +4517,21 @@ export interface components {
             /** User Email */
             user_email?: string | null;
         };
+        /**
+         * AuthOptions
+         * @description 登入／註冊頁需要的公開資訊。
+         */
+        AuthOptions: {
+            /** Providers */
+            providers: ("line" | "google")[];
+            /**
+             * Registration Mode
+             * @enum {string}
+             */
+            registration_mode: "open" | "invite";
+            /** Invite Required */
+            invite_required: boolean;
+        };
         /** Availability */
         Availability: {
             /** Total */
@@ -4078,6 +4598,13 @@ export interface components {
             name?: string | null;
             /** Message */
             message: string;
+            /**
+             * Code
+             * @default invalid
+             */
+            code: string;
+            /** Field */
+            field?: string | null;
         };
         /** BackupImportResult */
         BackupImportResult: {
@@ -4121,10 +4648,27 @@ export interface components {
              */
             warnings: string[];
             /**
+             * Placeholders
+             * @default []
+             */
+            placeholders: components["schemas"]["BackupPlaceholder"][];
+            /**
              * Reconciliation
              * @default []
              */
             reconciliation: components["schemas"]["BackupReconciliationItem"][];
+        };
+        /**
+         * BackupPlaceholder
+         * @description 備份裡名稱是空白的列，以及還原時補上的名稱。`index` 從 0 起算，與 errors 相同。
+         */
+        BackupPlaceholder: {
+            /** Entity */
+            entity: string;
+            /** Index */
+            index: number;
+            /** Name */
+            name: string;
         };
         /**
          * BackupReconciliationItem
@@ -4163,6 +4707,44 @@ export interface components {
             image_url?: string | null;
             /** Suggested Category Id */
             suggested_category_id?: number | null;
+            /** Source Url */
+            source_url?: string | null;
+        };
+        /**
+         * BarcodeHistory
+         * @description 家中紀錄的建議值（Phase 57）：來自自己刪除過、或已合併到現有物品的同條碼物品。
+         */
+        BarcodeHistory: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Pack Size
+             * @default 1
+             */
+            pack_size: number;
+            /** Category Id */
+            category_id?: number | null;
+            merged_into?: components["schemas"]["BarcodeItemRef"] | null;
+        };
+        /** BarcodeItemRef */
+        BarcodeItemRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** BarcodeLocalMatch */
         BarcodeLocalMatch: {
@@ -4194,6 +4776,9 @@ export interface components {
              * @default false
              */
             cached: boolean;
+            history?: components["schemas"]["BarcodeHistory"] | null;
+            /** Name Matches */
+            name_matches?: components["schemas"]["BarcodeLocalMatch"][] | null;
         };
         /** BatchConsume */
         BatchConsume: {
@@ -4283,12 +4868,18 @@ export interface components {
         };
         /** Body_bulk_import_items_api_items_bulk_import_post */
         Body_bulk_import_items_api_items_bulk_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_import_data_api_backup_import_post */
         Body_import_data_api_backup_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Mode
@@ -4306,13 +4897,24 @@ export interface components {
         };
         /** Body_upload_document_api_living_attachments_post */
         Body_upload_document_api_living_attachments_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_image_api_images_post */
         Body_upload_image_api_images_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
+        };
+        /** BootstrapAdminStatus */
+        BootstrapAdminStatus: {
+            /** Available */
+            available: boolean;
         };
         /**
          * BucketSuggestion
@@ -4328,12 +4930,44 @@ export interface components {
             /** Score */
             score: number;
         };
-        /** BulkImportRowError */
+        /**
+         * BulkImportRowError
+         * @description `row`：檔案中的列號（標題列為 1；0 表示整個檔案）。
+         *
+         *     `code`／`field`／`value` 供介面組出在地化訊息；`reason` 是英文說明（舊欄位，保留）。
+         */
         BulkImportRowError: {
             /** Row */
             row: number;
             /** Reason */
             reason: string;
+            /** Field */
+            field?: string | null;
+            /**
+             * Code
+             * @default invalid
+             */
+            code: string;
+            /** Value */
+            value?: string | null;
+        };
+        /**
+         * BulkImportSkippedRow
+         * @description 沒有匯入、但不是錯誤的列。
+         *
+         *     `already_exists`：編號是自己的物品（含回收站裡的）。
+         *     `not_yours`：編號是家人的物品，或檔案的擁有者欄寫著別人。
+         */
+        BulkImportSkippedRow: {
+            /** Row */
+            row: number;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "already_exists" | "not_yours";
+            /** Name */
+            name: string;
         };
         /** BulkImportSummary */
         BulkImportSummary: {
@@ -4343,6 +4977,12 @@ export interface components {
             total_rows: number;
             /** Errors */
             errors: components["schemas"]["BulkImportRowError"][];
+            /** Would Create */
+            would_create: number;
+            /** Skipped Existing */
+            skipped_existing: number;
+            /** Skipped Rows */
+            skipped_rows: components["schemas"]["BulkImportSkippedRow"][];
         };
         /** CandidateItem */
         CandidateItem: {
@@ -4375,6 +5015,8 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id?: number | null;
+            /** Household Id */
+            household_id?: string | null;
         };
         /** CategoryRead */
         CategoryRead: {
@@ -4384,6 +5026,15 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id: number | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Household Id */
+            household_id?: string | null;
+            /**
+             * Can Edit
+             * @default true
+             */
+            can_edit: boolean;
         };
         /** CategoryTreeNode */
         CategoryTreeNode: {
@@ -4393,6 +5044,15 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id: number | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Household Id */
+            household_id?: string | null;
+            /**
+             * Can Edit
+             * @default true
+             */
+            can_edit: boolean;
             /**
              * Children
              * @default []
@@ -4405,6 +5065,8 @@ export interface components {
             name?: string | null;
             /** Parent Id */
             parent_id?: number | null;
+            /** Household Id */
+            household_id?: string | null;
         };
         /** CategoryValueBucket */
         CategoryValueBucket: {
@@ -4653,6 +5315,87 @@ export interface components {
              */
             reason: "barcode" | "name";
         };
+        /** EinvoiceImportRequest */
+        EinvoiceImportRequest: {
+            /** Codes */
+            codes: string[];
+            /** Merchant */
+            merchant?: string | null;
+        };
+        /** EinvoiceItemRead */
+        EinvoiceItemRead: {
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Subtotal */
+            subtotal: string;
+            /** Importable */
+            importable: boolean;
+        };
+        /**
+         * EinvoiceParseRequest
+         * @description 掃到的條碼原文（左、右順序不拘；只掃到左方條碼亦可）。
+         */
+        EinvoiceParseRequest: {
+            /** Codes */
+            codes: string[];
+        };
+        /** EinvoicePreview */
+        EinvoicePreview: {
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Seller Tax Id */
+            seller_tax_id: string;
+            /** Buyer Tax Id */
+            buyer_tax_id: string | null;
+            /** Currency */
+            currency: string;
+            /** Total */
+            total: string | null;
+            /** Sales Amount */
+            sales_amount: string | null;
+            /** Item Total */
+            item_total: string | null;
+            /** Discount */
+            discount: string | null;
+            /** Tax */
+            tax: string | null;
+            /**
+             * Balance Status
+             * @enum {string}
+             */
+            balance_status: "balanced" | "discrepancy" | "incomplete" | "unknown";
+            /** Discrepancy */
+            discrepancy: string | null;
+            /** Items */
+            items: components["schemas"]["EinvoiceItemRead"][];
+            /** Importable Count */
+            importable_count: number;
+            /** Recorded Count */
+            recorded_count: number | null;
+            /** Total Count */
+            total_count: number | null;
+            /** Has Right */
+            has_right: boolean;
+            /** Needs Right */
+            needs_right: boolean;
+            /** Truncated */
+            truncated: boolean;
+            /** Note */
+            note: string | null;
+            /** Warnings */
+            warnings: ("no_item_section" | "malformed_counts" | "unknown_encoding" | "name_encoding_uncertain" | "malformed_items" | "base64_invalid")[];
+            /** Duplicate Receipt Id */
+            duplicate_receipt_id: string | null;
+        };
         /** ExpiryItem */
         ExpiryItem: {
             /**
@@ -4818,6 +5561,35 @@ export interface components {
             role: "editor" | "viewer";
             /** Viewer Hours */
             viewer_hours?: number | null;
+        };
+        /**
+         * GroupInvitePreview
+         * @description 邀請連結的內容：接受前（含登入前）讓受邀者知道是誰邀請加入哪個家庭群組。
+         */
+        GroupInvitePreview: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+            /** Owner Username */
+            owner_username: string;
+            /** Member Count */
+            member_count: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "editor" | "viewer";
+            /** Viewer Hours */
+            viewer_hours?: number | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** GroupInviteRead */
         GroupInviteRead: {
@@ -5059,6 +5831,25 @@ export interface components {
             /** Tags */
             tags: components["schemas"]["TagSuggestion"][];
         };
+        /** IdentityRead */
+        IdentityRead: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "line" | "google";
+            /** Display Name */
+            display_name: string | null;
+            /** Email */
+            email: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Login At */
+            last_login_at: string | null;
+        };
         /** ImageRead */
         ImageRead: {
             /**
@@ -5082,6 +5873,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** InitialPasswordRequest */
+        InitialPasswordRequest: {
+            /** New Password */
+            new_password: string;
         };
         /** Insight */
         Insight: {
@@ -5119,6 +5915,131 @@ export interface components {
             total: number;
             /** Stale Days */
             stale_days: number;
+        };
+        /** InviteCheckRequest */
+        InviteCheckRequest: {
+            /** Token */
+            token: string;
+        };
+        /** InviteCheckResponse */
+        InviteCheckResponse: {
+            /** Valid */
+            valid: boolean;
+            /** Group Name */
+            group_name?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+        };
+        /** InviteCreate */
+        InviteCreate: {
+            /** Note */
+            note?: string | null;
+            /**
+             * Expires In Days
+             * @default 7
+             */
+            expires_in_days: number;
+            /**
+             * Max Uses
+             * @default 1
+             */
+            max_uses: number;
+            /** Group Id */
+            group_id?: string | null;
+            /**
+             * Group Role
+             * @default editor
+             * @enum {string}
+             */
+            group_role: "admin" | "editor" | "viewer";
+        };
+        /** InviteCreated */
+        InviteCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Token Prefix */
+            token_prefix: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "expired" | "used_up" | "revoked";
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Max Uses */
+            max_uses: number;
+            /** Use Count */
+            use_count: number;
+            /** Group Id */
+            group_id: string | null;
+            /** Group Name */
+            group_name: string | null;
+            /** Group Role */
+            group_role: ("admin" | "editor" | "viewer") | null;
+            /** Created By Username */
+            created_by_username: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Token */
+            token: string;
+        };
+        /** InviteRead */
+        InviteRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Token Prefix */
+            token_prefix: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "expired" | "used_up" | "revoked";
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Max Uses */
+            max_uses: number;
+            /** Use Count */
+            use_count: number;
+            /** Group Id */
+            group_id: string | null;
+            /** Group Name */
+            group_name: string | null;
+            /** Group Role */
+            group_role: ("admin" | "editor" | "viewer") | null;
+            /** Created By Username */
+            created_by_username: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
         };
         /** ItemBulkDelete */
         ItemBulkDelete: {
@@ -5223,6 +6144,10 @@ export interface components {
             image_id?: string | null;
             /** Tag Names */
             tag_names?: string[];
+            /** Track Batches */
+            track_batches?: boolean;
+            /** Expiry Date */
+            expiry_date?: string | null;
         };
         /** ItemCustomValueRead */
         ItemCustomValueRead: {
@@ -5318,6 +6243,23 @@ export interface components {
             owner_id: string;
             /** Owner Username */
             owner_username: string;
+            /**
+             * Can Edit
+             * @default true
+             */
+            can_edit: boolean;
+            /**
+             * Loans Active
+             * @default 0
+             */
+            loans_active: number;
+            /** Loan Due */
+            loan_due?: string | null;
+            /**
+             * Loan Overdue
+             * @default false
+             */
+            loan_overdue: boolean;
             /**
              * Created At
              * Format: date-time
@@ -5516,6 +6458,66 @@ export interface components {
             advance_days?: number[];
             /** Expired Stop Days */
             expired_stop_days?: number | null;
+        };
+        /**
+         * LineBindingCodeRead
+         * @description 綁定碼只在產生當下回傳一次（資料庫僅存摘要）。
+         */
+        LineBindingCodeRead: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** LineBindingStatus */
+        LineBindingStatus: {
+            /** Configured */
+            configured: boolean;
+            /** Webhook Configured */
+            webhook_configured: boolean;
+            /** Linked */
+            linked: boolean;
+            /** Verified */
+            verified: boolean;
+            /** Bot Basic Id */
+            bot_basic_id?: string | null;
+        };
+        /** LineGroupSettingsUpdate */
+        LineGroupSettingsUpdate: {
+            /** Push Mode */
+            push_mode?: ("off" | "daily" | "weekly") | null;
+            /** Digest Time */
+            digest_time?: string | null;
+        };
+        /** LineGroupStatus */
+        LineGroupStatus: {
+            /** Configured */
+            configured: boolean;
+            /** Webhook Configured */
+            webhook_configured: boolean;
+            /** Bot Basic Id */
+            bot_basic_id?: string | null;
+            /** Can Manage */
+            can_manage: boolean;
+            /** Bound */
+            bound: boolean;
+            /** Line Group Name */
+            line_group_name?: string | null;
+            /** Bound At */
+            bound_at?: string | null;
+            /** Push Mode */
+            push_mode?: ("off" | "daily" | "weekly") | null;
+            /** Digest Time */
+            digest_time?: string | null;
+            /** Last Digest On */
+            last_digest_on?: string | null;
+            /** Last Push Status */
+            last_push_status?: ("sent" | "empty" | "unchanged" | "quota" | "failed") | null;
+            /** Last Pushed At */
+            last_pushed_at?: string | null;
         };
         /** LineLinkSet */
         LineLinkSet: {
@@ -5843,6 +6845,8 @@ export interface components {
             sort_order: number;
             /** Floor Plan Image Id */
             floor_plan_image_id?: string | null;
+            /** Household Id */
+            household_id?: string | null;
         };
         /**
          * LocationLabel
@@ -5898,6 +6902,15 @@ export interface components {
             floor_plan_image_id?: string | null;
             /** Path */
             path: string;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Household Id */
+            household_id?: string | null;
+            /**
+             * Can Edit
+             * @default true
+             */
+            can_edit: boolean;
         };
         /** LocationReorder */
         LocationReorder: {
@@ -5926,6 +6939,15 @@ export interface components {
             floor_plan_image_id?: string | null;
             /** Path */
             path: string;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Household Id */
+            household_id?: string | null;
+            /**
+             * Can Edit
+             * @default true
+             */
+            can_edit: boolean;
             /**
              * Item Count
              * @default 0
@@ -5947,6 +6969,8 @@ export interface components {
             sort_order?: number | null;
             /** Floor Plan Image Id */
             floor_plan_image_id?: string | null;
+            /** Household Id */
+            household_id?: string | null;
         };
         /** LocationValueBucket */
         LocationValueBucket: {
@@ -5958,6 +6982,15 @@ export interface components {
             value: string;
             /** Count */
             count: number;
+        };
+        /** LoginMethods */
+        LoginMethods: {
+            /** Has Password */
+            has_password: boolean;
+            /** Identities */
+            identities: components["schemas"]["IdentityRead"][];
+            /** Providers */
+            providers: ("line" | "google")[];
         };
         /** LoginRequest */
         LoginRequest: {
@@ -6183,6 +7216,40 @@ export interface components {
              * @enum {string}
              */
             digest_channel: "in_app" | "email" | "line" | "telegram" | "web_push";
+        };
+        /** OAuthCompleteRequest */
+        OAuthCompleteRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Username */
+            username: string;
+        };
+        /** OAuthPending */
+        OAuthPending: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "line" | "google";
+            /** Display Name */
+            display_name: string | null;
+            /** Suggested Email */
+            suggested_email: string | null;
+        };
+        /** OAuthStartRequest */
+        OAuthStartRequest: {
+            /** Invite Token */
+            invite_token?: string | null;
+            /** Next */
+            next?: string | null;
+        };
+        /** OAuthStartResponse */
+        OAuthStartResponse: {
+            /** Authorization Url */
+            authorization_url: string;
         };
         /** OperationsOverview */
         OperationsOverview: {
@@ -6516,6 +7583,17 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Username */
+            username?: string | null;
+            /**
+             * Delta
+             * @default 0
+             */
+            delta: number;
+            /** Reason Code */
+            reason_code?: string | null;
+            /** Detail */
+            detail?: string | null;
         };
         /** Receipt */
         Receipt: {
@@ -6678,6 +7756,12 @@ export interface components {
             missing_price_count?: number | null;
             /** Uncertain Fields */
             uncertain_fields?: string[] | null;
+            /** Origin */
+            origin?: "einvoice" | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** Seller Tax Id */
+            seller_tax_id?: string | null;
         };
         /** Recipe */
         Recipe: {
@@ -6777,6 +7861,8 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+            /** Invite Token */
+            invite_token?: string | null;
         };
         /** Relocation */
         Relocation: {
@@ -8475,6 +9561,26 @@ export interface operations {
             };
         };
     };
+    bootstrap_admin_status_api_auth_bootstrap_admin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootstrapAdminStatus"];
+                };
+            };
+        };
+    };
     bootstrap_admin_api_auth_bootstrap_admin_post: {
         parameters: {
             query?: never;
@@ -8491,6 +9597,344 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserPublic"];
+                };
+            };
+        };
+    };
+    auth_options_api_auth_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthOptions"];
+                };
+            };
+        };
+    };
+    check_invite_api_auth_invites_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oauth_start_api_auth_oauth__provider__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oauth_pending_api_auth_oauth_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthPending"];
+                };
+            };
+        };
+    };
+    oauth_complete_api_auth_oauth_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_start_api_users_me_identities__provider__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_methods_api_users_me_login_methods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginMethods"];
+                };
+            };
+        };
+    };
+    unlink_identity_api_users_me_identities__provider__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "line" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginMethods"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_initial_password_api_users_me_initial_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InitialPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordChangeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_invites_api_admin_invites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteRead"][];
+                };
+            };
+        };
+    };
+    create_invite_api_admin_invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invite_api_admin_invites__invite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -9317,7 +10761,10 @@ export interface operations {
     };
     export_items_csv_api_items_export_csv_get: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: "en" | "zh-TW";
+                scope?: "mine" | "visible";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9333,11 +10780,53 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_template_csv_api_items_import_template_csv_get: {
+        parameters: {
+            query?: {
+                lang?: "en" | "zh-TW";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     bulk_import_items_api_items_bulk_import_post: {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9382,7 +10871,8 @@ export interface operations {
                 loan?: ("borrowed" | "overdue") | null;
                 min_quantity?: number | null;
                 max_quantity?: number | null;
-                sort?: ("expiry_asc" | "name_asc" | "created_desc") | null;
+                low_stock?: boolean | null;
+                sort?: ("expiry_asc" | "name_asc" | "name_desc" | "created_desc" | "updated_desc" | "quantity_asc" | "quantity_desc") | null;
                 owner_scope?: "visible" | "mine" | "private" | "household";
                 household_id?: string | null;
                 page?: number;
@@ -9582,6 +11072,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ItemListResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_item_api_items__item_id__permanent_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -10276,6 +11795,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_tracking_api_items__item_id__batches_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemRead"];
                 };
             };
             /** @description Validation Error */
@@ -11278,7 +12828,9 @@ export interface operations {
     update_list_api_lists__list_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
             path: {
                 list_id: string;
             };
@@ -11378,7 +12930,9 @@ export interface operations {
     update_entry_api_lists__list_id__entries__entry_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
             path: {
                 list_id: string;
                 entry_id: string;
@@ -11645,6 +13199,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invitation_api_groups_join_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupInviteAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupInvitePreview"];
                 };
             };
             /** @description Validation Error */
@@ -13848,6 +15435,72 @@ export interface operations {
             };
         };
     };
+    parse_einvoice_api_einvoice_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EinvoiceParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EinvoicePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_einvoice_api_einvoice_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EinvoiceImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ai_search_api_ai_search_post: {
         parameters: {
             query?: never;
@@ -15088,6 +16741,186 @@ export interface operations {
             };
         };
     };
+    binding_status_api_channels_line_binding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineBindingStatus"];
+                };
+            };
+        };
+    };
+    create_binding_code_api_channels_line_binding_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineBindingCodeRead"];
+                };
+            };
+            /** @description LINE webhook 未設定 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    group_line_status_api_groups__group_id__line_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineGroupStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unbind_group_line_api_groups__group_id__line_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_group_line_api_groups__group_id__line_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineGroupSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineGroupStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_group_binding_code_api_groups__group_id__line_binding_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineBindingCodeRead"];
+                };
+            };
+            /** @description LINE webhook 未設定 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_warehouses_api_warehouses_get: {
         parameters: {
             query?: never;
@@ -15675,6 +17508,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_asset_inventory_summary_get: {
+        parameters: {
+            query?: {
+                scope?: "mine" | "visible";
+                location_id?: number | null;
+                category_id?: number | null;
+                min_value?: number | string | null;
+                with_asset_file?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetInventorySummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_pdf_api_asset_inventory_export_pdf_get: {
+        parameters: {
+            query?: {
+                lang?: ("zh-TW" | "en") | null;
+                scope?: "mine" | "visible";
+                location_id?: number | null;
+                category_id?: number | null;
+                min_value?: number | string | null;
+                with_asset_file?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_csv_api_asset_inventory_export_csv_get: {
+        parameters: {
+            query?: {
+                lang?: ("zh-TW" | "en") | null;
+                scope?: "mine" | "visible";
+                location_id?: number | null;
+                category_id?: number | null;
+                min_value?: number | string | null;
+                with_asset_file?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

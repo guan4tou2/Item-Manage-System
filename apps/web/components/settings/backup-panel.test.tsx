@@ -61,6 +61,7 @@ const dryRunResult = {
   errors: [],
   errors_total: 0,
   warnings: [],
+  placeholders: [],
   reconciliation: [],
 }
 
@@ -145,7 +146,7 @@ describe("BackupPanel import card", () => {
     const { container } = renderPanel()
 
     // 無檔案空態
-    expect(screen.getByText(t.import.empty)).toBeInTheDocument()
+    expect(screen.getByText(t.import.description)).toBeInTheDocument()
 
     const file = backupFile()
     await userEvent.upload(fileInput(container), file)
@@ -240,12 +241,35 @@ describe("BackupPanel import card", () => {
     ).toBeInTheDocument()
   })
 
+  it("counts shared places that a replace keeps, and numbers row errors from one", async () => {
+    const places = { ...dryRunResult.entities[1]!, entity: "locations", existing: 6, created: 3, reused: 2 }
+    const tags = { ...places, entity: "tags" }
+    vi.mocked(api.importBackup).mockResolvedValue({
+      ...replaceDryRunResult,
+      entities: [places, tags],
+      errors: [{ entity: "items", index: 0, name: null, message: "缺少名稱", code: "required" }],
+      errors_total: 1,
+    })
+    const { container } = renderPanel()
+    await userEvent.click(screen.getByRole("radio", { name: t.import.modeReplace }))
+    await userEvent.upload(fileInput(container), backupFile())
+    await screen.findByText(t.summary.title)
+
+    const cellsOf = (label: string) =>
+      within(screen.getByRole("row", { name: new RegExp(`^${label}`) })).getAllByRole("cell").map((c) => c.textContent)
+    expect(cellsOf(t.entities.locations)[2]).toBe("5")
+    // 標籤的沿用數含重複引用，不算進筆數
+    expect(cellsOf(t.entities.tags)[2]).toBe("3")
+    expect(screen.getByText(/#1\b.*缺少名稱/)).toBeInTheDocument()
+  })
+
   it("shows at most five row errors, warnings, and reconciliation mismatches", async () => {
     const errors = Array.from({ length: 5 }, (_, i) => ({
       entity: "items",
       index: i,
       name: `壞列 ${i}`,
       message: `第 ${i} 列有誤`,
+      code: "invalid",
     }))
     vi.mocked(api.importBackup).mockResolvedValue({
       ...dryRunResult,
@@ -297,10 +321,10 @@ describe("BackupPanel import card", () => {
       expect(vi.mocked(api.downloadBackup)).toHaveBeenCalledWith("jwt"),
     )
 
-    const confirmButton = screen.getByRole("button", { name: t.import.confirm })
+    const confirmButton = screen.getByRole("button", { name: t.import.confirmReplace })
     expect(confirmButton).toBeDisabled()
 
-    const confirmInput = screen.getByPlaceholderText("REPLACE")
+    const confirmInput = screen.getByLabelText(t.replace.confirmLabel)
     await userEvent.type(confirmInput, "WRONG")
     expect(confirmButton).toBeDisabled()
 
@@ -404,8 +428,8 @@ describe("BackupPanel import execution", () => {
     )
     await userEvent.upload(fileInput(container), backupFile())
     await screen.findByText(t.replace.warning.replace("{count}", "7"))
-    await userEvent.type(screen.getByPlaceholderText("REPLACE"), "REPLACE")
-    await userEvent.click(screen.getByRole("button", { name: t.import.confirm }))
+    await userEvent.type(screen.getByLabelText(t.replace.confirmLabel), "REPLACE")
+    await userEvent.click(screen.getByRole("button", { name: t.import.confirmReplace }))
 
     await waitFor(() =>
       expect(vi.mocked(api.importBackup)).toHaveBeenLastCalledWith(
@@ -420,14 +444,14 @@ describe("BackupPanel import execution", () => {
     )
   })
 
-  it("reports a partial import with row errors in orange", async () => {
+  it("reports a partial import with row errors as a warning", async () => {
     vi.mocked(api.importBackup)
       .mockResolvedValueOnce(dryRunResult)
       .mockResolvedValueOnce({
         ...appliedResult,
         status: "partial" as const,
         errors: [
-          { entity: "items", index: 4, name: "壞", message: "名稱為必填" },
+          { entity: "items", index: 4, name: "壞", message: "名稱為必填", code: "required" },
         ],
         errors_total: 1,
       })
@@ -454,7 +478,7 @@ describe("BackupPanel import execution", () => {
         ...appliedResult,
         status: "error" as const,
         errors: [
-          { entity: "items", index: 0, name: "壞", message: "名稱為必填" },
+          { entity: "items", index: 0, name: "壞", message: "名稱為必填", code: "required" },
         ],
         errors_total: 1,
       })
@@ -492,6 +516,22 @@ describe("BackupPanel import execution", () => {
     // 可重試：再按一次即成功
     await userEvent.click(screen.getByRole("button", { name: t.import.confirm }))
     expect(await screen.findByRole("status")).toBeInTheDocument()
+  })
+
+  it("refreshes the preview and says nothing was changed when family data moved after the preview", async () => {
+    vi.mocked(api.importBackup)
+      .mockResolvedValueOnce(dryRunResult)
+      .mockRejectedValueOnce(new ApiError(409, { detail: { code: "shared_data_changed" } }))
+      .mockResolvedValueOnce(dryRunResult)
+    const { container } = renderPanel()
+
+    await userEvent.upload(fileInput(container), backupFile())
+    await screen.findByText(t.summary.title)
+    await userEvent.click(screen.getByRole("button", { name: t.import.confirm }))
+
+    expect(await screen.findByText(t.import.sharedChanged)).toBeInTheDocument()
+    expect(vi.mocked(api.importBackup).mock.calls.map((call) => call[1].dryRun)).toEqual([true, false, true])
+    expect(screen.getByText(t.summary.title)).toBeInTheDocument()
   })
 
   it("clears the previous report when a new file is picked", async () => {

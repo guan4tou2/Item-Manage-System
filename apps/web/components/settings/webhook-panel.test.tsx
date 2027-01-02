@@ -96,10 +96,38 @@ describe('WebhookPanel', () => {
 
     renderPanel()
 
-    expect(await screen.findByText('No webhooks yet')).toBeInTheDocument()
-    expect(
-      screen.getByText('Create an endpoint to receive item lifecycle events.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('No webhooks yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Resend failed notifications' })).not.toBeInTheDocument()
+  })
+
+  it('asks for the missing fields instead of disabling the button', async () => {
+    vi.mocked(api.listWebhooks).mockResolvedValue([])
+    renderPanel()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create webhook' }))
+
+    expect(await screen.findAllByText(enMessages.errors.field.missing)).toHaveLength(2)
+    expect(api.createWebhook).not.toHaveBeenCalled()
+  })
+
+  it('deletes a webhook only after a confirmation that names it', async () => {
+    renderPanel()
+
+    const table = await screen.findByTestId('webhooks-table')
+    fireEvent.click(within(table).getByRole('button', { name: 'Delete webhook “Inventory sync”' }))
+    expect(api.deleteWebhook).not.toHaveBeenCalled()
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete the webhook “Inventory sync”?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete webhook' }))
+    await waitFor(() => expect(api.deleteWebhook).toHaveBeenCalledWith('wh_1', 'jwt'))
+  })
+
+  it('pauses a webhook with its switch', async () => {
+    renderPanel()
+
+    const table = await screen.findByTestId('webhooks-table')
+    fireEvent.click(within(table).getByRole('switch', { name: 'Enable webhook “Inventory sync”' }))
+    await waitFor(() => expect(api.updateWebhook).toHaveBeenCalled())
   })
 
   it('creates a webhook with selected events', async () => {
@@ -110,7 +138,7 @@ describe('WebhookPanel', () => {
     fireEvent.change(screen.getByLabelText('Webhook name'), {
       target: { value: 'Inventory sync' },
     })
-    fireEvent.change(screen.getByLabelText('Endpoint URL'), {
+    fireEvent.change(screen.getByLabelText('Receiving URL'), {
       target: { value: 'https://example.com/hook' },
     })
     fireEvent.click(screen.getByLabelText('Item deleted'))
@@ -138,7 +166,7 @@ describe('WebhookPanel', () => {
     renderPanel()
 
     fireEvent.change(screen.getByLabelText('Webhook name'), { target: { value: 'Bad' } })
-    fireEvent.change(screen.getByLabelText('Endpoint URL'), { target: { value: 'http://127.0.0.1/hook' } })
+    fireEvent.change(screen.getByLabelText('Receiving URL'), { target: { value: 'http://127.0.0.1/hook' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create webhook' }))
 
     expect(await screen.findByText(enMessages.settings.webhooks.urlNotAllowed)).toBeInTheDocument()
@@ -151,7 +179,7 @@ describe('WebhookPanel', () => {
     renderPanel()
 
     fireEvent.change(screen.getByLabelText('Webhook name'), { target: { value: 'Bad' } })
-    fireEvent.change(screen.getByLabelText('Endpoint URL'), { target: { value: 'https://example.com/hook' } })
+    fireEvent.change(screen.getByLabelText('Receiving URL'), { target: { value: 'https://example.com/hook' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create webhook' }))
 
     expect(await screen.findByText(enMessages.settings.webhooks.tryAgain)).toBeInTheDocument()
@@ -175,7 +203,7 @@ describe('WebhookPanel', () => {
 
     const cards = screen.getByTestId('deliveries-cards')
     expect(within(cards).getByText('HTTP 503')).toBeInTheDocument()
-    expect(within(cards).getByText('Retry scheduled')).toBeInTheDocument()
+    expect(within(cards).getByText(/Retry scheduled/)).toBeInTheDocument()
   })
 
   it('filters deliveries by status', async () => {
@@ -210,7 +238,7 @@ describe('WebhookPanel', () => {
         'jwt',
       )
     })
-    expect(await screen.findByText('No deliveries yet')).toBeInTheDocument()
+    expect(await screen.findByText('No deliveries yet.')).toBeInTheDocument()
   })
 
   it('loads the next page of deliveries on demand', async () => {
@@ -274,7 +302,7 @@ describe('WebhookPanel', () => {
     expect(await screen.findByText('Could not load delivery history.')).toBeInTheDocument()
 
     vi.mocked(api.listWebhookDeliveries).mockResolvedValue([failedDelivery])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     await waitFor(() => {
       expect(screen.getByTestId('deliveries-table')).toBeInTheDocument()
@@ -332,21 +360,21 @@ describe('WebhookPanel', () => {
     expect(await screen.findByText('Could not load webhooks.')).toBeInTheDocument()
 
     vi.mocked(api.listWebhooks).mockResolvedValue([webhook])
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     await waitFor(() => {
       expect(api.listWebhooks).toHaveBeenCalledTimes(2)
     })
-    expect(await screen.findByText('Inventory sync')).toBeInTheDocument()
+    expect(await screen.findByTestId('webhooks-table')).toHaveTextContent('Inventory sync')
   })
 
   it('processes due retries and reports aggregate results', async () => {
     renderPanel()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Process due retries' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Resend failed notifications' }))
 
     expect(
-      await screen.findByText('Processed 3 retries, 2 succeeded, 1 remaining.'),
+      await screen.findByText('Resent 3, 2 succeeded, 1 still waiting.'),
     ).toBeInTheDocument()
   })
 })
