@@ -45,6 +45,16 @@ def visible_taxonomy(model, user_id: UUID, *, write: bool = False):
     return or_(model.owner_id == user_id, model.household_id.in_(group_id_query(user_id, write=write)))
 
 
+async def is_group_admin(session: AsyncSession, user_id: UUID, group_id: UUID) -> bool:
+    """家庭的擁有者或管理員（不含編輯者）。"""
+    membership = select(GroupMember.group_id).where(
+        GroupMember.user_id == user_id, GroupMember.role == "admin", active_membership(),
+    )
+    return await session.scalar(select(Group.id).where(
+        Group.id == group_id, or_(Group.owner_id == user_id, Group.id.in_(membership)),
+    )) is not None
+
+
 async def detach_lost_taxonomy(session: AsyncSession) -> int:
     """把「物品擁有者已經看不到」的位置／分類從物品上解除（不提交）。回傳解除的筆數。
 

@@ -165,4 +165,31 @@ async def delete(session: AsyncSession, user_id: UUID, category_id: int) -> None
         session, user_id, category_id,
         missing=HTTPException(status_code=404, detail="category not found"),
     )
+    if cat.household_id is not None:
+        await _guard_shared_delete(session, user_id, cat)
     await repo.delete(session, cat)
+
+
+async def _guard_shared_delete(session: AsyncSession, user_id: UUID, cat: Category) -> None:
+    """家庭共用的分類：刪除會讓所有人的物品失去分類、子分類變成根分類，所以比私人分類嚴格。
+
+    私人分類的刪除行為不變（物品變成未分類、子分類升為根分類）。
+    """
+    if cat.parent_id is None and cat.owner_id != user_id and not await household_service.is_group_admin(
+        session, user_id, cat.household_id,
+    ):
+        # 整棵共用的樹只有它的擁有者或家庭的擁有者／管理員可以刪。
+        raise HTTPException(status_code=403, detail={"code": "owner_or_admin_only"})
+    children = int(await session.scalar(
+        select(func.count(Category.id)).where(Category.parent_id == cat.id)
+    ) or 0)
+    # 已離開的人留下的連結不算數；其餘不論是誰的、看不看得到，都算在用。
+    await household_service.detach_lost_taxonomy(session)
+    in_use = select(func.count(Item.id)).where(Item.category_id == cat.id, Item.is_deleted.is_(False))
+    total = int(await session.scalar(in_use) or 0)
+    if children or total:
+        # 回報的數量只含呼叫者看得到的物品；別人的私人物品只擋下刪除，不透露有幾件。
+        visible = int(await session.scalar(in_use.where(household_service.visible_item(user_id))) or 0)
+        raise HTTPException(status_code=409, detail={
+            "code": "has_children" if children else "has_items", "items": visible, "children": children,
+        })

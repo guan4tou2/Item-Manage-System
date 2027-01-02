@@ -439,3 +439,51 @@ async def test_expired_membership_is_cleaned_up_by_the_guard_and_the_daily_job(c
     await expiry_scan.scan(db_session)
     for item in (in_kitchen, again):
         assert (await client.get(f"/api/items/{item['id']}", headers=editor)).json()["location"] is None
+
+
+async def test_shared_category_delete_is_guarded(client):
+    """安全複查 5：編輯者不能把還在用的共用分類刪掉，也不能刪整棵共用的樹。"""
+    owner, editor, _viewer, _outsider, group, *_ = await _family(client, "catdel")
+    admin, _ = await _user(client, "catdel_admin")
+    await client.post(
+        f"/api/groups/{group}/members", headers=owner, json={"username": "catdel_admin", "role": "admin"},
+    )
+    food = (await client.post(
+        "/api/categories", headers=owner, json={"name": "食品", "household_id": group},
+    )).json()
+    dairy = (await client.post(
+        "/api/categories", headers=owner, json={"name": "乳製品", "parent_id": food["id"]},
+    )).json()
+    private_item = await _private_item_in(client, owner, category_id=dairy["id"], name="擁有者的私人物品")
+
+    # 子分類：擁有者的私人物品還在用。編輯者看不到那件物品，數量回報 0，但刪除被擋下。
+    blocked = await client.delete(f"/api/categories/{dairy['id']}", headers=editor)
+    assert blocked.status_code == 409
+    assert blocked.json()["detail"] == {"code": "has_items", "items": 0, "children": 0}
+    assert (await client.delete(f"/api/categories/{dairy['id']}", headers=owner)).json()["detail"]["items"] == 1
+    still = (await client.get(f"/api/items/{private_item['id']}", headers=owner)).json()
+    assert still["category"]["name"] == "乳製品"
+
+    # 根分類：有子分類 → 409；編輯者連空的共用根分類也不能刪。
+    assert (await client.delete(f"/api/categories/{food['id']}", headers=editor)).status_code == 403
+    has_children = await client.delete(f"/api/categories/{food['id']}", headers=owner)
+    assert has_children.status_code == 409 and has_children.json()["detail"]["code"] == "has_children"
+
+    await client.patch(f"/api/items/{private_item['id']}", headers=owner, json={"category_id": None})
+    assert (await client.delete(f"/api/categories/{dairy['id']}", headers=editor)).status_code == 204
+    denied = await client.delete(f"/api/categories/{food['id']}", headers=editor)
+    assert denied.status_code == 403 and denied.json()["detail"] == {"code": "owner_or_admin_only"}
+    assert (await client.delete(f"/api/categories/{food['id']}", headers=admin)).status_code == 204
+    assert (await client.get("/api/categories", headers=owner)).json() == []
+
+
+async def test_private_category_delete_is_unchanged(client):
+    solo, _ = await _user(client, "catdel_solo")
+    parent = (await client.post("/api/categories", headers=solo, json={"name": "工具"})).json()
+    child = (await client.post(
+        "/api/categories", headers=solo, json={"name": "手工具", "parent_id": parent["id"]},
+    )).json()
+    item = await _private_item_in(client, solo, category_id=parent["id"])
+    assert (await client.delete(f"/api/categories/{parent['id']}", headers=solo)).status_code == 204
+    assert (await client.get(f"/api/items/{item['id']}", headers=solo)).json()["category"] is None
+    assert [node["id"] for node in (await client.get("/api/categories", headers=solo)).json()] == [child["id"]]
