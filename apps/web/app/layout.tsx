@@ -17,7 +17,7 @@ export async function generateMetadata() {
   const t = await getTranslations()
   return {
     title: t('appName'),
-    description: t('landing.tagline'),
+    description: t('appTagline'),
     manifest: '/manifest.webmanifest',
     applicationName: 'IMS',
     appleWebApp: {
