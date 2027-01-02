@@ -5,8 +5,10 @@ from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.category import Category
 from app.models.group import Group, GroupMember
 from app.models.item import Item
+from app.models.location import Location
 from app.services.household_service import active_membership
 
 
@@ -65,6 +67,11 @@ async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
     result = await session.execute(stmt)
     if result.rowcount:
         await session.execute(sa_update(Item).where(Item.household_id == group_id).values(household_id=None))
+        # 家庭解散：共用的位置與分類回到各自擁有者的私人範圍。
+        for model in (Location, Category):
+            await session.execute(
+                sa_update(model).where(model.household_id == group_id).values(household_id=None)
+            )
     await session.commit()
     return (result.rowcount or 0) > 0
 
@@ -132,5 +139,10 @@ async def remove_member(
         await session.execute(sa_update(Item).where(
             Item.household_id == group_id, Item.owner_id == user_id,
         ).values(household_id=None))
+        # 退出者自己分享的位置與分類樹跟物品一樣回到私人範圍。
+        for model in (Location, Category):
+            await session.execute(sa_update(model).where(
+                model.household_id == group_id, model.owner_id == user_id,
+            ).values(household_id=None))
     await session.commit()
     return (result.rowcount or 0) > 0

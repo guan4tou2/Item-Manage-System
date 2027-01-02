@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload
 
@@ -18,20 +18,31 @@ from app.models.location import Location
 from app.models.tag import Tag, item_tags
 from app.models.warehouse import Warehouse
 from app.repositories.valuation import item_unpriced, item_value
+from app.services.household_service import visible_item, visible_taxonomy
+
+
+def _scope(user_id: UUID):
+    """統計範圍＝物品列表的可見範圍：本人的物品，加上所屬家庭共享的物品。"""
+    return visible_item(user_id)
+
+
+def _value_scope(user_id: UUID):
+    """估值範圍：可見物品中成本對此人公開者（他人隱藏成本的物品不列入估值）。"""
+    return and_(visible_item(user_id), or_(Item.owner_id == user_id, Item.hide_cost.is_(False)))
 
 
 async def overview(session: AsyncSession, owner_id: UUID) -> dict[str, int]:
     item_stmt = select(
         func.count(Item.id),
         func.coalesce(func.sum(Item.quantity), 0),
-    ).where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+    ).where(_scope(owner_id), Item.is_deleted.is_(False))
     total_items, total_quantity = (await session.execute(item_stmt)).one()
 
     total_categories = (await session.execute(
-        select(func.count(Category.id)).where(Category.owner_id == owner_id)
+        select(func.count(Category.id)).where(visible_taxonomy(Category, owner_id))
     )).scalar_one()
     total_locations = (await session.execute(
-        select(func.count(Location.id)).where(Location.owner_id == owner_id)
+        select(func.count(Location.id)).where(visible_taxonomy(Location, owner_id))
     )).scalar_one()
     total_tags = (await session.execute(
         select(func.count(Tag.id)).where(Tag.owner_id == owner_id)
@@ -42,7 +53,7 @@ async def overview(session: AsyncSession, owner_id: UUID) -> dict[str, int]:
 
     low_stock_items = (await session.execute(
         select(func.count(Item.id)).where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             Item.min_quantity.is_not(None),
             Item.quantity < Item.min_quantity,
@@ -54,7 +65,7 @@ async def overview(session: AsyncSession, owner_id: UUID) -> dict[str, int]:
         .select_from(ItemLoan)
         .join(Item, Item.id == ItemLoan.item_id)
         .where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             ItemLoan.returned_at.is_(None),
         )
@@ -82,7 +93,7 @@ async def by_category(session: AsyncSession, owner_id: UUID) -> list[dict]:
         )
         .select_from(Item)
         .outerjoin(cat, cat.id == Item.category_id)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_scope(owner_id), Item.is_deleted.is_(False))
         .group_by(Item.category_id, cat.name)
         .order_by(func.count(Item.id).desc())
     )
@@ -100,7 +111,7 @@ async def by_location(session: AsyncSession, owner_id: UUID) -> list[dict]:
         select(Item.location_id, func.count(Item.id).label("count"))
         .select_from(Item)
         .outerjoin(loc, loc.id == Item.location_id)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_scope(owner_id), Item.is_deleted.is_(False))
         .group_by(Item.location_id)
         .order_by(func.count(Item.id).desc())
     )
@@ -112,31 +123,29 @@ async def by_location(session: AsyncSession, owner_id: UUID) -> list[dict]:
 
 
 async def by_tag(session: AsyncSession, owner_id: UUID, *, limit: int) -> list[dict]:
+    """可見物品的標籤分布。家人各自的同名標籤合併成一列，id 優先用本人的標籤。"""
     stmt = (
-        select(Tag.id, Tag.name, func.count(item_tags.c.item_id).label("count"))
+        select(Tag.id, Tag.name, Tag.owner_id, func.count(item_tags.c.item_id).label("count"))
         .select_from(Tag)
         .join(item_tags, item_tags.c.tag_id == Tag.id)
         .join(Item, Item.id == item_tags.c.item_id)
-        .where(
-            Tag.owner_id == owner_id,
-            Item.owner_id == owner_id,
-            Item.is_deleted.is_(False),
-        )
-        .group_by(Tag.id, Tag.name)
-        .order_by(func.count(item_tags.c.item_id).desc())
-        .limit(limit)
+        .where(_scope(owner_id), Item.is_deleted.is_(False))
+        .group_by(Tag.id, Tag.name, Tag.owner_id)
     )
-    rows = (await session.execute(stmt)).all()
-    return [
-        {"tag_id": r.id, "name": r.name, "count": int(r.count)}
-        for r in rows
-    ]
+    merged: dict[str, dict] = {}
+    for r in (await session.execute(stmt)).all():
+        bucket = merged.setdefault(r.name, {"tag_id": r.id, "name": r.name, "count": 0, "own": False})
+        bucket["count"] += int(r.count)
+        if r.owner_id == owner_id and not bucket["own"]:
+            bucket["tag_id"], bucket["own"] = r.id, True
+    rows = sorted(merged.values(), key=lambda bucket: (-bucket["count"], bucket["name"]))[:limit]
+    return [{"tag_id": r["tag_id"], "name": r["name"], "count": r["count"]} for r in rows]
 
 
 async def recent_items(session: AsyncSession, owner_id: UUID, *, limit: int) -> list[Item]:
     stmt = (
         select(Item)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_scope(owner_id), Item.is_deleted.is_(False))
         .order_by(Item.created_at.desc())
         .limit(limit)
         .options(
@@ -159,6 +168,7 @@ async def by_warehouse(session: AsyncSession, owner_id: UUID) -> list[dict]:
         )
         .select_from(Item)
         .outerjoin(wh, wh.id == Item.warehouse_id)
+        # 倉庫是個人設定，不跨帳號彙總。
         .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
         .group_by(Item.warehouse_id, wh.name)
         .order_by(func.count(Item.id).desc())
@@ -185,7 +195,7 @@ async def low_stock(
             Item.min_quantity,
         )
         .where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             Item.min_quantity.is_not(None),
             Item.quantity < Item.min_quantity,
@@ -222,7 +232,7 @@ async def active_loans(
         .select_from(ItemLoan)
         .join(Item, Item.id == ItemLoan.item_id)
         .where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             ItemLoan.returned_at.is_(None),
         )
@@ -266,7 +276,7 @@ async def trend_daily(
             func.count(Item.id).label("count"),
         )
         .where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             Item.created_at >= start_dt,
         )
@@ -289,6 +299,26 @@ async def trend_daily(
     return out
 
 
+def activity_reason(reason: str | None) -> tuple[str | None, str | None]:
+    """數量紀錄的內部原因 → (穩定代碼, 附註)。
+
+    內部原因帶有批次 id（`batch:add:<uuid>`）或盤點名稱；前端用代碼顯示在地化文字，
+    不必把原始字串攤給使用者。不認得的（使用者自填）原因放在附註。
+    """
+    if not reason:
+        return None, None
+    head, _, tail = reason.partition(":")
+    if head == "batch":
+        return f"batch:{tail.partition(':')[0]}", None
+    if head == "stocktake":
+        return "stocktake", tail or None
+    if head == "inventory" and tail:
+        return reason, None
+    if reason == "shopping_receipt":
+        return "inventory:shopping_receipt", None
+    return "other", reason
+
+
 async def recent_activity(
     session: AsyncSession, owner_id: UUID, *, limit: int
 ) -> list[dict]:
@@ -306,7 +336,7 @@ async def recent_activity(
         )
         .select_from(QuantityLog)
         .join(Item, Item.id == QuantityLog.item_id)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_scope(owner_id), Item.is_deleted.is_(False))
         .order_by(QuantityLog.created_at.desc())
         .limit(limit)
     )
@@ -314,12 +344,16 @@ async def recent_activity(
         delta = r.new_quantity - r.old_quantity
         sign = "+" if delta > 0 else ""
         reason_suffix = f"（{r.reason}）" if r.reason else ""
+        code, note = activity_reason(r.reason)
         entries.append({
             "kind": "quantity",
             "at": r.created_at,
             "item_id": r.item_id,
             "item_name": r.name,
             "summary": f"{r.name} {sign}{delta}{reason_suffix}",
+            "delta": delta,
+            "reason": code,
+            "detail": note,
         })
 
     lstmt_out = (
@@ -331,7 +365,7 @@ async def recent_activity(
         )
         .select_from(ItemLoan)
         .join(Item, Item.id == ItemLoan.item_id)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_scope(owner_id), Item.is_deleted.is_(False))
         .order_by(ItemLoan.lent_at.desc())
         .limit(limit)
     )
@@ -344,6 +378,7 @@ async def recent_activity(
             "item_id": r.item_id,
             "item_name": r.name,
             "summary": f"{r.name}{borrower_suffix}",
+            "detail": r.borrower_label,
         })
 
     lstmt_back = (
@@ -355,7 +390,7 @@ async def recent_activity(
         .select_from(ItemLoan)
         .join(Item, Item.id == ItemLoan.item_id)
         .where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             ItemLoan.returned_at.is_not(None),
         )
@@ -379,7 +414,7 @@ async def recent_activity(
         )
         .select_from(ItemVersion)
         .join(Item, Item.id == ItemVersion.item_id)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_scope(owner_id), Item.is_deleted.is_(False))
         .order_by(ItemVersion.created_at.desc())
         .limit(limit)
     )
@@ -401,7 +436,7 @@ async def expiry(
 ) -> dict:
     """到期統計（Phase 22）：單一聚合子查詢取每物品最急到期。
 
-    範圍比照 `low_stock`（owner 自有、未刪除）；`days` 為 expiring 視窗
+    範圍比照 `low_stock`（本人可見、未刪除）；`days` 為 expiring 視窗
     （today ≤ soonest ≤ today+days）；`items` 為視窗內（含已過期）soonest
     最早前 `limit` 筆。全程固定三個查詢（＋Phase 24 `reminded_today`
     EXISTS），不得 per-item 查詢。
@@ -430,7 +465,7 @@ async def expiry(
         )
         .select_from(Item)
         .where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             soonest.is_not(None),
         )
@@ -440,7 +475,7 @@ async def expiry(
     items_stmt = (
         select(Item.id, Item.name, Item.quantity, soonest.label("soonest_expiry"))
         .where(
-            Item.owner_id == owner_id,
+            _scope(owner_id),
             Item.is_deleted.is_(False),
             soonest.is_not(None),
             soonest <= horizon,
@@ -456,7 +491,7 @@ async def expiry(
         select(ExpiryAlert.id)
         .join(ItemBatch, ItemBatch.id == ExpiryAlert.batch_id)
         .join(Item, Item.id == ItemBatch.item_id)
-        .where(Item.owner_id == owner_id, ExpiryAlert.sent_on == today)
+        .where(_scope(owner_id), ExpiryAlert.sent_on == today)
         .limit(1)
     )
     reminded_today = (
@@ -498,7 +533,7 @@ async def value_totals(session: AsyncSession, owner_id: UUID) -> dict:
             ).label("unpriced_items"),
         )
         .select_from(Item)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_value_scope(owner_id), Item.is_deleted.is_(False))
     )
     row = (await session.execute(stmt)).one()
     total_items = int(row.total_items)
@@ -522,7 +557,7 @@ async def value_by_category(session: AsyncSession, owner_id: UUID) -> list[dict]
         )
         .select_from(Item)
         .outerjoin(cat, cat.id == Item.category_id)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_value_scope(owner_id), Item.is_deleted.is_(False))
         .group_by(Item.category_id, cat.name)
         .order_by(_value_expr().desc())
     )
@@ -547,7 +582,7 @@ async def value_by_location(session: AsyncSession, owner_id: UUID) -> list[dict]
             func.count(Item.id).label("count"),
         )
         .select_from(Item)
-        .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
+        .where(_value_scope(owner_id), Item.is_deleted.is_(False))
         .group_by(Item.location_id)
         .order_by(_value_expr().desc())
     )
@@ -569,6 +604,7 @@ async def value_by_warehouse(session: AsyncSession, owner_id: UUID) -> list[dict
         )
         .select_from(Item)
         .outerjoin(wh, wh.id == Item.warehouse_id)
+        # 倉庫是個人設定，不跨帳號彙總。
         .where(Item.owner_id == owner_id, Item.is_deleted.is_(False))
         .group_by(Item.warehouse_id, wh.name)
         .order_by(_value_expr().desc())

@@ -74,8 +74,9 @@ async def test_fefo_undo_restores_original_batches_and_reverses_statistics(clien
     assert report[0]["consumed"] == 0
     assert report[0]["estimated_days_left"] is None
     notifications = (await client.get("/api/notifications", headers=auth)).json()["items"]
-    # One creation alert (1 < 2), then one threshold crossing (2 → 1).
-    assert sum(notification["type"] == "low_stock" for notification in notifications) == 2
+    # RO-11: the creation alert (1 < 2) and the crossing alert (2 → 1) were both withdrawn
+    # when stock came back to 3, which is not below the threshold of 2.
+    assert sum(notification["type"] == "low_stock" for notification in notifications) == 0
 
 
 async def test_private_activity_and_adjustments_are_unavailable_to_other_users(client):

@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.models.image import Image
 from app.models.item import Item
-from app.services.household_service import visible_item
+from app.models.location import Location
+from app.services.household_service import visible_item, visible_taxonomy
 
 
 _ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -23,20 +24,34 @@ _EXT_BY_MIME = {
 }
 
 
+def _unsupported(mime: str, *, document: bool) -> HTTPException:
+    allowed = sorted(_ALLOWED_MIME | ({"application/pdf"} if document else set()))
+    return HTTPException(status_code=415, detail={
+        "code": "unsupported_media_type", "received": mime, "allowed": allowed,
+    })
+
+
+def _too_large(limit: int) -> HTTPException:
+    # 介面用 max_bytes 說「超過 10 MB」；數字來自設定，不寫死在前端。
+    return HTTPException(status_code=413, detail={"code": "file_too_large", "max_bytes": limit})
+
+
 async def upload(session: AsyncSession, owner_id: UUID, upload_file: UploadFile, *, document: bool = False) -> Image:
     settings = get_settings()
     mime = (upload_file.content_type or "").lower()
     pdf = document and mime == "application/pdf"
     if not pdf and mime not in _ALLOWED_MIME:
-        raise HTTPException(status_code=415, detail=f"unsupported mime: {mime!r}")
+        raise _unsupported(mime, document=document)
+    if upload_file.size is not None and upload_file.size > settings.max_image_bytes:
+        raise _too_large(settings.max_image_bytes)  # 已知大小就不必先整個讀進記憶體
 
     data = await upload_file.read()
     if pdf and not data.startswith(b"%PDF-"):
-        raise HTTPException(415, "invalid document")
+        raise _unsupported(mime, document=document)
     if len(data) == 0:
-        raise HTTPException(status_code=400, detail="empty upload")
+        raise HTTPException(status_code=400, detail={"code": "empty_file"})
     if len(data) > settings.max_image_bytes:
-        raise HTTPException(status_code=413, detail="file too large")
+        raise _too_large(settings.max_image_bytes)
 
     owner_dir = Path(settings.media_dir) / str(owner_id)
     owner_dir.mkdir(parents=True, exist_ok=True)
@@ -71,7 +86,14 @@ async def get_visible(
         Item.owner_id == image.owner_id, Item.image_id == image_id,
         Item.is_deleted.is_(False), visible_item(viewer_id),
     ).limit(1))
-    return image if shared is not None else None
+    if shared is not None:
+        return image
+    # 家庭共用位置的平面圖：看得到位置的人也看得到圖。
+    plan = await session.scalar(select(Location.id).where(
+        Location.floor_plan_image_id == image_id, Location.owner_id == image.owner_id,
+        visible_taxonomy(Location, viewer_id),
+    ).limit(1))
+    return image if plan is not None else None
 
 
 async def delete(session: AsyncSession, owner_id: UUID, image_id: UUID) -> bool:

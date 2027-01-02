@@ -20,7 +20,11 @@ from app.schemas.item import (
     ItemRead,
     ItemUpdate,
 )
+from app.schemas.types import INT32_MAX, DbId
 from app.services import items_service
+
+#: 頁碼上限：offset＝(page-1)×per_page 不得超出資料庫整數範圍。
+MAX_PAGE = 1_000_000
 
 router = APIRouter(route_class=WriterGuardRoute, prefix="/api/items", tags=["items"])
 
@@ -28,20 +32,23 @@ router = APIRouter(route_class=WriterGuardRoute, prefix="/api/items", tags=["ite
 @router.get("", response_model=ItemListResponse)
 async def list_items(
     q: str | None = None,
-    category_id: int | None = None,
-    location_id: int | None = None,
+    category_id: int | None = Query(default=None, ge=1, le=INT32_MAX),
+    location_id: int | None = Query(default=None, ge=1, le=INT32_MAX),
     location_scope: Literal["subtree", "exact"] = "subtree",
-    warehouse_id: int | None = None,
-    tag_ids: list[int] | None = Query(default=None),
+    warehouse_id: int | None = Query(default=None, ge=1, le=INT32_MAX),
+    tag_ids: list[DbId] | None = Query(default=None),
     favorite: bool | None = None,
     expiry: Literal["expired", "expiring_soon"] | None = None,
     loan: Literal["borrowed", "overdue"] | None = None,
-    min_quantity: int | None = Query(default=None, ge=0),
-    max_quantity: int | None = Query(default=None, ge=0),
-    sort: Literal["expiry_asc", "name_asc", "created_desc"] | None = None,
+    min_quantity: int | None = Query(default=None, ge=0, le=INT32_MAX),
+    max_quantity: int | None = Query(default=None, ge=0, le=INT32_MAX),
+    low_stock: bool | None = None,
+    sort: Literal[
+        "expiry_asc", "name_asc", "name_desc", "created_desc", "updated_desc", "quantity_asc", "quantity_desc",
+    ] | None = None,
     owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
     household_id: UUID | None = None,
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=MAX_PAGE),
     per_page: int = Query(default=20, ge=1, le=100),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
@@ -60,6 +67,7 @@ async def list_items(
         loan=loan,
         min_quantity=min_quantity,
         max_quantity=max_quantity,
+        low_stock=low_stock,
         sort=sort,
         owner_scope=owner_scope,
         household_id=household_id,
@@ -123,12 +131,23 @@ async def bulk_delete_items(
 
 @router.get("/trash", response_model=ItemListResponse)
 async def list_deleted_items(
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=MAX_PAGE),
     per_page: int = Query(default=20, ge=1, le=100),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> ItemListResponse:
     return await items_service.list_deleted_items(session, user.id, page=page, per_page=per_page)
+
+
+@router.delete("/{item_id}/permanent", status_code=204, response_class=Response)
+async def purge_item(
+    item_id: UUID,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    """永久刪除回收站裡的物品（無法復原）。只有擁有者可以，而且物品必須已在回收站。"""
+    await items_service.purge_item(session, user.id, item_id)
+    return Response(status_code=204)
 
 
 @router.post("/{item_id}/restore", status_code=204, response_class=Response)

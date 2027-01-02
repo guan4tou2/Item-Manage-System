@@ -176,7 +176,7 @@ async def _labels(
     if filters.category_id is not None:
         category_label = await session.scalar(
             select(Category.name).where(
-                Category.id == filters.category_id, Category.owner_id == user_id
+                Category.id == filters.category_id, household_service.visible_taxonomy(Category, user_id)
             )
         )
     return location_label, category_label

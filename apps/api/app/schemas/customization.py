@@ -80,6 +80,11 @@ class QuantityLogRead(BaseModel):
     new_quantity: int
     reason: Optional[str]
     created_at: datetime
+    # RO-14：誰、增減多少、為什麼（穩定代碼），物品頁不必解析 reason。
+    username: Optional[str] = None
+    delta: int = 0
+    reason_code: Optional[str] = None
+    detail: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

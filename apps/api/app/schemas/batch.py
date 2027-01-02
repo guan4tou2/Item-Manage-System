@@ -9,11 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import clock
 from app.schemas.item import COST_FIELD
+from app.schemas.types import INT32_MAX
 
 
 class BatchCreate(BaseModel):
     #: 省略＝首建時沿用 items.quantity（既有數量併入第一批）
-    quantity: Optional[int] = Field(default=None, ge=1)
+    quantity: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
     expiry_date: Optional[date] = None
     received_at: Optional[date] = None
     note: Optional[str] = None
@@ -21,7 +22,7 @@ class BatchCreate(BaseModel):
 
 
 class BatchUpdate(BaseModel):
-    quantity: Optional[int] = Field(default=None, ge=1)
+    quantity: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
     expiry_date: Optional[date] = None
     note: Optional[str] = None
     unit_cost: Optional[Decimal] = COST_FIELD
@@ -30,7 +31,7 @@ class BatchUpdate(BaseModel):
 
 
 class BatchConsume(BaseModel):
-    quantity: int = Field(ge=1)
+    quantity: int = Field(ge=1, le=INT32_MAX)
 
 
 class BatchConsumeSplit(BaseModel):

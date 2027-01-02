@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import errors
 from app.config import get_settings
 from app.logging_config import configure_logging
 from app.middleware.observability import ObservabilityMiddleware
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(ObservabilityMiddleware)
+    errors.install(app)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(oauth_routes.router)

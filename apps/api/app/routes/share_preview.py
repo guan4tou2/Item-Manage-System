@@ -32,7 +32,7 @@ async def preview_share(body: SharePreviewRequest, session: Db, user: Actor, res
         await items_service._validate_refs(session, user.id, draft.category_id, draft.location_id)
         await items_service._validate_warehouse(session, user.id, draft.warehouse_id)
         await items_service._validate_image(session, user.id, draft.image_id)
-        category = await categories_repository.get_owned(session, user.id, draft.category_id) if draft.category_id is not None else None
+        category = await categories_repository.get_visible(session, user.id, draft.category_id) if draft.category_id is not None else None
         location = None
         if draft.location_id is not None:
             locations = await locations_repository.fetch_all(session, user.id)

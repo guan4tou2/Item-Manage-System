@@ -5,14 +5,17 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.clock import today_taipei
 from app.db.base import _utcnow
 from app.models.idempotency_key import IdempotencyKey
 from app.models.image import Image
 from app.models.item import Item
+from app.models.item_batch import ItemBatch
+from app.models.loan import ItemLoan
 from app.models.warehouse import Warehouse
 from app.repositories import (
     categories_repository,
@@ -32,12 +35,15 @@ from app.schemas.item import (
 from app.services import (
     audit_service,
     barcode_service,
+    expiry_scan,
     household_service,
     food_service,
     loans_service,
     preferences_service,
     item_history_service,
+    low_stock_service,
     notifications_service,
+    versioning,
     webhooks_service,
 )
 
@@ -51,23 +57,16 @@ def _location_view(loc, *, path: str | None) -> dict:
         "sort_order": loc.sort_order,
         "floor_plan_image_id": loc.floor_plan_image_id,
         "path": path or loc.name,
+        "owner_id": loc.owner_id,
+        "household_id": loc.household_id,
     }
 
 
 async def paths_for_items(session: AsyncSession, items) -> dict[int, str]:
-    """item 所屬 owner 的位置樹路徑（物品可能屬於他人：共享清單／群組可見）。"""
-    by_owner: dict[UUID, set[int]] = {}
-    for item in items:
-        if item.location_id is None:
-            continue
-        by_owner.setdefault(item.owner_id, set()).add(item.location_id)
-    if not by_owner:
-        return {}
-    out: dict[int, str] = {}
-    for owner, location_ids in by_owner.items():
-        locations = await locations_repository.fetch_all(session, owner)
-        out.update(locations_repository.paths_for(locations, sorted(location_ids)))
-    return out
+    """物品所在位置的完整路徑（物品可能屬於他人，位置也可能是家庭共用的樹）。"""
+    return await locations_repository.paths_for_ids(
+        session, [item.location_id for item in items if item.location_id is not None]
+    )
 
 
 def _to_read(
@@ -76,8 +75,11 @@ def _to_read(
     viewer_id: UUID | None = None,
     soonest_expiry: date | None = None,
     location_path: str | None = None,
+    write_groups: set[UUID] | None = None,
+    loan: tuple[int, date | None] | None = None,
 ) -> ItemRead:
     household_view = viewer_id not in (None, item.owner_id)
+    loans_active, loan_due = loan or (0, None)
     cost, notes = household_service.visible_cost_and_notes(
         item.cost, item.notes, hide_cost=household_view and item.hide_cost, hide_notes=household_view and item.hide_notes,
     )
@@ -94,6 +96,9 @@ def _to_read(
         "cost": cost,
         "track_batches": item.track_batches,
         "soonest_expiry": soonest_expiry,
+        "loans_active": loans_active,
+        "loan_due": loan_due,
+        "loan_overdue": loan_due is not None and loan_due < today_taipei(),
         "notes": notes,
         "is_favorite": item.is_favorite,
         "image_id": item.image_id,
@@ -103,6 +108,8 @@ def _to_read(
         "hide_notes": item.hide_notes,
         "owner_id": item.owner_id,
         "owner_username": item.owner.username,
+        # 擁有者，或物品所屬家庭的擁有者／管理員／編輯者。
+        "can_edit": not household_view or item.household_id in (write_groups or ()),
         "created_at": item.created_at,
         "updated_at": item.updated_at,
         "category": item.category,
@@ -120,7 +127,25 @@ async def _read_with_location(
 ) -> ItemRead:
     paths = await paths_for_items(session, [item])
     path = paths.get(item.location_id) if item.location_id is not None else None
-    return _to_read(item, viewer_id=viewer_id, soonest_expiry=soonest_expiry, location_path=path)
+    write_groups = None
+    if viewer_id is not None and viewer_id != item.owner_id:
+        write_groups = await household_service.group_ids(session, viewer_id, write=True)
+    return _to_read(
+        item, viewer_id=viewer_id, soonest_expiry=soonest_expiry, location_path=path,
+        write_groups=write_groups, loan=(await _loan_summaries(session, [item.id])).get(item.id),
+    )
+
+
+async def _loan_summaries(session: AsyncSession, item_ids: list[UUID]) -> dict[UUID, tuple[int, date | None]]:
+    """未歸還的借出：每件物品的筆數與最早的預計歸還日（清單用來標示借出中／逾期）。"""
+    if not item_ids:
+        return {}
+    rows = await session.execute(
+        select(ItemLoan.item_id, func.count(ItemLoan.id), func.min(ItemLoan.expected_return))
+        .where(ItemLoan.item_id.in_(item_ids), ItemLoan.returned_at.is_(None))
+        .group_by(ItemLoan.item_id)
+    )
+    return {item_id: (int(count), due) for item_id, count, due in rows.all()}
 
 
 async def toggle_favorite(
@@ -136,16 +161,25 @@ async def toggle_favorite(
 
 async def _validate_refs(
     session: AsyncSession,
-    owner_id: UUID,
+    actor_id: UUID,
     category_id: int | None,
     location_id: int | None,
+    *,
+    owner_id: UUID | None = None,
 ) -> None:
-    if category_id is not None:
-        if await categories_repository.get_owned(session, owner_id, category_id) is None:
-            raise HTTPException(status_code=422, detail="category_id not found")
-    if location_id is not None:
-        if await locations_repository.get_owned(session, owner_id, location_id) is None:
-            raise HTTPException(status_code=422, detail="location_id not found")
+    """分類與位置必須是操作者看得到的（本人的或家庭共用的）。
+
+    代家人修改共享物品時（`owner_id` 為物品擁有者），物品擁有者也必須看得到，
+    否則物品會落在擁有者自己選不到的位置。
+    """
+    users = {actor_id, owner_id or actor_id}
+    for user_id in users:
+        if category_id is not None:
+            if await categories_repository.get_visible(session, user_id, category_id) is None:
+                raise HTTPException(status_code=422, detail="category_id not found")
+        if location_id is not None:
+            if await locations_repository.get_visible(session, user_id, location_id) is None:
+                raise HTTPException(status_code=422, detail="location_id not found")
 
 
 async def list_items(
@@ -168,6 +202,7 @@ async def list_items(
     per_page: int,
     owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
     household_id: UUID | None = None,
+    low_stock: bool | None = None,
 ) -> ItemListResponse:
     criteria = [household_service.visible_item(owner_id)]
     if owner_scope in ("mine", "private"):
@@ -209,13 +244,19 @@ async def list_items(
         sort=sort,
         page=page,
         per_page=per_page,
+        low_stock=low_stock,
+        viewer_id=owner_id,
     )
     paths = await paths_for_items(session, [row[0] for row in rows])
+    write_groups = await household_service.group_ids(session, owner_id, write=True)
+    loans = await _loan_summaries(session, [row[0].id for row in rows])
     return ItemListResponse(
         items=[
             _to_read(
                 row[0],
                 viewer_id=owner_id,
+                write_groups=write_groups,
+                loan=loans.get(row[0].id),
                 soonest_expiry=row[1],
                 location_path=(
                     paths.get(row[0].location_id)
@@ -247,9 +288,35 @@ async def list_deleted_items(
     )
 
 
+async def purge_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> None:
+    """永久刪除：只限擁有者、只限已在回收站的物品；合併留下的來源紀錄不在此列。
+
+    批次、數量紀錄、借出、提醒等附屬資料由資料庫的 ON DELETE CASCADE 一併移除；
+    採買項目與 AI 草稿只解除連結。照片檔案不在這裡刪（可能被其他物品使用）。
+    """
+    item = await session.scalar(select(Item).where(
+        Item.id == item_id, Item.owner_id == owner_id,
+        Item.is_deleted.is_(True), Item.merged_into_id.is_(None),
+    ).with_for_update())
+    if item is None:
+        raise HTTPException(status_code=404, detail="deleted item not found")
+    name = item.name
+    await low_stock_service.dismiss_for_items(session, [item.id])
+    await session.delete(item)
+    await session.commit()
+    await audit_service.log(
+        session, user_id=owner_id, action="item.purged", resource_type="item",
+        resource_id=str(item_id), meta={"name": name},
+    )
+
+
 async def restore_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> None:
     if not await items_repository.restore_deleted(session, owner_id, item_id):
         raise HTTPException(status_code=404, detail="deleted item not found")
+    # 刪除時通知已撤下；還原回來仍低於門檻就補一則站內通知（不重發外部推播）。
+    item = await items_repository.get_owned(session, owner_id, item_id)
+    if item is not None and await low_stock_service.stage_current(session, item):
+        await session.commit()
     await audit_service.log(
         session, user_id=owner_id, action="item.restored", resource_type="item", resource_id=str(item_id)
     )
@@ -336,6 +403,11 @@ async def create_item(
     await _validate_image(session, owner_id, body.image_id)
     await _validate_warehouse(session, owner_id, body.warehouse_id)
     tags = await tags_repository.get_or_create_many(session, owner_id, body.tag_names)
+    # 批次追蹤的物品只有在用戶端明確送出數量時才有第一批；表單的隱藏預設值 1
+    # 不得變成一筆無到期日的批次（RO-03）。
+    quantity = body.quantity
+    if body.track_batches and "quantity" not in body.model_fields_set:
+        quantity = 0
     item = Item(
         owner_id=owner_id,
         name=body.name,
@@ -347,23 +419,31 @@ async def create_item(
         household_id=household_id,
         hide_cost=body.hide_cost,
         hide_notes=body.hide_notes,
-        quantity=body.quantity,
+        quantity=quantity,
         min_quantity=body.min_quantity,
         unit=body.unit,
         pack_size=body.pack_size,
         target_quantity=body.target_quantity,
         cost=body.cost,
+        track_batches=body.track_batches,
         notes=body.notes,
         image_id=body.image_id,
         tags=tags,
     )
+    session.add(item)
+    await session.flush()
+    if body.track_batches and quantity > 0:
+        session.add(ItemBatch(
+            item_id=item.id, quantity=quantity, expiry_date=body.expiry_date,
+            received_at=today_taipei(),
+        ))
     if idempotency_key is not None:
-        session.add(item)
-        await session.flush()
         session.add(IdempotencyKey(owner_id=owner_id, key=idempotency_key, item_id=item.id))
     created = await items_repository.create(session, item)
     if (
-        created.min_quantity is not None
+        # 尚未進貨的批次物品不是「庫存不足」，第一次進貨後才開始判斷。
+        not (created.track_batches and created.quantity == 0)
+        and created.min_quantity is not None
         and created.min_quantity > 0
         and created.quantity < created.min_quantity
     ):
@@ -375,7 +455,11 @@ async def create_item(
             body=f"目前數量：{created.quantity}，提醒閾值：{created.min_quantity}",
             link=f"/items/{created.id}",
         )
-    result = await _read_with_location(session, created)
+    if body.expiry_date is not None:
+        await expiry_scan.check_item(session, created.id)
+    result = await _read_with_location(
+        session, created, soonest_expiry=body.expiry_date if created.quantity else None,
+    )
     await webhooks_service.dispatch(
         session, owner_id, "item.created",
         {"id": str(created.id), "name": created.name},
@@ -393,35 +477,43 @@ def _advance_version(item: Item) -> None:
     item.updated_at = max(_utcnow(), _as_utc(item.updated_at) + timedelta(microseconds=1))
 
 
-async def _check_if_match(session: AsyncSession, item: Item, if_match: str | None) -> None:
-    if if_match is None:
-        return
-    value = if_match.strip()
-    if value.startswith("W/"):
-        value = value[2:]
-    if value.startswith('"') and value.endswith('"'):
-        value = value[1:-1]
-    try:
-        expected = _as_utc(datetime.fromisoformat(value))
-    except ValueError:
-        raise HTTPException(status_code=422, detail="invalid If-Match timestamp") from None
-    if expected != _as_utc(item.updated_at):
-        current = await _read_with_location(session, item)
+async def _check_if_match(
+    session: AsyncSession, item: Item, if_match: str | None, *, viewer_id: UUID | None = None,
+) -> None:
+    if versioning.is_stale(if_match, item.updated_at):
+        current = await _read_with_location(session, item, viewer_id=viewer_id)
         raise HTTPException(
             status_code=412,
             detail={"code": "item_modified", "current": current.model_dump(mode="json")},
         )
 
 
+#: 只有物品擁有者可以改的欄位：分享範圍與隱藏設定是擁有者的決定；倉庫與圖片屬於個人。
+OWNER_ONLY_FIELDS = ("household_id", "hide_cost", "hide_notes", "warehouse_id", "image_id")
+
+
 async def update_item(
-    session: AsyncSession, owner_id: UUID, item_id: UUID, body: ItemUpdate,
+    session: AsyncSession, actor_id: UUID, item_id: UUID, body: ItemUpdate,
     *, if_match: str | None = None,
 ) -> ItemRead:
-    item = await items_repository.get_owned(session, owner_id, item_id, for_update=True)
-    if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
-    await _check_if_match(session, item, if_match)
+    """修改物品。擁有者可改全部欄位；物品分享到家庭後，該家庭的擁有者、管理員與
+    編輯者可以改內容（名稱、位置、分類、數量、門檻、標籤…），但不能改分享設定。"""
+    item = await household_service.get_item(session, actor_id, item_id, write=True, for_update=True)
+    owner_id = item.owner_id
+    is_owner = owner_id == actor_id
+    await _check_if_match(session, item, if_match, viewer_id=actor_id)
     fields = body.model_dump(exclude_unset=True)
+    if not is_owner:
+        # 對此人隱藏的欄位：他看到的是空值，整張表單送回來時不得把真正的值蓋掉。
+        if item.hide_cost:
+            fields.pop("cost", None)
+        if item.hide_notes:
+            fields.pop("notes", None)
+        changed = [name for name in OWNER_ONLY_FIELDS if name in fields and fields[name] != getattr(item, name)]
+        if changed:
+            raise HTTPException(status_code=403, detail={"code": "owner_only_fields", "fields": changed})
+        for name in OWNER_ONLY_FIELDS:
+            fields.pop(name, None)
     if "household_id" in fields:
         await _validate_household(session, owner_id, fields["household_id"])
     if "image_id" in fields:
@@ -436,6 +528,7 @@ async def update_item(
             detail="item tracks batches; change quantity via batch endpoints",
         )
     old_quantity = item.quantity
+    was_low = low_stock_service.is_low(item)
     # Snapshot pre-update state for version history
     pre_snapshot = {
         "name": item.name,
@@ -452,13 +545,11 @@ async def update_item(
         "image_id": str(item.image_id) if item.image_id else None,
     }
     quantity_changing = "quantity" in fields
-    if "category_id" in fields or "location_id" in fields:
-        await _validate_refs(
-            session,
-            owner_id,
-            fields.get("category_id", item.category_id),
-            fields.get("location_id", item.location_id),
-        )
+    # 只驗證真的改變的參照：沒動到的位置／分類即使已不再共用，也不該擋住其他欄位的儲存。
+    new_category = fields["category_id"] if fields.get("category_id", item.category_id) != item.category_id else None
+    new_location = fields["location_id"] if fields.get("location_id", item.location_id) != item.location_id else None
+    if new_category is not None or new_location is not None:
+        await _validate_refs(session, actor_id, new_category, new_location, owner_id=owner_id)
     if "tag_names" in fields:
         new_names = fields.pop("tag_names")
         item.tags = await tags_repository.get_or_create_many(session, owner_id, new_names or [])
@@ -472,24 +563,23 @@ async def update_item(
         setattr(item, k, v)
     _advance_version(item)
     item_history_service.record_version(
-        session, item_id=item.id, user_id=owner_id, snapshot=pre_snapshot,
+        session, item_id=item.id, user_id=actor_id, snapshot=pre_snapshot,
     )
     if quantity_changing:
         item_history_service.record_quantity_change(
             session,
             item_id=item.id,
-            user_id=owner_id,
+            user_id=actor_id,
             old_quantity=old_quantity,
             new_quantity=item.quantity,
         )
+    now_low = low_stock_service.is_low(item) and item.min_quantity > 0
+    if was_low or now_low:
+        # 補貨或調低門檻後通知已不成立就撤下；仍不足則更新通知上的數量（與儲存同一筆交易）。
+        await low_stock_service.sync_notices(session, item)
     saved = await items_repository.save(session, item)
-    if (
-        quantity_changing
-        and saved.min_quantity is not None
-        and saved.min_quantity > 0
-        and old_quantity >= saved.min_quantity
-        and saved.quantity < saved.min_quantity
-    ):
+    # 只有數量變動跨過門檻才發新通知；單純調高門檻不發（既有行為）。
+    if quantity_changing and now_low and old_quantity >= saved.min_quantity:
         await notifications_service.emit(
             session,
             user_id=owner_id,
@@ -501,7 +591,7 @@ async def update_item(
         await webhooks_service.dispatch(session, owner_id, "inventory.low", {
             "id": str(saved.id), "quantity": saved.quantity, "minimum": saved.min_quantity,
         })
-    result = await _read_with_location(session, saved)
+    result = await _read_with_location(session, saved, viewer_id=actor_id)
     await webhooks_service.dispatch(
         session, owner_id, "item.updated",
         {"id": str(saved.id), "name": saved.name},
@@ -583,6 +673,7 @@ async def bulk_delete_items(
     items = await _get_owned_items_or_404(session, owner_id, body.item_ids)
     for item in items:
         item.is_deleted = True
+    await low_stock_service.dismiss_for_items(session, [item.id for item in items])
     await session.commit()
     # 一次批次操作只留一筆摘要（避免 100 筆事件洗版）；不記名稱以免單列膨脹
     await audit_service.log(
@@ -608,6 +699,7 @@ async def delete_item(
     if item is None:
         raise HTTPException(status_code=404, detail="item not found")
     await _check_if_match(session, item, if_match)
+    await low_stock_service.dismiss_for_items(session, [item.id])
     await items_repository.soft_delete(session, item)
     # 刪除後名稱就查不到了，留在稽核；webhook 之前寫，避免等外部 HTTP
     await audit_service.log(

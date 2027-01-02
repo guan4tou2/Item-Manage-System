@@ -14,6 +14,7 @@ from app.schemas.ai import (
     ReceiptSnapshot,
 )
 from app.schemas.item import ItemRead
+from app.schemas.types import INT32_MAX, DbId, TagName, TrimmedStr
 
 DraftStatus = Literal[
     "pending", "processing", "ready", "failed", "accepted", "discarded"
@@ -109,15 +110,15 @@ class DraftListResponse(BaseModel):
 class DraftAccept(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=200)
+    name: TrimmedStr = Field(min_length=1, max_length=200)
     description: Optional[str] = None
-    category_id: Optional[int] = None
-    location_id: Optional[int] = None
-    quantity: int = Field(default=1, ge=0)
+    category_id: Optional[DbId] = None
+    location_id: Optional[DbId] = None
+    quantity: int = Field(default=1, ge=0, le=INT32_MAX)
     cost: Optional[Decimal] = Field(
         default=None, ge=0, max_digits=12, decimal_places=2
     )
-    tag_names: list[str] = Field(default_factory=list)
+    tag_names: list[TagName] = Field(default_factory=list)
 
 
 class DraftAcceptResponse(BaseModel):

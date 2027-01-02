@@ -51,7 +51,12 @@ async def test_share_scope_revokes_search_barcode_image_and_history(client, monk
     assert response.json()["total"] == 1
     assert (await client.get(barcode, headers=owner)).json()["local_matches"][0]["id"] == item["id"]
     assert (await client.get("/api/items", headers=editor, params={"owner_scope": "private"})).json()["total"] == 0
-    assert (await client.patch(base, headers=owner, json={"name": "Changed"})).status_code == 404
+    # RO-07：家庭的擁有者／管理員／編輯者可以修改共享物品的內容，但不能改分享設定；
+    # 家庭以外的人仍然看不到。
+    assert (await client.patch(base, headers=owner, json={"name": "Changed"})).status_code == 200
+    assert (await client.patch(base, headers=owner, json={"household_id": None})).status_code == 403
+    assert (await client.patch(base, headers=outsider, json={"name": "Nope"})).status_code == 404
+    assert (await client.delete(base, headers=owner)).status_code == 404
     assert (await client.delete(f"/api/groups/{group}/members/{editor_id}", headers=editor)).status_code == 204
     assert (await client.get(base, headers=owner)).status_code == 404
     assert (await client.get(image, headers=owner)).status_code == 404

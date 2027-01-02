@@ -12,7 +12,7 @@ from app.models.group import Group, GroupMember
 from app.models.item import Item
 from app.models.location import Location
 from app.models.stocktake import Stocktake, StocktakeItem
-from app.repositories import items_repository
+from app.repositories import items_repository, locations_repository
 from app.schemas.stocktake import (
     StocktakeAssignment,
     StocktakeCreate,
@@ -130,13 +130,17 @@ async def _partitions(session: AsyncSession, st: Stocktake) -> list[StocktakePar
     ).outerjoin(StocktakeItem, and_(
         StocktakeItem.item_id == Item.id, StocktakeItem.stocktake_id == st.id,
     )).where(_items_for(st)).group_by(Item.location_id, Location.name).order_by(Location.name, Item.location_id)
-    return [
+    rows = (await session.execute(stmt)).all()
+    # 葉節點名稱在不同房間會重複（「冷藏室」「抽屜」）；分工清單顯示完整路徑。
+    paths = await locations_repository.paths_for_ids(session, [row[0] for row in rows])
+    partitions = [
         StocktakePartition(
-            location_id=location, location_name=name, assignee_id=st.assignments.get(str(location)),
-            counted=counted, total=total,
+            location_id=location, location_name=paths.get(location, name),
+            assignee_id=st.assignments.get(str(location)), counted=counted, total=total,
         )
-        for location, name, counted, total in (await session.execute(stmt)).all()
+        for location, name, counted, total in rows
     ]
+    return sorted(partitions, key=lambda part: (part.location_name is None, part.location_name or ""))
 
 
 async def assign_partition(

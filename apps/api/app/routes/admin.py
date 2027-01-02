@@ -92,7 +92,7 @@ async def send_test_notification(
 @router.get("/audit-logs", response_model=AuditLogPage)
 async def list_audit_logs(
     limit: int = Query(default=50, ge=1, le=500),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
     action: Optional[str] = Query(default=None, max_length=80),
     resource_type: Optional[str] = Query(default=None, max_length=40),
     user_id: Optional[UUID] = None,

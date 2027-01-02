@@ -7,13 +7,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.types import INT32_MAX, TrimmedStr
+
 
 ListKind = Literal["travel", "shopping", "collection", "generic"]
 
 
 class ListCreate(BaseModel):
     kind: ListKind
-    title: str = Field(min_length=1, max_length=120)
+    title: TrimmedStr = Field(min_length=1, max_length=120)
     description: Optional[str] = None
     start_date: Optional[date] = None
     end_date: Optional[date] = None
@@ -22,7 +24,7 @@ class ListCreate(BaseModel):
 
 class ListUpdate(BaseModel):
     kind: Optional[ListKind] = None
-    title: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    title: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=120)
     description: Optional[str] = None
     start_date: Optional[date] = None
     end_date: Optional[date] = None
@@ -48,9 +50,9 @@ class ListEntryRead(BaseModel):
 
 
 class ListEntryCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    position: Optional[int] = Field(default=None, ge=0)
-    quantity: Optional[int] = Field(default=None, ge=1)
+    name: TrimmedStr = Field(min_length=1, max_length=200)
+    position: Optional[int] = Field(default=None, ge=0, le=INT32_MAX)
+    quantity: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
     note: Optional[str] = None
     price: Optional[Decimal] = Field(default=None, ge=0)
     link: Optional[str] = Field(default=None, max_length=500)
@@ -58,8 +60,8 @@ class ListEntryCreate(BaseModel):
 
 
 class ListEntryUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
-    quantity: Optional[int] = Field(default=None, ge=1)
+    name: Optional[TrimmedStr] = Field(default=None, min_length=1, max_length=200)
+    quantity: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
     note: Optional[str] = None
     price: Optional[Decimal] = Field(default=None, ge=0)
     link: Optional[str] = Field(default=None, max_length=500)

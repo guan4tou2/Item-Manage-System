@@ -378,10 +378,15 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 支援 `dry_run=true` 預覽：回傳將建立的筆數、會跳過的失敗列號 + 原因
 - **關聯 auto-create**：`category_name` / `location_floor` · `location_room` · `location_zone` / `warehouse_name` / `tag_names` 查不到就建立，per-owner 隔離
 - `tag_names` 以 `|` 分隔多個 tag，空白與重複會被 dedupe（例：`kitchen|kitchen| |kitchen ` → `kitchen`）
-- 欄位對應：`name`（必）、`description`、`quantity`、`min_quantity`、`notes`、`category_name`、`location_floor` · `location_room` · `location_zone`、`warehouse_name`、`tag_names`
+- 欄位對應：`name`（必）、`description`、`barcode`、`quantity`、`min_quantity`、`cost`、`currency`、`category_name`、`location_path`（以 `/` 分層；舊的 `location_floor` · `location_room` · `location_zone` 仍接受）、`warehouse_name`、`tag_names`、`notes`、`is_favorite`、`unit`、`expiry_date`（有值時以批次追蹤建立）
+- 欄名中英文都接受；檔案可為 UTF-8（含 BOM）或 Big5（台灣版 Excel 另存 CSV）
+- 每個錯誤回 `row`、`field`、`code`、`value`、`reason`；範本 `GET /api/items/import-template.csv`（`?lang=zh-TW` 為中文欄名）
+- 家庭共用且可修改的位置與分類會被重用，不另建平行的樹
 
 ### 匯出
-- `GET /api/items/export.csv` 串流 CSV（`text/csv; charset=utf-8`）
+- `GET /api/items/export.csv` 串流 CSV（`text/csv; charset=utf-8`，含 UTF-8 BOM，Excel 直接開啟不亂碼）
+- `?lang=zh-TW` 輸出中文欄名；`?scope=visible` 另含家人分享的物品（隱藏的成本與備註留空）
+- 以 `= + - @` 開頭的文字加單引號，避免被試算表當成公式；匯入時還原
 - 尊重 query 篩選，同 `GET /api/items` 規則
 - `tag_names` 欄位輸出字母排序後、以 `|` 分隔
 - 完整 round-trip：export → 新 owner import 會重建所有關聯（見 `test_import_roundtrip_preserves_tags`）

@@ -74,7 +74,7 @@ async def create_drafts(
 async def list_drafts(
     status_filter: Optional[DraftStatus] = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> DraftListResponse:

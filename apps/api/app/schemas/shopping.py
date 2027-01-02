@@ -33,7 +33,7 @@ class ShoppingCreate(BaseModel):
 
 class ShoppingChange(BaseModel):
     request_id: UUID
-    version: int = Field(gt=0)
+    version: int = Field(gt=0, le=2_147_483_647)
     action: ShoppingAction
     quantity: int | None = Field(default=None, gt=0, le=2_147_483_647)
     expiry_date: date | None = None
