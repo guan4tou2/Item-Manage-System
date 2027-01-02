@@ -264,8 +264,10 @@ def _parse_int(row: dict[str, str], field: str) -> int | None:
         value = int(text)
     except ValueError:
         raise _CellError(field, "invalid_integer", f"{field} must be a whole number", text[:40]) from None
-    if value < 0 or value > INT32_MAX:
-        raise _CellError(field, "out_of_range", f"{field} must be between 0 and {INT32_MAX}", text[:40])
+    if value < 0:
+        raise _CellError(field, "negative", f"{field} must be >= 0", text[:40])
+    if value > INT32_MAX:
+        raise _CellError(field, "too_large", f"{field} must be at most {INT32_MAX}", text[:40])
     return value
 
 
@@ -496,7 +498,7 @@ async def import_csv(
     if text is None:
         return ImportSummary(
             created_count=0,
-            errors=[RowError(row=0, reason="file is not UTF-8 or Big5 text", code="not_text")],
+            errors=[RowError(row=0, reason="file is not UTF-8 or Big5 text", code="invalid_encoding")],
             total_rows=0,
         )
 

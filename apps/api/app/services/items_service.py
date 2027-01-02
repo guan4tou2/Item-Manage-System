@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from app.models.idempotency_key import IdempotencyKey
 from app.models.image import Image
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
+from app.models.loan import ItemLoan
 from app.models.warehouse import Warehouse
 from app.repositories import (
     categories_repository,
@@ -75,8 +76,10 @@ def _to_read(
     soonest_expiry: date | None = None,
     location_path: str | None = None,
     write_groups: set[UUID] | None = None,
+    loan: tuple[int, date | None] | None = None,
 ) -> ItemRead:
     household_view = viewer_id not in (None, item.owner_id)
+    loans_active, loan_due = loan or (0, None)
     cost, notes = household_service.visible_cost_and_notes(
         item.cost, item.notes, hide_cost=household_view and item.hide_cost, hide_notes=household_view and item.hide_notes,
     )
@@ -93,6 +96,9 @@ def _to_read(
         "cost": cost,
         "track_batches": item.track_batches,
         "soonest_expiry": soonest_expiry,
+        "loans_active": loans_active,
+        "loan_due": loan_due,
+        "loan_overdue": loan_due is not None and loan_due < today_taipei(),
         "notes": notes,
         "is_favorite": item.is_favorite,
         "image_id": item.image_id,
@@ -126,8 +132,20 @@ async def _read_with_location(
         write_groups = await household_service.group_ids(session, viewer_id, write=True)
     return _to_read(
         item, viewer_id=viewer_id, soonest_expiry=soonest_expiry, location_path=path,
-        write_groups=write_groups,
+        write_groups=write_groups, loan=(await _loan_summaries(session, [item.id])).get(item.id),
     )
+
+
+async def _loan_summaries(session: AsyncSession, item_ids: list[UUID]) -> dict[UUID, tuple[int, date | None]]:
+    """未歸還的借出：每件物品的筆數與最早的預計歸還日（清單用來標示借出中／逾期）。"""
+    if not item_ids:
+        return {}
+    rows = await session.execute(
+        select(ItemLoan.item_id, func.count(ItemLoan.id), func.min(ItemLoan.expected_return))
+        .where(ItemLoan.item_id.in_(item_ids), ItemLoan.returned_at.is_(None))
+        .group_by(ItemLoan.item_id)
+    )
+    return {item_id: (int(count), due) for item_id, count, due in rows.all()}
 
 
 async def toggle_favorite(
@@ -184,6 +202,7 @@ async def list_items(
     per_page: int,
     owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
     household_id: UUID | None = None,
+    low_stock: bool | None = None,
 ) -> ItemListResponse:
     criteria = [household_service.visible_item(owner_id)]
     if owner_scope in ("mine", "private"):
@@ -225,15 +244,19 @@ async def list_items(
         sort=sort,
         page=page,
         per_page=per_page,
+        low_stock=low_stock,
+        viewer_id=owner_id,
     )
     paths = await paths_for_items(session, [row[0] for row in rows])
     write_groups = await household_service.group_ids(session, owner_id, write=True)
+    loans = await _loan_summaries(session, [row[0].id for row in rows])
     return ItemListResponse(
         items=[
             _to_read(
                 row[0],
                 viewer_id=owner_id,
                 write_groups=write_groups,
+                loan=loans.get(row[0].id),
                 soonest_expiry=row[1],
                 location_path=(
                     paths.get(row[0].location_id)
@@ -262,6 +285,28 @@ async def list_deleted_items(
         total=total,
         page=page,
         per_page=per_page,
+    )
+
+
+async def purge_item(session: AsyncSession, owner_id: UUID, item_id: UUID) -> None:
+    """永久刪除：只限擁有者、只限已在回收站的物品；合併留下的來源紀錄不在此列。
+
+    批次、數量紀錄、借出、提醒等附屬資料由資料庫的 ON DELETE CASCADE 一併移除；
+    採買項目與 AI 草稿只解除連結。照片檔案不在這裡刪（可能被其他物品使用）。
+    """
+    item = await session.scalar(select(Item).where(
+        Item.id == item_id, Item.owner_id == owner_id,
+        Item.is_deleted.is_(True), Item.merged_into_id.is_(None),
+    ).with_for_update())
+    if item is None:
+        raise HTTPException(status_code=404, detail="deleted item not found")
+    name = item.name
+    await low_stock_service.dismiss_for_items(session, [item.id])
+    await session.delete(item)
+    await session.commit()
+    await audit_service.log(
+        session, user_id=owner_id, action="item.purged", resource_type="item",
+        resource_id=str(item_id), meta={"name": name},
     )
 
 

@@ -42,7 +42,10 @@ async def list_items(
     loan: Literal["borrowed", "overdue"] | None = None,
     min_quantity: int | None = Query(default=None, ge=0, le=INT32_MAX),
     max_quantity: int | None = Query(default=None, ge=0, le=INT32_MAX),
-    sort: Literal["expiry_asc", "name_asc", "created_desc"] | None = None,
+    low_stock: bool | None = None,
+    sort: Literal[
+        "expiry_asc", "name_asc", "name_desc", "created_desc", "updated_desc", "quantity_asc", "quantity_desc",
+    ] | None = None,
     owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
     household_id: UUID | None = None,
     page: int = Query(default=1, ge=1, le=MAX_PAGE),
@@ -64,6 +67,7 @@ async def list_items(
         loan=loan,
         min_quantity=min_quantity,
         max_quantity=max_quantity,
+        low_stock=low_stock,
         sort=sort,
         owner_scope=owner_scope,
         household_id=household_id,
@@ -133,6 +137,17 @@ async def list_deleted_items(
     session: AsyncSession = Depends(get_db),
 ) -> ItemListResponse:
     return await items_service.list_deleted_items(session, user.id, page=page, per_page=per_page)
+
+
+@router.delete("/{item_id}/permanent", status_code=204, response_class=Response)
+async def purge_item(
+    item_id: UUID,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    """永久刪除回收站裡的物品（無法復原）。只有擁有者可以，而且物品必須已在回收站。"""
+    await items_service.purge_item(session, user.id, item_id)
+    return Response(status_code=204)
 
 
 @router.post("/{item_id}/restore", status_code=204, response_class=Response)

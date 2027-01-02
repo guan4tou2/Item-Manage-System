@@ -130,6 +130,10 @@ class ItemRead(BaseModel):
     owner_username: str
     #: 目前使用者能不能修改這件物品（擁有者，或所屬家庭的擁有者／管理員／編輯者）。
     can_edit: bool = True
+    #: 未歸還的借出筆數、最早的預計歸還日、是否已逾期（清單與物品頁標示用）。
+    loans_active: int = 0
+    loan_due: Optional[date] = None
+    loan_overdue: bool = False
     created_at: datetime
     updated_at: datetime
     category: Optional[CategoryRead]

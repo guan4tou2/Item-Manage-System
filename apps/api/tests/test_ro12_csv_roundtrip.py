@@ -120,8 +120,8 @@ async def test_import_errors_name_the_row_field_and_code(client, auth):  # noqa:
     assert found == [
         (3, "name", "required"),
         (4, "quantity", "invalid_integer"),
-        (5, "quantity", "out_of_range"),
-        (6, "quantity", "out_of_range"),
+        (5, "quantity", "too_large"),
+        (6, "quantity", "negative"),
         (7, "min_quantity", "invalid_integer"),
         (8, "cost", "invalid_cost"),
         (9, "currency", "currency_mismatch"),
@@ -146,7 +146,7 @@ async def test_file_level_errors_have_codes(client, auth):  # noqa: F811
         "code": "missing_column", "value": None,
     }]
     summary = await _import(client, auth, b"name\n\xff\xfe\x00\x81\n")
-    assert [(e["row"], e["code"]) for e in summary["errors"]] == [(0, "not_text")]
+    assert [(e["row"], e["code"]) for e in summary["errors"]] == [(0, "invalid_encoding")]
 
 
 async def test_excel_big5_resave_is_accepted(client, auth):  # noqa: F811
