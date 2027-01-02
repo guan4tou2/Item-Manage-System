@@ -30,6 +30,8 @@ _READ = [
 #: 交錯 25 碼沒有檢查碼，短的多半是把線條看成條碼
 _MIN_ITF_LENGTH = 6
 _MAX_EDGE = 4000
+#: 與上傳接受的格式相同。上傳時只看瀏覽器標示的類型，這裡看實際內容，不讓其他格式的解碼器處理陌生檔案
+_PICTURES = ("JPEG", "PNG", "WEBP", "GIF")
 #: 比這小的圖放大再試一次：聊天軟體傳來的截圖常被縮小
 _ENLARGE_BELOW = 1600
 
@@ -42,7 +44,7 @@ def _read(picture: Image.Image) -> list[zxingcpp.Barcode]:
 def read_codes(path: str) -> list[VoucherCode]:
     """由上而下列出讀到的條碼；讀不到或檔案有問題時是空的（原圖仍然可以用）。"""
     try:
-        with Image.open(path) as source:
+        with Image.open(path, formats=_PICTURES) as source:
             source.seek(0)
             picture = source.convert("L")
         picture.thumbnail((_MAX_EDGE, _MAX_EDGE))

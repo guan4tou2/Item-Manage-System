@@ -22,9 +22,10 @@ test("register via API then login via UI lands on /dashboard", async ({ page, re
   await expect(page.getByRole("heading", { name: "首頁" })).toBeVisible()
 })
 
+// 每次用不同的名稱：固定的名稱在同一個測試站重跑幾次，就會累積到登入鎖定
 test("wrong password shows error", async ({ page }) => {
   await page.goto("/login")
-  await page.getByLabel("使用者名稱").fill("does-not-exist")
+  await page.getByLabel("使用者名稱").fill(`no_such_${unique()}`)
   await page.getByLabel("密碼").fill("wrong-pass")
   await page.getByRole("button", { name: /登入/ }).click()
 

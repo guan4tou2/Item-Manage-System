@@ -104,6 +104,19 @@ async def test_pictures_without_a_code_are_not_an_error(client):
     assert (await client.post(f"{BASE}/read-image", headers=other, json={"image_id": image})).status_code == 404
 
 
+@pytest.mark.parametrize(("kind", "found"), [
+    ("PNG", 1), ("JPEG", 1), ("WEBP", 1), ("GIF", 1), ("TIFF", 0), ("BMP", 0), ("PPM", 0),
+])
+async def test_only_reads_the_picture_types_people_can_upload(client, kind, found):
+    """檔案內容說了算：標成 PNG 的 TIFF 不會交給 TIFF 解碼器。"""
+    headers, _ = await _user(client, "reader")
+    out = BytesIO()
+    _sheet(_bars("code128", "GIFT2027A"), size=(900, 700)).save(out, kind)
+    image = await _upload(client, headers, out.getvalue())
+    read = await client.post(f"{BASE}/read-image", headers=headers, json={"image_id": image})
+    assert read.status_code == 200 and len(read.json()["codes"]) == found
+
+
 async def test_family_sees_a_new_voucher_and_its_screenshot_right_away(client):
     people, group = await _family(client)
     image = await _upload(client, people["owner"], _png(Picture.new("RGB", (40, 40), "white")))
