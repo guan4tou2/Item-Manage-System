@@ -4,7 +4,8 @@ import type { ItemFilters } from "@/lib/api/items"
 export function hasStructuredFilters(filters: ItemFilters): boolean {
   return filters.categoryId != null || filters.locationId != null ||
     Boolean(filters.tagIds?.length) || filters.expiry != null || filters.loan != null ||
-    filters.favorite != null || filters.minQuantity != null || filters.maxQuantity != null
+    filters.favorite != null || filters.minQuantity != null || filters.maxQuantity != null ||
+    filters.lowStock != null
 }
 
 export function filtersFromSearchParams(params: URLSearchParams): ItemFilters {
@@ -44,12 +45,17 @@ export function filtersFromSearchParams(params: URLSearchParams): ItemFilters {
   if (maxQuantity !== null && !Number.isNaN(Number(maxQuantity))) {
     f.maxQuantity = Number(maxQuantity)
   }
+  const lowStock = params.get("low_stock")
+  if (lowStock === "true" || lowStock === "false") f.lowStock = lowStock === "true"
   const ownerScope = params.get("owner_scope")
   if (ownerScope === "mine" || ownerScope === "private" || ownerScope === "household") f.ownerScope = ownerScope
   const householdId = params.get("household_id")
   if (householdId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(householdId)) f.householdId = householdId
   const sort = params.get("sort")
-  if (sort === "expiry_asc" || sort === "name_asc" || sort === "created_desc") {
+  if (
+    sort === "expiry_asc" || sort === "name_asc" || sort === "created_desc" ||
+    sort === "quantity_asc" || sort === "quantity_desc"
+  ) {
     f.sort = sort
   }
   return f
@@ -69,6 +75,7 @@ export function filtersToSearchParams(f: ItemFilters): URLSearchParams {
   if (f.loan) p.set("loan", f.loan)
   if (f.minQuantity != null) p.set("min_quantity", String(f.minQuantity))
   if (f.maxQuantity != null) p.set("max_quantity", String(f.maxQuantity))
+  if (f.lowStock != null) p.set("low_stock", String(f.lowStock))
   if (f.ownerScope && f.ownerScope !== "visible") p.set("owner_scope", f.ownerScope)
   if (f.householdId) p.set("household_id", f.householdId)
   if (f.sort) p.set("sort", f.sort)

@@ -25,6 +25,7 @@ import { InventoryActions } from "@/components/inventory/inventory-actions"
 import { InventoryInsights } from "@/components/inventory/inventory-insights"
 import { BatchSection } from "@/components/items/batch-section"
 import { ConsolidatePanel } from "@/components/items/consolidate-panel"
+import { QuantityHistory } from "@/components/items/quantity-history"
 import { ExpiryBadge } from "@/components/items/expiry-badge"
 import { FavoriteButton } from "@/components/items/favorite-button"
 import { ItemCustomValuesDetail } from "@/components/items/item-custom-values-detail"
@@ -436,6 +437,9 @@ export default function ItemDetailPage() {
         ) : null}
         <Disclosure title={t("inventory.insights.title")}>
           <InventoryInsights itemId={i.id} bare />
+        </Disclosure>
+        <Disclosure title={t("items.history.title")}>
+          <QuantityHistory itemId={i.id} unit={i.unit} />
         </Disclosure>
       </div>
       {canManage ? <AssetPanel id={i.id} /> : null}

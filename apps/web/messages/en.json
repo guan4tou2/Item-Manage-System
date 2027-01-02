@@ -1320,7 +1320,15 @@
       "restored": "Restored {name}",
       "alreadyRestored": "This item is no longer in the trash.",
       "restoreFailed": "Could not restore the item. Try again.",
-      "pagination": "Trash pagination"
+      "pagination": "Trash pagination",
+      "purge": "Delete forever",
+      "purgeNamed": "Delete {name} forever",
+      "purgeTitle": "Delete “{name}” forever?",
+      "purgeBody": "The item is deleted together with its batches, quantity history and loan records, and cannot be restored. The photo file is kept.",
+      "purgeConfirm": "Delete forever",
+      "purgeCancel": "Keep in trash",
+      "purged": "“{name}” was deleted forever",
+      "purgeFailed": "Could not delete the item. Try again."
     },
     "new": {
       "batchEntry": {
@@ -1328,7 +1336,7 @@
       }
     },
     "list": {
-      "searchPlaceholder": "Search items by name or description…",
+      "searchPlaceholder": "Search by name, barcode, tag or notes…",
       "new": "New item",
       "empty": "No items yet.",
       "emptyCta": "Add your first item",
@@ -1378,7 +1386,9 @@
         "label": "Sort",
         "created_desc": "Newest first",
         "name_asc": "Name",
-        "expiry_asc": "Expiring first"
+        "expiry_asc": "Expiring first",
+        "quantity_asc": "Quantity, low to high",
+        "quantity_desc": "Quantity, high to low"
       },
       "select": "Select",
       "selectDone": "Done selecting",
@@ -1614,6 +1624,26 @@
       "type": "The server does not accept this file type. You can upload {types}.",
       "typeUnknown": "The server does not accept this file type.",
       "empty": "This file is empty. Choose another one."
+    },
+    "history": {
+      "title": "Quantity history",
+      "loading": "Loading quantity history",
+      "loadFailed": "Could not load the quantity history.",
+      "empty": "This item's quantity has not changed yet.",
+      "unknownActor": "A former member",
+      "after": "total {quantity} {unit}",
+      "reasons": {
+        "edited": "Quantity edited",
+        "adjusted": "Stock adjusted",
+        "waste": "Discarded",
+        "batchAdd": "Batch added",
+        "batchUpdate": "Batch changed",
+        "batchDelete": "Batch removed",
+        "batchConsume": "Used from a batch",
+        "batch": "Batch adjusted",
+        "stocktake": "Stocktake",
+        "stocktakeNamed": "Stocktake “{name}”"
+      }
     }
   },
   "taxonomy": {

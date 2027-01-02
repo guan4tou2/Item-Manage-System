@@ -10,9 +10,13 @@ import { BlockEmpty, BlockError, BlockLoading } from "@/components/common/block-
 import { EditableOnly } from "@/components/common/editable-only"
 import { ListRow, RowList } from "@/components/common/list-row"
 import { PageFrame, PageHeading } from "@/components/common/page-frame"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { isApiError } from "@/lib/api/client"
-import { listDeletedItems, restoreItem } from "@/lib/api/items"
+import { listDeletedItems, purgeItem, restoreItem } from "@/lib/api/items"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken, useCurrentUser } from "@/lib/auth/use-auth"
 
@@ -50,6 +54,27 @@ export default function ItemTrashPage() {
       }
     },
   })
+  /** 要永久刪除的物品；有值時開著確認對話框。 */
+  const [purging, setPurging] = useState<{ id: string; name: string } | null>(null)
+  const purge = useMutation({
+    mutationFn: (item: { id: string; name: string }) => purgeItem(item.id, token),
+    onSuccess: async (_data, item) => {
+      setPurging(null)
+      if (page > 1 && trash.data?.items.length === 1) setPage(page - 1)
+      await client.invalidateQueries({ queryKey: ["items"] })
+      toast.success(t("purged", { name: item.name }))
+    },
+    onError: (error) => {
+      setPurging(null)
+      if (isApiError(error) && error.status === 404) {
+        void trash.refetch()
+        toast.error(t("alreadyRestored"))
+      } else {
+        toast.error(describe(error, t("purgeFailed")))
+      }
+    },
+  })
+  const busy = restore.isPending || purge.isPending
   const totalPages = trash.data ? Math.max(1, Math.ceil(trash.data.total / trash.data.per_page)) : 1
 
   return (
@@ -87,10 +112,20 @@ export default function ItemTrashPage() {
                         variant="outline"
                         aria-label={t("restoreNamed", { name: item.name })}
                         aria-busy={(restore.isPending && restore.variables?.id === item.id) || undefined}
-                        disabled={restore.isPending}
+                        disabled={busy}
                         onClick={() => restore.mutate({ id: item.id, name: item.name })}
                       >
                         {t("restore")}
+                      </Button>
+                      {/* 無法復原的動作才用確認對話框，並寫出是哪一件（RO-18） */}
+                      <Button
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        aria-label={t("purgeNamed", { name: item.name })}
+                        disabled={busy}
+                        onClick={() => setPurging({ id: item.id, name: item.name })}
+                      >
+                        {t("purge")}
                       </Button>
                     </EditableOnly>
                   }
@@ -119,6 +154,28 @@ export default function ItemTrashPage() {
           ) : null}
         </>
       )}
+      <AlertDialog open={purging !== null} onOpenChange={(open) => { if (!open && !purge.isPending) setPurging(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="[overflow-wrap:anywhere]">{t("purgeTitle", { name: purging?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("purgeBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={purge.isPending}>{t("purgeCancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={purge.isPending}
+              onClick={(event) => {
+                // 等伺服器回應後才關：失敗時要看得到原因
+                event.preventDefault()
+                if (purging) purge.mutate(purging)
+              }}
+            >
+              {t("purgeConfirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageFrame>
   )
 }

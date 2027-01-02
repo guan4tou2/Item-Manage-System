@@ -235,6 +235,21 @@ describe("ItemsListClient bulk actions", () => {
     )
   })
 
+  // RO-17：低庫存篩選與數量排序寫進網址，重新整理或分享連結都還在
+  it("toggles the low-stock filter in the URL", async () => {
+    renderClient()
+
+    fireEvent.click(await screen.findByTestId("low-stock-filter"))
+
+    expect(replace).toHaveBeenCalledWith("/items?low_stock=true", { scroll: false })
+  })
+
+  it("searches tags and notes too, and says so in the search box", async () => {
+    renderClient()
+
+    expect(await screen.findByPlaceholderText("Search by name, barcode, tag or notes…")).toBeInTheDocument()
+  })
+
   it("writes the expiry filter and sort when a chip is chosen", async () => {
     renderClient()
 

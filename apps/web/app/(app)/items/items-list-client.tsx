@@ -39,7 +39,7 @@ import { useReadOnly } from "@/lib/auth/use-readonly"
 import { invalidateItemWorkflowSurfaces, useItems } from "@/lib/hooks/use-items"
 import { filtersFromSearchParams, filtersToSearchParams, hasStructuredFilters } from "@/lib/items/filters"
 
-const SORTS = ["created_desc", "name_asc", "expiry_asc"] as const
+const SORTS = ["created_desc", "name_asc", "expiry_asc", "quantity_asc", "quantity_desc"] as const
 
 export function ItemsListClient() {
   const t = useTranslations()
@@ -353,6 +353,17 @@ export function ItemsListClient() {
                 {t(value === "expired" ? "items.list.expiryExpired" : value === "expiring_soon" ? "items.list.expirySoon" : "items.list.expiryAll")}
               </Button>
             ))}
+            {/* 低庫存與到期是兩回事，可以同時開（RO-17） */}
+            <Button
+              type="button"
+              size="sm"
+              variant={filters.lowStock ? "secondary" : "outline"}
+              aria-pressed={filters.lowStock === true}
+              data-testid="low-stock-filter"
+              onClick={() => writeFilters({ ...filters, lowStock: filters.lowStock ? undefined : true, page: 1 })}
+            >
+              {t("items.list.lowStock")}
+            </Button>
             {aiToggle("sm:hidden")}
           </div>
           <div className="ml-auto flex items-center gap-2">

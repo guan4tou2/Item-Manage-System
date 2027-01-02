@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { describe, expect, it, vi } from "vitest"
 
@@ -138,6 +138,30 @@ describe("ItemsTable", () => {
     expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute("aria-sort", "ascending")
     fireEvent.click(screen.getByRole("button", { name: /Sorted by name/ }))
     expect(onSortChange).toHaveBeenLastCalledWith(undefined)
+  })
+
+  // RO-13：借出狀態讀物品上的欄位，桌面與手機都看得到
+  it("marks items that are on loan, and overdue ones in the warning colour", () => {
+    const lent = [
+      itemFixture({ id: "item-3", name: "Drill", loans_active: 1, loan_due: "2020-01-01", loan_overdue: true }),
+      itemFixture({ id: "item-4", name: "Ladder", loans_active: 1, loan_due: "2999-01-01" }),
+      itemFixture({ id: "item-5", name: "Hammer" }),
+    ]
+    const { unmount } = render(<ItemsTable items={lent} />, { wrapper: Provider })
+    const rows = screen.getAllByRole("row")
+    expect(within(rows[1]!).getByTestId("loan-overdue")).toHaveTextContent("Loan overdue")
+    expect(within(rows[2]!).getByTestId("loan-active")).toHaveTextContent("On loan")
+    expect(within(rows[3]!).queryByTestId("loan-active")).not.toBeInTheDocument()
+    unmount()
+
+    viewport.mobile = true
+    try {
+      render(<ItemsTable items={lent} />, { wrapper: Provider })
+      expect(screen.getByTestId("loan-overdue")).toBeInTheDocument()
+      expect(screen.getByTestId("loan-active")).toBeInTheDocument()
+    } finally {
+      viewport.mobile = false
+    }
   })
 
   it("renders list rows instead of a squeezed table on a phone", () => {

@@ -1320,7 +1320,15 @@
       "restored": "已還原「{name}」",
       "alreadyRestored": "垃圾桶已找不到這件物品。",
       "restoreFailed": "無法還原物品，請再試一次。",
-      "pagination": "垃圾桶分頁"
+      "pagination": "垃圾桶分頁",
+      "purge": "永久刪除",
+      "purgeNamed": "永久刪除{name}",
+      "purgeTitle": "永久刪除「{name}」？",
+      "purgeBody": "這件物品和它的批次、數量紀錄、借用紀錄會一起刪除，無法復原。照片檔案不會刪除。",
+      "purgeConfirm": "永久刪除",
+      "purgeCancel": "保留在垃圾桶",
+      "purged": "已永久刪除「{name}」",
+      "purgeFailed": "無法永久刪除，請再試一次。"
     },
     "new": {
       "batchEntry": {
@@ -1328,7 +1336,7 @@
       }
     },
     "list": {
-      "searchPlaceholder": "搜尋物品名稱或描述…",
+      "searchPlaceholder": "搜尋名稱、條碼、標籤或備註…",
       "new": "新增物品",
       "empty": "還沒有任何物品。",
       "emptyCta": "新增第一件物品",
@@ -1378,7 +1386,9 @@
         "label": "排序",
         "created_desc": "最新加入",
         "name_asc": "名稱",
-        "expiry_asc": "最快到期"
+        "expiry_asc": "最快到期",
+        "quantity_asc": "數量少到多",
+        "quantity_desc": "數量多到少"
       },
       "select": "選取",
       "selectDone": "完成選取",
@@ -1614,6 +1624,26 @@
       "type": "伺服器不接受這種檔案，可以上傳{types}。",
       "typeUnknown": "伺服器不接受這種檔案。",
       "empty": "這個檔案是空的，請重新選擇。"
+    },
+    "history": {
+      "title": "數量紀錄",
+      "loading": "正在載入數量紀錄",
+      "loadFailed": "無法載入數量紀錄。",
+      "empty": "這件物品的數量還沒有變動過。",
+      "unknownActor": "已離開的成員",
+      "after": "共{quantity}{unit}",
+      "reasons": {
+        "edited": "修改數量",
+        "adjusted": "調整庫存",
+        "waste": "丟棄",
+        "batchAdd": "新增批次",
+        "batchUpdate": "修改批次",
+        "batchDelete": "刪除批次",
+        "batchConsume": "取用批次",
+        "batch": "批次調整",
+        "stocktake": "盤點",
+        "stocktakeNamed": "盤點「{name}」"
+      }
     }
   },
   "taxonomy": {

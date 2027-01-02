@@ -104,6 +104,14 @@ export function ItemsTable({
       <ExpiryBadge date={item.soonest_expiry} fallback="none" />
     ) : null
 
+  /** 借出狀態直接讀物品上的欄位（RO-13）：逾期用警示色，其餘只說借出中。 */
+  const loan = (item: ItemRead) =>
+    item.loan_overdue ? (
+      <span data-testid="loan-overdue" className="text-xs font-medium text-destructive">{t("items.detail.loanOverdue")}</span>
+    ) : item.loans_active > 0 ? (
+      <span data-testid="loan-active" className="text-xs text-muted-foreground">{t("items.detail.onLoan")}</span>
+    ) : null
+
   const lowStock = (item: ItemRead) =>
     isLow(item) ? <span className="text-xs font-medium text-warning">{t("items.list.lowStock")}</span> : null
 
@@ -177,7 +185,7 @@ export function ItemsTable({
                 title={item.name}
                 subtitle={where || undefined}
                 value={quantityText(item)}
-                badge={status(item) ?? lowStock(item)}
+                badge={status(item) ?? (item.loan_overdue ? loan(item) : (lowStock(item) ?? loan(item)))}
                 leading={
                   selectionEnabled && selecting ? (
                     <span className="grid size-11 place-items-center">
@@ -286,6 +294,7 @@ export function ItemsTable({
                       {item.name}
                     </Link>
                     {status(item)}
+                    {loan(item)}
                   </div>
                 </TableCell>
                 <TableCell className="[overflow-wrap:anywhere]" data-testid="items-table-category-cell">

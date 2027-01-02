@@ -76,6 +76,17 @@ describe("items api client", () => {
     )
   })
 
+  it("serializes the low-stock filter and quantity sort", async () => {
+    mockJson({ items: [], total: 0, page: 1, per_page: 20 })
+
+    await listItems({ lowStock: true, sort: "quantity_asc" }, "jwt")
+
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      "/api/items?low_stock=true&sort=quantity_asc",
+      expect.objectContaining({ credentials: "include" }),
+    )
+  })
+
   it("sends the authenticated owner scope for stocktake item searches", async () => {
     mockJson({ items: [], total: 0, page: 2, per_page: 25 })
 
