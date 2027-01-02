@@ -3551,6 +3551,7 @@
     "validation": "有欄位的內容不正確，請修正後再送出。",
     "tooLarge": "檔案太大，請換一個較小的檔案。",
     "rateLimited": "嘗試次數過多，請在{seconds}秒後再試。",
+    "rateLimitedMinutes": "嘗試次數過多，請在{minutes}分鐘後再試。",
     "rateLimitedUnknown": "嘗試次數過多，請稍後再試。",
     "server": "伺服器發生錯誤，請稍後再試。",
     "unknown": "無法完成操作，請再試一次。",

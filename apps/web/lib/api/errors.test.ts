@@ -30,6 +30,11 @@ describe("parseApiError", () => {
     expect(parsed).toMatchObject({ kind: "conflict", status: 409, code: "email already registered", issues: [] })
   })
 
+  it("reads the code from an object detail", () => {
+    expect(parseApiError(new ApiError(409, { detail: { code: "has_items", count: 3 } })).code).toBe("has_items")
+    expect(parseApiError(new ApiError(409, { detail: { message: "no code" } })).code).toBeUndefined()
+  })
+
   it("classifies status codes", () => {
     expect(parseApiError(new ApiError(401, null)).kind).toBe("unauthorized")
     expect(parseApiError(new ApiError(403, null)).kind).toBe("forbidden")

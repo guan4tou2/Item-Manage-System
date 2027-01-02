@@ -3551,6 +3551,7 @@
     "validation": "Some fields are not valid. Fix them and submit again.",
     "tooLarge": "The file is too large. Choose a smaller one.",
     "rateLimited": "Too many attempts. Try again in {seconds} seconds.",
+    "rateLimitedMinutes": "Too many attempts. Try again in {minutes} minutes.",
     "rateLimitedUnknown": "Too many attempts. Try again later.",
     "server": "The server ran into a problem. Try again shortly.",
     "unknown": "Could not complete this. Try again.",

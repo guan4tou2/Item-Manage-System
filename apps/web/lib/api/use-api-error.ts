@@ -56,15 +56,19 @@ export function describeIssue(t: Translator, issue: ApiFieldIssue): string {
 
 /** 表單層級（不屬於特定欄位）的一句話。 */
 export function describeApiError(t: Translator, parsed: ParsedApiError, fallback?: string): string {
+  // 伺服器有說要等多久時，時間比代碼對應的句子有用
+  if (parsed.kind === 'rateLimited' && parsed.retryAfterSeconds) {
+    return parsed.retryAfterSeconds >= 90
+      ? t('rateLimitedMinutes', { minutes: Math.ceil(parsed.retryAfterSeconds / 60) })
+      : t('rateLimited', { seconds: parsed.retryAfterSeconds })
+  }
   if (parsed.code) {
     const key = `code.${errorCodeKey(parsed.code)}`
     if (t.has(key as never)) return t(key as never)
   }
   switch (parsed.kind) {
     case 'rateLimited':
-      return parsed.retryAfterSeconds
-        ? t('rateLimited', { seconds: parsed.retryAfterSeconds })
-        : t('rateLimitedUnknown')
+      return t('rateLimitedUnknown')
     case 'validation':
       // 有指定 fallback（頁面自己的說法）時優先，否則用通用句
       return fallback ?? t('validation')

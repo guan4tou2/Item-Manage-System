@@ -21,7 +21,6 @@ let total: number | undefined
 let readOnly = false
 let groups: { is_owner: boolean }[] | undefined = []
 vi.mock('@/lib/hooks/use-groups', () => ({ useGroups: () => ({ data: groups, isError: false }) }))
-vi.mock('@/components/dashboard/use-auto-retry', () => ({ useAutoRetry: () => undefined }))
 vi.mock('@/lib/auth/use-readonly', () => ({ useReadOnly: () => readOnly }))
 vi.mock('@/lib/hooks/use-items', () => ({
   useItems: (filters: { expiry?: string }) =>

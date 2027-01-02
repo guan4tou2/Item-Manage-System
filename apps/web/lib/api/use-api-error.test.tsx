@@ -46,6 +46,25 @@ describe("useApiErrorMessage", () => {
   })
 })
 
+describe("rate limits", () => {
+  const describeError = () => renderHook(() => useApiErrorMessage(), { wrapper }).result.current
+
+  it("prefers the wait time over the mapped code sentence when the server sends Retry-After", () => {
+    const text = describeError()(new ApiError(429, { detail: "too many login attempts" }, 42))
+    expect(text).toBe("嘗試次數過多，請在42秒後再試。")
+  })
+
+  it("rounds a long wait up to minutes", () => {
+    const text = describeError()(new ApiError(429, { detail: "too many login attempts" }, 840))
+    expect(text).toBe("嘗試次數過多，請在14分鐘後再試。")
+  })
+
+  it("uses the mapped code sentence without Retry-After", () => {
+    const text = describeError()(new ApiError(429, { detail: "too many login attempts" }))
+    expect(text).toBe(messages.errors.code.too_many_login_attempts)
+  })
+})
+
 describe("useApiFormErrors", () => {
   const toFormErrors = () => renderHook(() => useApiFormErrors(), { wrapper }).result.current
 

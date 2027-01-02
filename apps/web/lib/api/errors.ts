@@ -87,13 +87,23 @@ export function parseApiError(error: unknown): ParsedApiError {
   return {
     kind: kindForStatus(error.status),
     status: error.status,
-    code: typeof detail === 'string' ? detail : undefined,
+    code: detailCode(detail),
     issues,
     retryAfterSeconds: error.retryAfterSeconds,
   }
 }
 
 /** 訊息目錄的鍵不能含空白與標點：`email already registered` → `email_already_registered`。 */
+/** `detail` 是字串，或是帶 `code` 的物件（位置 API：`{ code: 'has_items' }`）。 */
+function detailCode(detail: unknown): string | undefined {
+  if (typeof detail === 'string') return detail
+  if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+    const code = (detail as { code?: unknown }).code
+    if (typeof code === 'string') return code
+  }
+  return undefined
+}
+
 export function errorCodeKey(code: string): string {
   return code
     .trim()

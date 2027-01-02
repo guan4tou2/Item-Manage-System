@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { listItems } from "@/lib/api/items"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
+import { parseApiError } from "@/lib/api/errors"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { useFamilyScope } from "@/lib/hooks/use-family-scope"
@@ -43,16 +44,6 @@ import { TreeNodeRow, type DropPosition } from "./location-tree-node"
 const EXPANDED_KEY = "ims.locations.expanded"
 /** 一次輸入多層時的分隔符號：廚房/冰箱/冷凍層。 */
 const PATH_SEPARATOR = /[/／>›]/
-
-/** 位置 API 把原因放在 `detail.code`（`duplicate_name`、`has_items`、`has_children`）。 */
-function errorCode(error: unknown): string | undefined {
-  const detail = (error as { body?: { detail?: unknown } })?.body?.detail
-  if (typeof detail === "string") return detail
-  if (detail && typeof detail === "object" && "code" in detail) {
-    return String((detail as { code: unknown }).code)
-  }
-  return undefined
-}
 
 function readStoredExpanded(): number[] | null {
   try {
@@ -211,7 +202,8 @@ export function LocationsPanel() {
   }
 
   const failure = (error: unknown, fallback: string, name?: string) => {
-    const code = errorCode(error)
+    // 位置 API 把原因放在 `detail.code`（`duplicate_name`、`has_items`、`has_children`）
+    const code = parseApiError(error).code
     if (code === "duplicate_name") return t("locations.errors.duplicateName", { name: name ?? "" })
     if (code === "has_items" || code === "has_children") return t("locations.errors.notEmpty")
     return describe(error, fallback)

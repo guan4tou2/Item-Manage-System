@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 
 import { BlockError } from "@/components/common/block-state"
-import { formatRelativeTime } from "@/components/dashboard/relative-time"
+import { formatRelativeTime } from "@/lib/format/date"
 import { listHouseholdActivity } from "@/lib/api/inventory"
 import { useAccessToken } from "@/lib/auth/use-auth"
 

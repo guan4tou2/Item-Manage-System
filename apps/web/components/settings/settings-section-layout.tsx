@@ -21,11 +21,9 @@ export function SettingsSectionLayout({ children }: { children: ReactNode }) {
         label: group.title,
         items: group.pages.map((page) => ({ href: page.href, label: page.title })),
       }))}
+      // 手機與平板的提示在索引頁；桌面不經過索引，放在內容上方
+      notice={<BootstrapAdminNotice className="max-w-3xl rounded-md border border-input p-3" />}
     >
-      {/* 手機與平板的提示在索引頁；桌面不經過索引，放在內容上方 */}
-      <div className="hidden px-6 pt-6 empty:hidden lg:block">
-        <BootstrapAdminNotice className="max-w-3xl rounded-md border border-input p-3" />
-      </div>
       {children}
     </SectionLayout>
   )

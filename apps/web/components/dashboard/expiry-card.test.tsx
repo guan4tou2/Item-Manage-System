@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import enMessages from '@/messages/en.json'
 
 import { ExpiryCard } from './expiry-card'
-import { daysFromToday } from './relative-time'
+import { daysFromToday } from '@/lib/format/date'
 
 type Result = {
   data?: { items: unknown[]; total: number }

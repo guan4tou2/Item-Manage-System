@@ -3,7 +3,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { CircleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import type { ReactNode } from 'react'
+import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -45,15 +45,15 @@ export function BlockEmpty({
   children,
   action,
   className,
-}: {
+  ...props
+}: Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
   /** 一句原因，例如「還沒有物品。」 */
   children: ReactNode
   /** 最多一個動作（按鈕或連結）。 */
   action?: ReactNode
-  className?: string
 }) {
   return (
-    <div className={cn('flex flex-col items-center gap-3 px-4 py-8 text-center', className)}>
+    <div className={cn('flex flex-col items-center gap-3 px-4 py-8 text-center', className)} {...props}>
       <p className="max-w-measure text-sm text-muted-foreground">{children}</p>
       {action}
     </div>
