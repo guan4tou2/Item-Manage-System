@@ -140,13 +140,12 @@ describe("NotificationsPage", () => {
     expect(mocks.markReadMutate).toHaveBeenCalledWith("id-1")
   })
 
-  it("calls an item deleted only after the whole inventory was read, without asking for it by id", async () => {
-    items.list
-      .mockResolvedValueOnce({ items: [{ id: "other", quantity: 1, min_quantity: null, unit: "" }], total: 101 })
-      .mockResolvedValueOnce({ items: [{ id: ITEM, quantity: 1, min_quantity: 2, unit: "" }], total: 101 })
+  it("asks only for the items the notices mention, however many items the home has", async () => {
+    items.list.mockResolvedValue({ items: [{ id: ITEM, quantity: 1, min_quantity: 2, unit: "" }], total: 1 })
     renderPage()
     await act(async () => {})
-    expect(items.list).toHaveBeenCalledTimes(2)
+    expect(items.list).toHaveBeenCalledTimes(1)
+    expect(items.list.mock.calls[0]?.[0]).toMatchObject({ ids: [ITEM] })
     expect(screen.queryByTestId("stale-notice")).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: /牙膏/ })).toBeInTheDocument()
   })

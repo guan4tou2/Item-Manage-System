@@ -120,7 +120,8 @@ export default function NewItemPage() {
       // 物品已建立、自訂欄位沒存好：留在表單上，再送一次會沿用同一個 Idempotency-Key，不會重複建立
       throw new ItemFormMessageError(t("items.form.customValuesFailed"))
     }
-    toast.success(t("items.toast.created", { name: values.name }))
+    // 固定 id：連續新增時只留最新一則，不會疊起來蓋住送出列
+    toast.success(t("items.toast.created", { name: values.name }), { id: "item-created" })
     if (continuous && !editing) {
       setDefaults({ ...empty, category_id: values.category_id, location_id: values.location_id })
       setTrackBatches(false)
@@ -170,6 +171,7 @@ export default function NewItemPage() {
         submitLabel={t("items.form.saveItem")}
         draftKey={editing || !owner ? undefined : newItemDraftKey(owner)}
         allowExpiryDate
+        checkSameName
         autoFocusName={!barcodePrefill}
         categories={cats.data ?? []}
         locations={locs.data ?? []}

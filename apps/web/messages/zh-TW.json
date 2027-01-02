@@ -860,7 +860,8 @@
       "undone": "已復原，現有{quantity, number} {unit}",
       "failed": "無法更新庫存。",
       "missing": "找不到這件物品，可能已刪除。",
-      "amountInvalid": "請輸入1以上的整數。"
+      "amountInvalid": "請輸入1以上的整數。",
+      "byPack": "以包計算（每包{size, number}）"
     }
   },
   "locations": {
@@ -1573,7 +1574,11 @@
       "imageTooLarge": "這張圖片超過10MB，請換一張較小的。",
       "imageNotUploaded": "照片沒有上傳。重新選一張，或按「不附照片」再儲存。",
       "imageSkip": "不附照片",
-      "imageKeepCurrent": "保留原本的照片"
+      "imageKeepCurrent": "保留原本的照片",
+      "sameName": "家裡已經有「{name}」，現有{quantity, number} {unit}，放在{location}。",
+      "sameNameNoLocation": "家裡已經有「{name}」，現有{quantity, number} {unit}。",
+      "sameNameMany": "家裡已經有{count, number}件叫「{name}」的物品。",
+      "sameNameView": "查看現有的物品"
     },
     "detail": {
       "edit": "編輯",
@@ -3849,7 +3854,8 @@
       "ai_disabled": "這台伺服器沒有啟用AI功能。",
       "ai_opt_in_required": "請先到設定開啟「AI資料分享」。",
       "quota_exhausted": "今天的AI用量已達上限，請明天再試。",
-      "upstream_error": "AI服務暫時無法使用，請稍後再試。"
+      "upstream_error": "AI服務暫時無法使用，請稍後再試。",
+      "data_changed": "有人剛好改了這裡用到的資料，請重新整理後再存一次。"
     }
   },
   "auth": {

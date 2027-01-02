@@ -24,7 +24,8 @@ import { ImageUpload } from "./image-upload"
 import { discardItemDraft, readItemDraft, writeItemDraft } from "./item-draft"
 import { TagMultiSelect } from "./tag-multi-select"
 import { useKeyboardInset } from "./use-keyboard-inset"
-import { useLiftToasts } from "./use-lift-toasts"
+import { SameNameHint } from "./same-name-hint"
+import { useToastsClearOf } from "./use-lift-toasts"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -149,6 +150,8 @@ interface Props {
   draftKey?: string
   /** 新增時才有「到期日」欄位；編輯時到期日在物品頁的批次區塊管理。 */
   allowExpiryDate?: boolean
+  /** 新增時：家裡已有同名物品就在名稱下方提醒。 */
+  checkSameName?: boolean
   /** 名稱欄位自動取得焦點（新增頁）。 */
   autoFocusName?: boolean
   /** 放在送出列上方的選項，例如「儲存後接著新增下一件」。 */
@@ -214,7 +217,7 @@ export function ItemForm({
   defaultValues, onSubmit, onCancel, submitting,
   categories, locations, tagSuggestions, customFields = [], itemTemplates = [],
   trackBatches = false, trackBatchesLocked = false, disableEnableTracking = false, onTrackBatchesChange,
-  barcodePrefill = null, showSharing = false, submitLabel, draftKey, allowExpiryDate = false,
+  barcodePrefill = null, showSharing = false, submitLabel, draftKey, allowExpiryDate = false, checkSameName = false,
   autoFocusName = false, footer, hidden = [],
 }: Props) {
   const t = useTranslations()
@@ -227,7 +230,8 @@ export function ItemForm({
   const toFormErrors = useApiFormErrors()
   const keyboardInset = useKeyboardInset()
   // 送出列貼在底部：toast（例如連續新增時的「已新增」）要出現在它上方，不能蓋住按鈕
-  useLiftToasts(true, "calc(9rem + env(safe-area-inset-bottom))", "5.5rem")
+  const actionsRef = useRef<HTMLDivElement | null>(null)
+  useToastsClearOf(actionsRef)
   const uid = useId()
   const currency = prefs.data?.currency ?? "TWD"
   const currencySymbol = CURRENCY_SYMBOLS[currency as Currency] ?? currency
@@ -638,6 +642,7 @@ export function ItemForm({
     : []
 
   const quantity = form.watch("quantity")
+  const itemName = form.watch("name") ?? ""
   const stepQuantity = (delta: number) => {
     const current = Number(toNumberInput(String(quantity ?? "")) ?? 0)
     const next = Math.max(0, (Number.isFinite(current) ? Math.trunc(current) : 0) + delta)
@@ -759,6 +764,7 @@ export function ItemForm({
           {...nameField}
         />
         {fieldError("name")}
+        {checkSameName && itemName !== defaultValues.name ? <SameNameHint name={itemName} /> : null}
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)] gap-3 sm:grid-cols-[15rem_12rem]">
@@ -1165,6 +1171,7 @@ export function ItemForm({
       {footer}
 
       <div
+        ref={actionsRef}
         className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-canvas px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0"
         style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
         data-testid="item-form-actions"

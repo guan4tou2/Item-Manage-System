@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.models.external_channels import (
     LineUserLink,
     TelegramUserLink,
@@ -99,7 +100,8 @@ async def is_enabled(
 
 
 async def channel_availability(session: AsyncSession, user_id: UUID) -> dict[str, bool]:
-    """使用者側可用性：in_app／email 恆可用；其餘依綁定狀態。"""
+    """現在收得到的管道：in_app 恆可用；email 要伺服器設定了寄信；其餘依綁定狀態。"""
+    settings = get_settings()
     line = (
         await session.execute(
             select(LineUserLink.id).where(LineUserLink.user_id == user_id).limit(1)
@@ -121,7 +123,7 @@ async def channel_availability(session: AsyncSession, user_id: UUID) -> dict[str
     ).scalar_one()
     return {
         "in_app": True,
-        "email": True,
+        "email": bool(settings.smtp_host and settings.smtp_from),
         "line": line is not None,
         "telegram": tg is not None,
         "web_push": int(push_count) > 0,

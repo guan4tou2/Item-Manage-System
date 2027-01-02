@@ -860,7 +860,8 @@
       "undone": "Undone. Now {quantity, number} {unit}",
       "failed": "The stock could not be updated.",
       "missing": "This item was not found. It may have been deleted.",
-      "amountInvalid": "Enter a whole number of 1 or more."
+      "amountInvalid": "Enter a whole number of 1 or more.",
+      "byPack": "Count packs ({size, number} each)"
     }
   },
   "locations": {
@@ -1573,7 +1574,11 @@
       "imageTooLarge": "This image is over 10 MB. Choose a smaller one.",
       "imageNotUploaded": "The photo was not uploaded. Choose it again, or select Save without a photo.",
       "imageSkip": "Save without a photo",
-      "imageKeepCurrent": "Keep the current photo"
+      "imageKeepCurrent": "Keep the current photo",
+      "sameName": "You already have “{name}”: {quantity, number} {unit} in {location}.",
+      "sameNameNoLocation": "You already have “{name}”: {quantity, number} {unit}.",
+      "sameNameMany": "You already have {count, number} items named “{name}”.",
+      "sameNameView": "View what you have"
     },
     "detail": {
       "edit": "Edit",
@@ -3849,7 +3854,8 @@
       "ai_disabled": "AI features are not enabled on this server.",
       "ai_opt_in_required": "Turn on “AI data sharing” in Settings first.",
       "quota_exhausted": "Today’s AI quota is used up. Try again tomorrow.",
-      "upstream_error": "The AI service is unavailable right now. Try again shortly."
+      "upstream_error": "The AI service is unavailable right now. Try again shortly.",
+      "data_changed": "Someone just changed data this uses. Refresh and save again."
     }
   },
   "auth": {

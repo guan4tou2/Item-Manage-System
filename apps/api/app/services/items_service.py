@@ -202,8 +202,11 @@ async def list_items(
     owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
     household_id: UUID | None = None,
     low_stock: bool | None = None,
+    item_ids: list[UUID] | None = None,
 ) -> ItemListResponse:
     criteria = [household_service.visible_item(owner_id)]
+    if item_ids is not None:
+        criteria.append(Item.id.in_(item_ids))
     if owner_scope in ("mine", "private"):
         criteria.append(Item.owner_id == owner_id)
     if owner_scope == "private":

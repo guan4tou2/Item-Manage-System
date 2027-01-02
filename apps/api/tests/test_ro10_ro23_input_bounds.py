@@ -1,7 +1,7 @@
 """RO-10／RO-23：超出範圍的數字與全空白名稱回 422（帶欄位位置），不是 500。"""
 import asyncpg.exceptions
 import pytest
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.services import items_service
 from tests import test_items_routes
@@ -129,6 +129,30 @@ async def test_database_data_errors_become_422(client, auth_headers, monkeypatch
     response = await client.get("/api/items/00000000-0000-0000-0000-000000000001", headers=auth_headers)
     assert response.status_code == 422
     assert response.json() == {"detail": {"code": "value_out_of_range"}}
+
+
+async def test_saving_a_reference_that_just_vanished_is_a_conflict(client, auth_headers, monkeypatch):
+    """家人剛好還原備份或刪掉位置：存檔時位置已不在，要請使用者重新整理，不是 500。"""
+    async def boom(*args, **kwargs):
+        inner = asyncpg.exceptions.ForeignKeyViolationError("violates foreign key constraint")
+        wrapped = Exception(str(inner))
+        wrapped.__cause__ = inner
+        raise IntegrityError("INSERT", {}, wrapped)
+
+    monkeypatch.setattr(items_service, "create_item", boom)
+    response = await client.post("/api/items", headers=auth_headers, json={"name": "牛奶"})
+    assert response.status_code == 409
+    assert response.json() == {"detail": {"code": "data_changed"}}
+
+
+async def test_item_list_returns_only_the_requested_ids_the_user_can_see(client, auth_headers):
+    made = [(await client.post("/api/items", headers=auth_headers, json={"name": n})).json()["id"] for n in "甲乙丙"]
+    await client.delete(f"/api/items/{made[1]}", headers=auth_headers)
+    unknown = "00000000-0000-0000-0000-000000000001"
+    response = await client.get("/api/items", headers=auth_headers, params={"ids": [made[0], made[1], unknown]})
+    assert [row["id"] for row in response.json()["items"]] == [made[0]]
+    too_many = await client.get("/api/items", headers=auth_headers, params={"ids": [unknown] * 101})
+    assert ("query", "ids") in _locs(too_many)
 
 
 async def test_other_database_errors_are_not_masked(client, auth_headers, monkeypatch):

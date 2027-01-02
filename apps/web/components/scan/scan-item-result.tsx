@@ -9,6 +9,7 @@ import { BlockError } from "@/components/common/block-state"
 import { EditableOnly } from "@/components/common/editable-only"
 import { showUndoToast } from "@/components/common/undo-toast"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -41,11 +42,15 @@ export function ScanItemResult({ id, match, onRecorded }: Props) {
   const query = useItem(id)
   const item = query.data
   const [amount, setAmount] = useState("1")
+  const [pack, setPack] = useState(false)
   const [message, setMessage] = useState("")
   const request = useRef({ signature: "", id: "" })
 
-  const count = Number(amount)
-  const amountValid = /^\d+$/.test(amount) && count >= 1 && count <= 2_147_483_647
+  const entered = Number(amount)
+  const packSize = item?.pack_size ?? 1
+  const byPack = pack && packSize > 1
+  const count = byPack ? entered * packSize : entered
+  const amountValid = /^\d+$/.test(amount) && entered >= 1 && count <= 2_147_483_647
   const name = item?.name ?? match?.name
   const unit = item?.unit ?? ""
   const quantity = item?.quantity ?? match?.quantity
@@ -53,13 +58,13 @@ export function ScanItemResult({ id, match, onRecorded }: Props) {
 
   const adjust = useMutation({
     mutationFn: (reason: Reason) => {
-      const signature = `${id}:${reason}:${count}`
+      const signature = `${id}:${reason}:${entered}:${byPack}`
       if (request.current.signature !== signature) {
         request.current = { signature, id: crypto.randomUUID() }
       }
       return adjustInventory(
         id,
-        { request_id: request.current.id, reason, amount: count, measure: "unit" },
+        { request_id: request.current.id, reason, amount: entered, measure: byPack ? "pack" : "unit" },
         token,
       )
     },
@@ -146,6 +151,12 @@ export function ScanItemResult({ id, match, onRecorded }: Props) {
               aria-describedby={!amountValid ? "scan-item-amount-error" : undefined}
             />
           </div>
+          {packSize > 1 ? (
+            <div className="flex min-h-11 items-center gap-3">
+              <Checkbox id="scan-item-pack" checked={pack} onCheckedChange={(checked) => setPack(checked === true)} />
+              <Label htmlFor="scan-item-pack" className="font-normal">{t("scan.item.byPack", { size: packSize })}</Label>
+            </div>
+          ) : null}
           <Button
             type="button"
             className="flex-1 sm:flex-none sm:min-w-28"

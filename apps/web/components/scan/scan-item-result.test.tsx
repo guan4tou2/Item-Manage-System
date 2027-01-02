@@ -72,6 +72,22 @@ describe("ScanItemResult", () => {
     expect(screen.getByRole("status")).toHaveTextContent("已取用1，現有4 罐")
   })
 
+  it("restocks whole packs, and only offers packs for items that come in packs", async () => {
+    api.item.mockReturnValue({ data: { ...ITEM, pack_size: 6 }, isError: false, isFetching: false, refetch: vi.fn() })
+    api.adjust.mockResolvedValue({ id: "move-1", quantity: 17, delta: 12 })
+    mount()
+    fireEvent.click(screen.getByRole("checkbox", { name: "以包計算（每包6）" }))
+    fireEvent.change(screen.getByLabelText("數量"), { target: { value: "2" } })
+    fireEvent.click(screen.getByRole("button", { name: "補貨" }))
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("已補貨12，現有17 罐"))
+    expect(api.adjust.mock.calls[0]?.[1]).toMatchObject({ reason: "restock", amount: 2, measure: "pack" })
+  })
+
+  it("has no pack option for single items", () => {
+    mount()
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+  })
+
   it("offers undo after a restock and reports the restored quantity", async () => {
     api.adjust.mockResolvedValue({ id: "move-2", quantity: 8, delta: 3 })
     api.undo.mockResolvedValue({ id: "move-3", quantity: 5, delta: -3 })

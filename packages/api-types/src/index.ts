@@ -11131,6 +11131,7 @@ export interface operations {
                 min_quantity?: number | null;
                 max_quantity?: number | null;
                 low_stock?: boolean | null;
+                ids?: string[] | null;
                 sort?: ("expiry_asc" | "name_asc" | "name_desc" | "created_desc" | "updated_desc" | "quantity_asc" | "quantity_desc") | null;
                 owner_scope?: "visible" | "mine" | "private" | "household";
                 household_id?: string | null;
