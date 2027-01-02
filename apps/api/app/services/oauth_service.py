@@ -18,7 +18,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from uuid import UUID
 
 import jwt
@@ -130,6 +130,10 @@ def safe_next_path(value: str | None) -> str | None:
         return None
     parsed = urlsplit(value)
     if parsed.scheme or parsed.netloc:
+        return None
+    # 瀏覽器會把 `/.`、`/%2e` 這些片段收掉：`/%2e//evil.example` 會變成 `//evil.example`，也就是別的網站。
+    segments = unquote(parsed.path).split("/")
+    if "//" in unquote(parsed.path) or "." in segments or ".." in segments:
         return None
     return value
 

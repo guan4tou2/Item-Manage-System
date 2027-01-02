@@ -28,7 +28,9 @@ def _fresh_limits():
 
 
 async def _connect(client, headers, access="assistant_write"):
-    made = await client.post("/api/users/me/tokens", headers=headers, json={"name": "Muse", "access": access})
+    made = await client.post("/api/users/me/tokens", headers=headers, json={
+        "name": "Muse", "access": access, "current_password": "secret1234",
+    })
     assert made.status_code == 201, made.text
     return made.json()
 
@@ -77,7 +79,7 @@ async def test_the_assistant_token_opens_nothing_else_and_nothing_else_opens_the
         refused = await _rpc(client, wrong, "tools/list")
         assert refused.status_code == 401 and refused.headers["www-authenticate"] == "Bearer"
     assert (await client.post(
-        "/api/users/me/tokens", headers=headers, json={"name": "x", "access": "admin"},
+        "/api/users/me/tokens", headers=headers, json={"name": "x", "access": "admin", "current_password": "secret1234"},
     )).status_code == 422
 
 

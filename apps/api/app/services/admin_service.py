@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
-from app.services import audit_service, notifications_service
+from app.services import audit_service, invite_service, notifications_service
 
 
 async def list_users(session: AsyncSession) -> list[User]:
@@ -42,6 +42,8 @@ async def set_active(
         if remaining == 0:
             raise HTTPException(status_code=422, detail="cannot deactivate last admin")
     target.is_active = is_active
+    if not is_active:
+        await invite_service.revoke_created_by(session, target_user_id)
     await session.commit()
     await session.refresh(target)
     await audit_service.log(

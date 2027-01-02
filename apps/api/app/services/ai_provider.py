@@ -48,7 +48,7 @@ def normalize_image(data: bytes, max_side: int = _MAX_SIDE) -> AiImage:
     轉正很重要：瀏覽器顯示時會套用 EXIF 方向，模型回報的座標要以同一個方向為準。
     """
     try:
-        with PilImage.open(io.BytesIO(data)) as source:
+        with PilImage.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP", "GIF")) as source:
             image = ImageOps.exif_transpose(source).convert("RGB")
     except Exception as exc:
         # Pillow 對壞檔會丟出多種例外；對使用者都是同一件事：這張圖讀不出來。

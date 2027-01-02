@@ -120,5 +120,5 @@ async def test_reader_settings_writes_allowed(client, viewer_auth):
     assert r.status_code == 200
     r = await client.patch(f"/api/notifications/{uuid4()}/read", headers=viewer_auth)
     assert r.status_code != 403
-    r = await client.post("/api/users/me/tokens", headers=viewer_auth, json={"name": "t"})
+    r = await client.post("/api/users/me/tokens", headers=viewer_auth, json={"name": "t", "current_password": "secret1234"})
     assert r.status_code != 403

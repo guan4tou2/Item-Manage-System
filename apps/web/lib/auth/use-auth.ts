@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 
 import { apiFetch } from '@/lib/api/client'
 import { useAuthStore } from './auth-store'
+import { clearSignOutPending, markSignOutPending, stopBrowserPush } from './sign-out'
 import type { paths } from '@ims/api-types'
 
 type LoginBody = paths['/api/auth/login']['post']['requestBody']['content']['application/json']
@@ -43,9 +44,13 @@ export function useLogout() {
   const clear = useAuthStore((s) => s.clear)
   return useMutation({
     mutationFn: async () => {
+      markSignOutPending()
+      await stopBrowserPush(useAuthStore.getState().accessToken)
       await apiFetch('/auth/logout', { method: 'POST' })
+      clearSignOutPending()
     },
-    onSuccess: () => clear(),
+    // 連不到伺服器也要清掉：不能讓下一個使用這台裝置的人接著用。
+    onSettled: () => clear(),
   })
 }
 

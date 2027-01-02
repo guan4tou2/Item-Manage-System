@@ -48,7 +48,7 @@ async def run_job(
 @router.get("/{job_name}/status", response_model=JobStatus)
 async def job_status(
     job_name: str,
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> JobStatus:
     spec = jobs_service.JOBS.get(job_name)
@@ -66,7 +66,9 @@ async def job_status(
                 status=last.status,
                 started_at=last.started_at,
                 finished_at=last.finished_at,
-                result=JobResultPayload(**last.result) if last.result else None,
+                # 錯誤內容可能帶有別人的資料，只給網站管理員
+                result=JobResultPayload(**(last.result if user.is_admin else {**last.result, "errors": []}))
+                if last.result else None,
             )
             if last is not None
             else None

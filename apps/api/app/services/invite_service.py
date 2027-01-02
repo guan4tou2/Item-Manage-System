@@ -173,6 +173,16 @@ async def list_invites(session: AsyncSession) -> list[InviteRead]:
     return [await _read(session, row, now) for row in rows]
 
 
+async def revoke_created_by(session: AsyncSession, user_id: UUID, *, group_id: UUID | None = None) -> None:
+    """作廢這個人建立、還能用的邀請（不提交）。失去管理權之後，先前留著的連結不能再帶人進來。"""
+    stmt = update(Invite).where(
+        Invite.created_by == user_id, Invite.revoked_at.is_(None), Invite.use_count < Invite.max_uses,
+    )
+    if group_id is not None:
+        stmt = stmt.where(Invite.group_id == group_id)
+    await session.execute(stmt.values(revoked_at=_utcnow()).execution_options(synchronize_session=False))
+
+
 async def revoke_invite(session: AsyncSession, admin: User, invite_id: UUID) -> None:
     invite = await session.get(Invite, invite_id)
     if invite is None:

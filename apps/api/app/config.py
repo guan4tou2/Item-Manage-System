@@ -6,6 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 _DEFAULT_JWT_SECRET = "change-me-in-production-please"
+#: 公開在 repo 裡的值：任何人都能拿來偽造登入。第二個是 `.env.example` 的範例。
+_PUBLIC_JWT_SECRETS = {_DEFAULT_JWT_SECRET, "replace-with-openssl-rand-hex-32"}
+_MIN_JWT_SECRET_BYTES = 32
 
 #: AI 執行模式（Phase 35）：`live` 走真實供應商；`stub` 走確定性 stub 供應器。
 AiProvider = Literal["auto", "gemini", "cloudflare"]
@@ -104,9 +107,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _ensure_production_secret(self) -> "Settings":
-        if self.environment != "dev" and self.jwt_secret == _DEFAULT_JWT_SECRET:
+        if self.environment != "dev" and (
+            self.jwt_secret in _PUBLIC_JWT_SECRETS or len(self.jwt_secret.encode()) < _MIN_JWT_SECRET_BYTES
+        ):
             raise ValueError(
-                "JWT_SECRET must be set explicitly outside dev "
+                "JWT_SECRET must be a private random value of at least 32 bytes outside dev "
                 "(generate with `openssl rand -hex 32`)"
             )
         return self

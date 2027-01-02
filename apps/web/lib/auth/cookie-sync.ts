@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 
 import { useAuthStore } from "./auth-store"
+import { clearSignOutPending, finishPendingSignOut } from "./sign-out"
 
 const COOKIE_NAME = "ims_token"
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7 // 7 days
@@ -32,13 +33,19 @@ export function useTokenCookieSync(): void {
       syncNow()
     }
 
+    const finish = () => void finishPendingSignOut()
+    finish()
+    window.addEventListener("online", finish)
+
     const unsubHydration = useAuthStore.persist.onFinishHydration(syncNow)
     const unsubStore = useAuthStore.subscribe((state, prev) => {
       if (state.accessToken !== prev.accessToken) {
         writeTokenCookie(Boolean(state.accessToken))
+        if (state.accessToken) clearSignOutPending()
       }
     })
     return () => {
+      window.removeEventListener("online", finish)
       unsubHydration()
       unsubStore()
     }

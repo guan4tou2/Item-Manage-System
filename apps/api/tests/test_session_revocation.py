@@ -156,7 +156,7 @@ async def test_change_password_wrong_current_does_not_bump(client, test_engine):
 
 async def test_pat_survives_password_change(client):
     access, _ = await _login(client, "pat_keep")
-    r = await client.post("/api/users/me/tokens", headers=_bearer(access), json={"name": "cron"})
+    r = await client.post("/api/users/me/tokens", headers=_bearer(access), json={"name": "cron", "current_password": PASSWORD})
     assert r.status_code == 201, r.text
     pat = r.json()["token"]
     assert pat.startswith("ims_pat_")

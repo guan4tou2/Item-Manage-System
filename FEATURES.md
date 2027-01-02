@@ -382,6 +382,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 記錄（`assistant_write`）：`record_use`、`record_restock`、`undo_change`、`add_item`、`move_item`、`add_to_shopping`。可帶 `request_id`，重試不會重複記錄
 - 走網站原本的 service，看得到與能改的範圍跟本人在網站上相同；檢視者只有查詢，每次請求重新判斷
 - `search_items` 只比對名稱與別名；網站的搜尋還會比對備註、條碼與標籤，交給外部助理時等於能猜出內容
+- 建立 `full` 權杖、換電子郵件、連結外部登入都要 `current_password`（`reauth_service`，與登入共用節流；沒有密碼的帳號放行）
 - 權杖記下建立時的 `token_version`：改密碼、重設密碼或登出所有裝置後全部失效
 - 刻意不提供：刪除、分享對象、家人權限、設定。回傳不含價格、備註、條碼、票券號碼與備註、每日用量的人名與份量
 - 工具帶 `readOnlyHint` 等標示，助理可以據此決定要不要先問使用者；實際限制由伺服器執行，不依賴助理遵守

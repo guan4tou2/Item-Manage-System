@@ -16,7 +16,7 @@ async def test_get_me(client, auth):
 
 
 async def test_patch_me_email(client, auth):
-    r = await client.patch("/api/users/me", headers=auth, json={"email": "new@t.io"})
+    r = await client.patch("/api/users/me", headers=auth, json={"email": "new@t.io", "current_password": "secret1234"})
     assert r.status_code == 200
     assert r.json()["email"] == "new@t.io"
 

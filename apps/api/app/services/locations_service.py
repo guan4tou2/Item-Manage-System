@@ -347,7 +347,8 @@ async def delete(session: AsyncSession, user_id: UUID, location_id: int) -> None
             status_code=409,
             detail={
                 "code": "has_children" if children > 0 else "has_items",
-                "items": items,
+                # 別人的私人物品只擋下刪除，不透露有幾件（與分類相同）
+                "items": await repo.count_visible_items(session, location_id, user_id),
                 "children": children,
             },
         )

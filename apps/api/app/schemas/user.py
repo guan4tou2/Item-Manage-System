@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.types import TrimmedStr
+
 
 class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -20,7 +22,9 @@ class UserPublic(BaseModel):
 
 class UserProfileUpdate(BaseModel):
     email: Optional[EmailStr] = None
-    username: Optional[str] = Field(default=None, min_length=3, max_length=50)
+    username: Optional[TrimmedStr] = Field(default=None, min_length=3, max_length=50)
+    #: 換 Email 時必填（有密碼的帳號）
+    current_password: Optional[str] = Field(default=None, max_length=128)
 
     model_config = ConfigDict(extra="forbid")
 

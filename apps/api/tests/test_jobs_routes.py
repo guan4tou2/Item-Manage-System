@@ -130,7 +130,7 @@ async def test_admin_pat_can_trigger(client, admin_auth, db_session):
     await _seed_batch(client, db_session, admin_auth)
     created = (
         await client.post(
-            "/api/users/me/tokens", headers=admin_auth, json={"name": "cron"}
+            "/api/users/me/tokens", headers=admin_auth, json={"name": "cron", "current_password": "secret1234"}
         )
     ).json()
     pat = {"Authorization": f"Bearer {created['token']}"}

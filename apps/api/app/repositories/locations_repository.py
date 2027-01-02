@@ -196,6 +196,14 @@ async def count_items(session: AsyncSession, location_id: int) -> int:
     return int((await session.execute(stmt)).scalar_one())
 
 
+async def count_visible_items(session: AsyncSession, location_id: int, user_id: UUID) -> int:
+    from app.services.household_service import visible_item
+
+    return int(await session.scalar(select(func.count(Item.id)).where(
+        Item.location_id == location_id, Item.is_deleted.is_(False), visible_item(user_id),
+    )) or 0)
+
+
 async def count_foreign_items(
     session: AsyncSession, location_ids: list[int], owner_id: UUID
 ) -> int:

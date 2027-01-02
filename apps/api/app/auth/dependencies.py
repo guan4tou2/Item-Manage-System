@@ -46,6 +46,20 @@ async def get_current_user(
     return user
 
 
+async def get_session_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    session: AsyncSession = Depends(get_db),
+) -> User:
+    """帳號安全設定專用：只接受登入 session，不接受 API 權杖（PAT）。
+
+    否則一把外流的 PAT 就能替自己加上別的登入方式、再建一把權杖，或一直猜密碼。
+    """
+    if credentials is not None and credentials.credentials.startswith("ims_pat_"):
+        raise HTTPException(status_code=403, detail="session required")
+    return await get_current_user(request, credentials, session)
+
+
 async def get_current_admin(user: User = Depends(get_current_user)) -> User:
     if not user.is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="admin only")

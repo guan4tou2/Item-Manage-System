@@ -100,7 +100,7 @@ Copy-Item .env.example .env
 |------|--------------|
 | `POSTGRES_DB`、`POSTGRES_USER`、`POSTGRES_PASSWORD` | PostgreSQL 建庫設定；請替換範例密碼 |
 | `DATABASE_URL` | `postgresql+asyncpg://帳號:密碼@postgres:5432/資料庫`；與上述設定一致 |
-| `JWT_SECRET`、`JWT_ALGORITHM` | secret 以 `openssl rand -hex 32` 產生並保密，勿使用範例值；演算法維持 `HS256` |
+| `JWT_SECRET`、`JWT_ALGORITHM` | secret 以 `openssl rand -hex 32` 產生並保密，勿使用範例值，至少 32 位元組（較短或範例值在 `production` 會拒絕啟動）；演算法維持 `HS256` |
 | `ENVIRONMENT` | 正式部署設為 `production`。此時 refresh cookie 帶 `Secure`，只能從 HTTPS 網址或主機本機的 `http://localhost` 登入 |
 | `LOG_FORMAT`、`LOG_LEVEL` | 格式為 `json`／`text`；dev 預設 text，其餘 json；層級預設 INFO |
 | `API_DOCS_ENABLED` | 留空依環境決定：僅 dev 開啟；true／false 明確覆寫文件頁與 schema 路由 |
@@ -618,6 +618,7 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 - `0054`：新增一人一罐的資料表 `item_daily_use_people`，並在 `quantity_logs` 加一個可為空的欄位，既有資料不變。降回 `0053` 會刪除每個人的用量，只留下合計。
 - `0055`：新增票券的資料表 `vouchers`，既有資料不變。降回 `0054` 會刪除所有票券。
 - `0056`：在 `api_tokens` 加上權限範圍，既有權杖不變。降回 `0055` 會刪除 AI 助理的連接，避免舊版把它們當成整個帳號的權限。
+- `0057`：`item_transfers` 加上處理當下的物品名稱，既有紀錄以目前名稱補上。同一版起，`ENVIRONMENT` 不是 `dev` 時 `JWT_SECRET` 至少要 32 位元組，否則 API 不會啟動
 
 `0050` 與 `0051` 已在 PostgreSQL 16 上以還原的實際測試資料副本驗證：`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。
 

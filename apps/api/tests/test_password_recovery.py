@@ -101,7 +101,7 @@ async def test_updating_account_email_invalidates_links_sent_to_previous_email(c
     headers = {"Authorization": f"Bearer {account.json()['access_token']}"}
     await client.post("/api/auth/forgot-password", json={"email": ACCOUNT["email"]})
     token = email_delivery.await_args.args[2].split("#token=")[1].splitlines()[0]
-    changed = await client.patch("/api/users/me", headers=headers, json={"email": "updated@example.com"})
+    changed = await client.patch("/api/users/me", headers=headers, json={"email": "updated@example.com", "current_password": ACCOUNT["password"]})
     assert changed.status_code == 200
     reset = await client.post("/api/auth/reset-password", json={"token": token, "password": "new-password-2"})
     assert reset.status_code == 400

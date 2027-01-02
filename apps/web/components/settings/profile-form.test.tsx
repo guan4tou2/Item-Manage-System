@@ -10,6 +10,7 @@ import { ProfileForm } from "./profile-form"
 
 const mocks = vi.hoisted(() => ({
   updateMutateAsync: vi.fn(),
+  hasPassword: true,
   // 穩定引用：ProfileForm 的 useEffect 依賴 me.data，每次 render 回新物件會重置輸入。
   meData: { id: "u1", email: "member@example.com", username: "member", is_admin: false },
 }))
@@ -17,6 +18,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/hooks/use-profile", () => ({
   useMe: () => ({ isError: false, isFetching: false, data: mocks.meData, refetch: vi.fn() }),
   useUpdateProfile: () => ({ mutateAsync: mocks.updateMutateAsync, isPending: false }),
+}))
+
+vi.mock("@/lib/hooks/use-login-methods", () => ({
+  useLoginMethods: () => ({ data: { has_password: mocks.hasPassword } }),
 }))
 
 vi.mock("sonner", () => ({
@@ -39,6 +44,7 @@ function renderForm() {
 describe("ProfileForm", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.hasPassword = true
     mocks.updateMutateAsync.mockResolvedValue({})
   })
 
@@ -78,6 +84,36 @@ describe("ProfileForm", () => {
     )
     expect(field).toHaveValue("taken")
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+  })
+
+  it("asks for the current password only when the email changes", async () => {
+    renderForm()
+    const label = enMessages.settings.password.current
+    expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(t.email), { target: { value: "new@example.com" } })
+    fireEvent.click(screen.getByRole("button", { name: t.save }))
+    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.errors.field.missing)
+    expect(mocks.updateMutateAsync).not.toHaveBeenCalled()
+
+    mocks.updateMutateAsync.mockRejectedValueOnce(new ApiError(422, { detail: "current_password incorrect" }))
+    fireEvent.change(screen.getByLabelText(label), { target: { value: "wrong-guess" } })
+    fireEvent.click(screen.getByRole("button", { name: t.save }))
+    await waitFor(() => expect(screen.getByLabelText(label)).toHaveAccessibleDescription(
+      expect.stringContaining(enMessages.errors.code.current_password_incorrect),
+    ))
+
+    fireEvent.change(screen.getByLabelText(label), { target: { value: "right-one" } })
+    fireEvent.click(screen.getByRole("button", { name: t.save }))
+    await waitFor(() => expect(mocks.updateMutateAsync).toHaveBeenLastCalledWith({
+      email: "new@example.com", username: "member", current_password: "right-one",
+    }))
+  })
+
+  it("does not ask for a password the account does not have", () => {
+    mocks.hasPassword = false
+    renderForm()
+    fireEvent.change(screen.getByLabelText(t.email), { target: { value: "new@example.com" } })
+    expect(screen.queryByLabelText(enMessages.settings.password.current)).not.toBeInTheDocument()
   })
 
   it("validates on submit instead of disabling the button", async () => {

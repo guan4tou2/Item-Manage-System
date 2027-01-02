@@ -2309,7 +2309,8 @@
       "save": "Save",
       "saved": "Profile saved",
       "usernameHint": "3 to 50 characters. You sign in with it.",
-      "saveFailed": "Could not save your profile. Try again."
+      "saveFailed": "Could not save your profile. Try again.",
+      "passwordHint": "Password reset emails go to this address. Enter your password to confirm it’s you."
     },
     "password": {
       "current": "Current password",
@@ -2318,10 +2319,10 @@
       "mismatch": "Passwords do not match",
       "save": "Change password",
       "saved": "Password updated",
-      "savedOtherDevices": "Other devices have been signed out; this device stays signed in.",
+      "savedOtherDevices": "Other devices are signed out and no longer get push notifications, and AI assistants are disconnected. API tokens still work; delete any you don’t recognize.",
       "logoutAll": {
         "title": "Sign out of all devices",
-        "description": "Includes this device. You will need to sign in again. AI assistants are disconnected too; API tokens are not affected.",
+        "description": "Includes this device. You will need to sign in again. Push notifications stop and AI assistants are disconnected; API tokens are not affected.",
         "button": "Sign out of all devices",
         "confirmTitle": "Sign out of all devices?",
         "confirmBody": "All sessions will be revoked and you will be redirected to the sign-in page.",
@@ -2406,7 +2407,8 @@
       "deleteConfirm": "Delete token",
       "cancel": "Cancel",
       "deleted": "Token “{name}” deleted",
-      "deleteFailed": "Could not delete the API token. Try again."
+      "deleteFailed": "Could not delete the API token. Try again.",
+      "passwordHint": "A token can do everything your account can, and stays valid after you change your password."
     },
     "assistant": {
       "title": "AI assistants",
@@ -2680,7 +2682,8 @@
         },
         "user": {
           "password_changed": "Changed password",
-          "password_set": "Set a password"
+          "password_set": "Set a password",
+          "email_changed": "Changed the email address"
         },
         "admin": {
           "user": {
@@ -3560,7 +3563,9 @@
       "goToLoginMethods": "Go to sign-in methods",
       "separator": ", ",
       "linkProvider": "Link {provider}",
-      "unlinkProvider": "Unlink {provider}"
+      "unlinkProvider": "Unlink {provider}",
+      "linkPasswordHint": "You will be able to sign in to this account with it. Enter your password to confirm it’s you.",
+      "continueTo": "Continue to {provider}"
     }
   },
   "invites": {

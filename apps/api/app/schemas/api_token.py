@@ -12,6 +12,8 @@ TokenAccess = Literal["full", "assistant_read", "assistant_write"]
 class ApiTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     access: TokenAccess = Field(default_factory=lambda: "full")
+    #: `full` 必填（有密碼的帳號）：這種權杖改密碼後仍然有效
+    current_password: str | None = Field(default=None, max_length=128)
 
 
 class ApiTokenRead(BaseModel):

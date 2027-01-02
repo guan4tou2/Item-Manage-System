@@ -20,12 +20,12 @@ export async function listTokens(token: string | null): Promise<ApiTokenRead[]> 
 }
 
 export async function createToken(
-  name: string, token: string | null, access: TokenAccess = "full",
+  name: string, token: string | null, access: TokenAccess = "full", currentPassword?: string,
 ): Promise<ApiTokenCreated> {
   return (await apiFetch("/users/me/tokens", {
     method: "POST",
     accessToken: token,
-    body: JSON.stringify({ name, access }),
+    body: JSON.stringify({ name, access, current_password: currentPassword || undefined }),
   })).json()
 }
 

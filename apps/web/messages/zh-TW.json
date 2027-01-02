@@ -2309,7 +2309,8 @@
       "save": "儲存",
       "saved": "個人資料已儲存",
       "usernameHint": "3到50個字元，登入時使用。",
-      "saveFailed": "無法儲存個人資料，請再試一次。"
+      "saveFailed": "無法儲存個人資料，請再試一次。",
+      "passwordHint": "密碼重設信會寄到這個信箱，更換前先輸入密碼確認是你。"
     },
     "password": {
       "current": "目前密碼",
@@ -2318,10 +2319,10 @@
       "mismatch": "兩次輸入的新密碼不一致",
       "save": "變更密碼",
       "saved": "密碼已更新",
-      "savedOtherDevices": "其他裝置已登出，目前這台裝置仍保持登入。",
+      "savedOtherDevices": "其他裝置已登出並停止推播，AI助理也已中斷連接。API權杖仍然有效，不認得的請到「API權杖」刪除。",
       "logoutAll": {
         "title": "登出所有裝置",
-        "description": "包含這台裝置，之後需要重新登入。AI助理也會中斷連接；API權杖不受影響。",
+        "description": "包含這台裝置，之後需要重新登入。推播會停止，AI助理也會中斷連接；API權杖不受影響。",
         "button": "登出所有裝置",
         "confirmTitle": "要登出所有裝置嗎？",
         "confirmBody": "所有登入狀態都會失效，並導回登入頁。",
@@ -2406,7 +2407,8 @@
       "deleteConfirm": "刪除權杖",
       "cancel": "取消",
       "deleted": "已刪除權杖「{name}」",
-      "deleteFailed": "無法刪除API權杖，請再試一次。"
+      "deleteFailed": "無法刪除API權杖，請再試一次。",
+      "passwordHint": "權杖有整個帳號的權限，改密碼後仍然有效。"
     },
     "assistant": {
       "title": "AI助理",
@@ -2680,7 +2682,8 @@
         },
         "user": {
           "password_changed": "變更密碼",
-          "password_set": "設定密碼"
+          "password_set": "設定密碼",
+          "email_changed": "變更電子郵件"
         },
         "admin": {
           "user": {
@@ -3560,7 +3563,9 @@
       "goToLoginMethods": "前往登入方式",
       "separator": "，",
       "linkProvider": "連結{provider}",
-      "unlinkProvider": "解除{provider}連結"
+      "unlinkProvider": "解除{provider}連結",
+      "linkPasswordHint": "連結後可以用它登入這個帳號，先輸入密碼確認是你。",
+      "continueTo": "前往{provider}"
     }
   },
   "invites": {

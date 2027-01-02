@@ -55,6 +55,8 @@ async function giftScreenshot(browser: Browser): Promise<Buffer> {
 const isoDay = (after: number) => new Date(Date.now() + 8 * 3600_000 + after * 86400_000).toISOString().slice(0, 10)
 
 test('上傳禮券截圖、家人出示並標示已使用、另一位家人看到是誰用的', async ({ browser, request }, info) => {
+  // 拍很多張畫面，還要等 15 秒一次的自動更新：預設的 30 秒在機器忙的時候不夠
+  test.slow()
   const mom = await person(request, 'mom')
   const dad = await person(request, 'dad')
   const group = await mom.post('/api/groups', { name: '我們家' })

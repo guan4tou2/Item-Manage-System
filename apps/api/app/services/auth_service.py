@@ -1,12 +1,13 @@
 from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.jwt import create_token
 from app.auth.password import has_usable_password, hash_password, verify_password
 from app.config import get_settings
+from app.models.external_channels import WebPushSubscription
 from app.models.user import User
 from app.repositories.user_repo import UserRepository
 
@@ -90,6 +91,8 @@ class AuthService:
                 password_reset_expires_at=None,
             )
         )
+        # 登出的裝置（可能已經遺失）不該再跳出家裡的通知。
+        await self.session.execute(delete(WebPushSubscription).where(WebPushSubscription.user_id == user.id))
         await self.session.commit()
 
     async def get_user_by_id(self, user_id: UUID) -> User | None:

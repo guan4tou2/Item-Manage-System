@@ -7,13 +7,15 @@ from datetime import timedelta
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.password import hash_password
 from app.config import get_settings
 from app.db.base import _utcnow
+from app.models.external_channels import WebPushSubscription
+from app.models.favorite_audit_token import ApiToken
 from app.models.user import User
 from app.services.external_notifications import deliver_email
 
@@ -87,6 +89,17 @@ async def send_reset_confirmation(email: str) -> None:
     )
 
 
+async def send_email_changed(previous_email: str) -> None:
+    await deliver_email(
+        previous_email,
+        "IMS 帳號的電子郵件已變更 | Your email address was changed",
+        "您的 IMS 帳號已改用另一個電子郵件，這個信箱不會再收到通知或密碼重設信。"
+        "若您未進行此操作，請立刻聯絡站台管理者。\n\n"
+        "Your IMS account now uses a different email address. This address will no longer receive "
+        "notifications or password reset links. If you did not make this change, contact your site administrator now.",
+    )
+
+
 async def reset_password(
     session: AsyncSession, token: str, password: str
 ) -> tuple[UUID, str, str] | None:
@@ -113,5 +126,9 @@ async def reset_password(
             .returning(User.id, User.email, User.username)
         )
     ).first()
+    if reset:
+        # 重設密碼是把帳號拿回來的最後手段：別人留下的權杖與推播裝置一起清掉。
+        await session.execute(delete(ApiToken).where(ApiToken.user_id == reset.id))
+        await session.execute(delete(WebPushSubscription).where(WebPushSubscription.user_id == reset.id))
     await session.commit()
     return (reset.id, reset.email, reset.username) if reset else None

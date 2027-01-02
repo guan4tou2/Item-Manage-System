@@ -317,6 +317,8 @@ export interface paths {
         /**
          * Link Start
          * @description 已登入者連結外部帳號：流程 cookie 記住是誰、哪個 session 版本發起的。
+         *
+         *     外部帳號等同一組新的登入方式，改密碼也不會失效，所以要先輸入目前的密碼。
          */
         post: operations["link_start_api_users_me_identities__provider__link_post"];
         delete?: never;
@@ -4440,6 +4442,8 @@ export interface components {
              * @enum {string}
              */
             access?: "full" | "assistant_read" | "assistant_write";
+            /** Current Password */
+            current_password?: string | null;
         };
         /** ApiTokenCreated */
         ApiTokenCreated: {
@@ -6189,6 +6193,11 @@ export interface components {
             location: components["schemas"]["BucketSuggestion"] | null;
             /** Tags */
             tags: components["schemas"]["TagSuggestion"][];
+        };
+        /** IdentityLinkRequest */
+        IdentityLinkRequest: {
+            /** Current Password */
+            current_password?: string | null;
         };
         /** IdentityRead */
         IdentityRead: {
@@ -9450,6 +9459,8 @@ export interface components {
             email?: string | null;
             /** Username */
             username?: string | null;
+            /** Current Password */
+            current_password?: string | null;
         };
         /** UserPublic */
         UserPublic: {
@@ -10361,7 +10372,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IdentityLinkRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
