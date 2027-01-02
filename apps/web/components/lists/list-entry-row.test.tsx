@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import { describe, expect, it, vi } from "vitest"
 
@@ -46,13 +47,15 @@ describe("ListEntryRow", () => {
     expect(onToggle).toHaveBeenCalledWith("e1")
   })
 
-  it("fires onDelete when delete button clicked", () => {
+  it("deletes from the row menu", async () => {
     const onDelete = vi.fn()
     render(
       <ListEntryRow entry={baseEntry} onToggle={vi.fn()} onDelete={onDelete} />,
       { wrapper: Provider },
     )
-    fireEvent.click(screen.getByRole("button", { name: /delete/i }))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: /More actions for/ }))
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }))
     expect(onDelete).toHaveBeenCalledWith("e1")
   })
 
@@ -68,7 +71,21 @@ describe("ListEntryRow", () => {
     expect(screen.getByText(/\$99\.50/)).toBeInTheDocument()
   })
 
-  it("applies opacity when done", () => {
+  it("moves an entry up or down without dragging", async () => {
+    const onMove = vi.fn()
+    render(
+      <ListEntryRow entry={baseEntry} onToggle={vi.fn()} onDelete={vi.fn()} onMove={onMove} canMoveUp={false} canMoveDown />,
+      { wrapper: Provider },
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: /More actions for/ }))
+
+    expect(await screen.findByRole("menuitem", { name: "Move up" })).toHaveAttribute("aria-disabled", "true")
+    await user.click(screen.getByRole("menuitem", { name: "Move down" }))
+    expect(onMove).toHaveBeenCalledWith("e1", 1)
+  })
+
+  it("strikes through a finished entry without fading the whole row", () => {
     const { container } = render(
       <ListEntryRow
         entry={{ ...baseEntry, is_done: true }}
@@ -77,6 +94,7 @@ describe("ListEntryRow", () => {
       />,
       { wrapper: Provider },
     )
-    expect(container.firstChild).toHaveClass("opacity-60")
+    expect(container.firstChild).not.toHaveClass("opacity-60")
+    expect(screen.getByText(baseEntry.name)).toHaveClass("line-through")
   })
 })

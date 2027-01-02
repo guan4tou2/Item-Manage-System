@@ -69,18 +69,27 @@ async function submitManual(
   await page.getByRole("button", { name: "查詢", exact: true }).click()
 }
 
-test("內查單筆命中直接跳轉物品頁", async ({ page, request }) => {
+test("內查單筆命中就地顯示物品，可直接取用並復原", async ({ page, request }) => {
   const username = `scan_single_${unique()}`
   await register(request, username)
   const token = await loginApi(request, username)
-  const item = await seedItem(request, token, { name: "單筆牛奶", barcode: EAN_A })
+  const item = await seedItem(request, token, { name: "單筆牛奶", barcode: EAN_A, quantity: 3 })
 
   await loginUi(page, username)
   await page.goto("/scan")
   await submitManual(page, EAN_A)
 
+  // 留在掃描頁：名稱、現有數量與取用／補貨都在結果區
+  const result = page.getByTestId("scan-item-result")
+  await expect(result.getByRole("heading", { name: "單筆牛奶" })).toBeVisible()
+  await expect(page).toHaveURL(/\/scan$/)
+  await result.getByRole("button", { name: "取用", exact: true }).click()
+  await expect(result.getByRole("status")).toHaveText(/已取用1，現有2/)
+  await page.getByRole("button", { name: "復原" }).click()
+  await expect(result.getByRole("status")).toHaveText(/已復原，現有3/)
+
+  await result.getByRole("link", { name: "查看物品" }).click()
   await page.waitForURL(`**/items/${item.id}`)
-  await expect(page.getByRole("heading", { name: "單筆牛奶" })).toBeVisible()
 })
 
 test("內查多筆顯示候選列表並可點選", async ({ page, request }) => {
@@ -99,8 +108,11 @@ test("內查多筆顯示候選列表並可點選", async ({ page, request }) => 
   await expect(page.getByRole("link", { name: /候選 B 牌/ })).toBeVisible()
 
   await page.getByRole("link", { name: /候選 B 牌/ }).click()
-  await page.waitForURL(/\/items\/[0-9a-f-]{36}$/)
-  await expect(page.getByRole("heading", { name: "候選 B 牌" })).toBeVisible()
+  // 選定後留在掃描頁，顯示該物品的數量與取用／補貨
+  await expect(
+    page.getByTestId("scan-item-result").getByRole("heading", { name: "候選 B 牌" }),
+  ).toBeVisible()
+  await expect(page).toHaveURL(/\/scan$/)
 })
 
 test("非條碼輸入維持名稱搜尋（QR 流程零回歸）", async ({ page, request }) => {

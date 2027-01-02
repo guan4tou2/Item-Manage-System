@@ -63,8 +63,6 @@
     "paymentError": "無法記錄結清。請確認最新的餘額。",
     "empty": "已入庫且有金額的採買可在此分帳。",
     "loading": "載入分帳中…",
-    "loadError": "無法載入家庭分帳。",
-    "retry": "重試",
     "paidBy": "{name}已代墊{amount}",
     "refunded": "商店已退{amount}",
     "share": "應分攤{amount}",
@@ -73,9 +71,9 @@
     "due": "應付{amount}",
     "returnDue": "應收回{amount}",
     "payments": "結清紀錄",
-    "splitHelp": "選擇付款者與分攤成員。各自的分攤金額須合計為採買總額。",
-    "confirmHelp": "填寫{payer}已向{member}收到的金額。這只會更新分帳餘額。",
-    "reverseHelp": "商店已退款。填寫{member}已從{payer}收回的差額。"
+    "splitHelp": "分攤金額要合計為採買總額。",
+    "confirmHelp": "{payer}向{member}收到的金額。",
+    "reverseHelp": "商店已退款：{member}從{payer}收回的金額。"
   },
   "notificationSchedule": {
     "title": "安靜時段與每日摘要",
@@ -107,9 +105,6 @@
     "digestHelpInApp": "每天一次彙整前一天的未讀通知。"
   },
   "shoppingPlus": {
-    "existingItem": "選擇庫存物品",
-    "unlistedItem": "新增未建檔商品",
-    "createsAtReceipt": "確認收貨後才建立庫存物品。",
     "itemName": "商品名稱",
     "unit": "單位",
     "store": "商店",
@@ -164,7 +159,8 @@
       "substitute": "更換商品",
       "return": "記錄退貨或退款",
       "sync_unit": "更新採買單位"
-    }
+    },
+    "unlisted": "尚未建檔"
   },
   "shopping": {
     "title": "採買清單",
@@ -175,12 +171,6 @@
     "personal": "個人",
     "suggestions": "補貨建議",
     "reviewRestock": "查看補貨建議",
-    "manualAdd": "手動加入",
-    "manualHelp": "選擇庫存物品，或加入尚未建檔的商品。",
-    "item": "物品",
-    "chooseItem": "選擇物品",
-    "searchItems": "搜尋庫存物品",
-    "noMatchingItems": "找不到可加入的物品，請更換搜尋條件。",
     "requestedQuantity": "預計採買數量",
     "purchasedQuantity": "實際購買數量",
     "optionalExpiry": "批次效期（選填）",
@@ -205,11 +195,8 @@
     "alreadyAdded": "已在採買清單中",
     "assignee": "{name}已認領",
     "progress": "已入庫{received, number}／{requested, number} {unit}",
-    "pending": "待入庫{count, number} {unit}",
     "itemUnavailable": "這份清單已無法存取原庫存物品。",
-    "moreActions": "更多操作",
     "events": "活動紀錄",
-    "received": "已確認入庫。",
     "updated": "已更新採買項目。",
     "entryChanged": "這筆項目已變更，請查看最新狀態後再試。",
     "batchModeChanged": "物品的批次追蹤設定已變更，請先修改購買紀錄。",
@@ -234,12 +221,17 @@
       "purchase": "記錄購買",
       "undo_purchase": "修改購買",
       "receive": "確認入庫",
-      "cancel": "取消採買"
+      "cancel": "取消採買",
+      "bought": "已買",
+      "boughtDetails": "已買…",
+      "boughtFor": "已買「{name}」",
+      "receiveShort": "入庫",
+      "receiveFor": "入庫「{name}」",
+      "purchaseDetails": "記錄數量與金額"
     },
     "confirm": {
-      "purchase": "填寫「{name}」的實際購買量，收貨時可再確認入庫。",
-      "receive": "將「{name}」{count, number} {unit}加入庫存。",
-      "cancel": "取消「{name}」尚未完成的採買，已入庫的數量會留在庫存。"
+      "purchase": "「{name}」還要買{amount}。",
+      "cancel": "取消「{name}」還沒完成的採買。已入庫的數量會留在庫存，取消後無法復原。"
     },
     "event": {
       "add": "加入採買清單",
@@ -252,6 +244,38 @@
       "undo_purchase": "重新開啟購買紀錄",
       "receive": "確認入庫",
       "cancel": "取消採買"
+    },
+    "columns": {
+      "item": "物品",
+      "detail": "狀態",
+      "quantity": "數量"
+    },
+    "amount": "{count, number} {unit}",
+    "bought": "已買「{name}」。",
+    "receivedNamed": "「{name}」已入庫{amount}。",
+    "purchaseUndone": "已復原「{name}」的購買。",
+    "receiveUndone": "已從庫存退回「{name}」，這一筆留在完成紀錄。",
+    "undoFailed": "無法復原，這一項可能已被其他人更新。",
+    "conflictClaimed": "{name}已先認領這一項。",
+    "conflictChanged": "這一項剛被其他人更新，已顯示最新狀態。",
+    "conflictDialog": "這一項剛被其他人更新，現在是「{status}」。確認內容後再送出一次。",
+    "conflictUnavailable": "這一項已被其他人更新為「{status}」，這個操作不能再用。",
+    "moreFor": "「{name}」的其他操作",
+    "eventsFor": "「{name}」的活動紀錄",
+    "receiveAll": "全部入庫（{count, number}）",
+    "receivedAll": "已入庫{count, number}項。",
+    "receivedSome": "已入庫{done, number}項，{failed, number}項沒有成功。",
+    "addedNamed": "已加入「{name}」。",
+    "quickAdd": {
+      "label": "要買什麼",
+      "placeholder": "輸入名稱後按Enter",
+      "quantity": "數量",
+      "scope": "加到",
+      "submit": "加入",
+      "matches": "庫存裡的物品",
+      "inStock": "庫存{quantity, number} {unit}",
+      "nameRequired": "先輸入要買的東西。",
+      "quantityInvalid": "數量要是1以上的整數。"
     }
   },
   "operations": {
@@ -655,8 +679,6 @@
   },
   "stocktakes": {
     "offlineTitle": "離線盤點",
-    "offlineDescription": "連線時先下載物品資料，離線時就能記錄數量。重新連線後同步，確認所有記錄都送出才完成盤點。庫存如果已經變動，需要重新盤點。",
-    "online": "已連線",
     "offline": "離線中",
     "prepareOffline": "準備離線盤點",
     "preparedAt": "{date}已儲存{count}件物品於此裝置",
@@ -668,66 +690,27 @@
     "offlineConflict": "庫存已變動，需重新盤點",
     "clearSnapshot": "移除離線資料",
     "newerCount": "最新盤點數量{count}",
-    "offlineConflictHint": "品項或盤點數量已變動，或盤點已關閉。請核對最新數量，再捨棄衝突記錄並重新下載離線資料。",
+    "offlineConflictHint": "庫存或盤點已變動。捨棄有衝突的記錄，重新準備離線資料後再盤一次。",
     "discardOffline": "捨棄此筆",
     "prepareFirst": "請先連線並準備離線盤點。",
     "offlinePrepareFailed": "無法儲存離線資料。請檢查連線或裝置儲存空間。",
     "offlineSyncFailed": "部分記錄尚未同步，請確認連線後再試一次。",
-    "offlineStorageFailed": "無法讀取此裝置上的離線盤點資料。",
-    "actual": "實際",
-    "actualQuantity": "實際數量",
     "cancel": "取消盤點",
     "complete": "完成盤點",
-    "completedAt": "完成於{date}",
     "completing": "完成中…",
-    "createDescription": "建立一個專注盤點流程，完成時套用數量差異。",
-    "createTitle": "新盤點",
-    "delta": "差異",
-    "discrepancies": "差異",
-    "discrepancyCount": "差異",
     "emptySessions": "尚無盤點。",
-    "expected": "預期",
     "completeAnyway": "仍要完成",
-    "confirmCompleteBody": "此盤點仍有數量差異。套用修正前請先確認摘要。",
+    "confirmCompleteBody": "完成後會把下列差異套用到庫存。",
     "confirmCompleteSummary": "符合{matched} · 短少{missing} · 超收{over} · 總差異{totalDelta}",
     "confirmCompleteTitle": "仍有差異，要完成盤點嗎？",
-    "groups": {
-      "matched": "符合 ({count})",
-      "missing": "短少 ({count})",
-      "over": "超收 ({count})"
-    },
-    "itemCount": "物品",
-    "itemLabel": "物品",
-    "itemPlaceholder": "選擇物品",
-    "itemSearch": "尋找物品",
-    "itemSearchPlaceholder": "名稱、描述或條碼",
-    "search": "搜尋",
-    "itemsLoading": "正在載入物品…",
-    "itemsLoadFailed": "無法載入物品。",
-    "retryItems": "重新載入物品",
-    "itemPage": "第{page}頁，共{total}頁",
-    "previousItems": "上一頁",
-    "nextItems": "下一頁",
     "invalidQuantity": "請輸入0到{max, number}之間的整數。",
     "keepCounting": "繼續盤點",
     "nameLabel": "盤點名稱",
-    "namePlaceholder": "六月層架盤點",
-    "noItems": "沒有符合搜尋條件且可盤點的物品。",
+    "namePlaceholder": "不填就用今天的日期",
+    "noItems": "這個範圍沒有可盤點的物品。",
     "noScans": "此盤點尚未記錄任何物品。",
-    "noteLabel": "備註",
-    "notePlaceholder": "層架、箱位或差異原因",
-    "openSessions": "進行中",
-    "recordCount": "記錄數量",
-    "recording": "記錄中…",
+    "notePlaceholder": "差異原因（選填）",
     "readyForNext": "已記錄，可繼續下一件",
-    "scanDescription": "選擇物品並輸入實際盤點數量。",
-    "scanTitle": "記錄物品數量",
-    "scannedAt": "掃描於{date}",
-    "scannedItems": "已記錄物品",
-    "scannedTitle": "盤點紀錄",
-    "detailLoadFailed": "無法載入最新的盤點紀錄。",
-    "retryDetail": "重新載入盤點紀錄",
-    "selectSession": "建立或選取盤點後開始記錄。",
     "sessionsTitle": "盤點列表",
     "start": "開始盤點",
     "startedAt": "開始於{date}",
@@ -737,21 +720,53 @@
       "completed": "已完成",
       "open": "進行中"
     },
-    "statusLabel": "狀態",
-    "subtitle": "盤點實際數量，完成時更新庫存並留下修正紀錄。",
     "title": "盤點",
     "toast": {
       "cancelled": "盤點已取消。",
       "completed": "盤點已完成。",
-      "created": "盤點已開始。",
       "createFailed": "無法開始盤點。",
       "itemUnavailable": "物品「{item}」已無法使用。請取消本次盤點，再重新盤點其餘物品。",
       "insufficientQuantity": "套用盤點差異會讓「{item}」的庫存變成負數。請核對原盤點數量，或取消後重新盤點。",
       "recountRequired": "其他盤點已在你盤點後調整「{item}」的庫存。請重新盤點，在本次盤點記錄新的實際數量後再試一次。",
       "resolveFailed": "無法更新盤點。",
-      "scanFailed": "無法記錄數量。",
-      "scanned": "已記錄數量。"
-    }
+      "scanFailed": "無法記錄數量。"
+    },
+    "defaultName": "{date}盤點",
+    "startNeedsConnection": "連線後才能開始新的盤點。",
+    "rowSummary": "{count, number}件 · 差異{diff, number}",
+    "progress": "已盤{counted, number}／{total, number}",
+    "progressCounted": "已盤{counted, number}",
+    "progressLabel": "盤點進度",
+    "diffCount": "差異{count, number}",
+    "viewLabel": "顯示哪些物品",
+    "tabs": {
+      "todo": "未盤（{count, number}）",
+      "counted": "已盤（{count, number}）",
+      "diff": "差異（{count, number}）"
+    },
+    "searchLabel": "搜尋名稱或條碼",
+    "book": "帳面{amount}",
+    "countedLine": "{expected, number} → {actual, number}",
+    "quantityFor": "「{name}」的實際數量",
+    "noteFor": "「{name}」的備註",
+    "same": "相同",
+    "sameFor": "「{name}」與帳面相同",
+    "record": "記錄",
+    "recordFor": "記錄「{name}」的數量",
+    "recount": "重盤",
+    "recountFor": "重盤「{name}」",
+    "lockedBy": "由{name}盤點",
+    "noLocation": "未設定位置",
+    "allCounted": "全部盤完了。",
+    "noMatch": "找不到「{q}」。",
+    "noDiff": "沒有差異。",
+    "unknownItem": "已刪除的物品",
+    "notFound": "找不到這次盤點，可能已被刪除。",
+    "countConflict": "這件物品的庫存或盤點紀錄剛被更新，已載入最新數量，請再確認一次。",
+    "confirmCompleteTitlePlain": "完成盤點？",
+    "confirmCompleteUncounted": "還有{count, number}件沒盤，它們的數量不會變動。",
+    "cancelTitle": "取消「{name}」？",
+    "cancelBody": "已記錄的{count, number}筆數量會作廢，庫存不會變動。取消後無法復原。"
   },
   "stats": {
     "title": "統計",
@@ -803,47 +818,50 @@
     "showFewer": "只顯示前{count}項"
   },
   "scan": {
-    "instruction": "將物品標籤對準相機。掃到由本系統產生的QR會自動跳轉到該物品頁面；掃到條碼會先查詢系統內的物品，查無再查公開資料庫。",
     "camera": {
       "starting": "啟動相機中…",
-      "idle": "準備啟動相機",
-      "denied": "相機權限被拒絕。請在瀏覽器設定中允許此網站使用相機，然後重新載入此頁面。",
-      "unsupported": "找不到可用的相機。請改用手動輸入。",
-      "error": "相機初始化失敗。請檢查瀏覽器相容性。",
+      "denied": "瀏覽器沒有允許這個網站使用相機。在網址列的網站設定把相機改成「允許」，再重新啟動相機；也可以直接輸入條碼。",
+      "unsupported": "這部裝置沒有可用的相機。輸入條碼，或接上條碼掃描器。",
+      "error": "相機無法啟動。確認網站設定允許使用相機後，重新啟動相機；也可以直接輸入條碼。",
       "restart": "重新啟動相機",
-      "grantPermission": "開啟權限"
+      "resume": "繼續掃描"
     },
     "lookup": {
-      "loading": "查詢外部資料庫…",
-      "error": "查詢失敗，請再試一次。",
+      "loading": "查詢條碼中…",
+      "error": "無法查詢這個條碼。",
       "retry": "重試"
     },
     "candidates": {
       "title": "找到{count}件",
-      "noLocation": "未設定位置",
-      "quantity": "數量{count}"
+      "noLocation": "未設定位置"
     },
     "external": {
-      "source": "來源：{source}",
       "sourceNames": {
         "openfoodfacts": "Open Food Facts",
         "openlibrary": "Open Library"
-      },
-      "notFound": "查無公開資料，已帶入條碼，請補名稱。",
-      "unavailable": "網路不穩，條碼已保留。",
-      "unsupported": "此條碼沒有對應的公開資料庫。"
+      }
     },
     "fabAria": "掃描條碼",
     "result": {
-      "label": "最近解碼結果：",
-      "found": "偵測到物品ID，正在開啟",
-      "barcode": "偵測到條碼{code}",
-      "notFound": "無法從內容判斷物品ID，請檢查QR是否由本系統產生。"
+      "notFound": "讀到的內容不是物品標籤或條碼。"
     },
     "manual": {
-      "label": "手動輸入（物品ID、網址、條碼或關鍵字）",
-      "placeholder": "例：a1b2c3d4-…、4710085200016或https://…",
+      "label": "輸入條碼、物品ID或關鍵字",
+      "placeholder": "例：4710085200016",
       "go": "查詢"
+    },
+    "hint": "掃描條碼、物品標籤或電子發票QR Code。",
+    "item": {
+      "amount": "數量",
+      "take": "取用",
+      "restock": "補貨",
+      "open": "查看物品",
+      "took": "已取用{count, number}，現有{quantity, number} {unit}",
+      "restocked": "已補貨{count, number}，現有{quantity, number} {unit}",
+      "undone": "已復原，現有{quantity, number} {unit}",
+      "failed": "無法更新庫存。",
+      "missing": "找不到這件物品，可能已刪除。",
+      "amountInvalid": "請輸入1以上的整數。"
     }
   },
   "locations": {
@@ -1650,11 +1668,12 @@
     "actions": {
       "newList": "新增清單",
       "delete": "刪除清單",
-      "confirmDelete": "確定刪除此清單？",
-      "confirmDeleteBody": "清單與所有項目將被永久刪除。"
+      "confirmDelete": "刪除「{name}」？",
+      "confirmDeleteBody": "清單和裡面的{count, number}個項目會永久刪除，無法復原。"
     },
     "filter": {
-      "all": "全部"
+      "all": "全部",
+      "label": "清單類型"
     },
     "kind": {
       "travel": "旅行",
@@ -1663,31 +1682,38 @@
       "generic": "通用"
     },
     "new": {
-      "titlePlaceholder": "清單名稱…",
       "descriptionPlaceholder": "描述（選填）",
       "kindLabel": "類型",
       "create": "建立",
-      "cancel": "取消"
+      "cancel": "取消",
+      "titleLabel": "清單名稱"
     },
     "detail": {
-      "entryCount": "{count}項 · {done}已完成",
-      "budget": "預算 ${amount}",
-      "spent": "已花 ${amount}",
-      "overBudget": "超出預算 ${amount}",
-      "dateRange": "{start} – {end}"
+      "budget": "預算{amount}",
+      "spent": "已花{amount}",
+      "overBudget": "超出預算{amount}",
+      "progress": "已完成{done, number}／{count, number}"
     },
     "empty": {
-      "title": "尚無清單",
+      "title": "還沒有清單。",
       "cta": "建立第一份清單"
     },
     "entry": {
-      "empty": "尚無項目",
+      "empty": "還沒有項目，在上面輸入第一項。",
       "placeholder": "輸入項目名稱，按Enter新增",
-      "fieldQty": "數量",
-      "fieldPrice": "價格",
-      "fieldLink": "連結",
-      "fieldNote": "備註"
-    }
+      "emptyReadOnly": "這份清單還沒有項目。",
+      "addLabel": "新增項目",
+      "add": "新增",
+      "reorder": "調整「{name}」的順序",
+      "more": "「{name}」的其他操作",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "delete": "刪除",
+      "deleted": "已刪除「{name}」。",
+      "restoreFailed": "無法復原這個項目。",
+      "failed": "無法更新清單。"
+    },
+    "unavailable": "找不到這份清單，可能已被刪除。"
   },
   "collab": {
     "title": "家人共用",
@@ -2508,7 +2534,7 @@
   },
   "listShare": {
     "title": "分享",
-    "description": "建立唯讀連結，讓沒有帳號的人也能查看這份清單。",
+    "description": "沒有帳號的人也能用連結查看，不能修改。",
     "expiry": "連結效期",
     "forever": "永久",
     "days": "{count}天",
@@ -2536,26 +2562,24 @@
     "no": "否",
     "revoke": "撤銷",
     "confirmRevoke": "撤銷分享連結？",
-    "revokeDescription": "撤銷後，持有此連結的人將無法再查看清單。",
+    "revokeDescription": "撤銷後這個連結立刻失效。",
     "cancel": "取消",
     "revokeError": "無法撤銷連結，請再試一次。"
   },
   "publicList": {
-    "heading": "清單分享",
     "loading": "載入清單中…",
     "missing": "缺少分享連結",
     "invalid": "連結無效或已過期",
     "error": "無法載入清單",
-    "invalidHelp": "請向分享者索取新的連結。",
-    "errorHelp": "請確認網路連線後再試一次。",
+    "invalidHelp": "請向分享的人要新的連結。",
     "retry": "重試",
-    "empty": "這份清單還沒有項目，可請分享者新增。",
-    "readonly": "這是唯讀的分享頁，無法修改清單或勾選項目。",
+    "empty": "這份清單還沒有項目。",
+    "readonly": "唯讀分享，不能修改或勾選。",
     "done": "已完成",
     "pending": "未完成",
-    "budget": "預算",
-    "price": "價格",
-    "quantity": "數量"
+    "budget": "預算{amount}",
+    "missingHelp": "連結不完整。請向分享的人要完整的連結。",
+    "progress": "已完成{done, number}／{count, number}"
   },
   "offline": {
     "banner": "目前離線。已開啟的表單可以照常儲存，連線後自動同步；其他頁面與資料要連線後才能載入。",
@@ -3291,7 +3315,6 @@
     "source": "電子發票",
     "seller": "統編{id}",
     "noImage": "由電子發票QR Code匯入，沒有收據照片。",
-    "scanHint": "也可以掃描電子發票證明聯上左右兩個QR Code，把購買的品項匯入為待確認草稿。",
     "scanLeft": "已讀到右方QR Code。請再掃描發票左方的QR Code。",
     "scanRight": "已讀到左方QR Code的{count}個品項，其餘品項記在右方。請繼續掃描右方QR Code。",
     "skipRight": "只匯入已讀到的品項",
@@ -3318,10 +3341,8 @@
       "malformed": "部分品項資料不完整，已略過無法判讀的內容。"
     },
     "merchant": {
-      "label": "商店名稱（選填）",
-      "hint": "QR Code只有賣方統編，沒有店名。"
+      "label": "商店名稱（選填）"
     },
-    "confirmHint": "匯入後會建立待確認草稿，逐項確認後才會加入物品。",
     "import": "匯入{count}個品項為草稿",
     "importing": "匯入中…",
     "imported": "已建立{count}筆待確認草稿",
@@ -3336,8 +3357,7 @@
       "leftRequired": "需要發票左方的QR Code才能辨識這張發票。",
       "noItems": "這張發票的QR Code沒有記載可入庫的品項。可改用收據辨識或手動新增。",
       "forbidden": "唯讀成員無法匯入發票。",
-      "generic": "無法處理這張發票，請再試一次。",
-      "retry": "重試"
+      "generic": "無法處理這張發票，請再試一次。"
     }
   },
   "barcodeLookup": {
@@ -3367,14 +3387,11 @@
       "disabled": "外部商品查詢未啟用，條碼已保留。",
       "unsupported": "這個條碼沒有可查的公開資料庫，可能是店內條碼或自訂編號。"
     },
-    "disabledHint": "開啟後，查不到的條碼會送到Open Food Facts或Open Library查詢。由伺服器管理者設定。",
-    "retry": "重試",
     "create": "建立新物品",
-    "createHint": "會帶入建議的欄位，儲存前都可以修改。",
-    "createBarcodeOnlyHint": "會帶入條碼，其餘欄位請自行填寫。",
     "form": {
       "prefilledHistory": "已依家中紀錄帶入欄位，儲存前可以修改。"
-    }
+    },
+    "checkDigit": "這組號碼的檢查碼不符，可能有一碼打錯。"
   },
   "assetExport": {
     "title": "財產清冊",

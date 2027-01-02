@@ -63,8 +63,6 @@
     "paymentError": "Could not record the settlement. Check the latest balance.",
     "empty": "Received purchases with a recorded price can be split here.",
     "loading": "Loading expenses…",
-    "loadError": "Could not load household expenses.",
-    "retry": "Retry",
     "paidBy": "{name} paid {amount}",
     "refunded": "Store refunded {amount}",
     "share": "Share {amount}",
@@ -73,9 +71,9 @@
     "due": "Owes {amount}",
     "returnDue": "Reimbursement due {amount}",
     "payments": "Settlement history",
-    "splitHelp": "Choose who paid and how much each household member owes. The shares must add up to the purchase total.",
-    "confirmHelp": "Record the amount {payer} has already received from {member}. This only updates the balance.",
-    "reverseHelp": "Record the amount {member} has already received back from {payer} after the store refunded the purchase."
+    "splitHelp": "The shares must add up to the purchase total.",
+    "confirmHelp": "The amount {payer} received from {member}.",
+    "reverseHelp": "The shop refunded: the amount {member} got back from {payer}."
   },
   "notificationSchedule": {
     "title": "Quiet hours and daily digest",
@@ -107,9 +105,6 @@
     "digestHelpInApp": "Once a day, a summary of the previous day’s unread notifications."
   },
   "shoppingPlus": {
-    "existingItem": "From inventory",
-    "unlistedItem": "New product",
-    "createsAtReceipt": "Inventory will be created when you confirm receipt.",
     "itemName": "Product name",
     "unit": "Unit",
     "store": "Store",
@@ -164,7 +159,8 @@
       "substitute": "Replaced product",
       "return": "Recorded return or refund",
       "sync_unit": "Updated buying unit"
-    }
+    },
+    "unlisted": "Not in stock yet"
   },
   "shopping": {
     "title": "Shopping",
@@ -175,12 +171,6 @@
     "personal": "Personal",
     "suggestions": "Restock suggestions",
     "reviewRestock": "Review restock",
-    "manualAdd": "Add an item",
-    "manualHelp": "Choose an inventory item or add a new product.",
-    "item": "Item",
-    "chooseItem": "Choose an item",
-    "searchItems": "Search inventory",
-    "noMatchingItems": "No editable items found. Try another search.",
     "requestedQuantity": "Quantity to buy",
     "purchasedQuantity": "Quantity bought",
     "optionalExpiry": "Batch expiry date (optional)",
@@ -205,11 +195,8 @@
     "alreadyAdded": "Already on the shopping list",
     "assignee": "Assigned to {name}",
     "progress": "Received {received, number} of {requested, number} {unit}",
-    "pending": "{count, number} {unit} to receive",
     "itemUnavailable": "The inventory item is unavailable in this list.",
-    "moreActions": "More actions",
     "events": "Activity",
-    "received": "Purchase added to inventory.",
     "updated": "Shopping entry updated.",
     "entryChanged": "This entry changed. Review the latest status and try again.",
     "batchModeChanged": "Batch tracking changed. Edit the purchase before receiving it.",
@@ -234,12 +221,17 @@
       "purchase": "Record purchase",
       "undo_purchase": "Edit purchase",
       "receive": "Confirm receipt",
-      "cancel": "Cancel entry"
+      "cancel": "Cancel purchase",
+      "bought": "Bought",
+      "boughtDetails": "Bought…",
+      "boughtFor": "Bought {name}",
+      "receiveShort": "Add to stock",
+      "receiveFor": "Add to stock: {name}",
+      "purchaseDetails": "Record quantity and price"
     },
     "confirm": {
-      "purchase": "Record how much of {name} you bought. You can confirm receipt when it arrives.",
-      "receive": "Add {count, number} {unit} of {name} to inventory.",
-      "cancel": "Cancel the remaining purchase for {name}. Any stock already received stays in inventory."
+      "purchase": "{name}: {amount} still to buy.",
+      "cancel": "Cancel the unfinished purchase of {name}. Quantities already in stock stay there. This cannot be undone."
     },
     "event": {
       "add": "Added to shopping",
@@ -252,6 +244,38 @@
       "undo_purchase": "Reopened purchase",
       "receive": "Received into inventory",
       "cancel": "Cancelled"
+    },
+    "columns": {
+      "item": "Item",
+      "detail": "Status",
+      "quantity": "Quantity"
+    },
+    "amount": "{count, number} {unit}",
+    "bought": "Bought {name}.",
+    "receivedNamed": "{name}: {amount} added to stock.",
+    "purchaseUndone": "Purchase of {name} undone.",
+    "receiveUndone": "{name} was taken back out of stock. The entry stays under Completed.",
+    "undoFailed": "Could not undo. Someone else may have updated this entry.",
+    "conflictClaimed": "{name} claimed this entry first.",
+    "conflictChanged": "Someone else just updated this entry. The latest state is shown.",
+    "conflictDialog": "Someone else just updated this entry. It is now “{status}”. Check the details and submit again.",
+    "conflictUnavailable": "Someone else changed this entry to “{status}”, so this action is no longer available.",
+    "moreFor": "More actions for {name}",
+    "eventsFor": "Activity for {name}",
+    "receiveAll": "Add all to stock ({count, number})",
+    "receivedAll": "{count, number} entries added to stock.",
+    "receivedSome": "{done, number} entries added to stock, {failed, number} failed.",
+    "addedNamed": "Added {name}.",
+    "quickAdd": {
+      "label": "What to buy",
+      "placeholder": "Type a name and press Enter",
+      "quantity": "Quantity",
+      "scope": "Add to",
+      "submit": "Add",
+      "matches": "Items in stock",
+      "inStock": "{quantity, number} {unit} in stock",
+      "nameRequired": "Type what you want to buy first.",
+      "quantityInvalid": "Quantity must be a whole number of 1 or more."
     }
   },
   "operations": {
@@ -655,8 +679,6 @@
   },
   "stocktakes": {
     "offlineTitle": "Offline stocktake",
-    "offlineDescription": "Download the item data while online, then record counts offline. Sync all counts after reconnecting before completing the stocktake. Recount items whose stock changed.",
-    "online": "Online",
     "offline": "Offline",
     "prepareOffline": "Prepare for offline counting",
     "preparedAt": "{count} items saved on this device at {date}",
@@ -668,66 +690,27 @@
     "offlineConflict": "Stock changed; recount needed",
     "clearSnapshot": "Remove offline copy",
     "newerCount": "Latest count: {count}",
-    "offlineConflictHint": "A count or item has changed, or the stocktake closed. Check the latest count, then discard your entry and download the offline data again.",
+    "offlineConflictHint": "Stock or the stocktake has changed. Discard the conflicting counts, prepare offline data again, then recount.",
     "discardOffline": "Discard count",
     "prepareFirst": "Connect and prepare the stocktake before counting offline.",
     "offlinePrepareFailed": "Could not save the offline data. Check the connection or device storage.",
     "offlineSyncFailed": "Some counts remain unsynced. Check the connection and retry.",
-    "offlineStorageFailed": "Could not read offline stocktake data on this device.",
-    "actual": "Actual",
-    "actualQuantity": "Actual quantity",
     "cancel": "Cancel stocktake",
     "complete": "Complete stocktake",
-    "completedAt": "completed {date}",
     "completing": "Completing…",
-    "createDescription": "Start a focused count and reconcile differences when it is complete.",
-    "createTitle": "New session",
-    "delta": "Delta",
-    "discrepancies": "Discrepancies",
-    "discrepancyCount": "Discrepancies",
     "emptySessions": "No stocktakes yet.",
-    "expected": "Expected",
     "completeAnyway": "Complete anyway",
-    "confirmCompleteBody": "This session still has quantity differences. Review the summary before applying corrections.",
+    "confirmCompleteBody": "Finishing applies the differences below to stock.",
     "confirmCompleteSummary": "Matched {matched} · Missing {missing} · Over-counted {over} · Total delta {totalDelta}",
     "confirmCompleteTitle": "Complete with discrepancies?",
-    "groups": {
-      "matched": "Matched ({count})",
-      "missing": "Missing ({count})",
-      "over": "Over-counted ({count})"
-    },
-    "itemCount": "Items",
-    "itemLabel": "Item",
-    "itemPlaceholder": "Select an item",
-    "itemSearch": "Find an item",
-    "itemSearchPlaceholder": "Name, description, or barcode",
-    "search": "Search",
-    "itemsLoading": "Loading items…",
-    "itemsLoadFailed": "Could not load items.",
-    "retryItems": "Retry loading items",
-    "itemPage": "Page {page} of {total}",
-    "previousItems": "Previous page",
-    "nextItems": "Next page",
     "invalidQuantity": "Enter a whole number from 0 to {max, number}.",
     "keepCounting": "Keep counting",
     "nameLabel": "Session name",
-    "namePlaceholder": "June shelf count",
-    "noItems": "No items you can count match this search.",
+    "namePlaceholder": "Leave blank to use today’s date",
+    "noItems": "There are no items to count in this scope.",
     "noScans": "No items recorded in this session yet.",
-    "noteLabel": "Note",
-    "notePlaceholder": "Shelf, bin, or variance reason",
-    "openSessions": "Open sessions",
-    "recordCount": "Record count",
-    "recording": "Recording…",
+    "notePlaceholder": "Reason for the difference (optional)",
     "readyForNext": "Recorded, ready for next item",
-    "scanDescription": "Choose an item and enter the counted quantity.",
-    "scanTitle": "Record item count",
-    "scannedAt": "Scanned {date}",
-    "scannedItems": "Scanned items",
-    "scannedTitle": "Recorded counts",
-    "detailLoadFailed": "Could not load the latest stocktake records.",
-    "retryDetail": "Reload stocktake records",
-    "selectSession": "Create or select a stocktake session to begin.",
     "sessionsTitle": "Sessions",
     "start": "Start stocktake",
     "startedAt": "Started {date}",
@@ -737,21 +720,53 @@
       "completed": "Completed",
       "open": "Open"
     },
-    "statusLabel": "Status",
-    "subtitle": "Count what is actually there. Completing a stocktake updates stock and records the corrections.",
     "title": "Stocktakes",
     "toast": {
       "cancelled": "Stocktake cancelled.",
       "completed": "Stocktake completed.",
-      "created": "Stocktake started.",
       "createFailed": "Could not start stocktake.",
       "itemUnavailable": "The item {item} is no longer available. Cancel this stocktake and start a new one.",
       "insufficientQuantity": "The adjustment for {item} would leave stock below zero. Check the original count or cancel and start a new stocktake.",
       "recountRequired": "Another stocktake adjusted {item} after your count. Recount it, record the new quantity in this stocktake, then try again.",
       "resolveFailed": "Could not update stocktake.",
-      "scanFailed": "Could not record count.",
-      "scanned": "Count recorded."
-    }
+      "scanFailed": "Could not record count."
+    },
+    "defaultName": "Stocktake {date}",
+    "startNeedsConnection": "Reconnect to start a new stocktake.",
+    "rowSummary": "{count, number} counted · {diff, number} differences",
+    "progress": "{counted, number} of {total, number} counted",
+    "progressCounted": "{counted, number} counted",
+    "progressLabel": "Stocktake progress",
+    "diffCount": "{count, number} differences",
+    "viewLabel": "Which items to show",
+    "tabs": {
+      "todo": "To count ({count, number})",
+      "counted": "Counted ({count, number})",
+      "diff": "Differences ({count, number})"
+    },
+    "searchLabel": "Search by name or barcode",
+    "book": "Book {amount}",
+    "countedLine": "{expected, number} → {actual, number}",
+    "quantityFor": "Actual quantity of {name}",
+    "noteFor": "Note for {name}",
+    "same": "Same",
+    "sameFor": "{name} matches the book quantity",
+    "record": "Record",
+    "recordFor": "Record the quantity of {name}",
+    "recount": "Recount",
+    "recountFor": "Recount {name}",
+    "lockedBy": "Assigned to {name}",
+    "noLocation": "No location",
+    "allCounted": "Everything has been counted.",
+    "noMatch": "Nothing matches “{q}”.",
+    "noDiff": "No differences.",
+    "unknownItem": "Deleted item",
+    "notFound": "This stocktake could not be found. It may have been deleted.",
+    "countConflict": "The stock or count for this item was just updated. The latest quantity is loaded; check it and record again.",
+    "confirmCompleteTitlePlain": "Finish this stocktake?",
+    "confirmCompleteUncounted": "{count, number} items have not been counted; their quantities stay as they are.",
+    "cancelTitle": "Cancel “{name}”?",
+    "cancelBody": "The {count, number} recorded counts are discarded and stock is not changed. This cannot be undone."
   },
   "stats": {
     "title": "Statistics",
@@ -803,47 +818,50 @@
     "showFewer": "Show the top {count}"
   },
   "scan": {
-    "instruction": "Point your camera at an item label. QR codes from this system jump straight to the item page; barcodes first look up your items, then a public database.",
     "camera": {
       "starting": "Starting camera…",
-      "idle": "Ready to start camera",
-      "denied": "Camera permission denied. Allow camera access in your browser settings, then reload this page.",
-      "unsupported": "No camera found. Use manual input instead.",
-      "error": "Camera initialization failed. Check browser compatibility.",
+      "denied": "The browser has not allowed this site to use the camera. Set Camera to Allow in the site settings next to the address bar, then restart the camera. You can also type the code.",
+      "unsupported": "This device has no camera. Type the code or connect a barcode scanner.",
+      "error": "The camera could not start. Check that the site settings allow the camera, then restart it. You can also type the code.",
       "restart": "Restart camera",
-      "grantPermission": "Grant permission"
+      "resume": "Keep scanning"
     },
     "lookup": {
-      "loading": "Looking up external database…",
-      "error": "Lookup failed. Try again.",
+      "loading": "Looking up the barcode…",
+      "error": "The barcode could not be looked up.",
       "retry": "Retry"
     },
     "candidates": {
       "title": "{count} matching items",
-      "noLocation": "No location set",
-      "quantity": "Qty {count}"
+      "noLocation": "No location set"
     },
     "external": {
-      "source": "Source: {source}",
       "sourceNames": {
         "openfoodfacts": "Open Food Facts",
         "openlibrary": "Open Library"
-      },
-      "notFound": "No public data found. Barcode carried over. Add a name.",
-      "unavailable": "Network unstable. Barcode kept.",
-      "unsupported": "No public database for this barcode type."
+      }
     },
     "fabAria": "Scan barcode",
     "result": {
-      "label": "Last decoded result:",
-      "found": "Item ID detected, opening it",
-      "barcode": "Barcode detected: {code}",
-      "notFound": "Could not identify an item ID from the content. Verify the QR was generated by this system."
+      "notFound": "This is not an item label or a barcode."
     },
     "manual": {
-      "label": "Manual input (item ID, URL, barcode, or keyword)",
-      "placeholder": "e.g. a1b2c3d4-…, 4710085200016, or https://…",
+      "label": "Type a barcode, item ID or keyword",
+      "placeholder": "e.g. 4710085200016",
       "go": "Look up"
+    },
+    "hint": "Scan a barcode, an item label or an e-invoice QR code.",
+    "item": {
+      "amount": "Amount",
+      "take": "Use",
+      "restock": "Restock",
+      "open": "Open item",
+      "took": "Used {count, number}. {quantity, number} {unit} left",
+      "restocked": "Restocked {count, number}. Now {quantity, number} {unit}",
+      "undone": "Undone. Now {quantity, number} {unit}",
+      "failed": "The stock could not be updated.",
+      "missing": "This item was not found. It may have been deleted.",
+      "amountInvalid": "Enter a whole number of 1 or more."
     }
   },
   "locations": {
@@ -1650,11 +1668,12 @@
     "actions": {
       "newList": "New list",
       "delete": "Delete list",
-      "confirmDelete": "Delete this list?",
-      "confirmDeleteBody": "The list and its entries will be permanently removed."
+      "confirmDelete": "Delete “{name}”?",
+      "confirmDeleteBody": "The list and its {count, number} entries are deleted permanently. This cannot be undone."
     },
     "filter": {
-      "all": "All"
+      "all": "All",
+      "label": "List type"
     },
     "kind": {
       "travel": "Travel",
@@ -1663,31 +1682,38 @@
       "generic": "Generic"
     },
     "new": {
-      "titlePlaceholder": "List name…",
       "descriptionPlaceholder": "Description (optional)",
       "kindLabel": "Kind",
       "create": "Create",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "titleLabel": "List name"
     },
     "detail": {
-      "entryCount": "{count} items · {done} done",
-      "budget": "Budget ${amount}",
-      "spent": "Spent ${amount}",
-      "overBudget": "Over budget by ${amount}",
-      "dateRange": "{start} – {end}"
+      "budget": "Budget {amount}",
+      "spent": "Spent {amount}",
+      "overBudget": "{amount} over budget",
+      "progress": "{done, number} of {count, number} done"
     },
     "empty": {
-      "title": "No lists yet",
+      "title": "No lists yet.",
       "cta": "Create your first list"
     },
     "entry": {
-      "empty": "No entries yet",
+      "empty": "No entries yet. Type the first one above.",
       "placeholder": "Type an entry name, press Enter to add",
-      "fieldQty": "Qty",
-      "fieldPrice": "Price",
-      "fieldLink": "Link",
-      "fieldNote": "Note"
-    }
+      "emptyReadOnly": "This list has no entries yet.",
+      "addLabel": "New entry",
+      "add": "Add",
+      "reorder": "Reorder {name}",
+      "more": "More actions for {name}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "delete": "Delete",
+      "deleted": "Deleted {name}.",
+      "restoreFailed": "Could not restore the entry.",
+      "failed": "Could not update the list."
+    },
+    "unavailable": "This list could not be found. It may have been deleted."
   },
   "collab": {
     "title": "Family sharing",
@@ -2508,7 +2534,7 @@
   },
   "listShare": {
     "title": "Share",
-    "description": "Create a read-only link so people without an account can view this list.",
+    "description": "Anyone with the link can view the list without an account. They cannot change it.",
     "expiry": "Link duration",
     "forever": "Never expires",
     "days": "{count} days",
@@ -2536,26 +2562,24 @@
     "no": "No",
     "revoke": "Revoke",
     "confirmRevoke": "Revoke share link?",
-    "revokeDescription": "People with this link will no longer be able to view the list.",
+    "revokeDescription": "The link stops working as soon as it is revoked.",
     "cancel": "Cancel",
     "revokeError": "Could not revoke the link. Try again."
   },
   "publicList": {
-    "heading": "Shared list",
     "loading": "Loading list…",
     "missing": "Share link missing",
     "invalid": "Link invalid or expired",
     "error": "Could not load the list",
-    "invalidHelp": "Ask the person who shared this list for a new link.",
-    "errorHelp": "Check your network connection and try again.",
+    "invalidHelp": "Ask the person who shared it for a new link.",
     "retry": "Retry",
-    "empty": "This list has no entries yet. Ask the person sharing it to add some.",
-    "readonly": "This is a read-only shared page. You cannot edit the list or check off entries.",
+    "empty": "This list has no entries yet.",
+    "readonly": "Read-only share. Entries cannot be changed or ticked.",
     "done": "Completed",
     "pending": "Not completed",
-    "budget": "Budget",
-    "price": "Price",
-    "quantity": "Quantity"
+    "budget": "Budget {amount}",
+    "missingHelp": "The link is incomplete. Ask the person who shared it for the full link.",
+    "progress": "{done, number} of {count, number} done"
   },
   "offline": {
     "banner": "You are offline. Forms that are already open can still be saved and sync when you reconnect; other pages and data need a connection.",
@@ -3291,7 +3315,6 @@
     "source": "E-invoice",
     "seller": "Tax ID {id}",
     "noImage": "Imported from e-invoice QR codes; there is no receipt photo.",
-    "scanHint": "You can also scan the two QR codes on a Taiwan e-invoice to import the purchased items as drafts for review.",
     "scanLeft": "Right QR code read. Now scan the QR code on the left of the invoice.",
     "scanRight": "Left QR code read with {count, plural, one {# item} other {# items}}; the rest are in the right QR code. Scan the right QR code next.",
     "skipRight": "Import only the items read so far",
@@ -3318,10 +3341,8 @@
       "malformed": "Some item data was incomplete and has been skipped."
     },
     "merchant": {
-      "label": "Store name (optional)",
-      "hint": "The QR codes carry the seller tax ID but not the store name."
+      "label": "Store name (optional)"
     },
-    "confirmHint": "Importing creates drafts for review. Items are added only after you confirm each one.",
     "import": "Import {count, plural, one {# item} other {# items}} as drafts",
     "importing": "Importing…",
     "imported": "{count, plural, one {# draft} other {# drafts}} created for review",
@@ -3336,8 +3357,7 @@
       "leftRequired": "The QR code on the left of the invoice is needed to identify it.",
       "noItems": "The QR codes on this invoice list no items that can be stocked. Use receipt recognition or add items manually.",
       "forbidden": "Read-only members cannot import invoices.",
-      "generic": "Could not process this invoice. Try again.",
-      "retry": "Retry"
+      "generic": "Could not process this invoice. Try again."
     }
   },
   "barcodeLookup": {
@@ -3367,14 +3387,11 @@
       "disabled": "External product lookup is turned off. The barcode is kept.",
       "unsupported": "No public database covers this barcode. It may be an in-store or custom code."
     },
-    "disabledHint": "When turned on, barcodes that are not found locally are sent to Open Food Facts or Open Library. The server administrator controls this.",
-    "retry": "Retry",
     "create": "Create new item",
-    "createHint": "Suggested fields are prefilled. You can change everything before saving.",
-    "createBarcodeOnlyHint": "The barcode is prefilled. Fill in the rest yourself.",
     "form": {
       "prefilledHistory": "Prefilled from household history. You can change it before saving."
-    }
+    },
+    "checkDigit": "The check digit does not match. One digit may be mistyped."
   },
   "assetExport": {
     "title": "Property inventory",

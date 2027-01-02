@@ -36,9 +36,9 @@ async function prepareCount({
 
   await context.setOffline(true)
   await expect(page.getByText('離線中', { exact: true })).toBeVisible()
-  await page.getByLabel('物品', { exact: true }).selectOption(itemId)
-  await page.getByLabel('實際數量').fill('8')
-  await page.getByRole('button', { name: '記錄數量' }).click()
+  const row = page.getByTestId('stocktake-row').filter({ hasText: 'Rice bin' })
+  await row.getByLabel(/的實際數量$/).fill('8')
+  await row.getByRole('button', { name: /^記錄/ }).click()
   await expect(page.getByText('待同步', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: '完成盤點', exact: true })).toBeDisabled()
 
@@ -85,7 +85,7 @@ test('counts offline, syncs, and reconciles stock once', async ({ page, request,
   await expect(page.getByRole('button', { name: '完成盤點', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '完成盤點', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: '仍要完成' }).click()
-  await expect(page.getByRole('button', { name: /廚房盤點.*已完成/ })).toBeVisible()
+  await expect(page.getByText(/^已完成 ·/)).toBeVisible()
   const final = await request.get(`/api/items/${itemId}`, { headers })
   await expect(final).toBeOK()
   expect((await final.json()).quantity).toBe(8)

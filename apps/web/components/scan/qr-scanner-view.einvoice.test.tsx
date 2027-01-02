@@ -171,8 +171,9 @@ describe("QrScannerView e-invoice branch", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
 
     await waitFor(() => expect(screen.queryByTestId("einvoice-panel")).not.toBeInTheDocument())
-    const third = await decoder(3)
-    act(() => third("4710085200016"))
+    // 相機已經為了右方條碼重新啟動，取消後接著掃即可，不必再啟動一次
+    const current = await decoder(2)
+    act(() => current("4710085200016"))
     await waitFor(() => expect(lookup.use).toHaveBeenLastCalledWith("4710085200016"))
   })
 })

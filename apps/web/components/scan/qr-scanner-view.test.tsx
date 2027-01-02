@@ -26,6 +26,17 @@ vi.mock("@/lib/hooks/use-barcode-lookup", () => ({
   useBarcodeLookup: (code: string | null) => lookupMocks.use(code),
 }))
 
+// 取用／補貨面板有自己的測試；這裡只確認掃描器把哪一件物品交給它
+vi.mock("./scan-item-result", () => ({
+  ScanItemResult: ({ id, onRecorded }: { id: string; onRecorded?: () => void }) => (
+    <div data-testid="scan-item-result" data-id={id}>
+      <button type="button" onClick={onRecorded}>
+        recorded
+      </button>
+    </div>
+  ),
+}))
+
 const Provider = ({ children }: { children: React.ReactNode }) => (
   <NextIntlClientProvider locale="en" messages={enMessages}>
     {children}
@@ -120,35 +131,66 @@ describe("QrScannerView（QR 零回歸＋相機狀態）", () => {
     removeMediaDevices()
   })
 
-  it("scans a QR deep link and navigates to the item page", async () => {
+  it("scans an item label and shows the item in place, pausing the camera", async () => {
     render(<QrScannerView />, { wrapper: Provider })
     const onDecode = await onDecodeCallback()
 
     act(() => onDecode(`https://ims.example/items/${VALID_UUID}`))
 
-    await waitFor(() =>
-      expect(push).toHaveBeenCalledWith(`/items/${VALID_UUID}`),
-    )
+    expect(await screen.findByTestId("scan-item-result")).toHaveAttribute("data-id", VALID_UUID)
+    expect(push).not.toHaveBeenCalled()
     expect(engineMocks.stop).toHaveBeenCalled()
     expect(lookupMocks.use).toHaveBeenLastCalledWith(null)
+    expect(screen.getByRole("button", { name: "Keep scanning" })).toBeInTheDocument()
   })
 
-  it("scans a bare UUID and navigates", async () => {
+  it("scans a bare UUID and shows the item", async () => {
     render(<QrScannerView />, { wrapper: Provider })
     const onDecode = await onDecodeCallback()
 
     act(() => onDecode(VALID_UUID))
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith(`/items/${VALID_UUID}`))
+    expect(await screen.findByTestId("scan-item-result")).toHaveAttribute("data-id", VALID_UUID)
   })
 
-  it("manual input of a UUID navigates to the item", async () => {
+  it("resumes the camera after a take or restock is recorded", async () => {
+    render(<QrScannerView />, { wrapper: Provider })
+    const onDecode = await onDecodeCallback()
+    act(() => onDecode(VALID_UUID))
+
+    fireEvent.click(await screen.findByRole("button", { name: "recorded" }))
+
+    await waitFor(() => expect(engineMocks.create).toHaveBeenCalledTimes(2))
+  })
+
+  it("manual input of a UUID shows the item and clears the field for the next code", async () => {
     render(<QrScannerView />, { wrapper: Provider })
 
     fireEvent.change(screen.getByRole("textbox"), { target: { value: VALID_UUID } })
     fireEvent.submit(screen.getByRole("textbox").closest("form") as HTMLFormElement)
 
-    expect(push).toHaveBeenCalledWith(`/items/${VALID_UUID}`)
+    expect(await screen.findByTestId("scan-item-result")).toHaveAttribute("data-id", VALID_UUID)
+    expect(screen.getByRole("textbox")).toHaveValue("")
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it("ties the manual field to a visible label", () => {
+    render(<QrScannerView />, { wrapper: Provider })
+    expect(screen.getByLabelText("Type a barcode, item ID or keyword")).toBe(
+      screen.getByRole("textbox"),
+    )
+  })
+
+  it("says what was read when the code is not a label or a barcode", async () => {
+    render(<QrScannerView />, { wrapper: Provider })
+    const onDecode = await onDecodeCallback()
+
+    act(() => onDecode("https://example.com/somewhere"))
+
+    expect(await screen.findByTestId("scan-unreadable")).toHaveTextContent(
+      "https://example.com/somewhere",
+    )
+    expect(engineMocks.stop).not.toHaveBeenCalled()
   })
 
   it("manual input of a keyword falls back to name search", async () => {
@@ -168,17 +210,18 @@ describe("QrScannerView（QR 零回歸＋相機狀態）", () => {
 
     render(<QrScannerView />, { wrapper: Provider })
 
-    expect(await screen.findByText(/Camera permission denied/i)).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "Grant permission" }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/has not allowed this site to use the camera/i)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Restart camera" })).toBeInTheDocument()
+    // 取景框收起來，輸入框成為最明顯的路徑
+    expect(document.querySelector("video")?.parentElement).toHaveClass("hidden")
+    expect(screen.getByRole("button", { name: "Look up" })).toBeInTheDocument()
   })
 
   it("shows unsupported state when there is no camera API", async () => {
     removeMediaDevices()
     render(<QrScannerView />, { wrapper: Provider })
 
-    expect(await screen.findByText(/No camera found/i)).toBeInTheDocument()
+    expect(await screen.findByText(/This device has no camera/i)).toBeInTheDocument()
     expect(engineMocks.create).not.toHaveBeenCalled()
   })
 
@@ -234,15 +277,14 @@ describe("QrScannerView（位置深連結：Phase 36）", () => {
     expect(push).toHaveBeenCalledWith("/items?location=8")
   })
 
-  it("item deep links still navigate to the item page", async () => {
+  it("item deep links are still treated as items, not locations", async () => {
     render(<QrScannerView />, { wrapper: Provider })
     const onDecode = await onDecodeCallback()
 
     act(() => onDecode(`https://ims.example/items/${VALID_UUID}`))
 
-    await waitFor(() =>
-      expect(push).toHaveBeenCalledWith(`/items/${VALID_UUID}`),
-    )
+    expect(await screen.findByTestId("scan-item-result")).toHaveAttribute("data-id", VALID_UUID)
+    expect(push).not.toHaveBeenCalled()
   })
 })
 
@@ -287,7 +329,7 @@ describe("QrScannerView（條碼內查／外查分流）", () => {
     expect(push).not.toHaveBeenCalled()
   })
 
-  it("navigates directly when the barcode matches exactly one item", async () => {
+  it("shows the item in place when the barcode matches exactly one item", async () => {
     lookupMocks.use.mockReturnValue({
       ...idleLookup(),
       data: {
@@ -305,7 +347,8 @@ describe("QrScannerView（條碼內查／外查分流）", () => {
     const onDecode = await onDecodeCallback()
     act(() => onDecode(BARCODE))
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
+    expect(await screen.findByTestId("scan-item-result")).toHaveAttribute("data-id", "item-1")
+    expect(push).not.toHaveBeenCalled()
   })
 
   it("renders the candidate list when several items share the barcode", async () => {
@@ -404,7 +447,7 @@ describe("QrScannerView（條碼內查／外查分流）", () => {
     act(() => onDecode(BARCODE))
 
     expect(await screen.findByTestId("barcode-lookup-loading")).toHaveTextContent(
-      "Looking up external database…",
+      "Looking up the barcode…",
     )
   })
 
@@ -420,13 +463,13 @@ describe("QrScannerView（條碼內查／外查分流）", () => {
     expect(lookupMocks.refetch).toHaveBeenCalledTimes(1)
   })
 
-  it("shows a barcode-detected note instead of the not-found note", async () => {
+  it("does not call a barcode unreadable", async () => {
     render(<QrScannerView />, { wrapper: Provider })
     const onDecode = await onDecodeCallback()
 
     act(() => onDecode(BARCODE))
 
-    expect(await screen.findByText(`Barcode detected: ${BARCODE}`)).toBeInTheDocument()
-    expect(screen.queryByText(/Could not identify an item ID/)).toBeNull()
+    await waitFor(() => expect(lookupMocks.use).toHaveBeenLastCalledWith(BARCODE))
+    expect(screen.queryByTestId("scan-unreadable")).toBeNull()
   })
 })

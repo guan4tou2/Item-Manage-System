@@ -12,7 +12,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { EinvoicePreview } from "@/lib/api/einvoice"
 import { getApiErrorDetail, isApiError } from "@/lib/api/client"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { formatCurrency } from "@/lib/format/currency"
+import { formatDate } from "@/lib/format/date"
 import {
   useEinvoicePreview,
   useImportEinvoice,
@@ -46,12 +48,6 @@ function isPermanent(error: unknown) {
   return isApiError(error) && (error.status === 422 || error.status === 403)
 }
 
-function formatDate(value: string, locale: string) {
-  const parsed = new Date(`${value}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(parsed)
-}
-
 /**
  * 電子發票 QR 匯入（Phase 56）：引導掃描左右兩個條碼 → 顯示解析結果 →
  * 使用者確認後建立「待確認草稿」。草稿再沿用既有的收據審核流程逐項入庫。
@@ -63,6 +59,12 @@ export function EinvoicePanel({ capture, onScanMore, onClose }: Props) {
   const preview = useEinvoicePreview(capture)
   const importer = useImportEinvoice()
   const [merchant, setMerchant] = useState("")
+  const describe = useApiErrorMessage()
+  /** 已知的發票錯誤用專屬說法；其餘（連線、伺服器）交給共用的錯誤對應。 */
+  const explain = (error: unknown) => {
+    const key = errorKey(error)
+    return key === "einvoice.errors.generic" ? describe(error, t(key)) : t(key)
+  }
 
   const data = capture.left ? preview.data : undefined
   const awaitingLeft = capture.left === null
@@ -110,9 +112,9 @@ export function EinvoicePanel({ capture, onScanMore, onClose }: Props) {
     <section
       data-testid="einvoice-panel"
       aria-labelledby="einvoice-panel-title"
-      className="space-y-3 rounded-sm border p-3 text-sm"
+      className="space-y-3 text-sm"
     >
-      <h2 id="einvoice-panel-title" className="font-semibold">
+      <h2 id="einvoice-panel-title" className="text-base font-semibold">
         {t("einvoice.title")}
       </h2>
 
@@ -131,14 +133,14 @@ export function EinvoicePanel({ capture, onScanMore, onClose }: Props) {
 
       {!awaitingLeft && preview.isError ? (
         <>
-          <p role="alert">{t(errorKey(preview.error))}</p>
-          <div className="flex flex-wrap gap-2">
+          <p role="alert">{explain(preview.error)}</p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            {cancel}
             {!isPermanent(preview.error) ? (
               <Button type="button" onClick={() => void preview.refetch()}>
-                {t("einvoice.errors.retry")}
+                {t("state.retry")}
               </Button>
             ) : null}
-            {cancel}
           </div>
         </>
       ) : null}
@@ -169,11 +171,11 @@ export function EinvoicePanel({ capture, onScanMore, onClose }: Props) {
               <p role="status" aria-live="polite">
                 {t("einvoice.scanRight", { count: data.items.length })}
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                {cancel}
                 <Button type="button" variant="outline" onClick={capture.skip}>
                   {t("einvoice.skipRight")}
                 </Button>
-                {cancel}
               </div>
             </>
           ) : (
@@ -189,23 +191,19 @@ export function EinvoicePanel({ capture, onScanMore, onClose }: Props) {
                       value={merchant}
                       maxLength={100}
                       onChange={(event) => setMerchant(event.target.value)}
-                      aria-describedby="einvoice-merchant-hint"
                     />
-                    <p id="einvoice-merchant-hint" className="text-xs text-muted-foreground">
-                      {t("einvoice.merchant.hint")}
-                    </p>
                   </div>
-                  <p className="text-muted-foreground">{t("einvoice.confirmHint")}</p>
                 </>
               ) : (
                 <p role="status">{t("einvoice.errors.noItems")}</p>
               )}
               {importer.isError && !(isApiError(importer.error) && importer.error.status === 409) ? (
                 <p role="alert" className="text-destructive">
-                  {t(errorKey(importer.error))}
+                  {explain(importer.error)}
                 </p>
               ) : null}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                {cancel}
                 {data.importable_count > 0 ? (
                   <Button type="button" onClick={submit} disabled={importer.isPending}>
                     {importer.isPending
@@ -213,7 +211,6 @@ export function EinvoicePanel({ capture, onScanMore, onClose }: Props) {
                       : t("einvoice.import", { count: data.importable_count })}
                   </Button>
                 ) : null}
-                {cancel}
               </div>
             </>
           )}

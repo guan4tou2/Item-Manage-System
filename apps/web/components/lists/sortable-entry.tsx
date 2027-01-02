@@ -3,35 +3,21 @@
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 
-import { ListEntryRow } from "@/components/lists/list-entry-row"
-import type { ListEntry } from "@/lib/api/lists"
+import { ListEntryRow, type ListEntryRowProps } from "@/components/lists/list-entry-row"
 
-interface Props {
-  entry: ListEntry
-  onToggle: (id: string) => void
-  onDelete: (id: string) => void
-  /** Phase 30：唯讀檢視（停用排序、不顯示拖放把手） */
-  readOnly?: boolean
-}
-
-export function SortableEntry({ entry, onToggle, onDelete, readOnly = false }: Props) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
-    id: entry.id,
-    disabled: readOnly,
+/** 可拖曳排序的一列；`li` 本身就是排序節點，清單裡不再多包一層 `div`。 */
+export function SortableEntry(props: Omit<ListEntryRowProps, "dragHandleProps" | "style">) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: props.entry.id,
+    disabled: props.readOnly,
   })
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  }
+
   return (
-    <div ref={setNodeRef} style={style}>
-      <ListEntryRow
-        entry={entry}
-        onToggle={onToggle}
-        onDelete={onDelete}
-        readOnly={readOnly}
-        dragHandleProps={readOnly ? undefined : { ...attributes, ...listeners }}
-      />
-    </div>
+    <ListEntryRow
+      {...props}
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, ...(isDragging && { zIndex: 1, position: "relative" as const }) }}
+      dragHandleProps={props.readOnly ? undefined : { ...attributes, ...listeners }}
+    />
   )
 }

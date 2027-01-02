@@ -22,29 +22,35 @@ test("create list, add entries, toggle, delete entry", async ({ page, request })
   await loginUi(page, u)
 
   await page.goto("/lists")
-  await expect(page.getByText("尚無清單")).toBeVisible()
+  await expect(page.getByText("還沒有清單。")).toBeVisible()
 
   await page.getByRole("button", { name: "新增清單" }).click()
-  await page.getByLabel("清單名稱…").fill("週末露營")
+  await page.getByLabel("清單名稱").fill("週末露營")
   await page.getByRole("button", { name: "建立" }).click()
 
   await page.waitForURL(/\/lists\/[^/]+/)
   await expect(page.getByRole("heading", { name: "週末露營" })).toBeVisible()
 
-  await page.getByPlaceholder("輸入項目名稱，按Enter新增").fill("帳篷")
-  await page.getByRole("button", { name: "建立" }).click()
-  await page.getByPlaceholder("輸入項目名稱，按Enter新增").fill("睡袋")
-  await page.getByRole("button", { name: "建立" }).click()
+  await page.getByLabel("新增項目").fill("帳篷")
+  await page.getByLabel("新增項目").press("Enter")
+  await expect(page.getByLabel("新增項目")).toHaveValue("")
+  await page.getByLabel("新增項目").fill("睡袋")
+  await page.getByRole("button", { name: "新增", exact: true }).click()
 
   await expect(page.getByText("帳篷")).toBeVisible()
   await expect(page.getByText("睡袋")).toBeVisible()
 
-  await page.getByRole("checkbox", { name: "帳篷" }).click()
-  await expect(page.getByText(/2項 · 1已完成/)).toBeVisible()
+  // 點名稱就能勾選，不必對準核取方塊
+  await page.getByText("帳篷", { exact: true }).click()
+  await expect(page.getByRole("checkbox", { name: "帳篷" })).toBeChecked()
+  await expect(page.getByText(/已完成1／2/)).toBeVisible()
 
   const row = page.getByRole("listitem").filter({ hasText: "睡袋" })
-  await row.getByRole("button", { name: "刪除" }).click()
-  await expect(page.getByText("睡袋")).toHaveCount(0)
+  await row.getByRole("button", { name: "「睡袋」的其他操作" }).click()
+  await page.getByRole("menuitem", { name: "刪除" }).click()
+  await expect(row).toHaveCount(0)
+  await page.getByRole("button", { name: "復原" }).click()
+  await expect(row).toHaveCount(1)
 })
 
 test("delete list navigates back to index", async ({ page, request }) => {
@@ -54,11 +60,12 @@ test("delete list navigates back to index", async ({ page, request }) => {
 
   await page.goto("/lists")
   await page.getByRole("button", { name: "新增清單" }).click()
-  await page.getByLabel("清單名稱…").fill("丟掉我")
+  await page.getByLabel("清單名稱").fill("丟掉我")
   await page.getByRole("button", { name: "建立" }).click()
 
   await page.getByRole("button", { name: "刪除清單" }).click()
-  await page.getByRole("button", { name: "刪除清單" }).click()
+  await expect(page.getByRole("alertdialog")).toContainText("刪除「丟掉我」？")
+  await page.getByRole("alertdialog").getByRole("button", { name: "刪除清單" }).click()
   await page.waitForURL("**/lists")
   await expect(page.getByText("丟掉我")).toHaveCount(0)
 })

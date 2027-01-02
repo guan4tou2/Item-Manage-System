@@ -72,9 +72,8 @@ describe("BarcodeUnknownCard: suggestions", () => {
       "href",
       CREATE_HREF,
     )
-    expect(
-      screen.getByText("Suggested fields are prefilled. You can change everything before saving."),
-    ).toBeInTheDocument()
+    // 條碼本身看得到，建立時會帶過去
+    expect(screen.getByTestId("barcode-unknown-code")).toHaveTextContent(CODE)
     // 不向第三方載入圖片
     expect(container.querySelector("img")).toBeNull()
   })
@@ -208,9 +207,7 @@ describe("BarcodeUnknownCard: no suggestion", () => {
       "href",
       CREATE_HREF,
     )
-    expect(
-      screen.getByText("The barcode is prefilled. Fill in the rest yourself."),
-    ).toBeInTheDocument()
+    expect(screen.getByTestId("barcode-unknown-code")).toHaveTextContent(CODE)
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
   })
 
@@ -230,7 +227,21 @@ describe("BarcodeUnknownCard: no suggestion", () => {
     expect(screen.getByRole("link", { name: "Create new item" })).toBeInTheDocument()
   })
 
-  it("explains that external lookup is turned off", () => {
+  it("points out a wrong check digit instead of blaming the database (RO-37)", () => {
+    render(
+      <BarcodeUnknownCard
+        result={{ ...result({ external_status: "unsupported" }), code: "4710018000103" }}
+        onRetry={vi.fn()}
+      />,
+      { wrapper: Provider },
+    )
+
+    expect(screen.getByTestId("barcode-check-digit")).toHaveTextContent(
+      "The check digit does not match. One digit may be mistyped.",
+    )
+  })
+
+  it("says in one plain line that external lookup is turned off", () => {
     render(
       <BarcodeUnknownCard result={result({ external_status: "disabled" })} onRetry={vi.fn()} />,
       { wrapper: Provider },
@@ -239,7 +250,8 @@ describe("BarcodeUnknownCard: no suggestion", () => {
     expect(
       screen.getByText("External product lookup is turned off. The barcode is kept."),
     ).toBeInTheDocument()
-    expect(screen.getByText(/The server administrator controls this/)).toBeInTheDocument()
+    // 一行就夠：不再解釋伺服器設定
+    expect(screen.getByTestId("barcode-external-card").querySelectorAll("p")).toHaveLength(2)
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
     expect(screen.getByRole("link", { name: "Create new item" })).toBeInTheDocument()
   })
