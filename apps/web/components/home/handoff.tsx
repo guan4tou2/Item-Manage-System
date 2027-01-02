@@ -242,8 +242,8 @@ export function ItemHandoff({ id }: { id: string }) {
   }
 
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
-      <h2 className="text-base font-semibold">{t("center")}</h2>
+    // 放在物品頁的收合列裡：標題由收合列提供，這裡不再加卡片外框
+    <section className="space-y-3" aria-label={t("center")}>
       {data ? null : query.isError ? (
         <BlockError error={query.error} retrying={query.isFetching} onRetry={() => void query.refetch()} />
       ) : (

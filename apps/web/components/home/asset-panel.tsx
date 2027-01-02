@@ -2,7 +2,7 @@
 
 import type { components } from '@ims/api-types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { MapPin, Paperclip } from 'lucide-react'
+import { ChevronDown, MapPin, Paperclip } from 'lucide-react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -45,12 +45,11 @@ export function AssetPanel({ id }: { id: string }) {
     queryFn: async () => (await apiFetch('/living/assets/' + id, { accessToken: token })).json(),
   })
   return (
-    <details
-      className="rounded-lg border bg-card px-4"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary className="cursor-pointer py-4 font-semibold">
-        {t('living.asset')}
+    // 與物品頁其他收合列同一個樣式（一條分隔線、右側箭頭），不另外加卡片
+    <details className="group border-t" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">{t('living.asset')}</span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
       </summary>
       {query.isError ? (
         <Button className="mb-4" onClick={() => void query.refetch()}>
@@ -440,7 +439,7 @@ function AssetEditor({
           </div>
         ))}
       </div>
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-3 border-t bg-card py-2 lg:bottom-0">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-3 border-t bg-background py-2 lg:bottom-0">
         {saveError ? (
           <span role="alert" className="text-destructive">
             {saveError}

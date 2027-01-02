@@ -297,7 +297,7 @@ export function Reminders({
       aria-label={t('reminders')}
       className={
         itemId
-          ? 'min-w-0 space-y-3 rounded-lg border bg-card p-4 text-card-foreground'
+          ? 'min-w-0 space-y-3' // 物品頁：與同欄其他區段一樣不加卡片外框
           : 'min-w-0 space-y-2'
       }
     >
