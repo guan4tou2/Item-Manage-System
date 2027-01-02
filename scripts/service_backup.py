@@ -49,7 +49,7 @@ def sha256(path: Path) -> str:
 
 
 def media_command(project: str, *args: str) -> list[str]:
-    return ["docker", "run", "--rm", "-i", "-v", f"{project}_media:/data", "nginx:1.27-alpine", *args]
+    return ["docker", "run", "--rm", "-i", "-v", f"{project}_media:/data", "nginx:1.27.5-alpine", *args]
 
 
 def check_media_archive(path: Path) -> None:
