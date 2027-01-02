@@ -675,7 +675,9 @@
       "memberTitle": "家裡還沒有共用物品",
       "memberBody": "家人把物品設為共用後會出現在這裡，你也可以先新增自己的物品。",
       "addItem": "新增物品"
-    }
+    },
+    "unplaced": "{count}件物品還沒選位置",
+    "unplacedAction": "去補上"
   },
   "stocktakes": {
     "offlineTitle": "離線盤點",
@@ -1441,7 +1443,8 @@
       "selectDone": "完成選取",
       "draftPending": "有一筆還沒儲存的新增物品：{name}",
       "draftUntitled": "（尚未命名）",
-      "draftDiscard": "捨棄"
+      "draftDiscard": "捨棄",
+      "unplaced": "還沒選位置"
     },
     "bulk": {
       "selectedCount": "已選取{count}件",
@@ -2775,7 +2778,8 @@
         "errors": "{count}列有錯，不會匯入：",
         "confirm": "匯入{count}件物品",
         "cancel": "取消",
-        "close": "關閉"
+        "close": "關閉",
+        "sharing": "放在家庭共用位置和還沒有位置的物品，家人看得到；放在你私人位置的只有你看得到。"
       }
     },
     "backup": {
@@ -3076,7 +3080,16 @@
     "failed": "無法儲存分享範圍",
     "retry": "重試",
     "manage": "管理家庭",
-    "fromLocation": "這個位置和「{group}」共用，所以物品也預設分享給他們。"
+    "fromLocation": "這個位置和「{group}」共用，所以物品也預設分享給他們。",
+    "fromUnplaced": "還沒選位置，先讓「{group}」看得到，家人也能幫忙補上。",
+    "placeMismatch": "放在家庭共用的位置，但只有你看得到這件物品。",
+    "audience": {
+      "shared": "「{group}」看得到",
+      "unplaced": "還沒選位置，先讓「{group}」看得到",
+      "private": "只有你看得到",
+      "change": "更改"
+    },
+    "placePrivate": "放在只有你看得到的位置，但家人看得到這件物品。"
   },
   "familyPlus": {
     "hideCost": "對家庭成員隱藏成本",
@@ -3335,15 +3348,13 @@
     "sharedRecords": "共用批次、借還、交接與提醒仍依家庭角色提供。",
     "cancel": "返回編輯",
     "share": "確認分享",
-    "create": "確認建立並分享",
     "close": "關閉預覽",
     "savePrivate": "儲存私人設定",
     "loadFailed": "無法載入分享預覽。",
     "retry": "重試",
     "saveFailed": "無法儲存分享設定。",
     "changed": "物品已更新。請重新預覽再分享。",
-    "refresh": "更新預覽",
-    "offline": "這是依草稿產生的離線預覽。重新連線後才會同步分享。"
+    "refresh": "更新預覽"
   },
   "inventoryReview": {
     "title": "庫存整理助手",
@@ -3855,7 +3866,12 @@
       "ai_opt_in_required": "請先到設定開啟「AI資料分享」。",
       "quota_exhausted": "今天的AI用量已達上限，請明天再試。",
       "upstream_error": "AI服務暫時無法使用，請稍後再試。",
-      "data_changed": "有人剛好改了這裡用到的資料，請重新整理後再存一次。"
+      "data_changed": "有人剛好改了這裡用到的資料，請重新整理後再存一次。",
+      "no_spare_bottle": "沒有備用的可以開了，請先補貨或更新剩餘量。",
+      "daily_use_changed": "每日用量剛被改過，請看過最新內容再試一次。",
+      "more_opened_than_stock": "手上有的人比庫存還多，請確認數量。",
+      "remaining_exceeds_bottle": "剩餘量不能超過全新的一份。",
+      "remaining_exceeds_stock": "剩餘量不能超過全部庫存。"
     }
   },
   "auth": {
@@ -3919,7 +3935,33 @@
     "soonTitle": "快用完",
     "left": "約剩{amount}",
     "soonDate": "約{date}用完",
-    "finishedShort": "應已用完"
+    "finishedShort": "應已用完",
+    "people": {
+      "how": "怎麼用",
+      "shared": "大家用同一{unit}",
+      "own": "每個人各用一{unit}",
+      "name": "誰在用",
+      "nth": "第{n}個人",
+      "remaining": "這{unit}還剩多少",
+      "remainingHint": "還沒開的新{unit}可以留空；填0表示手上沒有，會直接用備用的。",
+      "remainingHintFull": "還沒開的新{unit}可以留空（{amount}）；填0表示手上沒有，會直接用備用的。",
+      "add": "加一個人",
+      "remove": "移除這個人",
+      "removeNth": "移除{name}",
+      "spareCount": "沒分給人的算備用：{amount}",
+      "tooMany": "目前只有{stock}，手上有的人不能比這個多。",
+      "buyBefore": "約{date}前要補貨（還有{days, number}天）",
+      "finished": "依每日用量推算，{name}的應該已經用完，也沒有備用的了",
+      "spares": "備用{amount}，誰先用完就算給誰",
+      "noSpares": "沒有備用的",
+      "runsOut": "這{unit}約{date}用完（還有{days, number}天）",
+      "out": "應該已經用完",
+      "previousFinished": "上一{unit}應該用完了，開新的時按一下，數量才會對。",
+      "open": "開新的一{unit}",
+      "openFor": "替{name}開新的一{unit}",
+      "opened": "{name}開了新的一{unit}",
+      "undone": "已復原"
+    }
   },
   "frequentUse": {
     "title": "常取用",

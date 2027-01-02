@@ -28,7 +28,7 @@ async def test_share_scope_revokes_search_barcode_image_and_history(client, monk
         "file": ("sample.png", _tiny_png(), "image/png"),
     })).json()["id"]
     item = (await client.post("/api/items", headers=editor, json={
-        "name": "Pantry flour", "barcode": "1234", "image_id": image_id,
+        "name": "Pantry flour", "barcode": "1234", "image_id": image_id, "household_id": None,
     })).json()
     assert item["household_id"] is None
     base = f"/api/items/{item['id']}"
@@ -141,7 +141,7 @@ async def test_family_stocktake_partitions_and_concurrent_counts(client):
     other = (await client.post("/api/items", headers=member, json={
         "name": "Spare salt", "quantity": 5, "household_id": group,
     })).json()
-    private = (await client.post("/api/items", headers=owner, json={"name": "Personal item"})).json()
+    private = (await client.post("/api/items", headers=owner, json={"name": "Personal item", "household_id": None})).json()
     created = await client.post("/api/stocktakes", headers=owner, json={"name": "Family count", "household_id": group})
     assert created.status_code == 201
     path = f"/api/stocktakes/{created.json()['id']}"

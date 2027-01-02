@@ -60,7 +60,7 @@ async def _who(client, family, type_):
 async def test_low_stock_reaches_the_family_and_is_withdrawn_for_everyone(client, family):
     mom, dad = family["mom"], family["dad"]
     item = await _item(client, mom, name="米", quantity=3, min_quantity=2, household_id=family["group"])
-    private = await _item(client, mom, name="日記", quantity=3, min_quantity=2)
+    private = await _item(client, mom, name="日記", quantity=3, min_quantity=2, household_id=None)
     for target in (item, private):
         assert (await client.patch(f"/api/items/{target}", headers=mom, json={"quantity": 1})).status_code == 200
 
@@ -122,7 +122,7 @@ async def test_expiry_digest_counts_only_what_each_person_can_see(client, db_ses
     today = today_taipei()
     soon = {"track_batches": True, "quantity": 1, "expiry_date": str(today + 90 * DAY)}
     await _item(client, mom, name="牛奶", household_id=group, **soon)
-    await _item(client, mom, name="藥膏", **soon)
+    await _item(client, mom, name="藥膏", household_id=None, **soon)
     await _item(client, dad, name="優格", household_id=group, **soon)
 
     day = today + 85 * DAY
@@ -177,7 +177,7 @@ async def test_overdue_loan_reminds_family_and_borrower_weekly_then_stops(client
 async def test_several_overdue_loans_become_one_notice(client, db_session, family):
     mom, today = family["mom"], today_taipei()
     for name, days in (("梯子", 1), ("電鑽", 0)):
-        item = await _item(client, mom, name=name, quantity=1)
+        item = await _item(client, mom, name=name, quantity=1, household_id=None)
         await _lend(client, mom, item, borrower_label="小舅", expected_return=str(today + days * DAY))
     assert (await expiry_scan.scan(db_session, today=today + 5 * DAY)).emitted == 1
     (notice,) = await _notices(client, mom, "loan_overdue")

@@ -62,18 +62,36 @@ async def default_household_for_new_root(session: AsyncSession, user_id: UUID) -
     """新建的根位置／根分類沒有指定共用範圍時，預設要共用的家庭（沒有就是私人）。
 
     開關：`Settings.share_new_roots_with_household`（`SHARE_NEW_ROOTS_WITH_HOUSEHOLD`）。
-    只有家庭的擁有者或管理員適用；他剛好管理一個家庭時才自動共用——管理好幾個家庭時
-    猜哪一個都可能把東西分享給錯的人，維持私人讓他自己選。
+    剛好只有一個可以編輯的家庭時才自動共用——有好幾個時猜哪一個都可能把東西分享給錯的人，
+    維持私人讓他自己選。自己房間這類私人位置，在表單取消勾選即可。
     """
     if not get_settings().share_new_roots_with_household:
         return None
-    administers = select(GroupMember.group_id).where(
-        GroupMember.user_id == user_id, GroupMember.role == "admin", active_membership(),
-    )
-    candidates = list(await session.scalars(
-        select(Group.id).where(or_(Group.owner_id == user_id, Group.id.in_(administers))).limit(2)
-    ))
-    return candidates[0] if len(candidates) == 1 else None
+    return _only(await group_ids(session, user_id, write=True))
+
+
+async def default_household_for_item(
+    session: AsyncSession, user_id: UUID, location_id: int | None
+) -> UUID | None:
+    """新物品沒有指定共用範圍時，跟著位置走。所有新增方式（表單、照片、收據、發票、CSV、API）共用這一條。
+
+    - 放在共用的位置 → 那個家庭看得到；放在私人的位置 → 只有自己
+    - 還沒選位置 → 先讓家人看到，家人也能幫忙補上位置；有好幾個家庭時用偏好設定選的那一個，
+      沒選過就維持私人
+    - 只有檢視權限的家庭不能放東西進去，視為沒有共用
+    """
+    from app.services import preferences_service
+
+    writable = await group_ids(session, user_id, write=True)
+    if location_id is not None:
+        shared_with = await session.scalar(select(Location.household_id).where(Location.id == location_id))
+        return shared_with if shared_with in writable else None
+    preferred = (await preferences_service.get_preferences(session, user_id=user_id)).default_household_id
+    return preferred if preferred in writable else _only(writable)
+
+
+def _only(ids: set[UUID]) -> UUID | None:
+    return next(iter(ids)) if len(ids) == 1 else None
 
 
 async def detach_lost_taxonomy(session: AsyncSession) -> int:

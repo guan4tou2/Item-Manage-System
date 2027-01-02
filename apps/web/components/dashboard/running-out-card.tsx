@@ -37,8 +37,9 @@ export function RunningOutCard() {
               <Link href={`/items/${row.item_id}`} className={cn(rowLink, 'flex-wrap gap-y-0.5')}>
                 <span className="min-w-0 flex-1 basis-32 font-medium [overflow-wrap:anywhere]">{row.item_name}</span>
                 <span className="ml-auto flex flex-wrap items-baseline justify-end gap-x-3 tabular-nums">
-                  <span className="text-muted-foreground">
-                    {t('left', { amount: formatQuantity(row.remaining, row.dose_unit, locale) })}
+                  <span className="text-muted-foreground [overflow-wrap:anywhere]">
+                    {/* 一人一罐時寫誰的會先用完，總量看不出是誰的 */}
+                    {row.first_out ?? t('left', { amount: formatQuantity(row.remaining, row.dose_unit, locale) })}
                   </span>
                   <span className={cn('text-right font-medium', row.days_left <= 3 && 'text-warning')}>
                     {row.days_left === 0 ? t('finishedShort') : t('soonDate', { date: formatDate(row.runs_out_on, locale) })}

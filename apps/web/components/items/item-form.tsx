@@ -9,7 +9,6 @@ import { useForm, type FieldErrors, type Path } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import { createBody } from "@/lib/offline/steps"
 import { useOnline } from "@/lib/offline/runtime"
 import { LocationSelect } from "@/components/locations/location-select"
 
@@ -18,7 +17,7 @@ import { useAiStatus } from "@/components/ai/use-ai-status"
 import { CategorySelect, findCategoryByName } from "@/components/categories/category-select"
 import { ErrorSummary, type SummaryError } from "@/components/common/error-summary"
 import { BarcodeSourceNote } from "@/components/scan/barcode-source-note"
-import { SharePreviewDialog, type SharePreview } from "./share-preview-dialog"
+import { AudienceNote } from "./audience-note"
 import { NewItemSharing } from "./new-item-sharing"
 import { ImageUpload } from "./image-upload"
 import { discardItemDraft, readItemDraft, writeItemDraft } from "./item-draft"
@@ -40,8 +39,8 @@ import { useApiErrorMessage, useApiFormErrors } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { CURRENCY_SYMBOLS, type Currency } from "@/lib/format/currency"
 import { useBarcodeLookup } from "@/lib/hooks/use-barcode-lookup"
-import { useGroups } from "@/lib/hooks/use-groups"
-import { COST_PATTERN, itemCostPayload } from "@/lib/items/cost"
+import { useItemAudience } from "@/lib/hooks/use-item-audience"
+import { COST_PATTERN } from "@/lib/items/cost"
 import { usePreferences } from "@/lib/preferences/use-preferences"
 import { canonicalizeBarcode, isBarcodeLike } from "@/lib/scan/barcode"
 import { suggestionFromLookup, type BarcodeSuggestion } from "@/lib/scan/barcode-suggestion"
@@ -129,7 +128,12 @@ const FIELD_SECTION: Partial<Record<FieldName, SectionName>> = {
 interface Props {
   defaultValues: ItemFormValues
   /** 失敗時要 throw：表單會把伺服器的驗證結果放回對應欄位，並保留已填內容。 */
-  onSubmit: (values: ItemFormValues, event?: BaseSyntheticEvent) => void | Promise<void>
+  onSubmit: (
+    values: ItemFormValues,
+    event?: BaseSyntheticEvent,
+    /** 使用者自己選的分享範圍；沒動過是 undefined。連續新增時要沿用。 */
+    chosenHousehold?: string | null,
+  ) => void | Promise<void>
   onCancel: () => void
   submitting: boolean
   categories: CategoryTreeNode[]
@@ -225,7 +229,6 @@ export function ItemForm({
   const token = useAccessToken()
   const prefs = usePreferences()
   const ai = useAiStatus()
-  const groups = useGroups()
   const describe = useApiErrorMessage()
   const toFormErrors = useApiFormErrors()
   const keyboardInset = useKeyboardInset()
@@ -236,7 +239,6 @@ export function ItemForm({
   const currency = prefs.data?.currency ?? "TWD"
   const currencySymbol = CURRENCY_SYMBOLS[currency as Currency] ?? currency
   const [aiBusy, setAiBusy] = useState(false)
-  const [draftToShare, setDraftToShare] = useState<(ItemFormValues & { household_id: string }) | null>(null)
   const [appliedTemplate, setAppliedTemplate] = useState<AppliedTemplateState | null>(null)
   const templateButtonRefs = useRef(new Map<number, HTMLButtonElement | null>())
   const initialValues = useRef({
@@ -537,34 +539,6 @@ export function ItemForm({
     }, 0)
   }
 
-  const viewAsHousehold = (values: ItemFormValues & { household_id: string }): SharePreview => {
-    const queue = [...categories]
-    let category = null
-    while (queue.length) {
-      const node = queue.shift()
-      if (!node) break
-      if (node.id === values.category_id) {
-        category = node.name
-        break
-      }
-      queue.push(...(node.children ?? []))
-    }
-    return {
-      household_name: "",
-      items: [{
-        id: null, updated_at: null, owner_username: "", name: values.name,
-        description: values.description || null, barcode: canonicalizeBarcode(values.barcode ?? "") || null,
-        quantity: values.quantity, unit: values.unit ?? "", category,
-        location: locations.find((entry) => entry.id === values.location_id)?.path ?? null,
-        tags: Array.from(new Set(values.tag_names.map((name) => name.trim().toLowerCase()).filter(Boolean))),
-        image_id: values.image_id ?? null,
-        cost: values.hide_cost ? null : itemCostPayload(values.cost),
-        notes: values.hide_notes ? null : values.notes || null,
-        hide_cost: values.hide_cost ?? false, hide_notes: values.hide_notes ?? false,
-      }],
-    }
-  }
-
   /** 送出：同一時間只會有一次；失敗時把伺服器的訊息放回欄位，已填內容原封不動。 */
   const send = async (values: ItemFormValues, event?: BaseSyntheticEvent) => {
     if (busy.current) return
@@ -572,7 +546,7 @@ export function ItemForm({
     setSending(true)
     setFormErrors([])
     try {
-      await onSubmit(values, event)
+      await (showSharing ? onSubmit(values, event, chosenHousehold) : onSubmit(values, event))
       clearDraft()
       setShowSummary(false)
       setRestored(false)
@@ -651,19 +625,19 @@ export function ItemForm({
   const expiryDate = form.watch("expiry_date")
   const tracking = trackBatches || Boolean(allowExpiryDate && expiryDate)
   const imageId = form.watch("image_id") ?? null
-  const writableGroups = groups.data?.filter((group) => group.my_role !== "viewer")
-  const canShare = showSharing && Boolean(writableGroups?.length)
-  // 分享範圍沒有動過（undefined）時才用預設：先看位置所在的樹共用給誰，再看偏好設定（N-04）。
-  // 放進家人共用的位置卻預設私人，家人在自己的冰箱裡會看不到它，還不能收回共用。
-  const chosenHousehold = form.watch("household_id")
-  const shareable = (id: string | null | undefined) =>
-    id && (!writableGroups || writableGroups.some((group) => group.id === id)) ? id : null
   const locationId = form.watch("location_id")
-  const locationHousehold = shareable(locations.find((entry) => entry.id === locationId)?.household_id)
-  const household = chosenHousehold !== undefined
-    ? chosenHousehold
-    : locationHousehold ?? (writableGroups ? shareable(prefs.data?.default_household_id) : null)
-  const sharing = showSharing && Boolean(household)
+  const chosenHousehold = form.watch("household_id")
+  const audience = useItemAudience(locationId, locations, chosenHousehold)
+  const household = showSharing ? audience.household : undefined
+  const canShare = showSharing && audience.canShare
+  const showSharingOptions = () => {
+    setOpen((current) => ({ ...current, sharing: true }))
+    requestAnimationFrame(() => {
+      const select = document.getElementById("create-item-household")
+      select?.scrollIntoView?.({ block: "center" })
+      select?.focus({ preventScroll: true })
+    })
+  }
   const nameField = form.register("name")
 
   return (
@@ -686,11 +660,7 @@ export function ItemForm({
           setShowSummary(true)
           return
         }
-        if (showSharing && household) {
-          setDraftToShare({ ...values, household_id: household })
-          return
-        }
-        return send(showSharing ? { ...values, household_id: null } : values, event)
+        return send(showSharing ? { ...values, household_id: household } : values, event)
       }, onInvalid)}
       className="w-full min-w-0 space-y-5"
       aria-label={t("items.form.formLabel")}
@@ -1150,12 +1120,12 @@ export function ItemForm({
           <div hidden={!canShare}>
             <FormSection
               title={t("household.sharing")}
-              open={open.sharing || sharing}
+              open={open.sharing}
               onToggle={() => toggle("sharing")}
             >
               <NewItemSharing
-                householdId={household}
-                fromLocation={chosenHousehold === undefined && locationHousehold !== null}
+                householdId={household ?? null}
+                reason={audience.reason}
                 hideCost={form.watch("hide_cost") ?? false}
                 hideNotes={form.watch("hide_notes") ?? false}
                 onHousehold={(value) => form.setValue("household_id", value, { shouldDirty: true })}
@@ -1172,10 +1142,15 @@ export function ItemForm({
 
       <div
         ref={actionsRef}
-        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-canvas px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0"
+        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-canvas px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0"
         style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
         data-testid="item-form-actions"
       >
+        {showSharing ? (
+          <div className="w-full sm:mr-auto sm:w-auto sm:flex-1">
+            <AudienceNote audience={audience} onChange={showSharingOptions} />
+          </div>
+        ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -1193,27 +1168,9 @@ export function ItemForm({
           className="min-w-32 flex-1 sm:flex-none"
         >
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-          {sharing ? t("sharePreview.open") : submitLabel ?? t("items.form.save")}
+          {submitLabel ?? t("items.form.save")}
         </Button>
       </div>
-      {draftToShare ? (
-        <SharePreviewDialog
-          request={{
-            household_id: draftToShare.household_id,
-            draft: {
-              ...createBody(draftToShare),
-              ...(draftToShare.hide_cost && { cost: undefined }),
-              ...(draftToShare.hide_notes && { notes: undefined }),
-            },
-          }}
-          offlineDraft={viewAsHousehold(draftToShare)}
-          onClose={() => setDraftToShare(null)} submitting={pending} confirmation="create"
-          onConfirm={async () => {
-            await send(draftToShare)
-            setDraftToShare(null)
-          }}
-        />
-      ) : null}
     </form>
   )
 }

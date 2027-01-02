@@ -25,7 +25,7 @@ from app.schemas.living import AssetData
 from app.models.category import Category
 from app.models.consolidate import ItemAlias, ItemMerge
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
-from app.models.daily_use import DailyUse
+from app.models.daily_use import DailyUse, DailyUsePerson
 from app.models.group import Group, GroupMember
 from app.models.home import HomeRecord
 from app.models.inventory import InventoryMovement
@@ -57,7 +57,7 @@ from app.schemas.shopping import ShoppingAction, ShoppingStatus
 from app.schemas.customization import FieldType
 from app.schemas.list import ListKind
 from app.schemas.types import INT32_MAX
-from app.services import audit_service, backup_retention
+from app.services import audit_service, backup_retention, daily_use_service
 from app.services.backup_service import FORMAT_VERSION
 
 #: 上傳大小上限（nginx `client_max_body_size 32m` 之下）
@@ -601,6 +601,7 @@ def _wipe_statements(
 
     return [
         ("item_aliases", ItemAlias, ItemAlias.item_id.in_(item_ids)),
+        ("item_daily_use_people", DailyUsePerson, DailyUsePerson.item_id.in_(item_ids)),
         ("item_daily_uses", DailyUse, DailyUse.item_id.in_(item_ids)),
         ("item_merges", ItemMerge, or_(ItemMerge.source_id.in_(item_ids), ItemMerge.target_id.in_(item_ids))),
         ("shopping_events", ShoppingEvent, ShoppingEvent.entry_id.in_(own_shopping)),
@@ -2218,7 +2219,7 @@ async def _insert_items(
             ])
             session.add(AssetFile(item_id=rec["new_id"], owner_id=owner_id, data=payload))
         if daily_use := rec.get("daily_use"):
-            session.add(DailyUse(item_id=rec["new_id"], **daily_use.model_dump()))
+            await daily_use_service.restore(session, rec["new_id"], daily_use)
         for tag_name in rec["tag_names"]:
             tag_id = tag_id_by_name.get(tag_name)
             if tag_id is None:

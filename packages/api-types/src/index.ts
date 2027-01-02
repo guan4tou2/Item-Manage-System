@@ -2644,6 +2644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/daily-use/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Names
+         * @description 家裡用過的名字，填一人一罐時可以直接選。
+         */
+        get: operations["names_api_daily_use_names_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/daily-use/running-out": {
         parameters: {
             query?: never;
@@ -4210,6 +4230,8 @@ export interface components {
             measure: "unit" | "pack";
             /** Expiry Date */
             expiry_date?: string | null;
+            /** Daily Use Person Id */
+            daily_use_person_id?: string | null;
         };
         /** AdjustmentResult */
         AdjustmentResult: {
@@ -5297,6 +5319,15 @@ export interface components {
              */
             counted_on: string;
             unfinished?: components["schemas"]["UnfinishedRead"] | null;
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["PersonRead"][];
+            /** Spares */
+            spares?: number | null;
+            /** First Out */
+            first_out?: string | null;
         };
         /** DailyUseRow */
         DailyUseRow: {
@@ -5322,6 +5353,15 @@ export interface components {
             counted_on: string;
             unfinished?: components["schemas"]["UnfinishedRead"] | null;
             /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["PersonRead"][];
+            /** Spares */
+            spares?: number | null;
+            /** First Out */
+            first_out?: string | null;
+            /**
              * Item Id
              * Format: uuid
              */
@@ -5329,16 +5369,21 @@ export interface components {
             /** Item Name */
             item_name: string;
         };
-        /** DailyUseWrite */
+        /**
+         * DailyUseWrite
+         * @description 大家用同一份時填 `per_day` 與 `remaining`；一人一罐時改填 `people`。
+         */
         DailyUseWrite: {
             /** Per Day */
-            per_day: number | string;
+            per_day?: number | string | null;
             /** Dose Unit */
             dose_unit: string;
             /** Unit Amount */
             unit_amount: number;
             /** Remaining */
-            remaining: number | string;
+            remaining?: number | string | null;
+            /** People */
+            people?: components["schemas"]["PersonWrite"][];
         };
         /** DismissSummary */
         DismissSummary: {
@@ -7591,6 +7636,40 @@ export interface components {
             request_id: string;
             /** Amount */
             amount: string;
+        };
+        /** PersonRead */
+        PersonRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Per Day */
+            per_day: number;
+            /** Remaining */
+            remaining: number;
+            /** Days Left */
+            days_left: number;
+            /**
+             * Runs Out On
+             * Format: date
+             */
+            runs_out_on: string;
+            /** Previous Finished */
+            previous_finished: boolean;
+            /** Can Open */
+            can_open: boolean;
+        };
+        /** PersonWrite */
+        PersonWrite: {
+            /** Name */
+            name: string;
+            /** Per Day */
+            per_day: number | string;
+            /** Remaining */
+            remaining: number | string;
         };
         /**
          * PlanRegion
@@ -11169,6 +11248,7 @@ export interface operations {
                 min_quantity?: number | null;
                 max_quantity?: number | null;
                 low_stock?: boolean | null;
+                unplaced?: boolean | null;
                 ids?: string[] | null;
                 sort?: ("expiry_asc" | "name_asc" | "name_desc" | "created_desc" | "updated_desc" | "quantity_asc" | "quantity_desc") | null;
                 owner_scope?: "visible" | "mine" | "private" | "household";
@@ -15001,6 +15081,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    names_api_daily_use_names_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };

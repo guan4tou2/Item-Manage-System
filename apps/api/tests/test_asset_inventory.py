@@ -162,7 +162,7 @@ async def test_visible_scope_adds_shared_items_without_owner_only_fields(client)
                  bought="2024-05-01", purchase_total=1800000)
     await _warranty(client, carol, shared, "2099-01-01")
     await _item(client, carol, name="共用除濕機", cost="9000", household_id=group, hide_cost=True)
-    await _item(client, carol, name="卡蘿的私人相機", cost="50000")
+    await _item(client, carol, name="卡蘿的私人相機", cost="50000", household_id=None)
 
     r = await client.get(f"{BASE}/export.csv", headers=alice, params={"scope": "visible"})
     text = r.content.decode("utf-8")

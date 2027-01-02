@@ -2496,6 +2496,22 @@
             }
           },
           {
+            "name": "unplaced",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unplaced"
+            }
+          },
+          {
             "name": "ids",
             "in": "query",
             "required": false,
@@ -8853,6 +8869,37 @@
         }
       }
     },
+    "/api/daily-use/names": {
+      "get": {
+        "tags": [
+          "daily-use"
+        ],
+        "summary": "Names",
+        "description": "家裡用過的名字，填一人一罐時可以直接選。",
+        "operationId": "names_api_daily_use_names_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Names Api Daily Use Names Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/daily-use/running-out": {
       "get": {
         "tags": [
@@ -14408,6 +14455,18 @@
               }
             ],
             "title": "Expiry Date"
+          },
+          "daily_use_person_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Use Person Id"
           }
         },
         "additionalProperties": false,
@@ -17188,6 +17247,36 @@
                 "type": "null"
               }
             ]
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRead"
+            },
+            "type": "array",
+            "title": "People",
+            "default": []
+          },
+          "spares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spares"
+          },
+          "first_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Out"
           }
         },
         "type": "object",
@@ -17244,6 +17333,36 @@
               }
             ]
           },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRead"
+            },
+            "type": "array",
+            "title": "People",
+            "default": []
+          },
+          "spares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spares"
+          },
+          "first_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Out"
+          },
           "item_id": {
             "type": "string",
             "format": "uuid",
@@ -17279,6 +17398,9 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Per Day"
@@ -17303,20 +17425,30 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Remaining"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonWrite"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "People"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "per_day",
           "dose_unit",
-          "unit_amount",
-          "remaining"
+          "unit_amount"
         ],
-        "title": "DailyUseWrite"
+        "title": "DailyUseWrite",
+        "description": "大家用同一份時填 `per_day` 與 `remaining`；一人一罐時改填 `people`。"
       },
       "DismissSummary": {
         "properties": {
@@ -24229,6 +24361,99 @@
           "amount"
         ],
         "title": "PaymentWrite"
+      },
+      "PersonRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "per_day": {
+            "type": "number",
+            "title": "Per Day"
+          },
+          "remaining": {
+            "type": "number",
+            "title": "Remaining"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "runs_out_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Runs Out On"
+          },
+          "previous_finished": {
+            "type": "boolean",
+            "title": "Previous Finished"
+          },
+          "can_open": {
+            "type": "boolean",
+            "title": "Can Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "per_day",
+          "remaining",
+          "days_left",
+          "runs_out_on",
+          "previous_finished",
+          "can_open"
+        ],
+        "title": "PersonRead"
+      },
+      "PersonWrite": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "per_day": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Per Day"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Remaining"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "per_day",
+          "remaining"
+        ],
+        "title": "PersonWrite"
       },
       "PlanRegion": {
         "properties": {

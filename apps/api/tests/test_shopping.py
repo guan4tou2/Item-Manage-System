@@ -124,7 +124,7 @@ async def test_group_viewer_is_read_only_and_returning_device_does_not_reopen_pu
     })
     assert member.status_code == 201
     item_id = await create_item(client, owner, household_id=group["id"], quantity=0, min_quantity=2)
-    personal_id = await create_item(client, owner, quantity=0, min_quantity=3)
+    personal_id = await create_item(client, owner, household_id=None, quantity=0, min_quantity=3)
     viewer_board = (await client.get("/api/shopping", headers=viewer)).json()
     assert [(row["item_id"], row["can_add"]) for row in viewer_board["suggestions"]] == [(item_id, False)]
     add_request = {"item_id": item_id, "request_id": request_id(), "only_if_low": True}

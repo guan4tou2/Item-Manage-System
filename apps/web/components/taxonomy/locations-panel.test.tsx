@@ -577,7 +577,8 @@ describe("LocationsPanel", () => {
     renderPanel()
     await user.click(screen.getByRole("button", { name: "Add location" }))
     await user.type(screen.getByRole("textbox", { name: "Name of the new location" }), "Garage")
-    await user.click(screen.getByRole("checkbox", { name: "Share with family" }))
+    // 能編輯的家人預設就是共用，不必勾
+    expect(screen.getByRole("checkbox", { name: "Share with family" })).toBeChecked()
     await user.click(screen.getByRole("button", { name: "Add" }))
     await waitFor(() =>
       expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith(

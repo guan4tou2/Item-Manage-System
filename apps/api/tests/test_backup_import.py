@@ -960,7 +960,7 @@ async def test_v5_household_records_and_personal_shopping_round_trip(client, aut
         "name": "共享濾芯", "household_id": group["id"], "quantity": 1,
         "unit": "個", "pack_size": 2, "target_quantity": 4,
     })).json()
-    private = (await client.post("/api/items", headers=auth, json={"name": "個人濾芯", "quantity": 1})).json()
+    private = (await client.post("/api/items", headers=auth, json={"name": "個人濾芯", "quantity": 1, "household_id": None})).json()
     record_url = f"/api/home/items/{shared['id']}"
     reminder = await client.post(record_url, headers=auth, json={
         "kind": "maintenance", "note": "檢查濾芯", "due_on": "2027-01-05", "interval_days": 30,

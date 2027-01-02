@@ -239,7 +239,7 @@ async def test_family_tags_appear_in_pickers_and_filter_by_name(client):
     await client.post("/api/items", headers=owner, json={
         "name": "鮮奶", "household_id": group, "tag_names": ["冷藏"],
     })
-    await client.post("/api/items", headers=owner, json={"name": "日記", "tag_names": ["私人"]})
+    await client.post("/api/items", headers=owner, json={"name": "日記", "tag_names": ["私人"], "household_id": None})
     await client.post("/api/items", headers=editor, json={
         "name": "優格", "household_id": group, "tag_names": ["冷藏"],
     })
@@ -321,7 +321,9 @@ async def test_tag_filter_does_not_reveal_other_households_tag_names(client):
     owner, editor, _viewer, outsider, group, *_ = await _family(client, "tagleak")
     await client.post("/api/items", headers=outsider, json={"name": "帳本", "tag_names": ["機密"]})
     (secret,) = (await client.get("/api/tags", headers=outsider)).json()
-    await client.post("/api/items", headers=owner, json={"name": "我的東西", "tag_names": ["機密", "冷藏"]})
+    await client.post("/api/items", headers=owner, json={
+        "name": "我的東西", "tag_names": ["機密", "冷藏"], "household_id": None,
+    })
 
     leaked = await client.get("/api/items", headers=owner, params={"tag_ids": secret["id"]})
     assert leaked.status_code == 200 and leaked.json()["items"] == []
@@ -344,7 +346,7 @@ async def test_tag_filter_does_not_reveal_other_households_tag_names(client):
 
 
 async def _private_item_in(client, headers, location_id=None, category_id=None, name="私人物品"):
-    body = {"name": name} | ({"location_id": location_id} if location_id else {}) | (
+    body = {"name": name, "household_id": None} | ({"location_id": location_id} if location_id else {}) | (
         {"category_id": category_id} if category_id else {}
     )
     created = await client.post("/api/items", headers=headers, json=body)

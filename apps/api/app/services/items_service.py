@@ -39,7 +39,6 @@ from app.services import (
     household_service,
     food_service,
     loans_service,
-    preferences_service,
     item_history_service,
     low_stock_service,
     versioning,
@@ -202,6 +201,7 @@ async def list_items(
     owner_scope: Literal["visible", "mine", "private", "household"] = "visible",
     household_id: UUID | None = None,
     low_stock: bool | None = None,
+    unplaced: bool | None = None,
     item_ids: list[UUID] | None = None,
 ) -> ItemListResponse:
     criteria = [household_service.visible_item(owner_id)]
@@ -247,6 +247,7 @@ async def list_items(
         page=page,
         per_page=per_page,
         low_stock=low_stock,
+        unplaced=unplaced,
         viewer_id=owner_id,
     )
     paths = await paths_for_items(session, [row[0] for row in rows])
@@ -399,9 +400,7 @@ async def create_item(
     if "household_id" in body.model_fields_set:
         await _validate_household(session, owner_id, household_id)
     else:
-        preferred = (await preferences_service.get_preferences(session, user_id=owner_id)).default_household_id
-        if preferred and preferred in await household_service.group_ids(session, owner_id, write=True):
-            household_id = preferred
+        household_id = await household_service.default_household_for_item(session, owner_id, body.location_id)
     await _validate_image(session, owner_id, body.image_id)
     await _validate_warehouse(session, owner_id, body.warehouse_id)
     tags = await tags_repository.get_or_create_many(session, owner_id, body.tag_names)

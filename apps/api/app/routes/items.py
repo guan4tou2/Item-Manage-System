@@ -43,6 +43,7 @@ async def list_items(
     min_quantity: int | None = Query(default=None, ge=0, le=INT32_MAX),
     max_quantity: int | None = Query(default=None, ge=0, le=INT32_MAX),
     low_stock: bool | None = None,
+    unplaced: bool | None = None,
     ids: list[UUID] | None = Query(default=None, max_length=100),
     sort: Literal[
         "expiry_asc", "name_asc", "name_desc", "created_desc", "updated_desc", "quantity_asc", "quantity_desc",
@@ -69,6 +70,7 @@ async def list_items(
         min_quantity=min_quantity,
         max_quantity=max_quantity,
         low_stock=low_stock,
+        unplaced=unplaced,
         item_ids=ids,
         sort=sort,
         owner_scope=owner_scope,

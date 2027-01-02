@@ -1,4 +1,4 @@
-"""家庭的擁有者／管理員新建的根位置、根分類預設與家庭共用；成員的預設私人。
+"""能編輯的家人新建的根位置、根分類預設與家庭共用；要私人的自己取消。
 
 開關：`Settings.share_new_roots_with_household`（環境變數 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`）。
 """
@@ -25,15 +25,15 @@ async def _household(client, prefix):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-async def test_owner_and_admin_roots_are_shared_by_default_members_stay_private(client, kind):
+async def test_roots_are_shared_by_default_for_everyone_who_can_edit(client, kind):
     people, group = await _household(client, f"dflt_{kind[:3]}")
     base = f"/api/{kind}"
-    for role, expected in (("owner", group), ("admin", group), ("editor", None)):
+    for role, expected in (("owner", group), ("admin", group), ("editor", group)):
         created = await client.post(base, headers=people[role], json={"name": f"{role} 的"})
         assert created.status_code == 201, created.text
         assert created.json()["household_id"] == expected, role
     names = {row["name"] for row in _flat((await client.get(base, headers=people["viewer"])).json())}
-    assert names == {"owner 的", "admin 的"}
+    assert names == {"owner 的", "admin 的", "editor 的"}
 
     # 明確選擇仍然算數：null = 私人；成員可以自己選擇共用。
     private = await client.post(base, headers=people["owner"], json={"name": "私人", "household_id": None})

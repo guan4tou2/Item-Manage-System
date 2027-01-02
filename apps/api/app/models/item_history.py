@@ -25,6 +25,8 @@ class QuantityLog(Base):
     old_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     new_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: 替誰開了新的一罐（`DailyUsePerson.id`）；重新設定每日用量後就不再對得上，所以不設外鍵
+    daily_use_person_id: Mapped[Optional[UUID]] = mapped_column(GUID(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False, index=True
     )

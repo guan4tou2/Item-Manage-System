@@ -48,10 +48,9 @@ class Settings(BaseSettings):
     ai_mode: AiMode = Field(default="live")
     # AI 每日配額（per-user，Asia/Taipei 換日；<= 0 表示不設限）
     ai_daily_quota: int = Field(default=50)
-    # 家庭的擁有者／管理員「新建」根位置或根分類、而且請求沒有指定 household_id 時，
+    # 剛好能編輯一個家庭的人「新建」根位置或根分類、而且請求沒有指定 household_id 時，
     # 是否預設與他的家庭共用（環境變數 SHARE_NEW_ROOTS_WITH_HOUSEHOLD）。
-    # false → 一律預設私人。只影響之後新建的根節點，不會改動既有資料；
-    # 一般成員（編輯者／檢視者）新建的根節點不受影響，一律預設私人。
+    # false → 一律預設私人。只影響之後新建的根節點，不會改動既有資料。
     share_new_roots_with_household: bool = Field(default=True)
     # Email (SMTP)
     smtp_host: str = Field(default="")

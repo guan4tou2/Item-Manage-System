@@ -189,7 +189,7 @@ async def resolve_new_scope(
             raise HTTPException(status_code=422, detail={"code": "household_mismatch"})
         owner_id, household_id = parent.owner_id, parent.household_id
     elif "household_id" not in body.model_fields_set:
-        # 沒說要不要共用：家庭的擁有者／管理員預設共用（見 default_household_for_new_root）。
+        # 沒說要不要共用：能編輯的那一個家庭預設共用（見 default_household_for_new_root）。
         household_id = await household_service.default_household_for_new_root(session, user_id)
     elif household_id is not None:
         await _require_household(session, user_id, household_id)

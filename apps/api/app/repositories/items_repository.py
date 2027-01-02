@@ -139,6 +139,7 @@ async def list_paginated(
     per_page: int,
     visibility=None,
     low_stock: bool | None = None,
+    unplaced: bool | None = None,
     viewer_id: UUID | None = None,
 ) -> tuple[list[tuple[Item, date | None]], int]:
     base = (
@@ -218,6 +219,8 @@ async def list_paginated(
                 ItemLoan.expected_return < today_taipei(),
             )
         base = base.where(Item.id.in_(active))
+    if unplaced is not None:
+        base = base.where(Item.location_id.is_(None) if unplaced else Item.location_id.is_not(None))
     if low_stock is not None:
         # 與儀表板「庫存不足」同一個定義：有設門檻且數量低於門檻。
         below = and_(Item.min_quantity.is_not(None), Item.quantity < Item.min_quantity)

@@ -126,7 +126,7 @@ async def test_editor_can_lend_and_take_back_a_shared_item(client):
 
 async def test_private_items_remain_owner_only(client):
     owner, editor, _viewer, _outsider, _group = await _family(client)
-    private = (await client.post("/api/items", headers=owner, json={"name": "日記"})).json()
+    private = (await client.post("/api/items", headers=owner, json={"name": "日記", "household_id": None})).json()
     assert (await client.patch(
         f"/api/items/{private['id']}", headers=editor, json={"name": "x"},
     )).status_code == 404

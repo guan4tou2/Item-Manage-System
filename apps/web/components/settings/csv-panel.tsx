@@ -342,6 +342,7 @@ export function CsvPanel() {
               <p className="tabular-nums">
                 {toCreate > 0 ? t("preview.create", { count: toCreate }) : t("preview.nothing")}
               </p>
+              {toCreate > 0 && inFamily ? <p>{t("preview.sharing")}</p> : null}
               {skippedList(preview.result)}
               {preview.result.errors.length > 0 ? (
                 <div className="space-y-1">

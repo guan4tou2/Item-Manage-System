@@ -9,6 +9,7 @@ import { AiMark } from "@/components/ai/ai-mark"
 import { AuthImage } from "@/components/common/auth-image"
 import { CategorySelect } from "@/components/categories/category-select"
 import { LocationSelect } from "@/components/locations/location-select"
+import { AudienceNote } from "@/components/items/audience-note"
 import { TagMultiSelect } from "@/components/items/tag-multi-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,6 +23,7 @@ import { getApiErrorDetail } from "@/lib/api/client"
 import type { CategoryTreeNode } from "@/lib/api/categories"
 import type { LocationRead } from "@/lib/api/locations"
 import { formatCurrency } from "@/lib/format/currency"
+import { useItemAudience } from "@/lib/hooks/use-item-audience"
 import {
   acceptBodyFrom,
   seedDraftHistory,
@@ -79,6 +81,7 @@ export function DraftCard({
 
   const [values, setValues] = useState<DraftValues>(() => seedDraftValues(draft, categories))
   const [history, setHistory] = useState<HistorySource>(() => seedDraftHistory(draft))
+  const audience = useItemAudience(values.locationId, locations)
   const [manualOpen, setManualOpen] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
   const [suggestEmpty, setSuggestEmpty] = useState(false)
@@ -237,6 +240,7 @@ export function DraftCard({
             label={t("items.form.location")}
             testId="draft-location-select"
           />
+          <AudienceNote audience={audience} />
         </div>
       </div>
 

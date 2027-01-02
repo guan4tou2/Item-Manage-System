@@ -35,7 +35,7 @@ async def _seed(client, owner, group):
         "quantity": 2, "expiry_date": "2020-01-01",
     })).json()
     private = (await client.post("/api/items", headers=owner, json={
-        "name": "私人日記", "quantity": 1, "cost": "500.00",
+        "name": "私人日記", "household_id": None, "quantity": 1, "cost": "500.00",
     })).json()
     loan = await client.post(f"/api/items/{low['id']}/loans", headers=owner, json={
         "borrower_label": "隔壁王太太", "quantity": 1,

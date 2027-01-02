@@ -14,6 +14,7 @@ import { FirstRun } from '@/components/dashboard/first-run'
 import { FrequentUseCard } from '@/components/dashboard/frequent-use-card'
 import { LowStockCard } from '@/components/dashboard/low-stock-card'
 import { DashboardReturnSummary } from '@/components/dashboard/return-summary'
+import { UnplacedRow } from '@/components/dashboard/unplaced-row'
 import { RunningOutCard } from '@/components/dashboard/running-out-card'
 import { DashboardTools } from '@/components/home/dashboard-tools'
 import { Reminders } from '@/components/home/reminders'
@@ -64,6 +65,9 @@ export default function DashboardPage() {
               <FrequentUseCard />
               <RunningOutCard />
               <LowStockCard />
+              <EditableOnly>
+                <UnplacedRow />
+              </EditableOnly>
             </div>
             <div className="min-w-0 space-y-6">
               <ActiveLoansCard />

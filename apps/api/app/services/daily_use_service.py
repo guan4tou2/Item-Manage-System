@@ -8,46 +8,38 @@
   減少的那一瓶本來就已經按天扣掉了，不能再扣一次
 - 復原的操作當作沒發生
 
+一人一罐時每個人分開算，規則在 `daily_use_bottles`。
+
 估算只在讀取時計算，不寫回物品數量，也不需要排程。
 """
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Iterable, Optional, Sequence
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import TAIPEI, today_taipei
 from app.db.base import _utcnow
-from app.models.daily_use import DailyUse
+from app.models.daily_use import DailyUse, DailyUsePerson
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.item_history import QuantityLog
-from app.schemas.daily_use import DailyUseRead, DailyUseRow, DailyUseWrite, UnfinishedRead
+from app.schemas.daily_use import (
+    DailyUseBackup, DailyUseRead, DailyUseRow, DailyUseWrite, PersonBackup, PersonRead, UnfinishedRead,
+)
 from app.services import household_service, low_stock_service
+from app.services.daily_use_bottles import MAX_DAYS, Bottle, Change, Shelf, forecast, shelf_on
 
 #: 首頁列出「幾天內會用完」
 SOON_DAYS = 14
 #: 剩這麼多天時發通知，來得及去買
 NOTIFY_DAYS = 7
-#: 超過這麼久的預估沒有意義，也避免日期溢位
-_MAX_DAYS = 3650
-
-
-@dataclass(frozen=True)
-class Change:
-    """一次數量變動。"""
-
-    on: date
-    old: int
-    new: int
-    undo: bool = False
 
 
 def _day(value: datetime) -> date:
@@ -109,7 +101,7 @@ def _read(
     batches: Iterable[tuple[int, Optional[date]]], today: date,
 ) -> DailyUseRead:
     left = amount_left(plan, changes, quantity=item.quantity, today=today)
-    days = min(int(left // plan.per_day), _MAX_DAYS)
+    days = min(int(left // plan.per_day), MAX_DAYS)
     return DailyUseRead(
         per_day=float(plan.per_day), dose_unit=plan.dose_unit, unit_amount=plan.unit_amount,
         remaining=float(left), days_left=days, runs_out_on=today + timedelta(days=days),
@@ -118,22 +110,77 @@ def _read(
     )
 
 
+def _shelf(
+    plan: DailyUse, people: Sequence[DailyUsePerson], item: Item, changes: Sequence[Change], today: date,
+) -> Shelf:
+    counted = _day(plan.counted_at)
+    return shelf_on(
+        today, size=plan.unit_amount, quantity=item.quantity, changes=_without_undone(changes),
+        bottles=[Bottle(
+            person=person.id, per_day=person.per_day, left=person.remaining, day=counted,
+            empties=person.empties, dry=person.remaining <= 0,
+        ) for person in people],
+    )
+
+
+def _read_people(
+    plan: DailyUse, people: Sequence[DailyUsePerson], item: Item, changes: Sequence[Change],
+    batches: Iterable[tuple[int, Optional[date]]], today: date,
+) -> DailyUseRead:
+    shelf = _shelf(plan, people, item, changes, today)
+    ahead = forecast(shelf, batches, today)
+    names = {person.id: person.name for person in people}
+    rows = []
+    for bottle in shelf.bottles:
+        days = 0 if bottle.dry else max(0, (bottle.out() - today).days)
+        rows.append(PersonRead(
+            id=bottle.person, name=names[bottle.person], per_day=float(bottle.per_day),
+            remaining=float(bottle.left), days_left=days, runs_out_on=today + timedelta(days=days),
+            previous_finished=bottle.empties > 0, can_open=shelf.can_open(bottle),
+        ))
+    return DailyUseRead(
+        per_day=float(plan.per_day), dose_unit=plan.dose_unit, unit_amount=plan.unit_amount,
+        remaining=float(shelf.total()), days_left=ahead.days, runs_out_on=today + timedelta(days=ahead.days),
+        counted_on=_day(plan.counted_at), people=rows, spares=shelf.spares, first_out=names.get(ahead.person),
+        unfinished=(
+            UnfinishedRead(expiry_date=ahead.expiry, amount=float(ahead.unfinished)) if ahead.expiry else None
+        ),
+    )
+
+
+async def _people(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, list[DailyUsePerson]]:
+    found: dict[UUID, list[DailyUsePerson]] = defaultdict(list)
+    for person in await session.scalars(
+        select(DailyUsePerson).where(DailyUsePerson.item_id.in_(item_ids)).order_by(DailyUsePerson.position)
+    ):
+        found[person.item_id].append(person)
+    return found
+
+
+async def _changes(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, list[Change]]:
+    """起算之後的數量變動。"""
+    changes: dict[UUID, list[Change]] = defaultdict(list)
+    for log in await session.scalars(
+        select(QuantityLog).join(DailyUse, DailyUse.item_id == QuantityLog.item_id)
+        .where(QuantityLog.item_id.in_(item_ids), QuantityLog.created_at > DailyUse.counted_at)
+        .order_by(QuantityLog.created_at, QuantityLog.id)
+    ):
+        reason = log.reason or ""
+        changes[log.item_id].append(Change(
+            _day(log.created_at), log.old_quantity, log.new_quantity,
+            undo=reason == "inventory:undo" or reason.startswith("merge-undo"),
+            reason=reason, person=log.daily_use_person_id,
+        ))
+    return changes
+
+
 async def _read_many(
     session: AsyncSession, rows: Sequence[tuple[DailyUse, Item]], today: date | None = None,
 ) -> list[tuple[Item, DailyUseRead]]:
     if not rows:
         return []
     ids = [item.id for _, item in rows]
-    changes: dict[UUID, list[Change]] = defaultdict(list)
-    for log in await session.scalars(
-        select(QuantityLog).join(DailyUse, DailyUse.item_id == QuantityLog.item_id)
-        .where(QuantityLog.item_id.in_(ids), QuantityLog.created_at > DailyUse.counted_at)
-        .order_by(QuantityLog.created_at, QuantityLog.id)
-    ):
-        changes[log.item_id].append(Change(
-            _day(log.created_at), log.old_quantity, log.new_quantity,
-            undo=log.reason == "inventory:undo" or (log.reason or "").startswith("merge-undo"),
-        ))
+    changes, people = await _changes(session, ids), await _people(session, ids)
     batches: dict[UUID, list[tuple[int, Optional[date]]]] = defaultdict(list)
     for item_id, quantity, expiry in await session.execute(
         select(ItemBatch.item_id, ItemBatch.quantity, ItemBatch.expiry_date)
@@ -141,7 +188,11 @@ async def _read_many(
     ):
         batches[item_id].append((quantity, expiry))
     today = today or today_taipei()
-    return [(item, _read(plan, item, changes[item.id], batches[item.id], today)) for plan, item in rows]
+    return [(
+        item,
+        _read_people(plan, people[item.id], item, changes[item.id], batches[item.id], today)
+        if people[item.id] else _read(plan, item, changes[item.id], batches[item.id], today),
+    ) for plan, item in rows]
 
 
 async def get(session: AsyncSession, user_id: UUID, item_id: UUID) -> Optional[DailyUseRead]:
@@ -156,20 +207,92 @@ async def put(
     """設定或更正；每次都以送來的 `remaining` 從今天重新起算。"""
     item = await household_service.get_item(session, user_id, item_id, write=True, for_update=True)
     limit = item.quantity * body.unit_amount
-    if body.remaining > limit:
+    if not body.people and body.remaining > limit:
         raise HTTPException(status_code=422, detail={"code": "remaining_exceeds_stock", "max": limit})
+    if any(person.remaining > body.unit_amount for person in body.people):
+        raise HTTPException(status_code=422, detail={"code": "remaining_exceeds_bottle", "max": body.unit_amount})
+    if sum(person.remaining > 0 for person in body.people) > item.quantity:
+        raise HTTPException(status_code=422, detail={"code": "more_opened_than_stock", "max": item.quantity})
     plan = await session.get(DailyUse, item.id)
     if plan is None:
         plan = DailyUse(item_id=item.id)
         session.add(plan)
-    plan.per_day, plan.dose_unit, plan.unit_amount = body.per_day, body.dose_unit, body.unit_amount
-    plan.remaining, plan.counted_at = body.remaining, _utcnow()
+    _fill(plan, body)
+    plan.counted_at = _utcnow()
+    await session.flush()
+    await session.execute(delete(DailyUsePerson).where(DailyUsePerson.item_id == item.id))
+    session.add_all(
+        DailyUsePerson(item_id=item.id, position=index, empties=0, **person.model_dump())
+        for index, person in enumerate(body.people)
+    )
     await session.commit()
     return (await _read_many(session, [(plan, item)]))[0][1]
 
 
+def _fill(plan: DailyUse, body: DailyUseWrite) -> None:
+    people = body.people
+    plan.dose_unit, plan.unit_amount = body.dose_unit, body.unit_amount
+    plan.per_day = sum((person.per_day for person in people), Decimal(0)) if people else body.per_day
+    plan.remaining = sum((person.remaining for person in people), Decimal(0)) if people else body.remaining
+
+
+async def check_can_open(session: AsyncSession, item: Item, person_id: UUID) -> None:
+    """替某個人開新的一罐之前：他要在名單上，而且真的還有一罐可以開。"""
+    plan = await session.get(DailyUse, item.id)
+    people = (await _people(session, [item.id]))[item.id]
+    if plan is None or all(person.id != person_id for person in people):
+        raise HTTPException(status_code=409, detail="daily_use_changed")
+    shelf = _shelf(plan, people, item, (await _changes(session, [item.id]))[item.id], today_taipei())
+    if not any(shelf.can_open(bottle) for bottle in shelf.bottles if bottle.person == person_id):
+        raise HTTPException(status_code=409, detail="no_spare_bottle")
+
+
+async def names(session: AsyncSession, user_id: UUID) -> list[str]:
+    """看得到的物品裡用過的名字，填下一件時直接選。"""
+    return sorted(set(await session.scalars(
+        select(DailyUsePerson.name).join(Item, Item.id == DailyUsePerson.item_id)
+        .where(household_service.visible_item(user_id), Item.is_deleted.is_(False))
+    )))
+
+
+async def backup(session: AsyncSession, owner_id: UUID) -> dict[UUID, dict]:
+    """匯出用。一人一罐的先推算到現在再寫出，還原時不必對照是替誰開的。"""
+    rows = (await session.execute(
+        select(DailyUse, Item).join(Item, Item.id == DailyUse.item_id).where(Item.owner_id == owner_id)
+    )).all()
+    ids = [item.id for _, item in rows]
+    people, changes = await _people(session, ids), await _changes(session, ids)
+    out = {}
+    for plan, item in rows:
+        entry = DailyUseBackup(
+            per_day=plan.per_day, dose_unit=plan.dose_unit, unit_amount=plan.unit_amount,
+            remaining=plan.remaining, counted_at=plan.counted_at,
+        )
+        if people[item.id]:
+            shelf = _shelf(plan, people[item.id], item, changes[item.id], today_taipei())
+            entry.counted_at = _utcnow()
+            entry.people = [PersonBackup(
+                name=person.name, per_day=person.per_day, remaining=bottle.left, empties=bottle.empties,
+            ) for person, bottle in zip(people[item.id], shelf.bottles, strict=True)]
+        out[item.id] = entry.model_dump(mode="json", exclude=None if entry.people else {"people"})
+    return out
+
+
+async def restore(session: AsyncSession, item_id: UUID, saved: DailyUseBackup) -> None:
+    plan = DailyUse(item_id=item_id, counted_at=saved.counted_at)
+    _fill(plan, saved)
+    session.add(plan)
+    await session.flush()
+    session.add_all(
+        DailyUsePerson(item_id=item_id, position=index, **person.model_dump())
+        for index, person in enumerate(saved.people)
+    )
+
+
 async def rescale(session: AsyncSession, item: Item, factor: int) -> Optional[DailyUse]:
     """庫存單位換小（1 瓶 → 60 粒）之前呼叫。除不盡時設定不再成立，直接移除。
+
+    改以粒計之後分不出誰的罐子，一人一罐的設定會合併成大家一起算。
 
     回傳的設定要在數量紀錄寫入後把 `counted_at` 往後移，換算才不會被當成補貨。
     """
@@ -181,6 +304,7 @@ async def rescale(session: AsyncSession, item: Item, factor: int) -> Optional[Da
         return None
     plan.remaining = Decimal(str((await _read_many(session, [(plan, item)]))[0][1].remaining))
     plan.unit_amount //= factor
+    await session.execute(delete(DailyUsePerson).where(DailyUsePerson.item_id == item.id))
     return plan
 
 
@@ -241,6 +365,11 @@ async def notify_running_out(session: AsyncSession, day: date) -> tuple[int, int
             "依每日用量估算，差不多用完了" if read.days_left == 0
             else f"約剩 {read.days_left} 天（{read.runs_out_on.year}/{read.runs_out_on.month}/{read.runs_out_on.day}）"
         )
+        if read.first_out:
+            when = (
+                f"依每日用量估算，{read.first_out}的差不多用完了，沒有備用的了" if read.days_left == 0
+                else f"{read.first_out}的{when}，沒有備用的了"
+            )
         one = len(notices) == 1
         await notifications_service.emit(
             session, user_id=user_id, type="running_out",

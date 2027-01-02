@@ -179,7 +179,7 @@ async def test_export_scope_visible_includes_family_items_without_hidden_fields(
         "name": "電視", "household_id": group, "cost": "19900.00", "notes": "發票在抽屜",
         "hide_cost": True, "hide_notes": True,
     })
-    await client.post("/api/items", headers=owner, json={"name": "私人日記"})
+    await client.post("/api/items", headers=owner, json={"name": "私人日記", "household_id": None})
 
     assert _rows(await client.get(EXPORT, headers=member)) == []
     (row,) = _rows(await client.get(EXPORT, headers=member, params={"scope": "visible"}))

@@ -78,7 +78,7 @@ export default function NewItemPage() {
   })
 
   /** 失敗時 throw，由表單把伺服器的訊息放回欄位；已填內容留在畫面上。 */
-  async function handleSubmit(values: ItemFormValues) {
+  async function handleSubmit(values: ItemFormValues, _event?: unknown, chosenHousehold?: string | null) {
     const draft = {
       values,
       trackBatches: trackBatches || Boolean(values.expiry_date),
@@ -123,7 +123,8 @@ export default function NewItemPage() {
     // 固定 id：連續新增時只留最新一則，不會疊起來蓋住送出列
     toast.success(t("items.toast.created", { name: values.name }), { id: "item-created" })
     if (continuous && !editing) {
-      setDefaults({ ...empty, category_id: values.category_id, location_id: values.location_id })
+      // 自己選過「只有你」或某個家庭時，下一件沿用；沒選過就讓它繼續跟著位置
+      setDefaults({ ...empty, category_id: values.category_id, location_id: values.location_id, household_id: chosenHousehold })
       setTrackBatches(false)
       setClientId(crypto.randomUUID())
       window.scrollTo(0, 0)

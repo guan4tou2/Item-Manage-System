@@ -11,7 +11,6 @@ from sqlalchemy.orm import selectinload
 from app.models.asset import AssetFile
 from app.models.category import Category
 from app.models.consolidate import ItemAlias
-from app.models.daily_use import DailyUse
 from app.models.customization import CustomField, ItemCustomValue, ItemTemplate, ItemType
 from app.models.group import Group
 from app.models.home import HomeRecord
@@ -30,6 +29,7 @@ from app.models.user import User
 from app.models.warehouse import Warehouse
 from app.models.webhook import Webhook
 from app.schemas.preferences import currency_from_raw
+from app.services import daily_use_service
 
 #: 備份格式版本：新增可選欄位/實體 +1、破壞性變更 +1（匯入端相容矩陣見
 #: `docs/plans/2026-10-17-phase29-backup-restore.md`）。
@@ -76,12 +76,7 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
     assets = {str(asset.item_id): {
         **asset.data, "files": [], "pin": None, "location_id": None,
     } for asset in await session.scalars(select(AssetFile).where(AssetFile.owner_id == owner_id))}
-    daily_uses = {plan.item_id: {
-        "per_day": str(plan.per_day), "dose_unit": plan.dose_unit, "unit_amount": plan.unit_amount,
-        "remaining": str(plan.remaining), "counted_at": _serialize(plan.counted_at),
-    } for plan in await session.scalars(
-        select(DailyUse).join(Item, Item.id == DailyUse.item_id).where(Item.owner_id == owner_id)
-    )}
+    daily_uses = await daily_use_service.backup(session, owner_id)
     aliases: dict[UUID, list[str]] = {}
     for row in await session.scalars(
         select(ItemAlias).join(Item, Item.id == ItemAlias.item_id)

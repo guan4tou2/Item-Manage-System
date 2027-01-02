@@ -366,6 +366,18 @@ export function ItemsListClient() {
             >
               {t("items.list.lowStock")}
             </Button>
+            {/* 從首頁「還沒選位置」過來時才出現，按一下就回到全部 */}
+            {filters.unplaced ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                aria-pressed
+                onClick={() => writeFilters({ ...filters, unplaced: undefined, page: 1 })}
+              >
+                {t("items.list.unplaced")}
+              </Button>
+            ) : null}
             {aiToggle("sm:hidden")}
           </div>
           <div className="ml-auto flex items-center gap-2">

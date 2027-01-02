@@ -30,7 +30,7 @@ test('family members are told about shared items and can mute it for themselves'
   const group = await post('/api/groups', { name: '我們家' })
   await post(`/api/groups/${group}/members`, { username: grandma.username, role: 'viewer' })
   const rice = await post('/api/items', { name: '白米', quantity: 2, min_quantity: 1, household_id: group })
-  const secret = await post('/api/items', { name: '生日禮物', quantity: 2, min_quantity: 1 })
+  const secret = await post('/api/items', { name: '生日禮物', quantity: 2, min_quantity: 1, household_id: null })
   const setQuantity = async (id: string, quantity: number) =>
     expect((await request.patch(`/api/items/${id}`, { headers: mom.headers, data: { quantity } })).ok()).toBeTruthy()
   await setQuantity(rice, 0)

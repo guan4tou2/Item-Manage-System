@@ -378,7 +378,10 @@ async def _ensure_category(
     if existing is not None:
         cache[name] = existing.id
         return existing.id
-    cat = Category(owner_id=owner_id, name=name, parent_id=None)
+    cat = Category(
+        owner_id=owner_id, name=name, parent_id=None,
+        household_id=await household_service.default_household_for_new_root(session, owner_id),
+    )
     session.add(cat)
     await session.flush()
     cache[name] = cat.id
@@ -485,7 +488,10 @@ async def _ensure_location_path(
         if node is None:
             node = Location(
                 owner_id=parent.owner_id if parent is not None else owner_id,
-                household_id=parent.household_id if parent is not None else None,
+                household_id=(
+                    parent.household_id if parent is not None
+                    else await household_service.default_household_for_new_root(session, owner_id)
+                ),
                 parent_id=parent.id if parent is not None else None,
                 name=name,
                 kind=KIND_BY_DEPTH.get(depth, "other"),
@@ -628,6 +634,7 @@ async def import_csv(
     cat_cache: dict[str, int] = {}
     wh_cache: dict[str, int] = {}
     loc_cache: dict[tuple[str, ...], Location] = {}
+    household_by_location: dict[int | None, UUID | None] = {}
     tag_cache: dict[str, Tag] = {}
     total = 0
 
@@ -718,9 +725,14 @@ async def import_csv(
             )
 
         location_id = await _ensure_location_path(session, owner_id, parts, loc_cache)
+        if location_id not in household_by_location:
+            household_by_location[location_id] = await household_service.default_household_for_item(
+                session, owner_id, location_id,
+            )
 
         item = Item(
             owner_id=owner_id,
+            household_id=household_by_location[location_id],
             name=name,
             description=_cell(row, "description") or None,
             barcode=barcode,

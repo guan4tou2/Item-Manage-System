@@ -675,7 +675,9 @@
       "memberTitle": "No shared items yet",
       "memberBody": "Items appear here once a family member shares them. You can also add your own.",
       "addItem": "Add item"
-    }
+    },
+    "unplaced": "{count, plural, one {# item has} other {# items have}} no location",
+    "unplacedAction": "Add it"
   },
   "stocktakes": {
     "offlineTitle": "Offline stocktake",
@@ -1441,7 +1443,8 @@
       "selectDone": "Done selecting",
       "draftPending": "You have an unsaved new item: {name}",
       "draftUntitled": "(untitled)",
-      "draftDiscard": "Discard"
+      "draftDiscard": "Discard",
+      "unplaced": "No location"
     },
     "bulk": {
       "selectedCount": "{count} selected",
@@ -2775,7 +2778,8 @@
         "errors": "{count, plural, one {# row has an error} other {# rows have errors}} and will not be imported:",
         "confirm": "Import {count, plural, one {# item} other {# items}}",
         "cancel": "Cancel",
-        "close": "Close"
+        "close": "Close",
+        "sharing": "Items in shared places, and items without a location, are visible to your household. Items in your private places stay private."
       }
     },
     "backup": {
@@ -3076,7 +3080,16 @@
     "failed": "Could not update sharing",
     "retry": "Retry",
     "manage": "Manage households",
-    "fromLocation": "This location is shared with “{group}”, so the item is shared there by default."
+    "fromLocation": "This location is shared with “{group}”, so the item is shared there by default.",
+    "fromUnplaced": "No location yet, so “{group}” can see it and help place it.",
+    "placeMismatch": "It is in a place shared with the family, but only you can see this item.",
+    "audience": {
+      "shared": "“{group}” can see this",
+      "unplaced": "No location yet, so “{group}” can see this",
+      "private": "Only you can see this",
+      "change": "Change"
+    },
+    "placePrivate": "It is in a place only you can see, but the family can see this item."
   },
   "familyPlus": {
     "hideCost": "Hide cost from household members",
@@ -3335,15 +3348,13 @@
     "sharedRecords": "Access to shared batches, loans, handoffs, and reminders depends on the household role.",
     "cancel": "Back to editing",
     "share": "Confirm sharing",
-    "create": "Create and share",
     "close": "Close preview",
     "savePrivate": "Save as private",
     "loadFailed": "Could not load the sharing preview.",
     "retry": "Retry",
     "saveFailed": "Could not save sharing.",
     "changed": "An item changed. Refresh the preview before sharing.",
-    "refresh": "Refresh preview",
-    "offline": "This preview uses your offline draft. Sharing syncs when you reconnect."
+    "refresh": "Refresh preview"
   },
   "inventoryReview": {
     "title": "Inventory review",
@@ -3855,7 +3866,12 @@
       "ai_opt_in_required": "Turn on “AI data sharing” in Settings first.",
       "quota_exhausted": "Today’s AI quota is used up. Try again tomorrow.",
       "upstream_error": "The AI service is unavailable right now. Try again shortly.",
-      "data_changed": "Someone just changed data this uses. Refresh and save again."
+      "data_changed": "Someone just changed data this uses. Refresh and save again.",
+      "no_spare_bottle": "There are no spares to open. Restock or update what is left first.",
+      "daily_use_changed": "The daily use was just changed. Check the latest version and try again.",
+      "more_opened_than_stock": "More people have one open than there are in stock. Check the quantity.",
+      "remaining_exceeds_bottle": "What is left cannot be more than a full one.",
+      "remaining_exceeds_stock": "What is left cannot be more than the total stock."
     }
   },
   "auth": {
@@ -3919,7 +3935,33 @@
     "soonTitle": "Running out",
     "left": "About {amount} left",
     "soonDate": "Around {date}",
-    "finishedShort": "Probably finished"
+    "finishedShort": "Probably finished",
+    "people": {
+      "how": "How it is used",
+      "shared": "Everyone shares one {unit}",
+      "own": "Each person has their own {unit}",
+      "name": "Who uses it",
+      "nth": "Person {n}",
+      "remaining": "Left in this {unit}",
+      "remainingHint": "Leave empty for a new {unit}. Enter 0 if they have none; a spare is used right away.",
+      "remainingHintFull": "Leave empty for a new {unit} ({amount}). Enter 0 if they have none; a spare is used right away.",
+      "add": "Add a person",
+      "remove": "Remove this person",
+      "removeNth": "Remove {name}",
+      "spareCount": "Spares not given to anyone: {amount}",
+      "tooMany": "There are only {stock}, so fewer people can have one open.",
+      "buyBefore": "Buy more before about {date} ({days, plural, one {# day} other {# days}} left)",
+      "finished": "By daily use, {name} should have run out, and there are no spares",
+      "spares": "{amount} spare, given to whoever runs out first",
+      "noSpares": "No spares",
+      "runsOut": "This {unit} lasts until about {date} ({days, plural, one {# day} other {# days}} left)",
+      "out": "Should be used up",
+      "previousFinished": "The last {unit} should be empty. Tap when opening a new one to keep the count right.",
+      "open": "Open a new {unit}",
+      "openFor": "Open a new {unit} for {name}",
+      "opened": "{name} opened a new {unit}",
+      "undone": "Undone"
+    }
   },
   "frequentUse": {
     "title": "Used often",
