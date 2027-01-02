@@ -100,10 +100,16 @@ test("一次輸入建立三層，再從選單往下加一層，收合狀態重�
   await expect(child).toBeFocused()
   await child.fill("冷凍層")
   await child.press("Enter")
+  // 連續新增：存好之後輸入框清空並留在原地，接著打下一個
+  await expect(row(page, "冷凍層")).toBeVisible()
+  await expect(child).toHaveValue("")
+  await expect(child).toBeFocused()
   await child.fill("冷藏室")
   await child.press("Enter")
-  await child.press("Escape")
   await expect(row(page, "冷藏室")).toBeVisible()
+  await expect(child).toHaveValue("")
+  await child.press("Escape")
+  await expect(child).toHaveCount(0)
 
   // 排序不需要拖曳：選單上移
   await row(page, "冷藏室").getByRole("button", { name: "冷藏室的更多操作" }).click()
@@ -153,21 +159,45 @@ test("桌面拖放搬移節點，非法目標即時灰化", async ({ page, reque
 
   // HTML5 DnD：以合成事件驅動（Playwright 的 mouse-based drag 不觸發 dragstart）
   const dataTransfer = await page.evaluateHandle(() => new DataTransfer())
+  // 一列分三段：上緣排到前面、下緣排到後面、中間放進裡面。事件要帶游標位置。
+  const over = async (name: string, part: "top" | "middle") => {
+    const box = await row(page, name).boundingBox()
+    if (!box) throw new Error(`找不到「${name}」這一列`)
+    return {
+      dataTransfer,
+      clientX: box.x + box.width / 2,
+      clientY: part === "middle" ? box.y + box.height / 2 : box.y + 2,
+    }
+  }
 
   // 非法：把 1F 拖到自己的子孫（廚房）→ 目標灰化且不搬移
   await row(page, "1F").dispatchEvent("dragstart", { dataTransfer })
-  await row(page, "廚房").dispatchEvent("dragover", { dataTransfer })
+  await row(page, "廚房").dispatchEvent("dragover", await over("廚房", "middle"))
   await expect(row(page, "廚房")).toHaveAttribute("data-drop-invalid", "true")
-  await row(page, "廚房").dispatchEvent("drop", { dataTransfer })
+  await row(page, "廚房").dispatchEvent("drop", await over("廚房", "middle"))
+  await row(page, "1F").dispatchEvent("dragend", { dataTransfer })
   expect(await locationPath(request, token, "上櫃")).toBe("1F / 廚房 / 上櫃")
 
-  // 合法：把 上櫃 拖到 2F → 路徑更新
+  // 合法：把 上櫃 拖到 2F 的中間 → 放進 2F，路徑更新
   await row(page, "上櫃").dispatchEvent("dragstart", { dataTransfer })
-  await row(page, "2F").dispatchEvent("dragover", { dataTransfer })
-  await row(page, "2F").dispatchEvent("drop", { dataTransfer })
+  await row(page, "2F").dispatchEvent("dragover", await over("2F", "middle"))
+  await expect(row(page, "2F")).toHaveAttribute("data-drop-position", "inside")
+  await row(page, "2F").dispatchEvent("drop", await over("2F", "middle"))
   await expect
     .poll(() => locationPath(request, token, "上櫃"))
     .toBe("2F / 上櫃")
+
+  // 拖到 1F 的上緣 → 排在 1F 前面（與 1F 同層，成為最上層）
+  await expect(row(page, "上櫃")).toBeVisible()
+  await row(page, "上櫃").dispatchEvent("dragstart", { dataTransfer })
+  await row(page, "1F").dispatchEvent("dragover", await over("1F", "top"))
+  await expect(row(page, "1F")).toHaveAttribute("data-drop-position", "before")
+  await row(page, "1F").dispatchEvent("drop", await over("1F", "top"))
+  await expect
+    .poll(() => locationPath(request, token, "上櫃"))
+    .toBe("上櫃")
+  await expect(page.getByRole("treeitem").nth(0)).toContainText("上櫃")
+  await expect(page.getByRole("treeitem").nth(1)).toContainText("1F")
 })
 
 /** 依節點名稱取當前路徑（樹操作結果以 API 驗證，避免依賴畫面文字）。 */

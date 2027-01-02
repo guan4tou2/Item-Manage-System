@@ -253,7 +253,8 @@ export function LocationsPanel() {
   const submitNew = async () => {
     const target = adding ?? (flat.length === 0 ? { parentId: null } : null)
     if (!target || create.isPending) return
-    const names = newName
+    const submitted = newName
+    const names = submitted
       .split(PATH_SEPARATOR)
       .map((part) => part.trim())
       .filter(Boolean)
@@ -312,7 +313,8 @@ export function LocationsPanel() {
     if (last !== null) select(last)
     setAdding(target)
     setAnnouncement(t("locations.tree.created", { name: names.join(" › ") }))
-    setNewName("")
+    // 連續新增時，上一個還在儲存就開始打下一個名稱：只清掉送出去的那一個，不清掉剛打的字
+    setNewName((current) => (current === submitted ? "" : current))
   }
 
   const performMove = async (nodeId: number, parentId: number | null, undoable = true) => {

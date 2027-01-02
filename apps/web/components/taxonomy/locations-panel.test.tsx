@@ -268,6 +268,31 @@ describe("LocationsPanel", () => {
     expect(screen.queryByRole("textbox", { name: /Name of the new location/ })).not.toBeInTheDocument()
   })
 
+  it("keeps the next name typed while the previous one is still being saved", async () => {
+    const user = userEvent.setup()
+    let finish: (row: unknown) => void = () => undefined
+    const mutateAsync = vi.fn(
+      (body: { name: string; parent_id: number | null; sort_order: number }) =>
+        new Promise((resolve) => {
+          finish = () => resolve({ id: 201, parent_id: body.parent_id, name: body.name, kind: null, sort_order: body.sort_order, path: body.name })
+        }),
+    )
+    hooks.create.mockReturnValue({ mutateAsync, isPending: false })
+    renderPanel()
+    await openMenu(user, "Fridge", "Add a location inside")
+    const field = await screen.findByRole("textbox", { name: "Name of the new location inside “Fridge”" })
+    await user.type(field, "Freezer{Enter}")
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    // 伺服器還沒回應就接著打下一個
+    await user.clear(field)
+    await user.type(field, "Chiller")
+    await act(async () => {
+      finish(undefined)
+    })
+    expect(await screen.findByText("Created Freezer.")).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Name of the new location inside “Fridge”" })).toHaveValue("Chiller")
+  })
+
   it("renames with F2 and commits on Enter", async () => {
     const user = userEvent.setup()
     renderPanel()
