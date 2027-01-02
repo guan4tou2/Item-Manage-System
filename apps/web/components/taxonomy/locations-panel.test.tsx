@@ -41,6 +41,9 @@ vi.mock("@/lib/hooks/use-items", () => ({
 vi.mock("@/lib/hooks/use-groups", () => ({ useGroups: () => hooks.groups() }))
 
 const listItemsMock = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api/groups", () => ({
+  getGroup: async () => ({ members: [{ user_id: "u2", username: "olivia" }] }),
+}))
 vi.mock("@/lib/api/items", () => ({
   listItems: (...args: unknown[]) => listItemsMock(...args),
 }))
@@ -465,21 +468,78 @@ describe("LocationsPanel", () => {
     )
   })
 
-  it("tells a family member whose locations these are and why the list is empty", () => {
+  const family = { id: "g1", name: "Chen home", is_owner: false, my_role: "editor", owner_username: "olivia", member_count: 3 }
+
+  it("tells a family member why the list is empty: nothing has been shared yet", () => {
     hooks.tree.mockReturnValue(treeQuery([]))
-    hooks.groups.mockReturnValue({
-      data: [{ id: "g1", name: "Chen home", is_owner: false, owner_username: "olivia", member_count: 3 }],
-    })
+    hooks.groups.mockReturnValue({ data: [family] })
     renderPanel()
-    expect(screen.getByText(/You are a member of “Chen home”.*the ones olivia created do not appear here/)).toBeInTheDocument()
+    expect(screen.getByText(/Your family has not shared any locations yet/)).toBeInTheDocument()
   })
 
-  it("states whose tree is being edited when the account is in a family group", () => {
-    hooks.groups.mockReturnValue({
-      data: [{ id: "g1", name: "Chen home", is_owner: false, owner_username: "olivia", member_count: 3 }],
-    })
+  it("explains sharing when the account is in a family group", () => {
+    hooks.groups.mockReturnValue({ data: [family] })
     renderPanel()
-    expect(screen.getByText(/These are your own locations \(maya\).*olivia, owner of “Chen home”/)).toBeInTheDocument()
+    expect(screen.getByText(/Locations are private by default\. Share a top-level location/)).toBeInTheDocument()
+    expect(screen.getByText(/not merged automatically/)).toBeInTheDocument()
+  })
+
+  it("shares a top-level location with the family and takes it back; lower levels have no such control", async () => {
+    hooks.groups.mockReturnValue({ data: [family] })
+    hooks.tree.mockReturnValue(
+      treeQuery([
+        ...treeData.slice(0, 1).map((root) => ({ ...root, owner_id: "u1" })),
+        { ...node(6, "2F", null, [], 0, "floor"), owner_id: "u1", household_id: "g1" },
+      ]),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+    expect(within(row(6)).getByTestId("shared-mark")).toHaveTextContent("Shared with family")
+    await user.click(screen.getByRole("button", { name: "More actions for 1F" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Share with family" }))
+    const update = hooks.update.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ id: 1, body: { household_id: "g1" } }))
+    expect(toast.success).toHaveBeenCalledWith("“1F” and everything under it is now visible to your family")
+    await user.click(screen.getByRole("button", { name: "More actions for 2F" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Stop sharing" }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ id: 6, body: { household_id: null } }))
+    await user.click(screen.getByRole("button", { name: "More actions for Kitchen" }))
+    expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Share with family" })).not.toBeInTheDocument()
+  })
+
+  it("shows who shared a tree and keeps it read-only when the server says so", async () => {
+    hooks.groups.mockReturnValue({ data: [{ ...family, my_role: "viewer" }] })
+    hooks.tree.mockReturnValue(
+      treeQuery([
+        { ...node(20, "Garage", null), owner_id: "u2", household_id: "g1", can_edit: false },
+        ...treeData.map((root) => ({ ...root, owner_id: "u1" })),
+      ]),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+    expect(await within(row(20)).findByText("Shared by olivia")).toBeInTheDocument()
+    expect(row(20)).not.toHaveAttribute("draggable", "true")
+    await user.click(screen.getByRole("button", { name: "More actions for Garage" }))
+    expect(await screen.findByRole("menuitem", { name: "View items" })).toBeInTheDocument()
+    for (const name of ["Rename", "Delete", "Move to…", "Add a location inside", "Share with family", "Stop sharing"]) {
+      expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it("offers sharing when adding a top-level location", async () => {
+    hooks.groups.mockReturnValue({ data: [family] })
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(screen.getByRole("button", { name: "Add location" }))
+    await user.type(screen.getByRole("textbox", { name: "Name of the new location" }), "Garage")
+    await user.click(screen.getByRole("checkbox", { name: "Share with family" }))
+    await user.click(screen.getByRole("button", { name: "Add" }))
+    await waitFor(() =>
+      expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Garage", parent_id: null, household_id: "g1" }),
+      ),
+    )
   })
 
   it("is honestly read-only for a read-only account", async () => {

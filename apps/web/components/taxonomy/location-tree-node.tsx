@@ -36,6 +36,10 @@ export interface TreeNodeRowProps {
   /** 桌面才能拖曳與雙擊改名；手機點一下列就展開或收合。 */
   isMobile: boolean
   readOnly?: boolean
+  /** 最上層節點旁的共用標示（「家庭共用」「某人共用」）。 */
+  sharedLabel?: string
+  /** 只有最上層、而且是自己建立的才有：與家庭共用／收回共用。 */
+  shareActions?: { label: string; onSelect: () => void }[]
   editing: boolean
   draft: string
   canMoveUp: boolean
@@ -77,6 +81,8 @@ export function TreeNodeRow({
   dropInvalid,
   isMobile,
   readOnly = false,
+  sharedLabel,
+  shareActions = [],
   editing,
   draft,
   canMoveUp,
@@ -204,6 +210,12 @@ export function TreeNodeRow({
         </span>
       )}
 
+      {sharedLabel ? (
+        <span data-testid="shared-mark" className="shrink-0 px-1 text-xs text-muted-foreground">
+          {sharedLabel}
+        </span>
+      ) : null}
+
       {node.item_count > 0 ? (
         <span className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground">
           {t("locations.tree.itemCount", { count: node.item_count })}
@@ -248,6 +260,11 @@ export function TreeNodeRow({
               <DropdownMenuItem disabled={!canMoveDown} onSelect={onMoveDown}>
                 {t("locations.tree.moveDown")}
               </DropdownMenuItem>
+              {shareActions.map((action) => (
+                <DropdownMenuItem key={action.label} onSelect={action.onSelect}>
+                  {action.label}
+                </DropdownMenuItem>
+              ))}
               <DropdownMenuSeparator />
             </>
           )}

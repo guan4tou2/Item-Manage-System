@@ -115,11 +115,8 @@ export function TagsPanel() {
     return <BlockError error={tags.error} onRetry={() => void tags.refetch()} retrying={tags.isFetching} />
   }
 
-  const scopeNote = scope.memberOf
-    ? t("taxonomy.scope.memberTags", { username: scope.username })
-    : scope.owned
-      ? t("taxonomy.scope.ownerTags", { username: scope.username })
-      : null
+  // 標籤仍是個人的：這裡只管理自己的。家人共用物品上的標籤可以用來篩選，同名合併
+  const scopeNote = scope.memberOf || scope.owned ? t("taxonomy.scope.tags") : null
 
   return (
     <div className="space-y-4">

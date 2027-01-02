@@ -950,7 +950,7 @@
       "movedToRoot": "Moved {name} to the top level.",
       "empty": "No locations yet. Add the first one, such as “Ground floor” or “Kitchen”.",
       "emptyReadOnly": "No locations yet.",
-      "emptyMember": "You are a member of “{group}”. Locations currently belong to each account, so the ones {owner} created do not appear here. If you need them, add your own below.",
+      "emptyMember": "Your family has not shared any locations yet. They appear here once someone shares a top-level location; you can also add your own below.",
       "readOnly": "Your account is read-only, so you can only view locations."
     },
     "select": {
@@ -991,8 +991,7 @@
     },
     "cancel": "Cancel",
     "scope": {
-      "member": "These are your own locations ({username}). The ones created by {owner}, owner of “{group}”, are a separate set and do not appear here.",
-      "owner": "These locations belong to your account ({username}). Other members of your family group currently each have their own set."
+      "family": "Locations are private by default. Share a top-level location with your family and everyone sees it and everything under it; editors can add, rename and move entries. Existing locations are not merged automatically."
     },
     "contents": {
       "pick": "Select a location to see what is in it.",
@@ -1686,10 +1685,27 @@
     "moreActions": "More actions for {name}",
     "readOnly": "Your account is read-only, so you can only view this page.",
     "scope": {
-      "member": "These are your own categories ({username}). The ones created by {owner}, owner of “{group}”, are a separate set and do not appear here.",
-      "owner": "These categories belong to your account ({username}). Other members of your family group currently each have their own set.",
-      "memberTags": "These tags belong to your account ({username}) and are separate from those of other family group members.",
-      "ownerTags": "These tags belong to your account ({username}). Other members of your family group currently each have their own set."
+      "family": "Categories are private by default. Share a top-level category with your family and everyone sees it and everything under it; editors can add, rename and move entries. Existing categories are not merged automatically.",
+      "tags": "Tags belong to each account; this page manages your own. Tags on items your family shares can also be used as filters, and tags with the same name are merged."
+    },
+    "sharing": {
+      "shared": "Shared with family",
+      "sharedBy": "Shared by {owner}",
+      "share": "Share with family",
+      "shareWith": "Share with “{group}”",
+      "unshare": "Stop sharing",
+      "scopeLabel": "Who can see it",
+      "onlyMe": "Only me",
+      "sharedToast": "“{name}” and everything under it is now visible to your family",
+      "unsharedToast": "“{name}” is private again; only you can see it",
+      "errors": {
+        "failed": "Could not change sharing. Try again.",
+        "inUse": "Family members still keep {count, plural, one {# item} other {# items}} here. Ask them to move those first, then stop sharing.",
+        "ownerOnly": "Only the person who created it can change who it is shared with.",
+        "readOnly": "You are a viewer in this family group and cannot change shared entries.",
+        "crossTree": "Entries created by different people cannot be moved into each other.",
+        "notRoot": "Only top-level entries can be shared; everything under them follows."
+      }
     }
   },
   "notifications": {
@@ -1803,7 +1819,7 @@
       "can": {
         "owner": "Manages members and invitations, and can transfer ownership or delete the family group. For items, the same as an editor.",
         "admin": "Invites and removes members and changes roles. For items, the same as an editor.",
-        "editor": "Can take and restock shared items, join shopping and stocktakes, and share their own items with the family. An item’s name, location and other details are edited by the person who created it.",
+        "editor": "Can edit, use, restock, lend and return items the family shares, take part in shopping and stocktakes, and share their own items. An item's photo, sharing settings and deletion stay with the person who created it.",
         "viewer": "Can only look at shared items; cannot take, restock or change them."
       },
       "heading": "What each role can do"
