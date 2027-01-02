@@ -139,7 +139,7 @@ async def register(client, name: str, **extra) -> dict:
 async def start(client, provider: str, *, headers=None, mode: str = "login",
                 **body) -> dict[str, str]:
     if mode == "link":
-        resp = await client.post(f"/api/users/me/identities/{provider}/link", headers=headers)
+        resp = await client.post(f"/api/users/me/identities/{provider}/link", headers=headers, json={"current_password": PASSWORD})
     else:
         resp = await client.post(f"/api/auth/oauth/{provider}/start", json=body)
     assert resp.status_code == 200, resp.text
@@ -359,6 +359,12 @@ async def test_next_path_is_kept_only_when_same_site(client, idp):
     ("", None),
     (None, None),
     ("/" + "a" * 600, None),
+    ("/.//evil.example", None),
+    ("/%2e//evil.example/x", None),
+    ("/%2E%2e//evil.example", None),
+    ("/items/%2e%2e//evil.example", None),
+    ("/items//evil.example", None),
+    ("/items?q=a//b", "/items?q=a//b"),
 ])
 def test_safe_next_path(value, expected):
     assert oauth_service.safe_next_path(value) == expected
@@ -730,7 +736,7 @@ async def test_linking_requires_a_login_session(client, idp):
     assert resp.status_code == 401
 
     headers = await register(client, "alice")
-    pat = (await client.post("/api/users/me/tokens", json={"name": "ci"}, headers=headers)).json()
+    pat = (await client.post("/api/users/me/tokens", json={"name": "ci", "current_password": PASSWORD}, headers=headers)).json()
     pat_headers = {"Authorization": f"Bearer {pat['token']}"}
     for call in (
         client.post("/api/users/me/identities/line/link", headers=pat_headers),
@@ -755,7 +761,9 @@ async def test_link_list_and_unlink(client, idp, db_session):
     assert "subject" not in methods["identities"][0]
 
     # 已連結同一家就不再開始新的流程
-    dup = await client.post("/api/users/me/identities/line/link", headers=headers)
+    dup = await client.post(
+        "/api/users/me/identities/line/link", headers=headers, json={"current_password": PASSWORD},
+    )
     assert dup.status_code == 409 and dup.json()["detail"] == "already_linked"
 
     removed = await client.delete("/api/users/me/identities/line", headers=headers)

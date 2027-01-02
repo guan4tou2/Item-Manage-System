@@ -100,7 +100,7 @@ Copy-Item .env.example .env
 |------|--------------|
 | `POSTGRES_DB`、`POSTGRES_USER`、`POSTGRES_PASSWORD` | PostgreSQL 建庫設定；請替換範例密碼 |
 | `DATABASE_URL` | `postgresql+asyncpg://帳號:密碼@postgres:5432/資料庫`；與上述設定一致 |
-| `JWT_SECRET`、`JWT_ALGORITHM` | secret 以 `openssl rand -hex 32` 產生並保密，勿使用範例值；演算法維持 `HS256` |
+| `JWT_SECRET`、`JWT_ALGORITHM` | secret 以 `openssl rand -hex 32` 產生並保密，勿使用範例值，至少 32 位元組（較短或範例值在 `production` 會拒絕啟動）；演算法維持 `HS256` |
 | `ENVIRONMENT` | 正式部署設為 `production`。此時 refresh cookie 帶 `Secure`，只能從 HTTPS 網址或主機本機的 `http://localhost` 登入 |
 | `LOG_FORMAT`、`LOG_LEVEL` | 格式為 `json`／`text`；dev 預設 text，其餘 json；層級預設 INFO |
 | `API_DOCS_ENABLED` | 留空依環境決定：僅 dev 開啟；true／false 明確覆寫文件頁與 schema 路由 |
@@ -328,16 +328,17 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 **只允許台灣連線**（免費方案有 5 條自訂規則）：Security › WAF › Custom rules，動作選 Block，運算式：
 
 ```text
-(http.host eq "ims.example.com" and ip.src.country ne "TW" and not starts_with(http.request.uri.path, "/api/line/webhook"))
+(http.host eq "ims.example.com" and ip.src.country ne "TW" and not starts_with(http.request.uri.path, "/api/line/webhook") and http.request.uri.path ne "/api/assistant/mcp")
 ```
 
 - LINE 平台從國外呼叫 webhook，所以要排除那個路徑。
+- 家人要在 Muse 等 AI 助理裡使用本系統時，請求來自助理公司在國外的伺服器，所以也要排除 `/api/assistant/mcp`。這個路徑沒有專用權杖一律回 `401`；沒有人用 AI 助理時可以拿掉這個例外。
 - 家人出國、使用國外 VPN 或 iCloud 私密轉送時會連不上，需要時先把規則關掉。
 - 條件一定要包含 `http.host`，才不會影響同一個網域的其他服務。
 
 **Bot Fight Mode** 是整個網域的開關，免費方案不能排除個別路徑。開啟的狀態下，一般瀏覽器、`curl` 與模擬的 LINE webhook 請求都沒有被擋；還沒有用真正的 LINE 平台測過。LINE 收不到回應時，先到 Security › Events 看是不是被它擋下。
 
-對整個網域套用 Cloudflare Access 之類的額外登入牆之前，先確認站台需要被外部服務直接呼叫的路徑已設為例外：`/api/line/webhook`（LINE 平台呼叫）以及 `/api/auth/oauth/line/callback`、`/api/auth/oauth/google/callback`（使用者的瀏覽器從 LINE／Google 導回）。
+對整個網域套用 Cloudflare Access 之類的額外登入牆之前，先確認站台需要被外部服務直接呼叫的路徑已設為例外：`/api/line/webhook`（LINE 平台呼叫）、`/api/assistant/mcp`（AI 助理呼叫）以及 `/api/auth/oauth/line/callback`、`/api/auth/oauth/google/callback`（使用者的瀏覽器從 LINE／Google 導回）。
 
 ## LINE 登入（LINE Login）
 
@@ -604,7 +605,7 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`），並把備份複製到另一台裝置。這次升級會改資料庫結構，建議另做一次[停機完整備份](docs/operations/service-backup.md)。
 2. 取得新版程式碼。
 3. 對照新的 [`.env.example`](.env.example)。新增的變數只有 `SMTP_SECURITY`（預設 `auto`）與 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`（預設 `true`），沒有加也能啟動。
-4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy`、`0051_scoped_root_names`、`0052_item_daily_uses`、`0053_reminder_marks`、`0054_daily_use_people` 與 `0055_vouchers`。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy`、`0051_scoped_root_names`、`0052_item_daily_uses`、`0053_reminder_marks`、`0054_daily_use_people`、`0055_vouchers` 與 `0056_api_token_access`。
 5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
 6. 請家人重新整理頁面；已安裝到主畫面的裝置出現「有新版本可用」時按「查看更新」。
 
@@ -616,6 +617,8 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 - `0053`：在 `item_loans` 與 `item_daily_uses` 各加一個可為空的提醒日期，既有資料不變。升級後第一次掃描會對所有已逾期的借出各提醒一次。
 - `0054`：新增一人一罐的資料表 `item_daily_use_people`，並在 `quantity_logs` 加一個可為空的欄位，既有資料不變。降回 `0053` 會刪除每個人的用量，只留下合計。
 - `0055`：新增票券的資料表 `vouchers`，既有資料不變。降回 `0054` 會刪除所有票券。
+- `0056`：在 `api_tokens` 加上權限範圍，既有權杖不變。降回 `0055` 會刪除 AI 助理的連接，避免舊版把它們當成整個帳號的權限。
+- `0057`：`item_transfers` 加上處理當下的物品名稱，既有紀錄以目前名稱補上。同一版起，`ENVIRONMENT` 不是 `dev` 時 `JWT_SECRET` 至少要 32 位元組，否則 API 不會啟動
 
 `0050` 與 `0051` 已在 PostgreSQL 16 上以還原的實際測試資料副本驗證：`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。
 
@@ -702,6 +705,7 @@ docker compose run --rm api alembic downgrade 0049   # 必須用新版映像執�
 - **`ENVIRONMENT=production` 經通道的完整登入**（Secure cookie）：只在 `http://localhost` 上以正式模式完成登入與操作；經公開網址、用手機與行動網路登入還沒有人實際做過。
 - **LINE Login 與 Google 登入**：沒有真實憑證；授權、換發 token 與 ID token 驗證以模擬的授權伺服器測試。主控台步驟未實際操作。
 - **LINE 官方帳號**：webhook 簽章、回覆、推播、群組加入事件與額度查詢皆未對真實 LINE 平台測試。
+- **AI 助理連接**：以官方 MCP 用戶端（新舊兩種連線方式）經 nginx 測過全部動作，沒有用真正的 Muse 連過。Muse 的做法取自第三方說明；2026 年 9 月時只在美國與加拿大開放，限 18 歲以上。
 - **LINE 登入自動連結通知**：依賴兩個 channel 同屬一個 Provider 時 user ID 相同，未以真實帳號確認。
 - **電子發票**：解析依財政部規格文件與自製範例，沒有掃描真實發票。
 - **條碼外部查詢**：只以文件中的範例條碼對 Open Food Facts 送過一次請求；台灣商品的命中率未量測。

@@ -2309,7 +2309,8 @@
       "save": "Save",
       "saved": "Profile saved",
       "usernameHint": "3 to 50 characters. You sign in with it.",
-      "saveFailed": "Could not save your profile. Try again."
+      "saveFailed": "Could not save your profile. Try again.",
+      "passwordHint": "Password reset emails go to this address. Enter your password to confirm it’s you."
     },
     "password": {
       "current": "Current password",
@@ -2318,10 +2319,10 @@
       "mismatch": "Passwords do not match",
       "save": "Change password",
       "saved": "Password updated",
-      "savedOtherDevices": "Other devices have been signed out; this device stays signed in.",
+      "savedOtherDevices": "Other devices are signed out and no longer get push notifications, and AI assistants are disconnected. API tokens still work; delete any you don’t recognize.",
       "logoutAll": {
         "title": "Sign out of all devices",
-        "description": "Includes this device. You will need to sign in again. API tokens are not affected.",
+        "description": "Includes this device. You will need to sign in again. Push notifications stop and AI assistants are disconnected; API tokens are not affected.",
         "button": "Sign out of all devices",
         "confirmTitle": "Sign out of all devices?",
         "confirmBody": "All sessions will be revoked and you will be redirected to the sign-in page.",
@@ -2406,7 +2407,51 @@
       "deleteConfirm": "Delete token",
       "cancel": "Cancel",
       "deleted": "Token “{name}” deleted",
-      "deleteFailed": "Could not delete the API token. Try again."
+      "deleteFailed": "Could not delete the API token. Try again.",
+      "passwordHint": "A token can do everything your account can, and stays valid after you change your password."
+    },
+    "assistant": {
+      "title": "AI assistants",
+      "keywords": "Muse, MCP, chatbot, voice assistant, connect",
+      "description": "Ask the AI assistant you already use about things at home, or just say “we finished the milk” to record it.",
+      "createTitle": "Connect an AI assistant",
+      "privacy": "Once connected, the item names, quantities, places, expiry dates, shopping list, and voucher names, stores and expiry dates the assistant looks up are sent to that AI company, including things your family shares with you. Prices, notes and voucher barcodes are never sent.",
+      "nameLabel": "Name",
+      "accessLabel": "What the assistant can do",
+      "access": {
+        "read": "Look things up only",
+        "readHint": "Find where things are, how many are left and when they expire, and see the shopping list.",
+        "write": "Look things up and record",
+        "writeHint": "Also record use and restocking, add items, change places and add to the shopping list. New items added without a place are usually visible to your family. It can’t delete anything or change sharing or settings."
+      },
+      "create": "Create connection",
+      "createFailed": "Couldn’t create the connection. Try again.",
+      "setup": {
+        "title": "Finish in your AI assistant",
+        "body": "Paste this text into a chat with the assistant. When it asks for a credential, paste the connection password.",
+        "notPublic": "The assistant can’t reach the address you’re using now. Open the https address your family uses away from home and create the connection again.",
+        "prompt": "Text for the chat",
+        "promptText": "Create a custom connector named “Home inventory”. It is a remote MCP server over Streamable HTTP at {url} and requires an Authorization header. Ask me for the header value in your secure credential prompt, not in the chat.",
+        "token": "Connection password (shown only once)",
+        "tokenHint": "Paste it only into the assistant’s credential prompt, never into the chat. Anyone who has it can look things up or record as you.",
+        "done": "Done"
+      },
+      "copy": "Copy",
+      "copyLabel": "Copy {label}",
+      "copied": "Copied: {label}",
+      "copyFailed": "Couldn’t copy. Select the text yourself.",
+      "listTitle": "Connected",
+      "empty": "No AI assistants connected yet.",
+      "lastUsed": "Last used: {date}",
+      "neverUsed": "Not used yet",
+      "remove": "Disconnect",
+      "removeLabel": "Disconnect “{name}”",
+      "removeTitle": "Disconnect “{name}”?",
+      "removeBody": "The assistant will lose access right away. Anything already recorded stays; you’ll need to connect again to use it.",
+      "removeConfirm": "Disconnect",
+      "cancel": "Cancel",
+      "removed": "Disconnected “{name}”",
+      "removeFailed": "Couldn’t disconnect. Try again."
     },
     "customization": {
       "createField": "Create field",
@@ -2637,7 +2682,8 @@
         },
         "user": {
           "password_changed": "Changed password",
-          "password_set": "Set a password"
+          "password_set": "Set a password",
+          "email_changed": "Changed the email address"
         },
         "admin": {
           "user": {
@@ -2691,6 +2737,14 @@
           "used": "Mark voucher used",
           "unused": "Mark voucher unused",
           "deleted": "Delete voucher"
+        },
+        "assistant": {
+          "record_use": "AI assistant: recorded use",
+          "record_restock": "AI assistant: restocked",
+          "undo_change": "AI assistant: undid a stock change",
+          "add_item": "AI assistant: added an item",
+          "move_item": "AI assistant: moved an item",
+          "add_to_shopping": "AI assistant: added to the shopping list"
         }
       },
       "resources": {
@@ -3509,7 +3563,9 @@
       "goToLoginMethods": "Go to sign-in methods",
       "separator": ", ",
       "linkProvider": "Link {provider}",
-      "unlinkProvider": "Unlink {provider}"
+      "unlinkProvider": "Unlink {provider}",
+      "linkPasswordHint": "You will be able to sign in to this account with it. Enter your password to confirm it’s you.",
+      "continueTo": "Continue to {provider}"
     }
   },
   "invites": {

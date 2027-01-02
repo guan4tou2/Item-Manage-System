@@ -10,7 +10,7 @@ async def auth(client):
 
 
 async def test_create_list_delete_token(client, auth):
-    r = await client.post("/api/users/me/tokens", headers=auth, json={"name": "CI"})
+    r = await client.post("/api/users/me/tokens", headers=auth, json={"name": "CI", "current_password": "secret1234"})
     assert r.status_code == 201
     body = r.json()
     assert body["token"].startswith("ims_pat_")
@@ -25,7 +25,7 @@ async def test_create_list_delete_token(client, auth):
 
 
 async def test_pat_authenticates(client, auth):
-    created = (await client.post("/api/users/me/tokens", headers=auth, json={"name": "api"})).json()
+    created = (await client.post("/api/users/me/tokens", headers=auth, json={"name": "api", "current_password": "secret1234"})).json()
     pat_headers = {"Authorization": f"Bearer {created['token']}"}
     r = await client.get("/api/users/me", headers=pat_headers)
     assert r.status_code == 200
@@ -39,7 +39,7 @@ async def test_pat_invalid_401(client):
 
 async def test_pat_cannot_change_email_but_session_can(client, auth):
     # Email 是密碼重設信的收件處：外流的 PAT 不能用它接管帳號。
-    created = (await client.post("/api/users/me/tokens", headers=auth, json={"name": "api"})).json()
+    created = (await client.post("/api/users/me/tokens", headers=auth, json={"name": "api", "current_password": "secret1234"})).json()
     pat_headers = {"Authorization": f"Bearer {created['token']}"}
     before = (await client.get("/api/users/me", headers=auth)).json()
 
@@ -56,7 +56,7 @@ async def test_pat_cannot_change_email_but_session_can(client, auth):
     assert same.status_code == 200
 
     allowed = await client.patch(
-        "/api/users/me", headers=auth, json={"email": "new-address@example.com"}
+        "/api/users/me", headers=auth, json={"email": "new-address@example.com", "current_password": "secret1234"}
     )
     assert allowed.status_code == 200
     assert allowed.json()["email"] == "new-address@example.com"

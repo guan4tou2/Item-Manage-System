@@ -65,6 +65,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
     pages: [
       { id: "linked-accounts", href: "/settings/linked-accounts" as Route, messageKey: "oauth.nav" },
       { id: "channels", href: "/settings/channels" as Route },
+      { id: "assistant", href: "/settings/assistant" as Route, messageKey: "settings.assistant" },
     ],
   },
   {

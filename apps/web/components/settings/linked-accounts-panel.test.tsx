@@ -64,6 +64,8 @@ describe("LinkedAccountsPanel", () => {
     fetchMock.mockImplementation(async (input, init) => {
       if (String(input).endsWith("/users/me/identities/line/link")) {
         expect(init?.method).toBe("POST")
+        const sent = JSON.parse(String(init?.body)) as { current_password?: string }
+        if (sent.current_password !== "right-one") return json({ detail: "current_password incorrect" }, 422)
         return json({ authorization_url: "https://access.line.me/oauth2/v2.1/authorize?state=s" })
       }
       return json({ has_password: true, identities: [google], providers: ["line", "google"] })
@@ -77,6 +79,18 @@ describe("LinkedAccountsPanel", () => {
     expect(row("LINE").getByText(t.notLinked)).toBeInTheDocument()
 
     fireEvent.click(row("LINE").getByRole("button", { name: "Link LINE" }))
+    const password = row("LINE").getByLabelText(enMessages.settings.password.current)
+    const go = () => fireEvent.click(row("LINE").getByRole("button", { name: "Continue to LINE" }))
+    go()
+    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.errors.field.missing)
+    fireEvent.change(password, { target: { value: "wrong-guess" } })
+    go()
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(
+      enMessages.errors.code.current_password_incorrect,
+    ))
+    expect(mocks.leaveTo).not.toHaveBeenCalled()
+    fireEvent.change(password, { target: { value: "right-one" } })
+    go()
     await waitFor(() =>
       expect(mocks.leaveTo).toHaveBeenCalledWith("https://access.line.me/oauth2/v2.1/authorize?state=s"),
     )

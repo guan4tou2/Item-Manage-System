@@ -6,15 +6,17 @@ import { toast } from "sonner"
 
 import { QueryBlock } from "@/components/common/block-state"
 import { ConfirmAction } from "@/components/settings/confirm-action"
-import { TextField } from "@/components/settings/form-field"
+import { PasswordField, TextField, focusFirstInvalid } from "@/components/settings/form-field"
 import { SettingsSection } from "@/components/settings/settings-page-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import * as api from "@/lib/api/api-tokens"
+import { getApiErrorDetail } from "@/lib/api/client"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { formatDateTime } from "@/lib/format/date"
+import { useLoginMethods } from "@/lib/hooks/use-login-methods"
 
 type ApiToken = Awaited<ReturnType<typeof api.listTokens>>[number]
 
@@ -25,6 +27,9 @@ type ApiToken = Awaited<ReturnType<typeof api.listTokens>>[number]
 export function ApiTokensPanel() {
   const t = useTranslations("settings.tokens")
   const fieldError = useTranslations("errors.field")
+  const passwordLabel = useTranslations("settings.password")
+  // 只用 LINE／Google 登入的人沒有密碼可以輸入
+  const needsPassword = useLoginMethods().data?.has_password !== false
   const locale = useLocale()
   const token = useAccessToken()
   const qc = useQueryClient()
@@ -33,9 +38,12 @@ export function ApiTokensPanel() {
     queryKey: ["api-tokens"],
     queryFn: () => api.listTokens(token),
     enabled: token !== null,
+    // AI 助理的連接在自己的頁面管理
+    select: (rows) => rows.filter((row) => row.access === "full"),
   })
   const create = useMutation({
-    mutationFn: (name: string) => api.createToken(name, token),
+    mutationFn: (input: { name: string; password: string }) =>
+      api.createToken(input.name, token, "full", input.password),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-tokens"] }),
   })
   const del = useMutation({
@@ -44,22 +52,33 @@ export function ApiTokensPanel() {
   })
   const [name, setName] = useState("")
   const [nameError, setNameError] = useState<string | null>(null)
+  const [password, setPassword] = useState("")
+  const [passwordError, setPasswordError] = useState<string | null>(null)
   const [newToken, setNewToken] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
   const onCreate = async () => {
     if (create.isPending) return
-    if (!name.trim()) {
-      setNameError(fieldError("missing"))
-      document.getElementById("token-name")?.focus()
-      return
+    const missing = {
+      "token-name": name.trim() ? null : fieldError("missing"),
+      "token-password": needsPassword && !password ? fieldError("missing") : null,
+    }
+    setNameError(missing["token-name"])
+    setPasswordError(missing["token-password"])
+    if (missing["token-name"] || missing["token-password"]) {
+      return focusFirstInvalid(["token-name", "token-password"], missing)
     }
     try {
-      const res = await create.mutateAsync(name.trim())
+      const res = await create.mutateAsync({ name: name.trim(), password })
       setNewToken(res.token)
       setCopied(false)
       setName("")
+      setPassword("")
     } catch (error) {
+      if (getApiErrorDetail(error) === "current_password incorrect") {
+        setPasswordError(describe(error))
+        return focusFirstInvalid(["token-password"], { "token-password": "error" })
+      }
       toast.error(describe(error, t("createFailed")))
     }
   }
@@ -106,13 +125,12 @@ export function ApiTokensPanel() {
       <SettingsSection id="token-create-title" title={t("createTitle")}>
         <form method="post"
           noValidate
-          className="flex max-w-md flex-wrap items-start gap-2"
+          className="max-w-md space-y-4"
           onSubmit={(event) => {
             event.preventDefault()
             void onCreate()
           }}
         >
-          <div className="min-w-0 flex-1">
             <TextField
               id="token-name"
               label={t("nameLabel")}
@@ -125,8 +143,22 @@ export function ApiTokensPanel() {
                 setNameError(null)
               }}
             />
-          </div>
-          <Button type="submit" className="mt-[1.625rem]" disabled={create.isPending} aria-busy={create.isPending}>
+          {needsPassword ? (
+            <PasswordField
+              id="token-password"
+              label={passwordLabel("current")}
+              autoComplete="current-password"
+              maxLength={128}
+              value={password}
+              error={passwordError}
+              hint={t("passwordHint")}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setPasswordError(null)
+              }}
+            />
+          ) : null}
+          <Button type="submit" disabled={create.isPending} aria-busy={create.isPending}>
             {t("create")}
           </Button>
         </form>

@@ -8,13 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.item import Item
 from app.models.user import User
+from app.models.warehouse import Warehouse
 from app.repositories import (
     items_repository,
     loans_repository,
+    tags_repository,
     transfers_repository,
 )
 from app.schemas.transfer import TransferCreate, TransferRead
-from app.services import low_stock_service, notifications_service
+from app.services import household_service, low_stock_service, notifications_service
 
 
 async def _to_read(session, t) -> TransferRead:
@@ -27,7 +29,7 @@ async def _to_read(session, t) -> TransferRead:
     return TransferRead(
         id=t.id,
         item_id=t.item_id,
-        item_name=item.name if item else "(deleted)",
+        item_name=item.name if item and t.status == "pending" else t.item_name or "(deleted)",
         from_user_id=t.from_user_id,
         from_username=rows[t.from_user_id].username,
         to_user_id=t.to_user_id,
@@ -99,6 +101,25 @@ async def _get_transfer_for_user(
     return t
 
 
+async def _detach_sender_taxonomy(session: AsyncSession, item: Item, owner_id: UUID) -> None:
+    """物品換人之後，不再掛著原主人私人的位置、分類、倉庫與標籤（不提交）。
+
+    標籤照名稱換成新主人自己的一份，否則原主人改標籤名稱會改到別人的物品。
+    """
+    await household_service.detach_lost_taxonomy(session)
+    await session.refresh(item, ["location_id", "category_id", "warehouse_id", "tags"])
+    if item.warehouse_id is not None:
+        warehouse = await session.get(Warehouse, item.warehouse_id)
+        if warehouse is None or warehouse.owner_id != owner_id:
+            item.warehouse_id = None
+    item.tags = await tags_repository.get_or_create_many(session, owner_id, [tag.name for tag in item.tags])
+    await session.flush()
+
+
+async def _keep_name(session: AsyncSession, t) -> None:
+    t.item_name = await session.scalar(select(Item.name).where(Item.id == t.item_id))
+
+
 async def accept_transfer(
     session: AsyncSession, user_id: UUID, transfer_id: UUID
 ) -> TransferRead:
@@ -108,14 +129,16 @@ async def accept_transfer(
     item = (await session.execute(
         select(Item).where(Item.id == t.item_id)
     )).scalar_one_or_none()
-    if item is None or item.owner_id != t.from_user_id:
+    if item is None or item.is_deleted or item.owner_id != t.from_user_id:
         raise HTTPException(status_code=409, detail="item no longer owned by sender")
     active_loan = await loans_repository.get_active(session, t.item_id)
     if active_loan is not None:
         raise HTTPException(status_code=409, detail="item is currently on loan")
+    t.item_name = item.name
     item.owner_id = t.to_user_id
     item.household_id = None
     await session.flush()
+    await _detach_sender_taxonomy(session, item, t.to_user_id)
     await low_stock_service.prune_notices(session, [item.id])
     resolved = await transfers_repository.resolve(session, t, status="accepted")
     recipient = (await session.execute(
@@ -135,6 +158,7 @@ async def reject_transfer(
     t = await _get_transfer_for_user(session, user_id, transfer_id, as_role="recipient")
     if t.status != "pending":
         raise HTTPException(status_code=409, detail="transfer already resolved")
+    await _keep_name(session, t)
     resolved = await transfers_repository.resolve(session, t, status="rejected")
     return await _to_read(session, resolved)
 
@@ -145,5 +169,6 @@ async def cancel_transfer(
     t = await _get_transfer_for_user(session, user_id, transfer_id, as_role="sender")
     if t.status != "pending":
         raise HTTPException(status_code=409, detail="transfer already resolved")
+    await _keep_name(session, t)
     resolved = await transfers_repository.resolve(session, t, status="cancelled")
     return await _to_read(session, resolved)

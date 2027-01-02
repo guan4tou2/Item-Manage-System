@@ -92,10 +92,13 @@ export async function setInitialPassword(
 }
 
 /** 已登入者連結外部帳號：取得授權網址（流程 cookie 由後端設定）。 */
-export async function startLink(provider: OAuthProvider, token: string | null): Promise<string> {
+export async function startLink(
+  provider: OAuthProvider, token: string | null, currentPassword?: string,
+): Promise<string> {
   const res = await apiFetch(`/users/me/identities/${provider}/link`, {
     method: "POST",
     accessToken: token,
+    body: JSON.stringify({ current_password: currentPassword || undefined }),
   })
   return ((await res.json()) as { authorization_url: string }).authorization_url
 }

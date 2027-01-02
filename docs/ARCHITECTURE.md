@@ -1,6 +1,6 @@
 # 系統架構（v2）
 
-IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、Tailwind CSS 與 next-intl；API 使用 Python 3.13、FastAPI、Pydantic v2 與 SQLAlchemy async。正式資料庫為 PostgreSQL 16，Alembic migration 目前到 `0055`。
+IMS v2 是 pnpm workspace monorepo。Web 使用 Next.js 16 App Router、React、Tailwind CSS 與 next-intl；API 使用 Python 3.13、FastAPI、Pydantic v2 與 SQLAlchemy async。正式資料庫為 PostgreSQL 16，Alembic migration 目前到 `0056`。
 
 ## 程式碼分工
 
@@ -54,7 +54,7 @@ Web 路徑以 `apps/web/` 為起點。設計規則見根目錄的 [DESIGN.md](..
 | 條碼查商品資料 | `components/scan/` | `routes/barcodes.py`；`barcode_history`（家中紀錄）、`barcode_service`（外查與快取）、`barcode_guard`（出站限制與節流） |
 | 財產清冊匯出 | `components/asset-export/`（設定 › 匯入與匯出） | `routes/asset_inventory.py`；`asset_inventory_service` 選取與估值、`asset_inventory_pdf` 產生 PDF |
 
-上表的 Web 路徑以 `apps/web/` 為起點，API 路徑以 `apps/api/app/` 為起點。家庭版依序套用 `0039` 共同盤點與分享、`0040` 採買、`0041` 食品、`0042` 資產與借還、`0043` 別名與份量、`0044` 家庭交接、`0045` 分帳與通知時段、`0046` 盤點時間與來源、`0047` 首次設定及回訪狀態。升級前請備份資料庫與媒體，多件借出無法直接降回舊的單筆結構。之後 `0048` 新增 `user_identities`（第三方登入連結）與 `invites`（註冊邀請），`0049` 新增 `line_binding_codes`、`line_group_links`、`line_webhook_events` 並在 `line_user_links` 加上 `verified_at`，`0050` 在 `locations` 與 `categories` 加上 `household_id`（家庭共用的位置與分類樹；既有資料維持私人），`0051` 把根位置／根分類的名稱唯一性拆成「私人」與「共用」兩個範圍（只換索引，不動資料列），`0052` 新增 `item_daily_uses`（每日用量，用來估算用完日），`0053` 在 `item_loans` 與 `item_daily_uses` 加上提醒日期，避免逾期與快用完每天重複通知，`0054` 新增 `item_daily_use_people`（一人一罐：誰在用、每天多少、開封中的還剩多少），並在 `quantity_logs` 加上可為空的 `daily_use_person_id`（替誰開了新的一罐），`0055` 新增 `vouchers`（票券）；電子發票、條碼查詢與財產清冊沒有新增資料表。
+上表的 Web 路徑以 `apps/web/` 為起點，API 路徑以 `apps/api/app/` 為起點。家庭版依序套用 `0039` 共同盤點與分享、`0040` 採買、`0041` 食品、`0042` 資產與借還、`0043` 別名與份量、`0044` 家庭交接、`0045` 分帳與通知時段、`0046` 盤點時間與來源、`0047` 首次設定及回訪狀態。升級前請備份資料庫與媒體，多件借出無法直接降回舊的單筆結構。之後 `0048` 新增 `user_identities`（第三方登入連結）與 `invites`（註冊邀請），`0049` 新增 `line_binding_codes`、`line_group_links`、`line_webhook_events` 並在 `line_user_links` 加上 `verified_at`，`0050` 在 `locations` 與 `categories` 加上 `household_id`（家庭共用的位置與分類樹；既有資料維持私人），`0051` 把根位置／根分類的名稱唯一性拆成「私人」與「共用」兩個範圍（只換索引，不動資料列），`0052` 新增 `item_daily_uses`（每日用量，用來估算用完日），`0053` 在 `item_loans` 與 `item_daily_uses` 加上提醒日期，避免逾期與快用完每天重複通知，`0054` 新增 `item_daily_use_people`（一人一罐：誰在用、每天多少、開封中的還剩多少），並在 `quantity_logs` 加上可為空的 `daily_use_person_id`（替誰開了新的一罐），`0055` 新增 `vouchers`（票券），`0057` 在 `item_transfers` 記下處理當下的名稱，`0056` 在 `api_tokens` 加上 `access`（區分個人存取權杖與 AI 助理的權杖）；電子發票、條碼查詢與財產清冊沒有新增資料表。
 
 ### 家庭資料一致性
 

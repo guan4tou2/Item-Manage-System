@@ -1,5 +1,6 @@
 "use client"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { restoreBrowserWebPush } from "@/lib/api/channels"
 import * as api from "@/lib/api/profile"
 import { STALE_TIME } from "./constants"
 import { useAuthStore } from "@/lib/auth/auth-store"
@@ -30,7 +31,10 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (body: api.PasswordChangeBody) => api.changePassword(body, token),
     // 改密碼會讓所有舊 token 失效：必須把新 access token 寫回 store，否則下一個請求就 401
-    onSuccess: (result) => setAccessToken(result.access_token),
+    onSuccess: (result) => {
+      setAccessToken(result.access_token)
+      void restoreBrowserWebPush(result.access_token)
+    },
   })
 }
 

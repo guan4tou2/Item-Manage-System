@@ -162,7 +162,8 @@ async def delete_group(
 async def add_member_by_username(
     session: AsyncSession, user_id: UUID, group_id: UUID, body: GroupAddMember
 ) -> GroupMemberRead:
-    await _ensure_managed(session, user_id, group_id)
+    group_name = (await _ensure_managed(session, user_id, group_id)).name
+    adder = await session.get(User, user_id)
     user = await _user_by_username(session, body.username)
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
@@ -186,9 +187,24 @@ async def add_member_by_username(
         resource_id=str(group_id),
         meta={"username": user.username, "role": gm.role},
     )
+    # 加入後新增的東西可能預設分享給這個家庭，所以一定要讓本人知道。
+    await notifications_service.emit(
+        session, user_id=user.id, type="group.added",
+        title=f"{adder.username} 把你加入「{group_name}」",
+        body="這個家庭的人看得到你分享給它的物品。不認識的話，到家庭群組頁離開。",
+        link=f"/collaboration/groups/{group_id}",
+    )
     return GroupMemberRead(
         user_id=user.id, username=user.username, joined_at=gm.joined_at, role=gm.role
     )
+
+
+async def _void_invitations(session: AsyncSession, group: Group, former_admin_id: UUID) -> None:
+    """管理員被移除、離開或降級時作廢邀請連結（不提交），否則可以用先前留著的連結以管理員身分回來。"""
+    await session.execute(update(Group).where(Group.id == group.id).values(
+        invitation_digest=None, invitation_expires_at=None, invitation_role=None, invitation_viewer_hours=None,
+    ).execution_options(synchronize_session=False))
+    await invite_service.revoke_created_by(session, former_admin_id, group_id=group.id)
 
 
 async def change_member_role(
@@ -208,6 +224,8 @@ async def change_member_role(
     if member.expires_at is not None and role != "viewer":
         raise HTTPException(409, "temporary viewer role cannot change")
     old_role = member.role
+    if old_role == "admin" and role != "admin":
+        await _void_invitations(session, g, target_user_id)
     updated = await groups_repository.set_member_role(
         session, group_id, target_user_id, role
     )
@@ -249,6 +267,9 @@ async def remove_member(
             if row is None or row.role != "admin":
                 raise HTTPException(status_code=403, detail="forbidden")
     target_user = await session.get(User, target_user_id)
+    leaving = await groups_repository.get_member(session, group_id, target_user_id, include_expired=True)
+    if leaving is not None and leaving.role == "admin":
+        await _void_invitations(session, g, target_user_id)
     if not await groups_repository.remove_member(session, group_id, target_user_id):
         raise HTTPException(status_code=404, detail="member not found")
     await audit_service.log(

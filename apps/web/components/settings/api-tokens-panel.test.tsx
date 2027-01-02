@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import * as api from "@/lib/api/api-tokens"
+import { ApiError } from "@/lib/api/client"
 import enMessages from "@/messages/en.json"
 
 import { ApiTokensPanel } from "./api-tokens-panel"
@@ -18,6 +19,10 @@ vi.mock("@/lib/api/api-tokens", () => ({
   listTokens: vi.fn(),
 }))
 
+vi.mock("@/lib/hooks/use-login-methods", () => ({
+  useLoginMethods: () => ({ data: { has_password: true } }),
+}))
+
 vi.mock("sonner", () => ({
   toast: {
     error: vi.fn(),
@@ -30,6 +35,7 @@ const t = enMessages.settings.tokens
 const existingToken = {
   id: "t1",
   name: "CI",
+  access: "full" as const,
   last_used_at: null,
   created_at: "2026-10-01T00:00:00Z",
 }
@@ -77,10 +83,11 @@ describe("ApiTokensPanel", () => {
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } })
     renderPanel()
     fireEvent.change(screen.getByLabelText(t.nameLabel), { target: { value: "Mobile" } })
+    fireEvent.change(screen.getByLabelText(enMessages.settings.password.current), { target: { value: "right-one" } })
     fireEvent.click(screen.getByRole("button", { name: t.create }))
 
     expect(await screen.findByLabelText(t.created)).toHaveValue("tok_secret")
-    expect(vi.mocked(api.createToken)).toHaveBeenCalledWith("Mobile", "jwt")
+    expect(vi.mocked(api.createToken)).toHaveBeenCalledWith("Mobile", "jwt", "full", "right-one")
     fireEvent.click(screen.getByRole("button", { name: t.copy }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("tok_secret"))
     fireEvent.click(screen.getByRole("button", { name: t.close }))
@@ -91,7 +98,8 @@ describe("ApiTokensPanel", () => {
   it("asks for a name instead of disabling the button", async () => {
     renderPanel()
     fireEvent.click(screen.getByRole("button", { name: t.create }))
-    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.errors.field.missing)
+    expect(await screen.findAllByRole("alert")).toHaveLength(2)
+    expect(screen.getByLabelText(t.nameLabel)).toHaveAttribute("aria-invalid", "true")
     expect(vi.mocked(api.createToken)).not.toHaveBeenCalled()
   })
 
@@ -109,5 +117,21 @@ describe("ApiTokensPanel", () => {
     vi.mocked(api.listTokens).mockResolvedValue([])
     renderPanel()
     expect(await screen.findByText(t.empty)).toBeInTheDocument()
+  })
+
+  it("explains a wrong password under the field and keeps the name", async () => {
+    vi.mocked(api.createToken).mockRejectedValue(new ApiError(422, { detail: "current_password incorrect" }))
+    renderPanel()
+    fireEvent.change(screen.getByLabelText(t.nameLabel), { target: { value: "Mobile" } })
+    fireEvent.click(screen.getByRole("button", { name: t.create }))
+    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.errors.field.missing)
+    expect(api.createToken).not.toHaveBeenCalled()
+    const password = screen.getByLabelText(enMessages.settings.password.current)
+    fireEvent.change(password, { target: { value: "wrong-guess" } })
+    fireEvent.click(screen.getByRole("button", { name: t.create }))
+    await waitFor(() => expect(password).toHaveAccessibleDescription(
+      expect.stringContaining(enMessages.errors.code.current_password_incorrect),
+    ))
+    expect(screen.getByLabelText(t.nameLabel)).toHaveValue("Mobile")
   })
 })

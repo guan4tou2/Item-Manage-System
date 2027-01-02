@@ -100,6 +100,16 @@ function vapidPublicKeyToUint8Array(publicKey: string): Uint8Array<ArrayBuffer> 
   return output
 }
 
+/** 改密碼會清掉所有推播裝置；這台已經訂閱過的話重新登記，不必請使用者再開一次。 */
+export async function restoreBrowserWebPush(token: string): Promise<void> {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration()
+    const json = (await registration?.pushManager?.getSubscription())?.toJSON()
+    if (!json?.endpoint || !json.keys?.p256dh || !json.keys.auth) return
+    await addWebPushSubscription({ endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth }, token)
+  } catch { /* 沒登記到只是收不到推播，可以在設定重新訂閱 */ }
+}
+
 export async function subscribeBrowserWebPush(
   publicKey: string,
 ): Promise<WebPushSubscriptionCreate> {

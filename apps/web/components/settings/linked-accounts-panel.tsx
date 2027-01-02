@@ -114,6 +114,12 @@ export function LinkedAccountsPanel() {
   const methods = useLoginMethods()
   const unlink = useUnlinkIdentity()
   const [linking, setLinking] = useState<OAuthProvider | null>(null)
+  const [asking, setAsking] = useState<OAuthProvider | null>(null)
+  const [password, setPassword] = useState("")
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const fieldError = useTranslations("errors.field")
+  const passwordLabel = useTranslations("settings.password")
+  const describe = useApiErrorMessage()
   const [notice, setNotice] = useState<{ kind: "error" | "success"; text: string } | null>(null)
 
   useEffect(() => {
@@ -140,12 +146,28 @@ export function LinkedAccountsPanel() {
 
   const beginLink = async (provider: OAuthProvider) => {
     if (linking) return
-    setLinking(provider)
     setNotice(null)
+    // 連結之後就多一種登入方式，改密碼也不會失效：先確認是本人。
+    if (hasPassword && asking !== provider) {
+      setAsking(provider)
+      setPassword("")
+      setPasswordError(null)
+      requestAnimationFrame(() => document.getElementById("link-password")?.focus())
+      return
+    }
+    if (hasPassword && !password) {
+      setPasswordError(fieldError("missing"))
+      return focusFirstInvalid(["link-password"], { "link-password": "error" })
+    }
+    setLinking(provider)
     try {
-      leaveTo(await startLink(provider, token))
+      leaveTo(await startLink(provider, token, password))
     } catch (err) {
       setLinking(null)
+      if (getApiErrorDetail(err) === "current_password incorrect") {
+        setPasswordError(describe(err))
+        return focusFirstInvalid(["link-password"], { "link-password": "error" })
+      }
       const already = getApiErrorDetail(err) === "already_linked"
       setNotice({ kind: "error", text: already ? errors("already_linked") : t("linkFailed") })
     }
@@ -243,6 +265,38 @@ export function LinkedAccountsPanel() {
                   cancelLabel={t("cancel")}
                   onConfirm={() => void confirmUnlink(provider)}
                 />
+              ) : asking === provider ? (
+                <form
+                  method="post"
+                  noValidate
+                  className="w-full max-w-md space-y-3"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void beginLink(provider)
+                  }}
+                >
+                  <PasswordField
+                    id="link-password"
+                    label={passwordLabel("current")}
+                    autoComplete="current-password"
+                    maxLength={128}
+                    value={password}
+                    error={passwordError}
+                    hint={t("linkPasswordHint")}
+                    onChange={(event) => {
+                      setPassword(event.target.value)
+                      setPasswordError(null)
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" size="sm" disabled={linking !== null} aria-busy={linking === provider}>
+                      {t("continueTo", { provider: name })}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(null)}>
+                      {t("cancel")}
+                    </Button>
+                  </div>
+                </form>
               ) : (
                 <Button
                   size="sm"

@@ -3,12 +3,12 @@ import json
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, insert, select, text, update
 
 from app.db.base import Base
 from app.models.item import Item
 from app.models.location import Location
-from app.models.tag import Tag
+from app.models.tag import Tag, item_tags
 from app.services import backup_import_service
 from tests.test_household_access import _user
 
@@ -251,6 +251,12 @@ async def test_things_given_to_someone_keep_their_tags_warehouse_and_fields(clie
     await _post(client, giver, "items", name="球", tag_names=["運動"], warehouse_id=warehouse["id"])
     sent = await _post(client, giver, "transfers", item_id=bike["id"], to_username="n02_receiver")
     assert (await client.post(f"/api/transfers/{sent['id']}/accept", headers=receiver)).is_success
+    # 現在接受轉移就會換成新主人自己的標籤並離開倉庫；這裡還原成以前轉移的物品留下的狀態。
+    bike_id = UUID(bike["id"])
+    await db_session.execute(update(Item).where(Item.id == bike_id).values(warehouse_id=warehouse["id"]))
+    await db_session.execute(delete(item_tags).where(item_tags.c.item_id == bike_id))
+    await db_session.execute(insert(item_tags).values([{"item_id": bike_id, "tag_id": tag["id"]} for tag in bike["tags"]]))
+    await db_session.commit()
     backup = await _export(client, giver)
     backup["tags"] = [row for row in backup["tags"] if row["name"] == "運動"]
     values_before = (await client.get(f"/api/items/{bike['id']}/custom-values", headers=receiver)).json()

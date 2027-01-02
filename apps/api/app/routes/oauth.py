@@ -8,14 +8,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.cookies import set_refresh_cookie
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_session_user
 from app.auth.password import UNUSABLE_PASSWORD, has_usable_password, hash_password
 from app.config import get_settings
 from app.db.session import get_db
@@ -24,6 +23,7 @@ from app.schemas.auth import TokenResponse
 from app.schemas.invite import InviteCheckRequest, InviteCheckResponse
 from app.schemas.oauth import (
     AuthOptions,
+    IdentityLinkRequest,
     IdentityRead,
     InitialPasswordRequest,
     LoginMethods,
@@ -42,6 +42,7 @@ from app.services import (
     notifications_service,
     oauth_providers,
     oauth_service,
+    reauth_service,
     visibility_service,
 )
 from app.services.auth_service import AuthService
@@ -51,7 +52,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 #: 登入方式管理掛在 /api/users/me 底下：前端對 /api/auth/* 的 401 不會自動換 token。
 account_router = APIRouter(prefix="/api/users/me", tags=["users"])
-_bearer = HTTPBearer(auto_error=False)
 
 
 def _client_ip(request: Request) -> str:
@@ -73,18 +73,6 @@ async def _require_not_throttled(session: AsyncSession, scope: str, ip: str) -> 
             detail="too many attempts",
             headers={"Retry-After": str(throttle.retry_after_seconds)},
         )
-
-
-async def _session_user(
-    request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    session: AsyncSession = Depends(get_db),
-) -> User:
-    # 登入方式屬於帳號安全設定：只接受登入 session，不接受 API 權杖（PAT），
-    # 否則一把 PAT 就能替自己加上完整的登入方式。
-    if credentials is not None and credentials.credentials.startswith("ims_pat_"):
-        raise HTTPException(status_code=403, detail="session required")
-    return await get_current_user(request, credentials, session)
 
 
 async def _sync_line_link(session: AsyncSession, user_id: UUID, provider: str, subject: str) -> None:
@@ -195,12 +183,20 @@ async def oauth_start(
 @account_router.post("/identities/{provider}/link", response_model=OAuthStartResponse)
 async def link_start(
     provider: str,
+    request: Request,
     response: Response,
-    user: User = Depends(_session_user),
+    body: IdentityLinkRequest | None = None,
+    user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ) -> OAuthStartResponse:
-    """已登入者連結外部帳號：流程 cookie 記住是誰、哪個 session 版本發起的。"""
+    """已登入者連結外部帳號：流程 cookie 記住是誰、哪個 session 版本發起的。
+
+    外部帳號等同一組新的登入方式，改密碼也不會失效，所以要先輸入目前的密碼。
+    """
     _provider_or_404(provider)
+    await reauth_service.require_password(
+        session, user, body.current_password if body else None, ip=reauth_service.client_ip(request),
+    )
     identities = await oauth_service.list_identities(session, user.id)
     if any(row.provider == provider for row in identities):
         raise HTTPException(status_code=409, detail="already_linked")
@@ -439,7 +435,7 @@ async def _login_methods(session: AsyncSession, user: User) -> LoginMethods:
 
 @account_router.get("/login-methods", response_model=LoginMethods)
 async def login_methods(
-    user: User = Depends(_session_user),
+    user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ) -> LoginMethods:
     return await _login_methods(session, user)
@@ -448,7 +444,7 @@ async def login_methods(
 @account_router.delete("/identities/{provider}", response_model=LoginMethods)
 async def unlink_identity(
     provider: ProviderName,
-    user: User = Depends(_session_user),
+    user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ) -> LoginMethods:
     try:
@@ -472,7 +468,7 @@ async def unlink_identity(
 async def set_initial_password(
     body: InitialPasswordRequest,
     response: Response,
-    user: User = Depends(_session_user),
+    user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ) -> PasswordChangeResponse:
     """沒有密碼的帳號（以外部登入建立）第一次設定密碼。

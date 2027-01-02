@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.types import TrimmedStr
+
 ProviderName = Literal["line", "google"]
 
 
@@ -25,6 +27,13 @@ class OAuthStartRequest(BaseModel):
     next: str | None = Field(default=None, max_length=512)
 
 
+class IdentityLinkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: 有密碼的帳號必填
+    current_password: str | None = Field(default=None, max_length=128)
+
+
 class OAuthStartResponse(BaseModel):
     authorization_url: str
 
@@ -37,7 +46,7 @@ class OAuthPending(BaseModel):
 
 class OAuthCompleteRequest(BaseModel):
     email: EmailStr
-    username: str = Field(min_length=3, max_length=64)
+    username: TrimmedStr = Field(min_length=3, max_length=64)
 
 
 class IdentityRead(BaseModel):

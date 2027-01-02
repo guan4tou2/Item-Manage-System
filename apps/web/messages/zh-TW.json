@@ -2309,7 +2309,8 @@
       "save": "儲存",
       "saved": "個人資料已儲存",
       "usernameHint": "3到50個字元，登入時使用。",
-      "saveFailed": "無法儲存個人資料，請再試一次。"
+      "saveFailed": "無法儲存個人資料，請再試一次。",
+      "passwordHint": "密碼重設信會寄到這個信箱，更換前先輸入密碼確認是你。"
     },
     "password": {
       "current": "目前密碼",
@@ -2318,10 +2319,10 @@
       "mismatch": "兩次輸入的新密碼不一致",
       "save": "變更密碼",
       "saved": "密碼已更新",
-      "savedOtherDevices": "其他裝置已登出，目前這台裝置仍保持登入。",
+      "savedOtherDevices": "其他裝置已登出並停止推播，AI助理也已中斷連接。API權杖仍然有效，不認得的請到「API權杖」刪除。",
       "logoutAll": {
         "title": "登出所有裝置",
-        "description": "包含這台裝置，之後需要重新登入。API權杖不受影響。",
+        "description": "包含這台裝置，之後需要重新登入。推播會停止，AI助理也會中斷連接；API權杖不受影響。",
         "button": "登出所有裝置",
         "confirmTitle": "要登出所有裝置嗎？",
         "confirmBody": "所有登入狀態都會失效，並導回登入頁。",
@@ -2406,7 +2407,51 @@
       "deleteConfirm": "刪除權杖",
       "cancel": "取消",
       "deleted": "已刪除權杖「{name}」",
-      "deleteFailed": "無法刪除API權杖，請再試一次。"
+      "deleteFailed": "無法刪除API權杖，請再試一次。",
+      "passwordHint": "權杖有整個帳號的權限，改密碼後仍然有效。"
+    },
+    "assistant": {
+      "title": "AI助理",
+      "keywords": "Muse、MCP、聊天機器人、語音助理、連接",
+      "description": "在你平常用的AI助理裡查家裡的東西，或直接說「牛奶喝完了」來記錄。",
+      "createTitle": "連接AI助理",
+      "privacy": "連接後，助理查到的物品名稱、數量、位置、到期日、採買清單，以及票券的名稱、店家與到期日會送到那家AI公司，包含家人共用給你的。價格、備註與票券條碼不會送出。",
+      "nameLabel": "名稱",
+      "accessLabel": "助理可以做什麼",
+      "access": {
+        "read": "只能查詢",
+        "readHint": "查東西在哪裡、還有多少、什麼時候到期，以及採買清單。",
+        "write": "可以查詢和記錄",
+        "writeHint": "另外可以記錄用掉與補貨、新增物品、換位置、加入採買清單。新增的東西沒說放哪裡時，通常家人也看得到。不能刪除，也不能改分享對象與設定。"
+      },
+      "create": "建立連接",
+      "createFailed": "無法建立連接，請再試一次。",
+      "setup": {
+        "title": "接下來在AI助理裡完成",
+        "body": "把下面這段文字貼到助理的對話裡。助理要求輸入憑證時，再貼上連接密碼。",
+        "notPublic": "助理從外面連不到現在這個網址。請改用家人在外面也能開啟的https網址，再建立一次。",
+        "prompt": "貼到對話裡的文字",
+        "promptText": "請幫我建立一個自訂連接，名稱是「家庭物品管理」。這是使用Streamable HTTP的遠端MCP伺服器，網址是「{url}」，需要Authorization標頭。請用安全的憑證輸入畫面向我要這個標頭的值，不要叫我貼在對話裡。",
+        "token": "連接密碼（只會顯示這一次）",
+        "tokenHint": "只貼在助理的憑證輸入畫面，不要貼在對話裡。拿到它的人可以用你的身分查詢或記錄。",
+        "done": "完成"
+      },
+      "copy": "複製",
+      "copyLabel": "複製{label}",
+      "copied": "已複製{label}",
+      "copyFailed": "無法複製，請手動選取。",
+      "listTitle": "已連接",
+      "empty": "還沒有連接AI助理。",
+      "lastUsed": "上次使用：{date}",
+      "neverUsed": "還沒用過",
+      "remove": "中斷連接",
+      "removeLabel": "中斷「{name}」的連接",
+      "removeTitle": "要中斷「{name}」的連接嗎？",
+      "removeBody": "助理會立刻無法查詢與記錄。已經記錄的內容會保留；要再使用得重新連接。",
+      "removeConfirm": "中斷連接",
+      "cancel": "取消",
+      "removed": "已中斷「{name}」的連接",
+      "removeFailed": "無法中斷連接，請再試一次。"
     },
     "customization": {
       "createField": "建立欄位",
@@ -2637,7 +2682,8 @@
         },
         "user": {
           "password_changed": "變更密碼",
-          "password_set": "設定密碼"
+          "password_set": "設定密碼",
+          "email_changed": "變更電子郵件"
         },
         "admin": {
           "user": {
@@ -2691,6 +2737,14 @@
           "used": "標示票券已使用",
           "unused": "把票券改回未使用",
           "deleted": "刪除票券"
+        },
+        "assistant": {
+          "record_use": "AI助理：記錄用掉",
+          "record_restock": "AI助理：記錄補貨",
+          "undo_change": "AI助理：復原數量",
+          "add_item": "AI助理：新增物品",
+          "move_item": "AI助理：換位置",
+          "add_to_shopping": "AI助理：加入採買清單"
         }
       },
       "resources": {
@@ -3509,7 +3563,9 @@
       "goToLoginMethods": "前往登入方式",
       "separator": "，",
       "linkProvider": "連結{provider}",
-      "unlinkProvider": "解除{provider}連結"
+      "unlinkProvider": "解除{provider}連結",
+      "linkPasswordHint": "連結後可以用它登入這個帳號，先輸入密碼確認是你。",
+      "continueTo": "前往{provider}"
     }
   },
   "invites": {

@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, JSON, String
+from sqlalchemy import Integer, DateTime, ForeignKey, JSON, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -35,6 +35,10 @@ class ApiToken(Base):
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(200), nullable=False, unique=True, index=True)
+    #: `full`＝整個帳號；`assistant_read`／`assistant_write`＝只能給 AI 助理連接 `/api/assistant/mcp`
+    access: Mapped[str] = mapped_column(String(20), nullable=False, default="full", server_default="full")
+    #: AI 助理的權杖建立時的 `User.token_version`。改密碼、登出所有裝置後對不起來，連接就失效
+    session_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 

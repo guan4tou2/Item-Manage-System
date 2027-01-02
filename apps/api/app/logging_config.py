@@ -47,3 +47,6 @@ def configure_logging(log_format: str, log_level: str) -> None:
     )
     handler.setLevel(log_level.upper())
     root.setLevel(log_level.upper())
+    # httpx 在 INFO 會記下完整網址，Telegram 的 bot token 與 webhook 的私密路徑都在網址裡。
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(max(logging.WARNING, root.level))

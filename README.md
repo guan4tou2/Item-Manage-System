@@ -89,6 +89,7 @@
 - 🔗 **Webhook dispatch** — 用戶自訂 HTTP endpoint 訂閱 `item.created` / `item.updated` / `item.deleted`
 - 🔐 **HMAC-SHA256 簽章** — `X-IMS-Signature` header
 - 🔑 **Personal Access Tokens** — `ims_pat_` 前綴、SHA-256 雜湊存放
+- 🤖 **AI 助理連接（MCP）** — 家人可以在 Muse 等 AI 助理裡查東西、記錄用掉與補貨；專用權杖、可限唯讀、不能刪除
 - 🧾 **稽核日誌** — 敏感操作全紀錄
 
 ### 首頁與統計
@@ -205,7 +206,7 @@ Copy-Item .env.example .env
 
 - **資料庫**：PostgreSQL 16（正式環境）/ SQLite（測試）。跨後端欄位用自訂 `GUID`、`JSONType` decorator 統一抽象
 - **驗證**：JWT access token（15 min）+ httpOnly refresh cookie（7 day）；選用 LINE／Google OAuth 登入
-- **遷移**：Alembic（目前在 `0055`）
+- **遷移**：Alembic（目前在 `0057`）
 - **OpenAPI**：FastAPI 自動產生，TS 型別由 `packages/api-types` 每次 regen 同步
 - **測試**：pytest-asyncio + FastAPI TestClient、vitest + jsdom、Playwright；各版本的結果記錄在 [CHANGELOG](CHANGELOG.md)
 

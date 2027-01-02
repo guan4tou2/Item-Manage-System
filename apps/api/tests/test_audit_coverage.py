@@ -231,7 +231,7 @@ async def test_token_create_and_delete_are_audited_without_secret(
     headers = await _auth(client, "token_user")
 
     created = await client.post(
-        "/api/users/me/tokens", headers=headers, json={"name": "CI runner"}
+        "/api/users/me/tokens", headers=headers, json={"name": "CI runner", "current_password": "secret1234"}
     )
     assert created.status_code == 201
     body = created.json()
@@ -242,7 +242,7 @@ async def test_token_create_and_delete_are_audited_without_secret(
     assert len(create_rows) == 1
     assert create_rows[0].resource_type == "api_token"
     assert create_rows[0].resource_id == token_id
-    assert create_rows[0].meta == {"name": "CI runner"}
+    assert create_rows[0].meta == {"name": "CI runner", "access": "full"}
     serialized = _serialized(create_rows[0])
     assert raw_token not in serialized
     assert "token_hash" not in serialized

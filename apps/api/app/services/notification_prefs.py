@@ -52,6 +52,7 @@ EMIT_TYPE_MAP: dict[str, str] = {
     "admin.test": "system",
     "item.trashed": "system",
     "group.role": "system",
+    "group.added": "system",
 }
 
 # 預設例外：到期提醒只留站內與 web_push，不外送 email／line／telegram

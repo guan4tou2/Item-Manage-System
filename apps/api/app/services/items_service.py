@@ -210,6 +210,7 @@ async def list_items(
     low_stock: bool | None = None,
     unplaced: bool | None = None,
     item_ids: list[UUID] | None = None,
+    names_only: bool = False,
 ) -> ItemListResponse:
     criteria = [household_service.visible_item(owner_id)]
     if item_ids is not None:
@@ -256,6 +257,7 @@ async def list_items(
         low_stock=low_stock,
         unplaced=unplaced,
         viewer_id=owner_id,
+        names_only=names_only,
     )
     paths = await paths_for_items(session, [row[0] for row in rows])
     write_groups = await household_service.group_ids(session, owner_id, write=True)

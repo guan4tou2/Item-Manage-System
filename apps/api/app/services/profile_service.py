@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified, set_committed_value
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.password import hash_password, verify_password
+from app.models.external_channels import WebPushSubscription
 from app.models.user import User
 from app.schemas.user import PasswordChange, UserProfileUpdate
 from app.services import audit_service
@@ -15,7 +16,7 @@ from app.services import audit_service
 async def update_profile(
     session: AsyncSession, user: User, body: UserProfileUpdate
 ) -> User:
-    fields = body.model_dump(exclude_unset=True, exclude_none=True)
+    fields = body.model_dump(exclude_unset=True, exclude_none=True, exclude={"current_password"})
     if "email" in fields and fields["email"] != user.email:
         existing = (await session.execute(
             select(User).where(User.email == fields["email"], User.id != user.id)
@@ -64,6 +65,8 @@ async def change_password(
     )
     if version is None:
         raise HTTPException(status_code=409, detail="password or session changed")
+    # 其他裝置都登出了，推播也一起停；目前這台由網頁在改完密碼後重新登記。
+    await session.execute(delete(WebPushSubscription).where(WebPushSubscription.user_id == user.id))
     await session.commit()
     set_committed_value(user, "token_version", version)
     # 只記「發生了變更」，不記任何密碼欄位（明文／雜湊皆不可）

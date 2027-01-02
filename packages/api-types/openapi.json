@@ -556,7 +556,7 @@
           "users"
         ],
         "summary": "Link Start",
-        "description": "已登入者連結外部帳號：流程 cookie 記住是誰、哪個 session 版本發起的。",
+        "description": "已登入者連結外部帳號：流程 cookie 記住是誰、哪個 session 版本發起的。\n\n外部帳號等同一組新的登入方式，改密碼也不會失效，所以要先輸入目前的密碼。",
         "operationId": "link_start_api_users_me_identities__provider__link_post",
         "security": [
           {
@@ -574,6 +574,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/IdentityLinkRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -15130,6 +15147,27 @@
             "maxLength": 100,
             "minLength": 1,
             "title": "Name"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "full",
+              "assistant_read",
+              "assistant_write"
+            ],
+            "title": "Access"
+          },
+          "current_password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
           }
         },
         "type": "object",
@@ -15148,6 +15186,15 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "full",
+              "assistant_read",
+              "assistant_write"
+            ],
+            "title": "Access"
           },
           "last_used_at": {
             "anyOf": [
@@ -15175,6 +15222,7 @@
         "required": [
           "id",
           "name",
+          "access",
           "last_used_at",
           "created_at",
           "token"
@@ -15191,6 +15239,15 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "full",
+              "assistant_read",
+              "assistant_write"
+            ],
+            "title": "Access"
           },
           "last_used_at": {
             "anyOf": [
@@ -15214,6 +15271,7 @@
         "required": [
           "id",
           "name",
+          "access",
           "last_used_at",
           "created_at"
         ],
@@ -19886,6 +19944,25 @@
         ],
         "title": "HistorySuggestions",
         "description": "歷史規則建議（草稿 payload.history 與 suggest-classification 共用形狀）。"
+      },
+      "IdentityLinkRequest": {
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "IdentityLinkRequest"
       },
       "IdentityRead": {
         "properties": {
@@ -29771,6 +29848,18 @@
               }
             ],
             "title": "Username"
+          },
+          "current_password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
           }
         },
         "additionalProperties": false,

@@ -36,5 +36,11 @@ export function safeNextPath(value: string | null | undefined): string | null {
   if (!value || value.length > 512) return null
   if (!value.startsWith("/") || value.startsWith("//")) return null
   if (/[\\\u0000-\u001f\u007f]/.test(value)) return null
+  // 瀏覽器會收掉 `.`、`..` 與 `%2e`：`/%2e//evil.example` 會變成 `//evil.example`，也就是別的網站。
+  // 所以看的是收完之後的結果，而且收完要跟原本一樣。
+  const pathname = value.split(/[?#]/)[0] ?? ""
+  let decoded: string
+  try { decoded = decodeURIComponent(pathname) } catch { return null }
+  if (decoded.includes("//") || decoded.includes("\\") || /(^|\/)\.\.?(\/|$)/.test(decoded)) return null
   return value
 }
