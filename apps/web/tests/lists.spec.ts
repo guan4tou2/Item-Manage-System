@@ -45,7 +45,8 @@ test("create list, add entries, toggle, delete entry", async ({ page, request })
   await expect(page.getByRole("checkbox", { name: "帳篷" })).toBeChecked()
   await expect(page.getByText(/已完成1／2/)).toBeVisible()
 
-  const row = page.getByRole("listitem").filter({ hasText: "睡袋" })
+  // 只看主內容：復原的 toast 也是一個寫著「睡袋」的 listitem
+  const row = page.getByRole("main").getByRole("listitem").filter({ hasText: "睡袋" })
   await row.getByRole("button", { name: "「睡袋」的其他操作" }).click()
   await page.getByRole("menuitem", { name: "刪除" }).click()
   await expect(row).toHaveCount(0)

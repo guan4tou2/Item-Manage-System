@@ -127,7 +127,7 @@ test('account switch warns about unsent stocktake and can be cancelled', async (
   await context.setOffline(true)
   await expect(page.getByText('離線中', { exact: false })).toBeVisible()
   const row = page.getByTestId('stocktake-row').filter({ hasText: '備用毛巾' })
-  await row.getByLabel('備用毛巾的實際數量').fill('2')
+  await row.getByLabel(/的實際數量$/).fill('2')
   await row.getByRole('button', { name: /^記錄/ }).click()
   await expect(page.getByText('待同步', { exact: false })).toBeVisible()
   await context.setOffline(false)
@@ -138,6 +138,8 @@ test('account switch warns about unsent stocktake and can be cancelled', async (
   await prompt.getByRole('button', { name: '取消' }).click()
   await expect(prompt).toHaveCount(0)
   await expect(page).toHaveURL(/home\?tab=settings/)
+  // 取消切換後，還沒送出的盤點記錄仍在那一場盤點裡
   await page.goto('/stocktakes')
+  await page.getByRole('link', { name: /^換季/ }).click()
   await expect(page.getByRole('button', { name: '同步待送記錄 (1)' })).toBeVisible()
 })
