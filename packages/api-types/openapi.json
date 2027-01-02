@@ -2169,16 +2169,34 @@
           "items-bulk"
         ],
         "summary": "Bulk Import Items",
+        "description": "從 CSV 建立物品。`dry_run=true` 做同樣的解析與驗證，但不寫入任何資料。\n\n已經存在的物品（編號相符）與家人的物品不會重複建立，列在 `skipped_rows`。",
         "operationId": "bulk_import_items_api_items_bulk_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Dry Run"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/Body_bulk_import_items_api_items_bulk_import_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2201,12 +2219,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/items": {
@@ -15225,6 +15238,22 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "default": "invalid"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
           }
         },
         "type": "object",
@@ -15296,6 +15325,14 @@
             "title": "Warnings",
             "default": []
           },
+          "placeholders": {
+            "items": {
+              "$ref": "#/components/schemas/BackupPlaceholder"
+            },
+            "type": "array",
+            "title": "Placeholders",
+            "default": []
+          },
           "reconciliation": {
             "items": {
               "$ref": "#/components/schemas/BackupReconciliationItem"
@@ -15313,6 +15350,30 @@
           "status"
         ],
         "title": "BackupImportResult"
+      },
+      "BackupPlaceholder": {
+        "properties": {
+          "entity": {
+            "type": "string",
+            "title": "Entity"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entity",
+          "index",
+          "name"
+        ],
+        "title": "BackupPlaceholder",
+        "description": "備份裡名稱是空白的列，以及還原時補上的名稱。`index` 從 0 起算，與 errors 相同。"
       },
       "BackupReconciliationItem": {
         "properties": {
@@ -16081,6 +16142,34 @@
         "title": "BulkImportRowError",
         "description": "`row`：檔案中的列號（標題列為 1；0 表示整個檔案）。\n\n`code`／`field`／`value` 供介面組出在地化訊息；`reason` 是英文說明（舊欄位，保留）。"
       },
+      "BulkImportSkippedRow": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "already_exists",
+              "not_yours"
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "code",
+          "name"
+        ],
+        "title": "BulkImportSkippedRow",
+        "description": "沒有匯入、但不是錯誤的列。\n\n`already_exists`：編號是自己的物品（含回收站裡的）。\n`not_yours`：編號是家人的物品，或檔案的擁有者欄寫著別人。"
+      },
       "BulkImportSummary": {
         "properties": {
           "created_count": {
@@ -16097,13 +16186,31 @@
             },
             "type": "array",
             "title": "Errors"
+          },
+          "would_create": {
+            "type": "integer",
+            "title": "Would Create"
+          },
+          "skipped_existing": {
+            "type": "integer",
+            "title": "Skipped Existing"
+          },
+          "skipped_rows": {
+            "items": {
+              "$ref": "#/components/schemas/BulkImportSkippedRow"
+            },
+            "type": "array",
+            "title": "Skipped Rows"
           }
         },
         "type": "object",
         "required": [
           "created_count",
           "total_rows",
-          "errors"
+          "errors",
+          "would_create",
+          "skipped_existing",
+          "skipped_rows"
         ],
         "title": "BulkImportSummary"
       },

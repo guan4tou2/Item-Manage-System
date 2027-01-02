@@ -834,7 +834,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bulk Import Items */
+        /**
+         * Bulk Import Items
+         * @description 從 CSV 建立物品。`dry_run=true` 做同樣的解析與驗證，但不寫入任何資料。
+         *
+         *     已經存在的物品（編號相符）與家人的物品不會重複建立，列在 `skipped_rows`。
+         */
         post: operations["bulk_import_items_api_items_bulk_import_post"];
         delete?: never;
         options?: never;
@@ -4593,6 +4598,13 @@ export interface components {
             name?: string | null;
             /** Message */
             message: string;
+            /**
+             * Code
+             * @default invalid
+             */
+            code: string;
+            /** Field */
+            field?: string | null;
         };
         /** BackupImportResult */
         BackupImportResult: {
@@ -4636,10 +4648,27 @@ export interface components {
              */
             warnings: string[];
             /**
+             * Placeholders
+             * @default []
+             */
+            placeholders: components["schemas"]["BackupPlaceholder"][];
+            /**
              * Reconciliation
              * @default []
              */
             reconciliation: components["schemas"]["BackupReconciliationItem"][];
+        };
+        /**
+         * BackupPlaceholder
+         * @description 備份裡名稱是空白的列，以及還原時補上的名稱。`index` 從 0 起算，與 errors 相同。
+         */
+        BackupPlaceholder: {
+            /** Entity */
+            entity: string;
+            /** Index */
+            index: number;
+            /** Name */
+            name: string;
         };
         /**
          * BackupReconciliationItem
@@ -4922,6 +4951,24 @@ export interface components {
             /** Value */
             value?: string | null;
         };
+        /**
+         * BulkImportSkippedRow
+         * @description 沒有匯入、但不是錯誤的列。
+         *
+         *     `already_exists`：編號是自己的物品（含回收站裡的）。
+         *     `not_yours`：編號是家人的物品，或檔案的擁有者欄寫著別人。
+         */
+        BulkImportSkippedRow: {
+            /** Row */
+            row: number;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "already_exists" | "not_yours";
+            /** Name */
+            name: string;
+        };
         /** BulkImportSummary */
         BulkImportSummary: {
             /** Created Count */
@@ -4930,6 +4977,12 @@ export interface components {
             total_rows: number;
             /** Errors */
             errors: components["schemas"]["BulkImportRowError"][];
+            /** Would Create */
+            would_create: number;
+            /** Skipped Existing */
+            skipped_existing: number;
+            /** Skipped Rows */
+            skipped_rows: components["schemas"]["BulkImportSkippedRow"][];
         };
         /** CandidateItem */
         CandidateItem: {
@@ -10771,7 +10824,9 @@ export interface operations {
     };
     bulk_import_items_api_items_bulk_import_post: {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
