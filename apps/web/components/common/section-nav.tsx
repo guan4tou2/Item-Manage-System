@@ -33,11 +33,17 @@ export interface SectionNavGroup {
 export function SectionLayout({
   label,
   groups,
+  notice,
   children,
 }: {
   /** 子頁清單的無障礙名稱，通常是區段名稱。 */
   label: string
   groups: readonly SectionNavGroup[]
+  /**
+   * 整個區段共用的提示，放在內容上方。只在清單常駐的寬度（1024px 以上）顯示：
+   * 較窄時使用者會先經過區段首頁，提示放在那裡。
+   */
+  notice?: ReactNode
   children: ReactNode
 }) {
   const pathname = usePathname()
@@ -78,7 +84,10 @@ export function SectionLayout({
           </div>
         ))}
       </nav>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">
+        {notice && <div className="hidden px-6 pt-6 empty:hidden lg:block">{notice}</div>}
+        {children}
+      </div>
     </div>
   )
 }

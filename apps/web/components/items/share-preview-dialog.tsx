@@ -1,6 +1,7 @@
 "use client"
 
 import type { components } from "@ims/api-types"
+import { formatQuantity } from "@/lib/format/quantity"
 import { useQuery } from "@tanstack/react-query"
 import { useLocale, useTranslations } from "next-intl"
 import { useState } from "react"
@@ -34,7 +35,7 @@ function SharedItemCard({ item, currency }: { item: SharedItem; currency: Curren
   const locale = useLocale()
   const fields = [
     [t("items.form.description"), item.description],
-    [t("items.form.quantity"), `${item.quantity} ${item.unit}`.trim()],
+    [t("items.form.quantity"), formatQuantity(item.quantity, item.unit, locale)],
     [t("items.form.category"), item.category],
     [t("items.form.location"), item.location],
     [t("items.form.barcode"), item.barcode],

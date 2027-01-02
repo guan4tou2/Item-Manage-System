@@ -523,10 +523,10 @@
     "signOut": "Sign out"
   },
   "appName": "Item Management System",
+  "appTagline": "Home item management",
   "home": {
     "school": "School",
     "schoolItems": "Schoolbag、Planner、Homework、Water bottle、Lunch utensils、Stationery、PE kit",
-    "sharedBy": "Shared by {username} · Can adjust stock",
     "title": "My home",
     "reminders": "Reminders",
     "today": "Due today",
@@ -610,7 +610,6 @@
     "resetTitle": "Clear all checks?"
   },
   "nav": {
-    "categories": "Categories",
     "collab": "Family sharing",
     "dashboard": "Home",
     "groups": {
@@ -622,13 +621,12 @@
     "items": "Items",
     "lists": "Lists",
     "locations": "Locations",
-    "notifications": "Notifications",
     "reports": "Reports",
     "scan": "Scan",
     "settings": "Settings",
     "stocktakes": "Stocktake",
     "statistics": "Statistics",
-    "taxonomy": "Taxonomy"
+    "taxonomy": "Categories and tags"
   },
   "dashboard": {
     "title": "Home",
@@ -828,8 +826,7 @@
     },
     "lookup": {
       "loading": "Looking up the barcode…",
-      "error": "The barcode could not be looked up.",
-      "retry": "Retry"
+      "error": "The barcode could not be looked up."
     },
     "candidates": {
       "title": "{count} matching items",
@@ -1068,15 +1065,10 @@
     "error": "Could not create your account. Try again.",
     "optionsFailed": "Could not reach the server to check how sign-up works on this site."
   },
-  "landing": {
-    "tagline": "Home item management"
-  },
   "interface": {
-    "filterItems": "Category, location and tags",
     "settingsSearch": "Search settings",
     "settingsEmpty": "No matching settings.",
     "clearQuery": "Clear search",
-    "listUnavailable": "This list is unavailable or you don’t have access.",
     "loadFailed": "Could not load this page. Try again.",
     "backHome": "Back to home",
     "notFound": "Page not found",
@@ -1142,7 +1134,6 @@
         "uploadFailed": "Upload failed",
         "retry": "Retry",
         "tooMany": "Up to 10 photos at a time. {count} ignored",
-        "create": "Start recognition",
         "creating": "Creating drafts…",
         "createFailed": "Could not create drafts. Try again",
         "skipped": "{count} photo(s) already had a draft and were skipped"
@@ -1314,7 +1305,6 @@
       "empty": "The trash is empty.",
       "loading": "Loading the trash",
       "loadFailed": "Could not load the trash.",
-      "quantity": "Quantity {count, number}",
       "restore": "Restore",
       "restoreNamed": "Restore {name}",
       "restored": "Restored {name}",
@@ -1343,7 +1333,6 @@
       "noResults": "No items match your search or filters.",
       "loadFailed": "Could not load items.",
       "refreshFailed": "Could not refresh items. Showing the last loaded results.",
-      "retry": "Retry",
       "pageUnavailable": "This page is no longer available.",
       "returnToPage": "Go to page {page}",
       "showFilters": "Filters",
@@ -1599,8 +1588,7 @@
     },
     "toast": {
       "created": "Added {name}",
-      "updated": "Saved {name}",
-      "saveFailed": "Could not save changes"
+      "updated": "Saved {name}"
     },
     "edit": {
       "title": "Edit item",
@@ -1884,8 +1872,7 @@
       "card": {
         "title": "Loan history",
         "history": "History",
-        "expectedReturn": "Expected return: {date}",
-        "borrowerUser": "{username} (internal user)"
+        "expectedReturn": "Expected return: {date}"
       },
       "actions": {
         "new": "New loan",
@@ -2134,7 +2121,7 @@
           "keywords": "monthly report, weekly summary"
         },
         "taxonomy": {
-          "title": "Categories, locations and tags",
+          "title": "Categories and tags",
           "keywords": "categories, locations, tags"
         },
         "tokens": {
@@ -2712,7 +2699,6 @@
     "cancel": "Cancel"
   },
   "viewer": {
-    "badge": "Viewer",
     "banner": {
       "title": "You are a viewer",
       "body": "You can view all items; content is maintained by group members",
@@ -2891,7 +2877,6 @@
     },
     "activity": {
       "title": "Household stock activity",
-      "empty": "Adjustments to shared items will appear here.",
       "failed": "Could not load household activity.",
       "unknownActor": "Former member",
       "adjusted": "Adjusted stock",
@@ -2936,14 +2921,11 @@
     "partitionProgress": "Progress by location",
     "unlocated": "No location",
     "progress": "{counted, number} of {total, number} counted",
-    "noPartitions": "No items are shared with this household.",
-    "progressFailed": "Could not load location progress.",
     "unassigned": "Anyone can count",
     "assigneeUnavailable": "Assignee unavailable",
     "assignLocation": "Assign {name}",
     "assignmentFailed": "Could not assign this location.",
-    "assignedElsewhere": "Another member is assigned to this location.",
-    "countConflict": "The count or stock level changed. Select the item again to review and recount."
+    "assignedElsewhere": "Another member is assigned to this location."
   },
   "foodPlus": {
     "unopenedToMove": "Move only unopened stock. Lower the amount and try again.",
@@ -3625,6 +3607,7 @@
     "validation": "Some fields are not valid. Fix them and submit again.",
     "tooLarge": "The file is too large. Choose a smaller one.",
     "rateLimited": "Too many attempts. Try again in {seconds} seconds.",
+    "rateLimitedMinutes": "Too many attempts. Try again in {minutes} minutes.",
     "rateLimitedUnknown": "Too many attempts. Try again later.",
     "server": "The server ran into a problem. Try again shortly.",
     "unknown": "Could not complete this. Try again.",

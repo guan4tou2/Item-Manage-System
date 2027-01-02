@@ -523,10 +523,10 @@
     "signOut": "登出"
   },
   "appName": "物品管理系統",
+  "appTagline": "家庭物品管理",
   "home": {
     "school": "上學",
     "schoolItems": "書包、聯絡簿、作業、水壺、餐具、文具、運動服",
-    "sharedBy": "由{username}分享，可調整庫存",
     "title": "我的家",
     "reminders": "提醒",
     "today": "今天到期",
@@ -610,7 +610,6 @@
     "resetTitle": "要清除勾選嗎？"
   },
   "nav": {
-    "categories": "分類",
     "collab": "家人共用",
     "dashboard": "首頁",
     "groups": {
@@ -622,13 +621,12 @@
     "items": "物品",
     "lists": "清單",
     "locations": "位置",
-    "notifications": "通知",
     "reports": "報表",
     "scan": "掃描",
     "settings": "設定",
     "stocktakes": "盤點",
     "statistics": "統計",
-    "taxonomy": "分類與位置"
+    "taxonomy": "分類與標籤"
   },
   "dashboard": {
     "title": "首頁",
@@ -828,8 +826,7 @@
     },
     "lookup": {
       "loading": "查詢條碼中…",
-      "error": "無法查詢這個條碼。",
-      "retry": "重試"
+      "error": "無法查詢這個條碼。"
     },
     "candidates": {
       "title": "找到{count}件",
@@ -1068,15 +1065,10 @@
     "error": "無法建立帳號，請再試一次。",
     "optionsFailed": "連不上伺服器，無法確認本站的註冊方式。"
   },
-  "landing": {
-    "tagline": "家庭物品管理"
-  },
   "interface": {
-    "filterItems": "分類、位置與標籤",
     "settingsSearch": "搜尋設定",
     "settingsEmpty": "找不到符合的設定。",
     "clearQuery": "清除搜尋",
-    "listUnavailable": "找不到這份清單，或你沒有查看權限。",
     "loadFailed": "無法載入內容，請再試一次。",
     "backHome": "回到首頁",
     "notFound": "找不到這個頁面",
@@ -1142,7 +1134,6 @@
         "uploadFailed": "上傳失敗",
         "retry": "重試",
         "tooMany": "一次最多10張，已忽略{count}張",
-        "create": "開始辨識",
         "creating": "建立草稿中…",
         "createFailed": "無法建立草稿，請再試一次",
         "skipped": "已有草稿的照片已略過{count}張"
@@ -1314,7 +1305,6 @@
       "empty": "垃圾桶沒有物品。",
       "loading": "正在載入垃圾桶",
       "loadFailed": "無法載入垃圾桶。",
-      "quantity": "數量{count, number}",
       "restore": "還原",
       "restoreNamed": "還原{name}",
       "restored": "已還原「{name}」",
@@ -1343,7 +1333,6 @@
       "noResults": "沒有符合條件的物品。",
       "loadFailed": "無法載入物品清單。",
       "refreshFailed": "無法更新物品清單，目前顯示上次載入的結果。",
-      "retry": "重試",
       "pageUnavailable": "這一頁已無資料。",
       "returnToPage": "前往第{page}頁",
       "showFilters": "篩選",
@@ -1599,8 +1588,7 @@
     },
     "toast": {
       "created": "已新增「{name}」",
-      "updated": "已儲存「{name}」",
-      "saveFailed": "儲存失敗"
+      "updated": "已儲存「{name}」"
     },
     "edit": {
       "title": "編輯物品",
@@ -1884,8 +1872,7 @@
       "card": {
         "title": "借出紀錄",
         "history": "歷史紀錄",
-        "expectedReturn": "預計歸還：{date}",
-        "borrowerUser": "{username}（站內使用者）"
+        "expectedReturn": "預計歸還：{date}"
       },
       "actions": {
         "new": "新增借出",
@@ -2134,8 +2121,8 @@
           "keywords": "月報、週報、每月、每週"
         },
         "taxonomy": {
-          "title": "分類／位置／標籤",
-          "keywords": "分類、位置、標籤"
+          "title": "分類與標籤",
+          "keywords": "分類、標籤、位置"
         },
         "tokens": {
           "title": "API權杖",
@@ -2712,7 +2699,6 @@
     "cancel": "取消"
   },
   "viewer": {
-    "badge": "檢視者",
     "banner": {
       "title": "你是檢視者",
       "body": "可以查看所有物品，內容由群組成員維護",
@@ -2891,7 +2877,6 @@
     },
     "activity": {
       "title": "家庭庫存動態",
-      "empty": "共享物品的庫存調整會顯示於此。",
       "failed": "無法載入家庭庫存動態。",
       "unknownActor": "已離開的成員",
       "adjusted": "調整庫存",
@@ -2936,14 +2921,11 @@
     "partitionProgress": "各位置盤點進度",
     "unlocated": "未設定位置",
     "progress": "已盤點{counted, number}／{total, number}件",
-    "noPartitions": "這個家庭目前沒有共用物品。",
-    "progressFailed": "無法載入各位置盤點進度。",
     "unassigned": "可由任何成員盤點",
     "assigneeUnavailable": "指派成員已無法盤點",
     "assignLocation": "指派「{name}」",
     "assignmentFailed": "無法指派此位置。",
-    "assignedElsewhere": "此位置已指派給其他成員。",
-    "countConflict": "盤點紀錄或庫存已變更。請重新選擇物品，確認後再盤點。"
+    "assignedElsewhere": "此位置已指派給其他成員。"
   },
   "foodPlus": {
     "unopenedToMove": "只能分裝未開封庫存，請減少數量後再試一次。",
@@ -3625,6 +3607,7 @@
     "validation": "有欄位的內容不正確，請修正後再送出。",
     "tooLarge": "檔案太大，請換一個較小的檔案。",
     "rateLimited": "嘗試次數過多，請在{seconds}秒後再試。",
+    "rateLimitedMinutes": "嘗試次數過多，請在{minutes}分鐘後再試。",
     "rateLimitedUnknown": "嘗試次數過多，請稍後再試。",
     "server": "伺服器發生錯誤，請稍後再試。",
     "unknown": "無法完成操作，請再試一次。",

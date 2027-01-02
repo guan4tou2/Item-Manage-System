@@ -46,7 +46,6 @@ vi.mock("@tanstack/react-query", async (original) => ({
   useQueries: ({ queries }: { queries: unknown[] }) => queries.map((_, index) => items.states[index] ?? {}),
 }))
 vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "token" }))
-vi.mock("@/components/dashboard/use-auto-retry", () => ({ useAutoRetry: () => undefined }))
 
 vi.mock("sonner", () => ({
   toast: Object.assign(

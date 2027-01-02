@@ -39,7 +39,7 @@ export default function ListsPage() {
   }
 
   return (
-    <PageFrame>
+    <PageFrame width="reading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{t("lists.title")}</PageTitle>
         <EditableOnly>

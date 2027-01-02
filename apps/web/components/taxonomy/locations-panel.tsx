@@ -46,7 +46,6 @@ const EXPANDED_KEY = "ims.locations.expanded"
 /** 一次輸入多層時的分隔符號：廚房/冰箱/冷凍層。 */
 const PATH_SEPARATOR = /[/／>›]/
 
-
 function readStoredExpanded(): number[] | null {
   try {
     const raw = localStorage.getItem(EXPANDED_KEY)
@@ -207,6 +206,7 @@ export function LocationsPanel() {
   }
 
   const failure = (error: unknown, fallback: string, name?: string) => {
+    // 位置 API 把原因放在 `detail.code`（`duplicate_name`、`has_items`、`has_children`）
     const { code } = errorDetail(error)
     const shared = sharingError(t, error)
     if (shared) return shared

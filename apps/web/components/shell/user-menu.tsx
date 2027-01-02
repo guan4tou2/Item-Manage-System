@@ -1,5 +1,6 @@
 "use client"
 
+import { markSignedOut } from "@/lib/auth/return-path"
 import Link from "next/link"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
@@ -63,6 +64,8 @@ export function UserMenu() {
   }
 
   async function performLogout() {
+    // 先標記：store 一清空外框就會導向登入頁，那時不該帶回這一頁
+    markSignedOut()
     try {
       await logout.mutateAsync()
     } finally {

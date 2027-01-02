@@ -3,7 +3,6 @@
 import { useSearchParams } from 'next/navigation'
 
 import { EditableOnly } from '@/components/common/editable-only'
-import { useAutoRetry } from '@/components/dashboard/use-auto-retry'
 import { HouseholdActivity } from '@/components/inventory/household-activity'
 
 import { Checklists } from './checklists'
@@ -21,7 +20,6 @@ import { Reminders } from './reminders'
 const columns = 'grid items-start gap-x-10 gap-y-8 lg:grid-cols-2'
 
 export function HouseholdHub() {
-  useAutoRetry()
   const raw = useSearchParams().get('tab')
   const tab: HomeTab = HOME_TABS.includes(raw as HomeTab) ? (raw as HomeTab) : 'today'
   return (

@@ -10,7 +10,6 @@ import { toast } from 'sonner'
 import { BlockEmpty, BlockLoading, QueryBlock } from '@/components/common/block-state'
 import { PageFrame, PageHeading } from '@/components/common/page-frame'
 import { showUndoToast } from '@/components/common/undo-toast'
-import { useAutoRetry } from '@/components/dashboard/use-auto-retry'
 import {
   NotificationItem,
   notificationItemId,
@@ -78,7 +77,6 @@ function Notifications() {
   const t = useTranslations()
   const locale = useLocale()
   const describe = useApiErrorMessage()
-  useAutoRetry()
   const unreadOnly = useSearchParams().get('filter') === 'unread'
   const [limit, setLimit] = useState(PAGE)
   const [hidden, setHidden] = useState<string[]>([])

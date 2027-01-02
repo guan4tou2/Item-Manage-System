@@ -7,6 +7,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { isConnectivityFailure } from '@/lib/api/errors'
 
+import { useAutoRetry } from './use-auto-retry'
+
 /** 同一頁有兩個以上的區塊因連線或伺服器問題讀不到時，才在頁面頂端集中提示。 */
 const THRESHOLD = 2
 
@@ -17,6 +19,8 @@ const THRESHOLD = 2
 export function ConnectionBanner() {
   const t = useTranslations('state')
   const client = useQueryClient()
+  // 外框常駐：每一頁讀取失敗的區塊在連線恢復後自己重試
+  useAutoRetry()
   const cache = client.getQueryCache()
 
   const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache])

@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 
+import { safeReturnPath } from "@/lib/auth/return-path"
+
 const PROTECTED_PREFIXES = [
   "/dashboard",
   "/home",
@@ -33,8 +35,12 @@ export function proxy(req: NextRequest) {
   const loggedIn = hasToken(req)
 
   if (isProtected(pathname) && !loggedIn) {
+    // 登入後回到原本要去的頁面；只帶站內相對路徑
+    const returnTo = safeReturnPath(pathname + req.nextUrl.search)
     const url = req.nextUrl.clone()
     url.pathname = "/login"
+    url.search = ""
+    if (returnTo) url.searchParams.set("next", returnTo)
     return NextResponse.redirect(url)
   }
 
@@ -45,9 +51,9 @@ export function proxy(req: NextRequest) {
   }
 
   if (AUTH_ONLY_PATHS.includes(pathname) && loggedIn) {
-    const url = req.nextUrl.clone()
-    url.pathname = "/dashboard"
-    return NextResponse.redirect(url)
+    // 已登入又開到登入頁（例如另一個分頁已登入）：有安全的 next 就直接過去
+    const returnTo = safeReturnPath(req.nextUrl.searchParams.get("next"))
+    return NextResponse.redirect(new URL(returnTo ?? "/dashboard", req.nextUrl.origin))
   }
 
   return NextResponse.next()

@@ -60,7 +60,7 @@ describe("MobileNav", () => {
     expect(within(inventory).getByText(messages.nav.items)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.scan)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.stocktakes)).toBeInTheDocument()
-    expect(within(inventory).getByText(messages.nav.categories)).toBeInTheDocument()
+    expect(within(inventory).getByText(messages.nav.taxonomy)).toBeInTheDocument()
     expect(within(inventory).getByText(messages.nav.locations)).toBeInTheDocument()
 
     expect(screen.getByTestId("nav-group-header-inventory")).toHaveAttribute(

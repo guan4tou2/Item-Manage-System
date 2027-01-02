@@ -1,6 +1,7 @@
 "use client"
 
 import { ArrowDownAZ, ChevronDown, ChevronRight, Minus, Plus } from "lucide-react"
+import { formatQuantity } from "@/lib/format/quantity"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Fragment, useState } from "react"
@@ -39,7 +40,7 @@ interface ItemsTableProps {
 }
 
 function quantityText(item: ItemRead) {
-  return `${item.quantity.toLocaleString("en-US")}${item.unit ? ` ${item.unit}` : ""}`
+  return formatQuantity(item.quantity, item.unit)
 }
 
 function isLow(item: ItemRead) {

@@ -1,4 +1,5 @@
 "use client"
+import { clearSignedOut, markSignedOut } from "@/lib/auth/return-path"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
@@ -19,11 +20,13 @@ export function LogoutAllSection() {
   const logoutAll = useLogoutAll()
 
   const confirm = async () => {
+    markSignedOut()
     try {
       await logoutAll.mutateAsync()
       // 成功後 store 已清空；對齊 user-menu 的登出做法導回登入頁
       router.push("/login")
     } catch (error) {
+      clearSignedOut()
       toast.error(describe(error, t("failed")))
     }
   }

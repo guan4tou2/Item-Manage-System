@@ -6,7 +6,7 @@ import enMessages from '@/messages/en.json'
 import zhMessages from '@/messages/zh-TW.json'
 
 import { ActivityFeed, describeActivity } from './activity-feed'
-import { formatRelativeTime } from './relative-time'
+import { formatRelativeTime } from '@/lib/format/date'
 
 let result: Record<string, unknown> = {}
 vi.mock('@/lib/hooks/use-stats', () => ({

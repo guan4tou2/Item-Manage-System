@@ -35,7 +35,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
             "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-md",
           description: "group-[.toast]:text-muted-foreground",
           actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground group-[.toast]:min-h-9",
+            // 外觀維持 36px 高，命中區用 hit-area 擴到 44×44px（DESIGN.md §5）
+            "hit-area [--hit-x:4px] [--hit-y:4px] group-[.toast]:bg-primary group-[.toast]:text-primary-foreground group-[.toast]:min-h-9",
           cancelButton:
             "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
         },

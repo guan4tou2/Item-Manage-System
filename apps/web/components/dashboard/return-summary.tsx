@@ -13,7 +13,7 @@ import { useAuthStore } from '@/lib/auth/auth-store'
 import { useAccessToken } from '@/lib/auth/use-auth'
 import { formatDate } from '@/lib/format/date'
 
-import { formatRelativeTime } from './relative-time'
+import { formatRelativeTime } from '@/lib/format/date'
 import { rowLink, sectionLink } from './section'
 
 // 到期、低庫存、借出與提醒已經是首頁本身的區塊，這裡只補首頁沒有的兩項。

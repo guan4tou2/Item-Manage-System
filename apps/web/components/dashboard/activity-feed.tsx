@@ -8,7 +8,7 @@ import { BlockError, BlockLoading } from '@/components/common/block-state'
 import type { ActivityEntry } from '@/lib/api/stats'
 import { useActivity } from '@/lib/hooks/use-stats'
 
-import { formatRelativeTime } from './relative-time'
+import { formatRelativeTime } from '@/lib/format/date'
 import { DashboardSection, rowLink } from './section'
 
 type Sentence = { key: string; values?: Record<string, string | number> }

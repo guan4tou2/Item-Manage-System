@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 
-import { formatRelativeTime } from '@/components/dashboard/relative-time'
+import { formatRelativeTime } from '@/lib/format/date'
 import { Button } from '@/components/ui/button'
 import type { NotificationRead } from '@/lib/api/notifications'
 import { cn } from '@/lib/utils'

@@ -1,6 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import { formatQuantity } from '@/lib/format/quantity'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 
@@ -45,7 +46,7 @@ export function DuplicateReview({ open, onOpenChange }: { open: boolean; onOpenC
                   >
                     <span className="min-w-0">{item.name}</span>
                     <span className="shrink-0 font-normal tabular-nums text-muted-foreground">
-                      {item.quantity} {item.unit}
+                      {formatQuantity(item.quantity, item.unit)}
                     </span>
                   </Link>
                 ))}

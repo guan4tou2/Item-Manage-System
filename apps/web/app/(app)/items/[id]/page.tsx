@@ -429,10 +429,7 @@ export default function ItemDetailPage() {
         ) : null}
         {!pending ? (
           <Disclosure title={t("handoff.center")}>
-            {/* ItemHandoff（WS-2）自己帶卡片外框與同名標題；放進收合列時先用選擇器拿掉，見 ws3-items.md 的請求 */}
-            <div className="[&>section]:rounded-none [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section>h2:first-child]:sr-only">
-              <ItemHandoff id={i.id} />
-            </div>
+            <ItemHandoff id={i.id} />
           </Disclosure>
         ) : null}
         <Disclosure title={t("inventory.insights.title")}>
@@ -441,8 +438,8 @@ export default function ItemDetailPage() {
         <Disclosure title={t("items.history.title")}>
           <QuantityHistory itemId={i.id} unit={i.unit} />
         </Disclosure>
+        {canManage ? <AssetPanel id={i.id} /> : null}
       </div>
-      {canManage ? <AssetPanel id={i.id} /> : null}
 
       {isOwner && pending?.kind !== "delete" && (
         <div className="flex flex-wrap items-center gap-2">

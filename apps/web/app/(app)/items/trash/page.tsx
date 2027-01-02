@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { formatQuantity } from "@/lib/format/quantity"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -105,7 +106,7 @@ export default function ItemTrashPage() {
                   key={item.id}
                   title={item.name}
                   subtitle={item.location?.path}
-                  value={<span className="tabular-nums">{item.quantity.toLocaleString()}{item.unit ? ` ${item.unit}` : ""}</span>}
+                  value={<span className="tabular-nums">{formatQuantity(item.quantity, item.unit)}</span>}
                   actions={
                     <EditableOnly>
                       <Button

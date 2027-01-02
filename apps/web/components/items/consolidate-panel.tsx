@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { formatQuantity } from '@/lib/format/quantity'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRef, useState } from 'react'
@@ -210,7 +211,7 @@ export function ConsolidatePanel({ id }: { id: string }) {
                 {data.candidates.map((entry) => (
                   <li key={entry.item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                     <Link href={`/items/${entry.item.id}`} className="inline-flex min-h-11 items-center break-all font-medium hover:underline">
-                      {entry.item.name} · {entry.item.quantity} {entry.item.unit}
+                      {entry.item.name} · {formatQuantity(entry.item.quantity, entry.item.unit, locale)}
                     </Link>
                     {entry.blocked
                       ? <p className="text-muted-foreground">{t.has(`errors.${entry.blocked}`) ? t(`errors.${entry.blocked}`) : t('failed')}</p>

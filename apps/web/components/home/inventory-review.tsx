@@ -1,6 +1,7 @@
 'use client'
 
 import type { components } from '@ims/api-types'
+import { formatQuantity } from '@/lib/format/quantity'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -90,7 +91,7 @@ function ReviewRow({ item, readOnly }: { item: ReviewItem; readOnly: boolean }) 
             {item.name}
           </Link>
           <span className="max-w-32 text-right text-sm font-medium tabular-nums">
-            {fmt.number(item.quantity)} {item.unit}
+            {formatQuantity(item.quantity, item.unit)}
           </span>
         </div>
         <p className="text-sm text-muted-foreground">

@@ -1,5 +1,6 @@
 "use client"
 
+import type { Route } from "next"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, type ReactNode } from "react"
 
@@ -8,6 +9,7 @@ import { AppShell } from "@/components/shell/app-shell"
 import { MeSync } from "@/components/shell/me-sync"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuthStore } from "@/lib/auth/auth-store"
+import { loginUrlForCurrentPage } from "@/lib/auth/return-path"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -29,7 +31,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     // redirect. Only runs post-hydration so cold loads with a valid cookie
     // aren't bounced to /login.
     if (hydrated && token === null) {
-      router.replace("/login")
+      // 工作階段結束：登入後回到這一頁（自己按登出的不帶）
+      router.replace(loginUrlForCurrentPage() as Route)
     }
   }, [hydrated, token, router])
 

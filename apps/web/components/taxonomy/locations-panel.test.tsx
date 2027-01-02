@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+
+import { ApiError } from "@/lib/api/client"
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
@@ -243,7 +245,7 @@ describe("LocationsPanel", () => {
   })
 
   it("keeps the typed name and shows the reason when the server refuses", async () => {
-    const mutateAsync = vi.fn().mockRejectedValue({ body: { detail: { code: "duplicate_name" } } })
+    const mutateAsync = vi.fn().mockRejectedValue(new ApiError(409, { detail: { code: "duplicate_name" } }))
     hooks.create.mockReturnValue({ mutateAsync, isPending: false })
     const user = userEvent.setup()
     renderPanel()

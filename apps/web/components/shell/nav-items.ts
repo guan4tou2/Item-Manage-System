@@ -11,7 +11,6 @@ export type NavKey =
   | "scan"
   | "statistics"
   | "reports"
-  | "notifications"
   | "lists"
   | "collab"
   | "settings"
@@ -23,7 +22,10 @@ export interface NavItem {
   labelKey: string
 }
 
-/** 首層導覽（桌面橫列／行動 drawer 群組共同來源）。 */
+/**
+ * 首層導覽（桌面橫列／行動 drawer 群組共同來源）。
+ * 通知不在這裡：頁首的鈴鐺在每個寬度都常駐，再列一次就是重複的入口。
+ */
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "dashboard", href: "/dashboard", labelKey: "nav.dashboard" },
   { key: "items", href: "/items", labelKey: "nav.items" },
@@ -31,14 +33,23 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "shopping", href: "/shopping", labelKey: "home.shopping" },
   { key: "home", href: "/home", labelKey: "home.title" },
   { key: "stocktakes", href: "/stocktakes" as Route, labelKey: "nav.stocktakes" },
-  { key: "categories", href: "/categories" as Route, labelKey: "nav.categories" },
+  { key: "categories", href: "/settings/taxonomy" as Route, labelKey: "nav.taxonomy" },
   { key: "locations", href: "/locations" as Route, labelKey: "nav.locations" },
   { key: "statistics", href: "/statistics", labelKey: "nav.statistics" },
-  { key: "notifications", href: "/notifications", labelKey: "nav.notifications" },
   { key: "lists", href: "/lists", labelKey: "nav.lists" },
   { key: "collab", href: "/collaboration", labelKey: "nav.collab" },
   { key: "settings", href: "/settings", labelKey: "nav.settings" },
 ]
+
+/**
+ * 目前頁面屬於哪個入口：網址相同或在它底下，而且沒有更精確的入口
+ * （`/settings/taxonomy` 算「分類與標籤」，不同時標示「設定」）。
+ */
+export function isNavActive(item: Pick<NavItem, "href">, pathname: string): boolean {
+  const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
+  if (!under(item.href)) return false
+  return !NAV_ITEMS.some((other) => other.href.length > item.href.length && under(other.href))
+}
 
 const STATISTICS_ITEM: NavItem = {
   key: "statistics",
@@ -87,7 +98,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: "collab",
     labelKey: "nav.groups.collab",
-    items: pick("home", "shopping", "notifications", "lists", "collab"),
+    items: pick("home", "shopping", "lists", "collab"),
   },
   {
     id: "system",

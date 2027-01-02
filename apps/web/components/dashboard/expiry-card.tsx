@@ -9,7 +9,7 @@ import type { ItemRead } from '@/lib/api/items'
 import { useItems } from '@/lib/hooks/use-items'
 import { cn } from '@/lib/utils'
 
-import { daysFromToday } from './relative-time'
+import { daysFromToday } from '@/lib/format/date'
 import { DashboardSection, rowLink } from './section'
 
 const SHOWN = 3

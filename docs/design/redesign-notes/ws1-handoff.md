@@ -275,3 +275,67 @@ WS-3（`items-table.tsx`）、WS-4（採買、盤點、清單）把手機卡片�
 | 讓 /api/stats 不回應 | 約 13 秒（逾時 12 秒）出現錯誤，而不是無限載入 |
 
 截圖：`ops-*.png`、`shell-before-*.png`、`shell-after-*.png`（375、768、1024、1280、1536）。
+
+## 10. 整合回合（六個頁面工作流合併後，2027-01-02）
+
+從 `feat/phase53-58-family-deploy`（`69015c6`）接續，處理各工作流筆記裡給 WS-1 的請求。沒有改 `apps/api` 與 `packages/api-types`。
+
+### 做了什麼
+
+| 項目 | 結果 | 來源 |
+| --- | --- | --- |
+| 導覽 | 「分類」入口改成「分類與標籤」→ `/settings/taxonomy`（`nav.taxonomy`）；`/categories` 只剩轉址、不是入口。通知只有鈴鐺，從「更多」與抽屜移除。作用中的入口用 `isNavActive`（最精確比對）：在分類與標籤頁不會同時標示「設定」。設定導覽的名稱改成「分類與標籤」，關鍵字保留「位置」讓搜尋找得到。到達頁 `/dashboard`，`/home` 維持底欄第五格。 | WS-5、WS-2、WS-6 |
+| 登入後回原頁 | `proxy.ts`、`(app)/layout.tsx`、閒置登出帶 `?next=`；登入表單與第三方登入帶回去。`lib/auth/return-path.ts` 的 `safeReturnPath` 只接受以單一 `/` 開頭的站內路徑（拒絕絕對網址、`//`、反斜線、控制字元、`..`、登入相關頁）。自己按登出不帶（`markSignedOut`），避免下一位家人被帶到上一個人的頁面。待加入的家庭邀請仍優先。 | WS-3（RO-05） |
+| 429 訊息 | `describeApiError` 在有 `Retry-After` 時優先顯示要等多久，90 秒以上改用分鐘（`errors.rateLimitedMinutes`）。`features/auth/form-errors.ts` 的繞道可以留著，也可以拿掉。 | WS-7 |
+| 物件形式的錯誤代碼 | `parseApiError().code` 也讀 `detail: { code }`；`locations-panel.tsx` 不再自己解析。 | WS-5 |
+| 命中區 | toast 的「復原」外觀 40×36，命中區 48×44。`Switch` 從基礎層第一版就有上下各 10px 的命中區（24 → 44px），設定頁包的 `<label class="min-h-11">` 仍有用（點文字也能切換），不用拿掉。`Checkbox` 同理。 | WS-4、WS-6、WS-2 |
+| `SectionLayout` | 新增 `notice`（只在 1024px 以上顯示）；設定頁的「成為管理員」改用它。 | WS-6 |
+| `BlockEmpty` | 接受 `data-testid` 等 div 屬性，外面不用再包一層。 | WS-3 |
+| 物品頁的區段 | `LoanCard`、`Reminders`（物品頁模式）、`ItemHandoff`、`AssetPanel` 不再各自加卡片外框；資產併入頁面的收合列。借出的預計歸還日用 `formatDate` 並標示逾期，「新增借出」改成次要按鈕。這四個元件只有物品頁在用，所以直接改，沒有加模式參數。 | WS-3 |
+| 共用程式 | `formatRelativeTime`、`daysFromToday` 移到 `lib/format/date`；`useAutoRetry` 移到 `components/common` 並由連線橫幅在外框常駐，各頁不用再呼叫。新增 `lib/format/quantity.ts` 的 `formatQuantity`。 | WS-2 |
+| 訊息目錄 | `landing.tagline` → `appTagline`，`landing` 命名空間刪除；刪除 17 個沒有引用的鍵（含 `familyPlus.countConflict`、`home.sharedBy`、`nav.categories`、`nav.notifications`）。整合前 2986 個鍵，新增 2 個、刪除 17 個，現在 2971 個；zh-TW 與 en 完全對應。 | WS-7、WS-4、WS-3 |
+| DESIGN.md | §6、§7.1、§7.2、§7.5、§7.7、§10 改成實際行為。 | WS-2、WS-4、WS-6 |
+
+刪除的鍵：`nav.categories`、`nav.notifications`、`scan.lookup.retry`、`landing.tagline`、`interface.filterItems`、`interface.listUnavailable`、
+`ai.drafts.upload.create`、`items.trash.quantity`、`items.list.retry`、`items.toast.saveFailed`、`collab.loan.card.borrowerUser`、`viewer.badge`、
+`inventory.activity.empty`、`familyPlus.noPartitions`、`familyPlus.progressFailed`、`familyPlus.countConflict`、`home.sharedBy`。
+
+檢查方式：`output/redesign/ws1/unused-messages.cjs`（依翻譯函式變數對應命名空間，逐檔比對字面值與模板）。它另外列出 28 個「找不到字面值」的鍵，
+人工確認後都保留：`settings.index.pages.*.keywords` 等 21 個由帶點的變數組出（`t(`${key}.keywords`)`），`errors.*` 6 個由 `t(parsed.kind)` 使用，
+`operations.succeeded` 無法確定。`home.*` 因為底欄的 `home.${key}` 模板，這個檢查看不出哪些沒人用，`home.sharedBy` 是依 WS-3 的筆記人工確認後刪除。
+
+### 一致性檢查（`output/redesign/ws1/sweep.mjs`、`sheet.mjs`）
+
+43 個頁面 × 375／1280 × 亮／暗，共 172 張截圖與一份量測（`sweep1/report.json`）：
+
+- 一致：每頁一個 `h1`（`text-2xl font-semibold`）；第二層頁面都有 `BackLink`；主要按鈕在標題右側或表單結尾；沒有巢狀卡片、眉標、表情符號；
+  沒有水平溢出；主控台沒有錯誤（含缺少訊息鍵）；「重試」只有一個說法；不可復原的確認鍵都是 destructive 樣式。
+- 已修正：數量與單位有四種寫法（有無千分位、有無空白、`en-US` 寫死）→ 11 處改用 `formatQuantity`；收據的購買日是原始 ISO 字串 → `formatDate`；
+  `/lists` 是寬版而其他簡單清單頁（家人共用、通知、垃圾桶）是閱讀寬度 → 改成閱讀寬度。
+- 留給負責人決定，見下。
+
+### 需要負責人決定
+
+1. 通知頁出現已退役的「儀表板」：那是資料庫裡舊的歡迎通知內文（伺服器資料），要不要用一次性的資料更新清掉。
+2. `/items/drafts` 每張草稿卡各有一個主要按鈕（畫面上最多 14 個）。它是審核佇列，一卡一個主要動作說得通；若要只留一個，需要重新設計成逐張審核。
+3. `/lists/:id` 的「刪除清單」是紅色文字連結，物品頁的「移到垃圾桶」也是文字；其他頁的刪除在「⋯」選單或是按鈕。要不要統一成一種。
+4. 手機上 `/locations` 的兩個按鈕在標題與說明下方（說明太長時 `PageHeading` 會換行），其他頁在標題右側。要不要把說明拿掉或縮短。
+5. 物品頁數量的數字與單位分開排版（大字數字、小字單位），沒有用 `formatQuantity`；首頁搜尋結果的「可用／總量」也維持原樣。
+6. 各工作流筆記裡原本就列給負責人的事項（我的家是否長期保留、單筆掃描留在掃描頁、估值極端值是否省略小數、正式站的語音輸入權限、
+   `/items/labels` 與 `/locations/labels` 是否合併）沒有變動。
+7. WS-7 提的「統計六個區塊同時失敗時讓區塊安靜一點」沒有做：連線橫幅出現時各區塊仍顯示自己的錯誤。
+8. API 的 CORS 沒有 `Access-Control-Expose-Headers: Retry-After`（開發環境跨來源時讀不到秒數）與 multipart 驗證失敗回 500，屬於後端。
+
+### 實際操作（`output/redesign/ws1/verify-integration.mjs`，1280 與 375 各一次，16/16 通過）
+
+未登入開 `/items/new?from=verify` → 登入 → 回到同一頁；三種不安全的 `next` 都留在本站；清掉權杖後重新整理 → 登入頁帶 `next` → 回到通知偏好；
+自己登出 → 登入頁不帶 `next`、登入後到首頁；「更多」與抽屜只有一個作用中的「分類與標籤」、沒有通知；13 個入口都到得了、`/categories` 轉到分類與標籤；
+物品頁沒有卡片外框、資產列可展開；toast「復原」點在上緣外 3px 仍然有效。
+
+### 沒有驗證的事
+
+- e2e（`apps/web/tests`）仍然沒有執行；這一輪又改了 `navigation.spec.ts` 的一個連結名稱。
+- 第三方登入帶 `next` 只有單元測試，沒有對真的 Google／LINE 走過。
+- 閒置登出帶 `next` 沒有實際等到逾時，只確認了權杖消失的情況。
+- 英文語系只靠單元測試與鍵的對應檢查，這一輪沒有用英文畫面截圖。
+

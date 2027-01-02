@@ -19,7 +19,7 @@ import { InstallPwaButton } from "@/components/pwa/install-pwa-button"
 
 import { SiteBrand } from "@/components/common/site-brand"
 import { MobileNav } from "./mobile-nav"
-import { NAV_ITEMS, STATS_MENU_ITEMS } from "./nav-items"
+import { isNavActive, NAV_ITEMS, STATS_MENU_ITEMS } from "./nav-items"
 import { NotificationBell } from "./notification-bell"
 import { UserMenu } from "./user-menu"
 
@@ -27,7 +27,7 @@ import { UserMenu } from "./user-menu"
 function StatsMenu() {
   const t = useTranslations()
   const pathname = usePathname()
-  const active = STATS_MENU_ITEMS.some((item) => pathname.startsWith(item.href))
+  const active = STATS_MENU_ITEMS.some((item) => isNavActive(item, pathname))
 
   return (
     <DropdownMenu>
@@ -45,7 +45,7 @@ function StatsMenu() {
       <DropdownMenuContent align="start">
         {STATS_MENU_ITEMS.map((item) => (
           <DropdownMenuItem key={item.key} asChild>
-            <Link aria-current={pathname.startsWith(item.href)?"page":undefined} href={item.href}>{t(item.labelKey as never)}</Link>
+            <Link aria-current={isNavActive(item, pathname)?"page":undefined} href={item.href}>{t(item.labelKey as never)}</Link>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -53,8 +53,8 @@ function StatsMenu() {
   )
 }
 
-/** 只放在「更多」的入口：分類會併入設定，通知有鈴鐺，設定在使用者選單也有。 */
-const secondary = new Set(["categories", "notifications", "settings"])
+/** 只放在「更多」的入口：不是每天會用的管理功能。 */
+const secondary = new Set(["categories", "settings"])
 /** 空間夠就直接列在頁首、不夠才收進「更多」的入口，依此順序由後往前收。 */
 const optional = ["stocktakes", "locations", "lists", "collab"] as const
 const optionalKeys = new Set<string>(optional)
@@ -107,11 +107,11 @@ function MoreMenu({ overflowing }: { overflowing: ReadonlySet<string> }) {
     return secondary.has(item.key) || overflowing.has(item.key) ? [item] : []
   })
   return <DropdownMenu>
-    <DropdownMenuTrigger className={cn("flex min-h-11 shrink-0 items-center gap-1 rounded-md px-3 text-sm hover:bg-accent",links.some(i => pathname.startsWith(i.href)) ? "bg-accent" : "text-muted-foreground")}>
+    <DropdownMenuTrigger className={cn("flex min-h-11 shrink-0 items-center gap-1 rounded-md px-3 text-sm hover:bg-accent",links.some(i => isNavActive(i, pathname)) ? "bg-accent" : "text-muted-foreground")}>
       {t("home.more")}<ChevronDown className="size-4" aria-hidden/>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-44">
-      {links.map(item => <DropdownMenuItem key={item.key} asChild><Link aria-current={pathname.startsWith(item.href)?"page":undefined} className="min-h-11" href={item.href}>{t(item.labelKey as never)}</Link></DropdownMenuItem>)}
+      {links.map(item => <DropdownMenuItem key={item.key} asChild><Link aria-current={isNavActive(item, pathname)?"page":undefined} className="min-h-11" href={item.href}>{t(item.labelKey as never)}</Link></DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>
 }
@@ -147,7 +147,7 @@ export function AppHeader() {
                 </span>
               )
             }
-            const active = pathname.startsWith(item.href)
+            const active = isNavActive(item, pathname)
             return (
               <Link
                 key={item.key}

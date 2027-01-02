@@ -1,5 +1,6 @@
 'use client'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { formatQuantity } from '@/lib/format/quantity'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState, useRef } from 'react'
@@ -121,7 +122,7 @@ export function QuickRecord({
           >
             <span className="break-all">{item.name}</span>
             <span>
-              {item.quantity} {item.unit}
+              {formatQuantity(item.quantity, item.unit)}
             </span>
           </Link>
           <div className="flex flex-wrap items-center justify-between gap-1">
