@@ -12,6 +12,7 @@ from app.routes import (
     ai_receipts,
     ai_search,
     asset_inventory,
+    assistant,
     auth,
     backup,
     barcodes,
@@ -131,6 +132,7 @@ def create_app() -> FastAPI:
     app.include_router(barcodes.router)
     app.include_router(vouchers.router)
     app.include_router(asset_inventory.router)
+    app.include_router(assistant.router)
     return app
 
 

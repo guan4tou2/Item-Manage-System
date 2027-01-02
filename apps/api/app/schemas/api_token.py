@@ -1,18 +1,23 @@
 from __future__ import annotations
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
+TokenAccess = Literal["full", "assistant_read", "assistant_write"]
+
+
 class ApiTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    access: TokenAccess = Field(default_factory=lambda: "full")
 
 
 class ApiTokenRead(BaseModel):
     id: UUID
     name: str
+    access: TokenAccess
     last_used_at: Optional[datetime]
     created_at: datetime
 

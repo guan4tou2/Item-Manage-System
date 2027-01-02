@@ -28,6 +28,7 @@ dependencies = [
     "zxing-cpp==3.2.2",
     # Windows 沒有系統時區資料庫；zoneinfo 需要 tzdata 才能解析 Asia/Taipei（Linux 容器不安裝）
     "tzdata>=2026.1; sys_platform == 'win32'",
+    "mcp==2.4.1",
 ]
 
 [project.optional-dependencies]

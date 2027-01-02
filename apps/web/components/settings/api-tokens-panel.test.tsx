@@ -30,6 +30,7 @@ const t = enMessages.settings.tokens
 const existingToken = {
   id: "t1",
   name: "CI",
+  access: "full" as const,
   last_used_at: null,
   created_at: "2026-10-01T00:00:00Z",
 }

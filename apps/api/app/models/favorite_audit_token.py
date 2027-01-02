@@ -35,6 +35,8 @@ class ApiToken(Base):
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(200), nullable=False, unique=True, index=True)
+    #: `full`＝整個帳號；`assistant_read`／`assistant_write`＝只能給 AI 助理連接 `/api/assistant/mcp`
+    access: Mapped[str] = mapped_column(String(20), nullable=False, default="full", server_default="full")
     last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 

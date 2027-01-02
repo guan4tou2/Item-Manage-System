@@ -14,7 +14,7 @@ make up
 # http://localhost/；API 規格：http://localhost/api/docs
 ```
 
-`make up` 只建置並啟動 Compose，使用版本庫裡已提交的 api-types；改過 API schema 要先 `make gen-types`（見下方）。API 容器啟動時自動遷移至 head（目前 `0055`）。停止服務用 `make down`，日誌用 `make logs`，狀態用 `make ps`。
+`make up` 只建置並啟動 Compose，使用版本庫裡已提交的 api-types；改過 API schema 要先 `make gen-types`（見下方）。API 容器啟動時自動遷移至 head（目前 `0056`）。停止服務用 `make down`，日誌用 `make logs`，狀態用 `make ps`。
 
 ### 指令入口：make 與 ims.ps1
 

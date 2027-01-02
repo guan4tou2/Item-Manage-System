@@ -16,6 +16,8 @@ from app.services import audit_service
 
 
 TOKEN_PREFIX = "ims_pat_"
+#: AI 助理的權杖：前綴不同，一般 API 不會把它當成個人存取權杖
+ASSISTANT_PREFIX = "ims_ai_"
 
 
 def _hash(token: str) -> str:
@@ -31,8 +33,9 @@ async def list_tokens(session: AsyncSession, user_id: UUID) -> list[ApiTokenRead
 async def create_token(
     session: AsyncSession, user_id: UUID, body: ApiTokenCreate
 ) -> ApiTokenCreated:
-    raw = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    t = ApiToken(user_id=user_id, name=body.name, token_hash=_hash(raw))
+    prefix = TOKEN_PREFIX if body.access == "full" else ASSISTANT_PREFIX
+    raw = prefix + secrets.token_urlsafe(32)
+    t = ApiToken(user_id=user_id, name=body.name, token_hash=_hash(raw), access=body.access)
     session.add(t)
     await session.commit()
     await session.refresh(t)
@@ -42,10 +45,10 @@ async def create_token(
         action="token.created",
         resource_type="api_token",
         resource_id=str(t.id),
-        meta={"name": t.name},
+        meta={"name": t.name, "access": t.access},
     )
     return ApiTokenCreated(
-        id=t.id, name=t.name, last_used_at=t.last_used_at,
+        id=t.id, name=t.name, access=t.access, last_used_at=t.last_used_at,
         created_at=t.created_at, token=raw,
     )
 
@@ -76,9 +79,23 @@ async def resolve_user_by_token(
     session: AsyncSession, raw_token: str
 ) -> User | None:
     """Look up a user by a raw PAT string. Updates last_used_at on success."""
-    if not raw_token.startswith(TOKEN_PREFIX):
+    found = await _resolve(session, raw_token, TOKEN_PREFIX, ("full",))
+    return found[0] if found else None
+
+
+async def resolve_assistant_token(
+    session: AsyncSession, raw_token: str
+) -> tuple[User, ApiToken] | None:
+    """AI 助理的權杖；個人存取權杖不能拿來連接助理，反過來也不行。"""
+    return await _resolve(session, raw_token, ASSISTANT_PREFIX, ("assistant_read", "assistant_write"))
+
+
+async def _resolve(
+    session: AsyncSession, raw_token: str, prefix: str, access: tuple[str, ...]
+) -> tuple[User, ApiToken] | None:
+    if not raw_token.startswith(prefix):
         return None
-    stmt = select(ApiToken).where(ApiToken.token_hash == _hash(raw_token))
+    stmt = select(ApiToken).where(ApiToken.token_hash == _hash(raw_token), ApiToken.access.in_(access))
     token_row = (await session.execute(stmt)).scalar_one_or_none()
     if token_row is None:
         return None
@@ -87,4 +104,4 @@ async def resolve_user_by_token(
         return None
     token_row.last_used_at = _utcnow()
     await session.commit()
-    return user
+    return user, token_row

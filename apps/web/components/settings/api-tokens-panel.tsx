@@ -33,6 +33,8 @@ export function ApiTokensPanel() {
     queryKey: ["api-tokens"],
     queryFn: () => api.listTokens(token),
     enabled: token !== null,
+    // AI 助理的連接在自己的頁面管理
+    select: (rows) => rows.filter((row) => row.access === "full"),
   })
   const create = useMutation({
     mutationFn: (name: string) => api.createToken(name, token),

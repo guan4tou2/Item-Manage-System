@@ -15130,6 +15130,15 @@
             "maxLength": 100,
             "minLength": 1,
             "title": "Name"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "full",
+              "assistant_read",
+              "assistant_write"
+            ],
+            "title": "Access"
           }
         },
         "type": "object",
@@ -15148,6 +15157,15 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "full",
+              "assistant_read",
+              "assistant_write"
+            ],
+            "title": "Access"
           },
           "last_used_at": {
             "anyOf": [
@@ -15175,6 +15193,7 @@
         "required": [
           "id",
           "name",
+          "access",
           "last_used_at",
           "created_at",
           "token"
@@ -15191,6 +15210,15 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "full",
+              "assistant_read",
+              "assistant_write"
+            ],
+            "title": "Access"
           },
           "last_used_at": {
             "anyOf": [
@@ -15214,6 +15242,7 @@
         "required": [
           "id",
           "name",
+          "access",
           "last_used_at",
           "created_at"
         ],

@@ -354,12 +354,14 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 - Personal Access Tokens 前綴 `ims_pat_`，SHA-256 雜湊存放
 - 原始 token 只在建立當下出現一次
+- `access`：`full`（`ims_pat_`，整個帳號）或 `assistant_read`／`assistant_write`（`ims_ai_`，只能用在 AI 助理的連接端點，見下一節）
 - `audit_logs` 記錄的 action（Phase 40 擴充、Phase 44 新增 `auth.logout_all`、Phase 54–58 新增登入方式、邀請、LINE 與匯出）：
   - 認證：`auth.login`（第三方登入時 meta 記 `method`）／`auth.logout_all`／`auth.login_failed`（失敗只記既有帳號，同一帳號 10 分鐘內只記一次；陌生帳號不寫）／`auth.password_reset`／`auth.bootstrap_admin`
   - 第三方登入：`oauth.account_created`／`oauth.linked`／`oauth.unlinked`
   - 邀請：`invite.created`／`invite.used`／`invite.revoked`（只記代碼開頭，不記原文）
   - 物品：`item.deleted`（meta 記名稱）／`item.bulk_deleted`（一次操作 1 列，meta 記 `count` 與 `item_ids`）／`item.restored`
-  - 權杖：`token.created`／`token.deleted`（只記 `name`，不記原文或雜湊）
+  - 權杖：`token.created`／`token.deleted`（記 `name`，建立時另記 `access`；不記原文或雜湊）
+  - AI 助理：`assistant.record_use`、`assistant.add_item` 等記錄類動作，`resource_id` 是連接的權杖 ID
   - 帳號：`user.password_changed`／`user.password_set`／`admin.user.set_active`
   - 群組：`group.member_added`／`group.member_role_changed`／`group.member_removed`
   - LINE：`line.user_linked`／`line.group_bound`／`line.group_unbound`
@@ -368,6 +370,21 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `GET /api/admin/audit-logs`：篩選 `action`／`resource_type`／`user_id`／`q`（涵蓋 action／resource_type／resource_id／meta）／`created_from`／`created_to`；**分頁信封** `{items,total,limit,offset,facets}`；`user_email` 由 LEFT JOIN 取得
 - `GET /api/admin/audit-logs/export.csv`：套用相同篩選、UTF-8 BOM、上限 10,000 列；公式起首字元會加 `'` 中和（CSV injection）
 - `/settings/audit` 查詢台：動作／資源類型下拉（選項來自 facets）、關鍵字 300ms debounce、日期起訖、分頁、`meta` 展開、CSV 匯出；手機版為單列清單
+
+---
+
+## 🤖 AI 助理連接（MCP，Migration 0056）
+
+讓家人在自己用的 AI 助理（例如 Meta 的 Muse）裡查詢與記錄。這和[AI 功能](docs/ai.md)方向相反：那邊是網站呼叫 AI，這裡是 AI 助理呼叫網站，不需要設定任何 AI 金鑰。
+
+- 端點 `POST /api/assistant/mcp`：MCP over Streamable HTTP，無狀態、回 JSON。由官方 `mcp` 套件處理協定，支援 initialize 連線（2025-11-25 以前）與 2026-07-28 版。以 `Authorization: Bearer ims_ai_…` 驗證，不支援 OAuth
+- 查詢：`search_items`、`list_low_stock`、`list_expiring`、`list_running_out`、`list_places`、`list_shopping`、`list_vouchers`
+- 記錄（`assistant_write`）：`record_use`、`record_restock`、`undo_change`、`add_item`、`move_item`、`add_to_shopping`。可帶 `request_id`，重試不會重複記錄
+- 走網站原本的 service，看得到與能改的範圍跟本人在網站上相同；檢視者只有查詢，每次請求重新判斷
+- 刻意不提供：刪除、分享對象、家人權限、設定。回傳不含價格、備註、條碼、票券號碼與備註、每日用量的人名與份量
+- 工具帶 `readOnlyHint` 等標示，助理可以據此決定要不要先問使用者；實際限制由伺服器執行，不依賴助理遵守
+- 每個連接每分鐘 120 個請求（單一程序的記憶體計數，重新啟動歸零）、內容上限 64 KB
+- `/settings/assistant`：建立（權杖只顯示一次）、查看上次使用時間、中斷
 
 ---
 

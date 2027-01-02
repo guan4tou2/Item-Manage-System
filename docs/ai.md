@@ -1,5 +1,7 @@
 # AI 功能（照片辨識＋批次入庫＋收據辨識＋拍照建立房間＋智慧分類建議）
 
+這裡說的是網站呼叫 AI。讓家人從 Muse 等 AI 助理操作網站是另一個功能，見[AI 助理連接](../FEATURES.md#-ai-助理連接mcpmigration-0056)。
+
 本文件說明 Phase 3 起的 AI 辨識端點、Phase 32 的「AI 批次入庫（草稿佇列）」與「智慧分類建議」，以及 Phase 33 的「AI 收據辨識」、Phase 34 的「自然語言搜尋＋物品問答」與 Phase 35 的「AI stub 模式」。
 相關程式：`apps/api/app/services/ai_service.py`、`ai_stub.py`、`ai_drafts_service.py`、`ai_quota.py`、`ai_mode.py`、`classification_service.py`；
 Web：`apps/web/app/(app)/items/drafts/`、`apps/web/components/ai/`。

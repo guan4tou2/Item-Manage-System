@@ -4435,6 +4435,11 @@ export interface components {
         ApiTokenCreate: {
             /** Name */
             name: string;
+            /**
+             * Access
+             * @enum {string}
+             */
+            access?: "full" | "assistant_read" | "assistant_write";
         };
         /** ApiTokenCreated */
         ApiTokenCreated: {
@@ -4445,6 +4450,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Access
+             * @enum {string}
+             */
+            access: "full" | "assistant_read" | "assistant_write";
             /** Last Used At */
             last_used_at: string | null;
             /**
@@ -4464,6 +4474,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Access
+             * @enum {string}
+             */
+            access: "full" | "assistant_read" | "assistant_write";
             /** Last Used At */
             last_used_at: string | null;
             /**
