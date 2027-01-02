@@ -28,6 +28,8 @@ async function openForm(page: Page) {
   await page.waitForURL("**/items/new")
   await expect(page.getByLabel("名稱")).toBeVisible()
   await expect(page.getByRole("button", { name: "儲存物品" })).toBeEnabled()
+  // 前置：表單開著時 service worker 會先存好清單頁；首次造訪時安裝要一點時間，存好才模擬斷線。
+  await page.waitForFunction(async () => Boolean(await caches.match("/items")))
 }
 
 for (const width of [1280, 375]) {
@@ -61,6 +63,26 @@ for (const width of [1280, 375]) {
     expect(data.items[0].quantity).toBe(3)
   })
 }
+
+test("清單頁沒有預先載入時，離線存檔後仍回到清單而不是「連不上伺服器」", async ({ page, request }) => {
+  // 路由的預先載入會過期（開著表單超過五分鐘）或還沒完成；擋掉它，離線時 Next 會改成整頁載入。
+  await page.route(
+    (url) => url.pathname === "/items" && url.searchParams.has("_rsc"),
+    (route) => route.abort(),
+  )
+  await setup(page, request)
+  await openForm(page)
+  await page.getByLabel("名稱").fill("離線記下的備用電池")
+  await page.context().setOffline(true)
+  await page.getByRole("button", { name: "儲存物品" }).click()
+  await page.waitForURL("**/items")
+  const pending = page.getByRole("region", { name: "1筆待同步" })
+  await expect(pending).toBeVisible()
+  await expect(page.getByRole("heading", { name: "連不上伺服器" })).toHaveCount(0)
+  await page.context().setOffline(false)
+  await expect(pending).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "離線記下的備用電池" })).toBeVisible()
+})
 
 test("離線期間位置被刪除 → 顯示原因並確認捨棄", async ({ page, request }) => {
   const headers = await setup(page, request)

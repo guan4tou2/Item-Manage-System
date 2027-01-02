@@ -23,6 +23,7 @@ import { useCreateItem, useItem } from "@/lib/hooks/use-items"
 import { useLocations } from "@/lib/hooks/use-locations"
 import { useTags } from "@/lib/hooks/use-tags"
 import { useAuthStore } from "@/lib/auth/auth-store"
+import { keepPageOffline } from "@/lib/offline/page-cache"
 import { submitItem } from "@/lib/offline/submission"
 import { shouldQueue } from "@/lib/offline/queue"
 import { OfflineStorageError } from "@/lib/offline/storage"
@@ -63,6 +64,8 @@ export default function NewItemPage() {
   const online = useOnline()
   const create = useCreateItem(clientId)
   useEffect(() => () => clearEditingPending(), [])
+  // 離線存檔後會回到清單；趁還有連線先把清單頁存好
+  useEffect(() => { if (online) void keepPageOffline("/items") }, [online])
   const cats = useCategories()
   const locs = useLocations()
   const tags = useTags()
