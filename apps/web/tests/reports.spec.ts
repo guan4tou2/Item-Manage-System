@@ -197,6 +197,8 @@ const reportNotice = (page: import("@playwright/test").Page, title: string) =>
   page.getByRole("main").getByRole("listitem").getByRole("link", { name: title })
 
 test("月報：job 生成、通知 deep link、詳情頁與冪等重跑", async ({ page, request }) => {
+  // job 會處理測試站上的每個帳號；重複使用的測試站帳號多，30 秒不一定夠
+  test.slow()
   const suffix = unique()
   const username = `rep1_${suffix}`
   const itemName = `月報物品 ${suffix}`

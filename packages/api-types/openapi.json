@@ -3888,6 +3888,37 @@
         }
       }
     },
+    "/api/inventory/frequent": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Frequent",
+        "description": "家裡最近常取用、而且這個人可以記錄的物品，給首頁一鍵取用。",
+        "operationId": "frequent_api_inventory_frequent_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FrequentUse"
+                  },
+                  "type": "array",
+                  "title": "Response Frequent Api Inventory Frequent Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/inventory/items/{item_id}/locations": {
       "get": {
         "tags": [
@@ -18420,6 +18451,45 @@
           "storage_zone"
         ],
         "title": "FoodStock"
+      },
+      "FrequentUse": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "item_name",
+          "unit",
+          "location",
+          "available",
+          "amount"
+        ],
+        "title": "FrequentUse"
       },
       "GroupAddMember": {
         "properties": {

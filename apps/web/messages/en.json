@@ -3920,5 +3920,14 @@
     "left": "About {amount} left",
     "soonDate": "Around {date}",
     "finishedShort": "Probably finished"
+  },
+  "frequentUse": {
+    "title": "Used often",
+    "left": "{amount} left",
+    "none": "Out of stock",
+    "use": "Use {amount}",
+    "useLabel": "Use {amount}: {name}",
+    "recorded": "Used {amount} of {name}",
+    "undone": "Restored the quantity of {name}"
   }
 }

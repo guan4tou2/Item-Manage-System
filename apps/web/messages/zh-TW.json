@@ -3920,5 +3920,14 @@
     "left": "約剩{amount}",
     "soonDate": "約{date}用完",
     "finishedShort": "應已用完"
+  },
+  "frequentUse": {
+    "title": "常取用",
+    "left": "剩{amount}",
+    "none": "沒有庫存",
+    "use": "用{amount}",
+    "useLabel": "用{amount}：{name}",
+    "recorded": "已記錄「{name}」用了{amount}",
+    "undone": "已復原「{name}」的數量"
   }
 }
