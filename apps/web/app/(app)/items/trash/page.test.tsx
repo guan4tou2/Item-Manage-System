@@ -64,6 +64,8 @@ describe("ItemTrashPage permanent delete", () => {
     await waitFor(() => expect(api.purge).toHaveBeenCalledWith("a", "jwt"))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("“Old kettle” was deleted forever"))
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
+    // 那一列不在了：焦點到頁面標題，不掉到 body
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus())
   })
 
   it("keeps the item when the dialog is cancelled", async () => {
@@ -75,6 +77,7 @@ describe("ItemTrashPage permanent delete", () => {
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
     expect(api.purge).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete Spare cable forever" })).toHaveFocus())
   })
 
   it("explains when the item is no longer in the trash", async () => {
