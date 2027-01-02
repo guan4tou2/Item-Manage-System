@@ -3621,7 +3621,8 @@
     "retry": "重試",
     "retryAll": "全部重試",
     "connectionLost": "有{count}個區塊連不上伺服器。",
-    "undo": "復原"
+    "undo": "復原",
+    "unavailable": "暫時讀不到。"
   },
   "errors": {
     "offline": "目前離線，連上網路後再試一次。",

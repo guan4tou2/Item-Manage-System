@@ -7,8 +7,11 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { isConnectivityFailure } from '@/lib/api/errors'
 import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import { cn } from '@/lib/utils'
+
+import { useConnectionBanner } from './connection-state'
 
 /**
  * 區塊的四種狀態（DESIGN.md §7.4）：載入、空白、讀取失敗、有資料。
@@ -16,6 +19,7 @@ import { cn } from '@/lib/utils'
  * 「讀不到」和「沒有資料」必須長得不一樣、說法也不一樣：
  * - `BlockEmpty`：置中的一句 muted 文字，加上最多一個動作。
  * - `BlockError`：靠左、有警示圖示、`role="alert"`，加上唯一一種寫法的「重試」。
+ *   頁面頂端已有「全部重試」時，連不上伺服器的區塊只留一句 muted 文字。
  * 頁面不要自己組這些狀態，用 `QueryBlock` 包住 react-query 的結果即可。
  */
 
@@ -76,6 +80,10 @@ export function BlockError({
 }) {
   const t = useTranslations('state')
   const translate = useApiErrorMessage()
+  const bannerShown = useConnectionBanner((state) => state.shown)
+  if (bannerShown && onRetry && (error === undefined || error === null || isConnectivityFailure(error))) {
+    return <p className={cn('py-2 text-sm text-muted-foreground', className)}>{message ?? t('unavailable')}</p>
+  }
   const text = message ?? (error === undefined ? t('loadFailed') : translate(error, t('loadFailed')))
   return (
     <div

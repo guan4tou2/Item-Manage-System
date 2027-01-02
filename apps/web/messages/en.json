@@ -3621,7 +3621,8 @@
     "retry": "Retry",
     "retryAll": "Retry all",
     "connectionLost": "{count} sections could not reach the server.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "unavailable": "Not available right now."
   },
   "errors": {
     "offline": "You are offline. Try again once you are connected.",
