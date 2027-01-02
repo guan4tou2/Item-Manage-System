@@ -141,13 +141,16 @@ test("到期掃描：級別補發 → 彙總通知 → deep link → 首頁註�
 
   // 通知中心：本使用者恰好一則彙總（含最急指引）
   await page.goto("/notifications")
-  const digest = page.getByRole("listitem", { name: "1 件物品即將到期" })
+  const digest = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: "1 件物品即將到期" })
   await expect(digest).toHaveCount(1)
   await expect(digest).toContainText(itemName)
   await expect(digest).toContainText("剩 3 天")
 
   // 點擊 → deep link 落點：到期檢視
-  await digest.getByRole("button", { name: "Open notification" }).click()
+  await digest.getByRole("link", { name: /即將到期/ }).click()
   await page.waitForURL(/\/items\?sort=expiry_asc/)
   await expect(
     page.getByRole("row", { name: new RegExp(itemName) }),
@@ -155,9 +158,7 @@ test("到期掃描：級別補發 → 彙總通知 → deep link → 首頁註�
 
   // 儀表板到期卡註記
   await page.goto("/dashboard")
-  await expect(page.getByTestId("expiry-card-reminded")).toContainText(
-    "今天已彙總提醒",
-  )
+  await expect(page.getByTestId("expiry-card")).toContainText(itemName)
 
   // 同日重跑：不重發（本使用者仍恰好一則）
   const rerun = await request.post("/api/jobs/expiry-scan/run", {
@@ -167,7 +168,7 @@ test("到期掃描：級別補發 → 彙總通知 → deep link → 首頁註�
   expect(((await rerun.json()) as { status: string }).status).toBe("succeeded")
   await page.goto("/notifications")
   await expect(
-    page.getByRole("listitem", { name: "1 件物品即將到期" }),
+    page.getByRole("main").getByRole("listitem").filter({ hasText: "1 件物品即將到期" }),
   ).toHaveCount(1)
 })
 
@@ -217,16 +218,16 @@ test("設定頁提醒排程：IA 入口、門檻與上次執行（唯讀）", as
 
   await loginUi(page, username, password)
   await page.goto("/settings")
-  await page.getByRole("link", { name: "提醒排程" }).click()
+  await page.getByRole("navigation", { name: "設定" }).getByRole("link", { name: "提醒排程" }).click()
   await page.waitForURL("**/settings/reminders")
 
   await expect(page.getByRole("heading", { name: "提醒排程" })).toBeVisible()
-  await expect(page.getByText("到期前30天提醒")).toBeVisible()
-  await expect(page.getByText("到期前7天提醒")).toBeVisible()
-  await expect(page.getByText("到期當天提醒")).toBeVisible()
-  await expect(page.getByText("過期後每日提醒，至過期14天止")).toBeVisible()
+  await expect(page.getByText("到期前30天", { exact: true })).toBeVisible()
+  await expect(page.getByText("到期前7天", { exact: true })).toBeVisible()
+  await expect(page.getByText("到期當天", { exact: true })).toBeVisible()
+  await expect(page.getByText("過期後每天一次，到過期第14天為止")).toBeVisible()
   await expect(page.getByText("成功")).toBeVisible()
   await expect(
-    page.getByText("提醒排程還沒有執行過。請設定外部cron每天呼叫一次。"),
+    page.getByText("提醒排程還沒有執行過，到期提醒可能沒有送出。"),
   ).toHaveCount(0)
 })

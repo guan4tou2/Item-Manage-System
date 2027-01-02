@@ -82,7 +82,7 @@ test("幣別偏好切 JPY：估值前綴變 ¥ 且重整後維持", async ({ pag
 
   await page.goto("/settings/preferences")
   await expect(page.getByText("幣別", { exact: true })).toBeVisible()
-  await page.getByRole("combobox").nth(2).click()
+  await page.getByRole("combobox", { name: "幣別" }).click()
   await page.getByRole("option", { name: "日圓（JPY）" }).click()
   await expect(page.getByText("偏好已儲存")).toBeVisible()
 
@@ -101,8 +101,9 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
   // 非法值（3 位小數）：行內錯誤且留在表單
   await page.goto("/items/new")
   await page.getByLabel("名稱").fill("手沖壺")
+  await page.getByRole("button", { name: "庫存與成本" }).click()
   await page.getByLabel("成本").fill("1.234")
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await expect(
     page.getByText("成本需為數字，最多2位小數（例：12.30）", { exact: true }),
   ).toBeVisible()
@@ -110,12 +111,12 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
 
   // 合法值：建立後詳情顯示格式化金額
   await page.getByLabel("成本").fill("99.50")
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await page.waitForURL(/\/items\/[0-9a-f-]+$/)
   await expect(page.getByTestId("item-cost")).toHaveText("NT$99.50")
 })
 
-test("首頁估值卡：行動卡之後、連結至統計頁", async ({ page, request }) => {
+test("估值只在統計頁：首頁不顯示估值卡", async ({ page, request }) => {
   const u = `val4_${unique()}`
   await register(request, u)
   const token = await apiToken(request, u)
@@ -126,17 +127,11 @@ test("首頁估值卡：行動卡之後、連結至統計頁", async ({ page, re
 
   await loginUi(page, u)
 
-  const card = page.getByTestId("value-card")
-  await expect(card).toBeVisible()
-  await expect(page.getByTestId("value-card-amount")).toHaveText("NT$3,500")
+  await expect(page.getByTestId("expiry-card")).toBeVisible()
+  await expect(page.getByTestId("value-card")).toHaveCount(0)
+  await expect(page.getByText("NT$3,500")).toHaveCount(0)
 
-  // DOM 序：在到期卡與借出卡（皆為行動卡）之後
-  const cardEl = await card.elementHandle()
-  const expiryEl = await page.getByTestId("expiry-card").elementHandle()
-  const loansEl = await page.getByText("目前沒有未歸還的借出", { exact: true }).elementHandle()
-  expect(await isBefore(expiryEl!, cardEl!)).toBe(true)
-  expect(await isBefore(loansEl!, cardEl!)).toBe(true)
-
-  await page.getByTestId("value-card-link").click()
-  await page.waitForURL("**/statistics")
+  await page.goto("/statistics")
+  await expect(page.getByRole("heading", { name: "庫存估值" })).toBeVisible()
+  await expect(page.getByText("NT$3,500").first()).toBeVisible()
 })

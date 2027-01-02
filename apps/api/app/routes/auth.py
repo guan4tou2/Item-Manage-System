@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
     AccessTokenResponse,
+    BootstrapAdminStatus,
     LoginRequest,
     PasswordRecoveryRequest,
     PasswordResetRequest,
@@ -284,6 +285,19 @@ async def me(
     session: AsyncSession = Depends(get_db),
 ) -> UserPublic:
     return await visibility_service.user_public(session, current_user)
+
+
+@router.get("/bootstrap-admin", response_model=BootstrapAdminStatus)
+async def bootstrap_admin_status(
+    _current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> BootstrapAdminStatus:
+    """站台是否還沒有任何管理員（舊資料庫或開放註冊模式）。
+
+    設定頁只在 `available` 為真時顯示「成為管理員」；第一個帳號自動成為管理員的站台永遠是 False。
+    """
+    from app.services import profile_service
+    return BootstrapAdminStatus(available=await profile_service.count_admins(session) == 0)
 
 
 @router.post("/bootstrap-admin", response_model=UserPublic)

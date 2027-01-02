@@ -22,7 +22,7 @@ describe("DraftsPage", () => {
   it("renders the queue shell with the manual-entry escape hatch", () => {
     renderPage()
 
-    expect(screen.getByRole("heading", { name: "AI batch intake" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Add from photos or a receipt" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Add manually instead" })).toHaveAttribute(
       "href",
       "/items/new",

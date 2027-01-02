@@ -17,7 +17,7 @@ test('reports a real in-app test notification and limits repeated delivery', asy
   await expect(page).toHaveURL(/\/dashboard$/)
   await page.goto('/settings/reminders')
   await page.getByRole('button', { name: '傳送測試通知' }).click()
-  await expect(page.getByText('站內通知已建立；尚未設定外部通知管道。')).toBeVisible()
+  await expect(page.getByText('站內通知已建立。你還沒有連結其他通知管道。')).toBeVisible()
   const notifications = await request.get('/api/notifications', {
     headers: { Authorization: `Bearer ${access_token}` },
   })

@@ -17,7 +17,6 @@ export default function SettingsPasswordPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.password.title")}
-      description={t("settings.index.pages.password.description")}
     >
       <div className="space-y-8">
         {noPassword ? (

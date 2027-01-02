@@ -54,7 +54,7 @@ export function ReceiptGroupHeader({ snapshot, itemCount, receiptId, review, sho
   return (
     <div
       data-testid="receipt-group-header"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words rounded-md border bg-muted/40 px-3 py-2 text-sm"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words border-b pb-2 text-sm"
     >
       <span className="min-w-0 break-words font-medium">
         {snapshot?.merchant ??

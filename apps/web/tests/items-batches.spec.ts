@@ -53,7 +53,7 @@ test("批次追蹤與到期模式：FEFO −1 樂觀扣減並在清零時回饋"
   await expect(row.getByTestId("items-table-quantity-cell")).toHaveText("1")
 
   await row.getByRole("button", { name: `取用1：${itemName}` }).click()
-  await expect(page.getByText(`已清零：${itemName}`).first()).toBeVisible()
+  await expect(page.getByText(`已取用1：${itemName}，剩0`).first()).toBeVisible()
 })
 
 test("不同批次成本：新增與編輯單價、批次小計及統計一致", async ({ page }) => {
@@ -88,9 +88,9 @@ test("不同批次成本：新增與編輯單價、批次小計及統計一致",
   await expect(page.getByText("NT$12.50", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "補貨或調整" }).click()
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("數量").fill("3")
+  await dialog.getByLabel("數量", { exact: true }).fill("3")
   await dialog.getByLabel("單位成本（NT$）").fill("20")
-  await dialog.getByRole("button", { name: "建立", exact: true }).click()
+  await dialog.getByRole("button", { name: "建立批次" }).click()
   await expect(dialog).not.toBeVisible()
   await expect(page.getByText("NT$20", { exact: true })).toBeVisible()
   await expect(page.getByTestId("batch-valuation")).toHaveText("估值NT$85")
@@ -98,12 +98,12 @@ test("不同批次成本：新增與編輯單價、批次小計及統計一致",
   // 行動寬度檢查批次列與對話框，並驗證編輯後的估值快取會更新。
   await page.setViewportSize({ width: 375, height: 812 })
   const row = page.getByRole("listitem").filter({ has: page.getByText("剩3", { exact: true }) })
-  await row.getByRole("button", { name: "編輯", exact: true }).click()
+  await row.getByRole("button", { name: /^編輯批次/ }).click()
   await expect(dialog.getByLabel("單位成本（NT$）")).toHaveValue("20.00")
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
   await dialog.getByLabel("單位成本（NT$）").fill("21")
-  await dialog.getByRole("button", { name: "儲存", exact: true }).click()
+  await dialog.getByRole("button", { name: "儲存批次" }).click()
   await expect(dialog).not.toBeVisible()
   await expect(page.getByTestId("batch-valuation")).toHaveText("估值NT$88")
   expect(await row.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)

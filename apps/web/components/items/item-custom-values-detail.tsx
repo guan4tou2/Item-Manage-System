@@ -31,19 +31,19 @@ export function ItemCustomValuesDetail({ customFields, values, loading = false }
     return String(value)
   }
 
+  // 沒填任何自訂欄位時整段不顯示（要填請到「編輯」）
+  if (!loading && filledFields.length === 0) return null
   return (
-    <section className="max-w-2xl space-y-3 rounded-md border p-4">
+    <section className="space-y-3 border-t pt-4">
       <h2 className="text-sm font-semibold">{t("items.detail.customFields")}</h2>
       {loading ? (
-        <p className="text-sm text-muted-foreground">{t("items.detail.customFieldsLoading")}</p>
-      ) : filledFields.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("items.detail.noCustomValues")}</p>
+        <p role="status" className="text-sm text-muted-foreground">{t("state.loading")}</p>
       ) : (
         <dl className="grid gap-3 sm:grid-cols-2">
           {filledFields.map(({ field, value }) => (
             <div key={field.id}>
               <dt className="text-sm text-muted-foreground">{field.name}</dt>
-              <dd className="break-words">{formatValue(value)}</dd>
+              <dd className="[overflow-wrap:anywhere]">{formatValue(value)}</dd>
             </div>
           ))}
         </dl>

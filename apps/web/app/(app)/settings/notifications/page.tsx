@@ -10,11 +10,11 @@ export default function SettingsNotificationsPage() {
   const t = useTranslations()
   return (
     <SettingsPageShell
+      width="wide"
       title={t("settings.index.pages.notifications.title")}
-      description={t("settings.index.pages.notifications.description")}
     >
-      <NotificationSchedulePanel />
       <NotificationPreferencesPanel />
+      <NotificationSchedulePanel />
     </SettingsPageShell>
   )
 }

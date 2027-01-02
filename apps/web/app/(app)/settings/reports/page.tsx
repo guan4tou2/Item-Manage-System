@@ -10,7 +10,6 @@ export default function SettingsReportsPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.reports.title")}
-      description={t("settings.index.pages.reports.description")}
     >
       <ReportsPanel />
     </SettingsPageShell>

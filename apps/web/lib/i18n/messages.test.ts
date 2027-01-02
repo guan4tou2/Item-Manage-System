@@ -38,7 +38,6 @@ const PHASE_32_KEYS = [
   "ai.mark.tooltip",
   // 佇列頁
   "ai.drafts.title",
-  "ai.drafts.subtitle",
   "ai.drafts.backToNew",
   "ai.drafts.status.pending",
   "ai.drafts.status.processing",
@@ -80,11 +79,9 @@ const PHASE_32_KEYS = [
   "ai.drafts.upload.skipped",
   // 佇列狀態
   "ai.drafts.queue.loadFailed",
-  "ai.drafts.queue.retry",
   "ai.drafts.queue.paused",
   "ai.drafts.queue.resume",
   "ai.drafts.empty.title",
-  "ai.drafts.empty.hint",
   // 批量條與提示
   "ai.drafts.bulk.selectAll",
   "ai.drafts.bulk.clear",
@@ -92,7 +89,6 @@ const PHASE_32_KEYS = [
   "ai.drafts.bulk.acceptAll",
   "ai.drafts.bulk.accepting",
   "ai.drafts.bulk.discardAll",
-  "ai.drafts.bulk.discarding",
   "ai.drafts.toast.accepted",
   "ai.drafts.toast.acceptFailed",
   "ai.drafts.toast.discarded",
@@ -101,11 +97,7 @@ const PHASE_32_KEYS = [
   "ai.drafts.toast.bulkDiscarded",
   "ai.drafts.toast.bulkSkipped",
   // 手動新增頁入口
-  "items.new.batchEntry.title",
-  "items.new.batchEntry.description",
-  "items.new.batchEntry.cta",
   "items.new.batchEntry.badge",
-  "items.new.batchEntry.badgeLoading",
   // 收據辨識（Phase 33）
   "ai.receipts.tabPhoto",
   "ai.receipts.tabReceipt",
@@ -114,7 +106,6 @@ const PHASE_32_KEYS = [
   "ai.receipts.choose",
   "ai.receipts.aria",
   "ai.receipts.extracting",
-  "ai.receipts.extractingHint",
   "ai.receipts.errors.ai_disabled",
   "ai.receipts.errors.quota_exhausted",
   "ai.receipts.errors.upstream_error",
@@ -165,11 +156,9 @@ const PHASE_32_KEYS = [
   "ai.search.sort.created_desc",
   // 物品問答（Phase 34）
   "ai.ask.title",
-  "ai.ask.description",
   "ai.ask.placeholder",
   "ai.ask.aria",
   "ai.ask.submit",
-  "ai.ask.thinking",
   "ai.ask.disclaimer",
   "ai.ask.insufficient",
   "ai.ask.citations",
@@ -245,13 +234,11 @@ describe("i18n messages", () => {
       "settings.audit.prev",
       "settings.audit.next",
       "settings.audit.export",
-      "settings.audit.exporting",
       "settings.audit.exportFailed",
       "settings.audit.details",
       "settings.audit.hideDetails",
       "settings.audit.noMatches",
       "settings.audit.loadFailed",
-      "settings.audit.retry",
     ]
     const missingEn = phase39Keys.filter((key) => !enKeys.includes(key))
     const missingZh = phase39Keys.filter((key) => !zhKeys.includes(key))

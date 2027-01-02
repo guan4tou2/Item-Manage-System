@@ -1,7 +1,8 @@
 "use client"
 
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 
+import { formatDate } from "@/lib/format/date"
 import { cn } from "@/lib/utils"
 
 const MS_PER_DAY = 86_400_000
@@ -33,6 +34,7 @@ interface Props {
 /** 到期徽章（DESIGN.md §3）：已過期紅、7 天內橙，搭配狀態文字。 */
 export function ExpiryBadge({ date, className, fallback = "date" }: Props) {
   const t = useTranslations()
+  const locale = useLocale()
   const days = daysUntil(date)
 
   if (days < 0) {
@@ -64,5 +66,5 @@ export function ExpiryBadge({ date, className, fallback = "date" }: Props) {
   }
 
   if (fallback === "none") return null
-  return <span data-status="ok" className={cn("text-xs text-muted-foreground", className)}>{date}</span>
+  return <span data-status="ok" className={cn("text-xs tabular-nums text-muted-foreground", className)}>{formatDate(date, locale)}</span>
 }

@@ -4,10 +4,11 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
+import { QueryBlock } from "@/components/common/block-state"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import {
   usePreferences,
   useUpdatePreferences,
@@ -15,114 +16,58 @@ import {
 
 type ReportKind = "monthly" | "weekly"
 
-/** 定期報表設定（Phase 31 月報、Phase 42 週報）：兩個獨立開關＋排程說明。 */
+/** 定期報表（Phase 31 月報、Phase 42 週報）：兩個獨立開關，改了就存。 */
 export function ReportsPanel() {
   const t = useTranslations("settings.reports")
   const prefs = usePreferences()
   const update = useUpdatePreferences()
-
-  if (prefs.isLoading) {
-    return (
-      <div aria-busy="true" aria-label={t("loading")} className="space-y-4">
-        <Skeleton className="h-48 w-full" />
-      </div>
-    )
-  }
-
-  if (prefs.isError || !prefs.data) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed p-12 text-center">
-        <p className="text-muted-foreground text-sm">{t("loadError")}</p>
-        <Button variant="outline" size="sm" onClick={() => void prefs.refetch()}>
-          {t("retry")}
-        </Button>
-      </div>
-    )
-  }
-
-  const monthlyEnabled = prefs.data.report_monthly_enabled
-  const weeklyEnabled = prefs.data.report_weekly_enabled
+  const describe = useApiErrorMessage()
 
   async function onToggle(kind: ReportKind, checked: boolean) {
     const body =
       kind === "monthly"
         ? { report_monthly_enabled: checked }
         : { report_weekly_enabled: checked }
-    const key =
-      kind === "monthly"
-        ? checked
-          ? "monthlySavedOn"
-          : "monthlySavedOff"
-        : checked
-          ? "weeklySavedOn"
-          : "weeklySavedOff"
-
     try {
       await update.mutateAsync(body)
-      toast.success(t(key))
-    } catch {
-      toast.error(t("saveFailed"))
+    } catch (error) {
+      toast.error(describe(error, t("saveFailed")))
     }
   }
 
   return (
-    <Card className="max-w-2xl">
-      <CardHeader>
-        <CardTitle className="text-base">{t("title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <section className="space-y-3">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">{t("toggleTitle")}</p>
-              <p className="text-muted-foreground text-sm">
-                {t("toggleDescription")}
-              </p>
-            </div>
-            <Switch
-              aria-label={t("toggleTitle")}
-              checked={monthlyEnabled}
-              className="relative before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']"
-              disabled={update.isPending}
-              onCheckedChange={(checked) => void onToggle("monthly", checked)}
-            />
+    <QueryBlock query={prefs} loadingRows={2} errorMessage={t("loadError")}>
+      {(data) => (
+        <div className="max-w-measure space-y-4">
+          <div className="divide-y border-y">
+            {(
+              [
+                ["monthly", data.report_monthly_enabled, t("toggleTitle"), t("toggleDescription")],
+                ["weekly", data.report_weekly_enabled, t("weeklyTitle"), t("weeklyDescription")],
+              ] as const
+            ).map(([kind, enabled, title, description]) => (
+              <div key={kind} className="flex items-center justify-between gap-4 py-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor={`report-${kind}`}>{title}</Label>
+                  <p id={`report-${kind}-hint`} className="text-sm text-muted-foreground">
+                    {description}
+                  </p>
+                </div>
+                <Switch
+                  id={`report-${kind}`}
+                  aria-describedby={`report-${kind}-hint`}
+                  checked={enabled}
+                  disabled={update.isPending}
+                  onCheckedChange={(checked) => void onToggle(kind, checked)}
+                />
+              </div>
+            ))}
           </div>
-          <p
-            className="text-muted-foreground text-xs"
-            data-testid="report-schedule-note"
-          >
-            {t("scheduleNote")}
-          </p>
-        </section>
-
-        <section className="space-y-3 border-t pt-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">{t("weeklyTitle")}</p>
-              <p className="text-muted-foreground text-sm">
-                {t("weeklyDescription")}
-              </p>
-            </div>
-            <Switch
-              aria-label={t("weeklyTitle")}
-              checked={weeklyEnabled}
-              className="relative before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']"
-              disabled={update.isPending}
-              onCheckedChange={(checked) => void onToggle("weekly", checked)}
-            />
-          </div>
-          <p
-            className="text-muted-foreground text-xs"
-            data-testid="weekly-report-schedule-note"
-          >
-            {t("weeklyScheduleNote")}
-          </p>
-        </section>
-
-        <Button asChild variant="outline" size="sm">
-          <Link href="/reports">{t("historyLink")}</Link>
-        </Button>
-      </CardContent>
-    </Card>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/reports">{t("historyLink")}</Link>
+          </Button>
+        </div>
+      )}
+    </QueryBlock>
   )
 }

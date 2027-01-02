@@ -84,7 +84,7 @@ test("webhooks 行動版：表格隱藏改卡片；新用戶空態", async ({ pa
   // 新用戶：空態引導
   await loginUi(page, u)
   await page.goto("/settings/webhooks")
-  await expect(page.getByText("尚無webhook", { exact: true })).toBeVisible()
+  await expect(page.getByText("還沒有webhook。", { exact: true })).toBeVisible()
 
   // 建資料後以 390 寬檢視：卡片可見、表格隱藏
   const token = await apiToken(request, u)

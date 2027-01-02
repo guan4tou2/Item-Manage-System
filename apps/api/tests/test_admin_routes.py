@@ -26,6 +26,25 @@ async def regular_auth(client):
     return await _register_and_login(client, "reg_user")
 
 
+async def test_bootstrap_admin_status_reports_whether_an_admin_exists(client, regular_auth):
+    # 還沒有管理員：任何登入者都看得到「可成為管理員」
+    r = await client.get("/api/auth/bootstrap-admin", headers=regular_auth)
+    assert r.status_code == 200
+    assert r.json() == {"available": True}
+
+    assert (await client.post("/api/auth/bootstrap-admin", headers=regular_auth)).status_code == 200
+
+    # 已有管理員：對所有人都是 False，且再次嘗試仍是 409
+    other = await _register_and_login(client, "late_user")
+    r = await client.get("/api/auth/bootstrap-admin", headers=other)
+    assert r.json() == {"available": False}
+    assert (await client.post("/api/auth/bootstrap-admin", headers=other)).status_code == 409
+
+
+async def test_bootstrap_admin_status_requires_login(client):
+    assert (await client.get("/api/auth/bootstrap-admin")).status_code == 401
+
+
 async def test_list_users_requires_admin(client, regular_auth):
     r = await client.get("/api/admin/users", headers=regular_auth)
     assert r.status_code == 403

@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useGroups } from "@/lib/hooks/use-groups"
 import { useItem, useUpdateItem } from "@/lib/hooks/use-items"
 
@@ -29,6 +30,7 @@ export function ItemHousehold({ itemId, householdId, editable }: ItemHouseholdPr
   const t = useTranslations("household")
   const tp = useTranslations("familyPlus")
   const p = useTranslations("sharePreview")
+  const describe = useApiErrorMessage()
   const groups = useGroups()
   const update = useUpdateItem(itemId)
   const item = useItem(itemId)
@@ -59,27 +61,20 @@ export function ItemHousehold({ itemId, householdId, editable }: ItemHouseholdPr
         hide_notes: proposed.hide_notes,
       })
     } else if (changed) {
-      void save(proposed, item.data?.updated_at).catch(() => toast.error(t("failed")))
+      void save(proposed, item.data?.updated_at).catch((error) => toast.error(describe(error, t("failed"))))
     }
   }
 
+  // 目前的分享狀態已經寫在物品名稱下方；不能改的人不需要這一段
+  if (!editable) return null
   return (
-    <section className="space-y-3 rounded-md border p-4">
-      <div className="space-y-1">
-        <Label htmlFor={editable ? "item-household" : undefined} className="font-semibold">{t("sharing")}</Label>
-        <p className="text-sm text-muted-foreground">
-          {householdId ? t("sharedHint", { name: assigned?.name ?? t("family") }) : t("privateHint")}
-        </p>
-      </div>
-      {editable && (householdId || writable.length > 0) ? (
-        <p className="text-sm text-muted-foreground">{tp("sharingPrivacy")}</p>
-      ) : null}
-      {editable ? (
-        <>
+    <section className="space-y-3">
+      <Label htmlFor="item-household" className="block font-semibold">{t("sharing")}</Label>
+      <>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={proposed.household_id ?? "private"} disabled={update.isPending || groups.isLoading || groups.isError}
               onValueChange={(value) => setDraft((current) => ({ ...current, household_id: value === "private" ? null : value }))}>
-              <SelectTrigger id="item-household" className="min-h-11 min-w-36"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="item-household" className="min-w-36 sm:w-auto"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="private">{t("private")}</SelectItem>
                 {householdId && !writable.some((group) => group.id === householdId) ? (
@@ -89,25 +84,26 @@ export function ItemHousehold({ itemId, householdId, editable }: ItemHouseholdPr
               </SelectContent>
             </Select>
             {groups.isError ? (
-              <Button type="button" variant="ghost" onClick={() => void groups.refetch()}>{t("retry")}</Button>
+              <Button type="button" variant="outline" onClick={() => void groups.refetch()}>{t("retry")}</Button>
             ) : groups.data?.length === 0 ? (
               <Button asChild variant="ghost"><Link href="/collaboration">{t("manage")}</Link></Button>
             ) : null}
           </div>
           {proposed.household_id ? (
-            <div className="flex flex-wrap gap-4">
-              <Label className="inline-flex min-h-11 items-center gap-2">
+            <div className="flex flex-wrap gap-x-6">
+              <Label className="inline-flex min-h-11 items-center gap-2 font-normal">
                 <Checkbox checked={proposed.hide_cost} disabled={update.isPending}
                   onCheckedChange={(value) => setDraft((current) => ({ ...current, hide_cost: value === true }))} />
                 {tp("hideCost")}
               </Label>
-              <Label className="inline-flex min-h-11 items-center gap-2">
+              <Label className="inline-flex min-h-11 items-center gap-2 font-normal">
                 <Checkbox checked={proposed.hide_notes} disabled={update.isPending}
                   onCheckedChange={(value) => setDraft((current) => ({ ...current, hide_notes: value === true }))} />
                 {tp("hideNotes")}
               </Label>
             </div>
           ) : null}
+          
           {proposed.household_id || changed ? (
             <Button type="button" variant="outline" onClick={preview} disabled={update.isPending || Boolean(
               proposed.household_id && !writable.some((group) => group.id === proposed.household_id),
@@ -131,8 +127,7 @@ export function ItemHousehold({ itemId, householdId, editable }: ItemHouseholdPr
               setRequest(null)
             }}
           />
-        </>
-      ) : null}
+      </>
     </section>
   )
 }

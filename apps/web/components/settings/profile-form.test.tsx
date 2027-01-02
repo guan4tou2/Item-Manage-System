@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ApiError } from "@/lib/api/client"
 import enMessages from "@/messages/en.json"
 
 import { ProfileForm } from "./profile-form"
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/lib/hooks/use-profile", () => ({
-  useMe: () => ({ isLoading: false, data: mocks.meData }),
+  useMe: () => ({ isError: false, isFetching: false, data: mocks.meData, refetch: vi.fn() }),
   useUpdateProfile: () => ({ mutateAsync: mocks.updateMutateAsync, isPending: false }),
 }))
 
@@ -63,14 +64,38 @@ describe("ProfileForm", () => {
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(t.saved)
   })
 
-  it("toasts a conflict error when the update fails", async () => {
-    mocks.updateMutateAsync.mockRejectedValue(new Error("conflict"))
+  it("shows a taken username under the field, keeps the input and focuses it", async () => {
+    mocks.updateMutateAsync.mockRejectedValue(new ApiError(409, { detail: "username already taken" }))
+    renderForm()
+
+    fireEvent.change(screen.getByLabelText(t.username), { target: { value: "taken" } })
+    fireEvent.click(screen.getByRole("button", { name: t.save }))
+
+    const field = screen.getByLabelText(t.username)
+    await waitFor(() => expect(field).toHaveAttribute("aria-invalid", "true"))
+    expect(field).toHaveAccessibleDescription(
+      expect.stringContaining(enMessages.errors.code.username_already_taken),
+    )
+    expect(field).toHaveValue("taken")
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+  })
+
+  it("validates on submit instead of disabling the button", async () => {
+    renderForm()
+
+    fireEvent.change(screen.getByLabelText(t.username), { target: { value: "ab" } })
+    fireEvent.click(screen.getByRole("button", { name: t.save }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("3")
+    expect(mocks.updateMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it("puts a server failure next to the submit button", async () => {
+    mocks.updateMutateAsync.mockRejectedValue(new ApiError(500, {}))
     renderForm()
 
     fireEvent.click(screen.getByRole("button", { name: t.save }))
 
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t.conflict)
-    })
+    expect(await screen.findByRole("alert")).toHaveTextContent(t.saveFailed)
   })
 })

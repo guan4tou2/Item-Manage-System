@@ -2,12 +2,14 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardList, Copy, ListPlus, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
-import { Badge } from '@/components/ui/badge'
+import { BlockEmpty, BlockError, BlockLoading } from '@/components/common/block-state'
 import { EditableOnly } from '@/components/common/editable-only'
+import { ConfirmAction } from '@/components/settings/confirm-action'
+import { TextField } from '@/components/settings/form-field'
+import { SettingsSection } from '@/components/settings/settings-page-shell'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -35,6 +37,7 @@ import {
   type ItemTemplatePayload,
   type ItemTemplateRead,
 } from '@/lib/api/customization'
+import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import { useAccessToken } from '@/lib/auth/use-auth'
 
 type FieldType = CustomFieldCreate['field_type']
@@ -71,11 +74,13 @@ function cloneTemplatePayload(payload: ItemTemplatePayload) {
 
 export function CustomizationPanel() {
   const t = useTranslations()
+  const fieldError = useTranslations('errors.field')
   const token = useAccessToken()
+  const describe = useApiErrorMessage()
+  const [missing, setMissing] = useState<{ type?: boolean; field?: boolean; template?: boolean }>({})
   const queryClient = useQueryClient()
 
   const [typeName, setTypeName] = useState('')
-  const [typeIcon, setTypeIcon] = useState('')
   const [fieldName, setFieldName] = useState('')
   const [fieldType, setFieldType] = useState<FieldType>('text')
   const [templateName, setTemplateName] = useState('')
@@ -110,17 +115,16 @@ export function CustomizationPanel() {
       createItemType(
         {
           name: typeName.trim(),
-          icon: typeIcon.trim() ? typeIcon.trim() : null,
+          icon: null,
         },
         token,
       ),
     onSuccess: () => {
       setTypeName('')
-      setTypeIcon('')
       invalidateCustomization()
       toast.success(t('settings.customization.toast.saved'))
     },
-    onError: () => toast.error(t('settings.customization.toast.saveFailed')),
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.saveFailed'))),
   })
 
   const createField = useMutation({
@@ -138,7 +142,7 @@ export function CustomizationPanel() {
       invalidateCustomization()
       toast.success(t('settings.customization.toast.saved'))
     },
-    onError: () => toast.error(t('settings.customization.toast.saveFailed')),
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.saveFailed'))),
   })
 
   const buildTemplatePayload = () => {
@@ -191,7 +195,7 @@ export function CustomizationPanel() {
       invalidateCustomization()
       toast.success(t('settings.customization.toast.saved'))
     },
-    onError: () => toast.error(t('settings.customization.toast.saveFailed')),
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.saveFailed'))),
   })
   const updateTemplate = useMutation({
     mutationFn: (id: number) =>
@@ -205,23 +209,32 @@ export function CustomizationPanel() {
       invalidateCustomization()
       toast.success(t('settings.customization.toast.saved'))
     },
-    onError: () => toast.error(t('settings.customization.toast.saveFailed')),
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.saveFailed'))),
   })
 
   const removeType = useMutation({
-    mutationFn: (id: number) => deleteItemType(id, token),
-    onSuccess: invalidateCustomization,
-    onError: () => toast.error(t('settings.customization.toast.deleteFailed')),
+    mutationFn: (row: { id: number; name: string }) => deleteItemType(row.id, token),
+    onSuccess: (_, row) => {
+      invalidateCustomization()
+      toast.success(t('settings.customization.toast.deleted', { name: row.name }))
+    },
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.deleteFailed'))),
   })
   const removeField = useMutation({
-    mutationFn: (id: number) => deleteCustomField(id, token),
-    onSuccess: invalidateCustomization,
-    onError: () => toast.error(t('settings.customization.toast.deleteFailed')),
+    mutationFn: (row: { id: number; name: string }) => deleteCustomField(row.id, token),
+    onSuccess: (_, row) => {
+      invalidateCustomization()
+      toast.success(t('settings.customization.toast.deleted', { name: row.name }))
+    },
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.deleteFailed'))),
   })
   const removeTemplate = useMutation({
-    mutationFn: (id: number) => deleteItemTemplate(id, token),
-    onSuccess: invalidateCustomization,
-    onError: () => toast.error(t('settings.customization.toast.deleteFailed')),
+    mutationFn: (row: { id: number; name: string }) => deleteItemTemplate(row.id, token),
+    onSuccess: (_, row) => {
+      invalidateCustomization()
+      toast.success(t('settings.customization.toast.deleted', { name: row.name }))
+    },
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.deleteFailed'))),
   })
   const duplicateTemplate = useMutation({
     mutationFn: (template: ItemTemplateRead) =>
@@ -236,10 +249,12 @@ export function CustomizationPanel() {
       invalidateCustomization()
       toast.success(t('settings.customization.toast.saved'))
     },
-    onError: () => toast.error(t('settings.customization.toast.saveFailed')),
+    onError: (error) => toast.error(describe(error, t('settings.customization.toast.saveFailed'))),
   })
 
-  const isLoading = itemTypes.isLoading || customFields.isLoading || templates.isLoading
+  const queries = [itemTypes, customFields, templates]
+  const isLoading = queries.some((query) => query.isPending)
+  const failed = queries.filter((query) => query.isError)
 
   const updateTemplateCustomValue = (key: string, value: string) => {
     setTemplateCustomValues((current) => ({
@@ -278,123 +293,117 @@ export function CustomizationPanel() {
     setTemplateCustomValues(nextCustomValues)
   }
 
-  if (isLoading) {
-    return <p className="text-muted-foreground text-sm">{t('settings.customization.loading')}</p>
+  /** 送出時才檢查必填，按鈕不因空白停用；缺了就把焦點帶回欄位。 */
+  const submit = (key: 'type' | 'field' | 'template', value: string, inputId: string, run: () => void) => {
+    if (!value.trim()) {
+      setMissing((current) => ({ ...current, [key]: true }))
+      document.getElementById(inputId)?.focus()
+      return
+    }
+    run()
   }
 
+  if (failed.length > 0) {
+    return (
+      <BlockError
+        message={t('settings.customization.loadFailed')}
+        onRetry={() => failed.forEach((query) => void query.refetch())}
+        retrying={failed.some((query) => query.isFetching)}
+      />
+    )
+  }
+  if (isLoading) return <BlockLoading rows={6} />
+
+  const deleteButton = (
+    row: { id: number; name: string },
+    kind: 'Type' | 'Field' | 'Template',
+    run: (row: { id: number; name: string }) => void,
+  ) => (
+    <ConfirmAction
+      trigger={
+        <Button type="button" variant="ghost" size="sm" aria-label={t(`settings.customization.delete${kind}`, { name: row.name })}>
+          {t('settings.customization.delete')}
+        </Button>
+      }
+      title={t(`settings.customization.delete${kind}Title`, { name: row.name })}
+      body={t(`settings.customization.delete${kind}Body`)}
+      confirmLabel={t('settings.customization.delete')}
+      cancelLabel={t('settings.cancel')}
+      onConfirm={() => run(row)}
+    />
+  )
+  const listClass = 'max-w-xl divide-y border-y text-sm'
+  const rowClass = 'flex items-center justify-between gap-3 py-2'
+  const inlineForm = 'flex max-w-md flex-wrap items-start gap-2'
+
   return (
-    <div className="max-w-6xl space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold">{t('settings.customization.title')}</h2>
-        <p className="text-muted-foreground mt-1 max-w-3xl text-sm">
-          {t('settings.customization.description')}
-        </p>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-3">
-        <section className="bg-card rounded-lg border p-4">
-          <div className="flex items-start gap-3">
-            <div className="bg-primary/10 text-primary grid h-10 w-10 shrink-0 place-items-center rounded-md">
-              <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">{t('settings.customization.typesTitle')}</h3>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {t('settings.customization.typesDescription')}
-              </p>
-            </div>
-          </div>
-
-          <EditableOnly>
-          <div className="mt-5 grid gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="item-type-name">{t('settings.customization.typeNameLabel')}</Label>
-              <Input
+    <>
+      <SettingsSection id="customization-types-title" title={t('settings.customization.typesTitle')}>
+        <EditableOnly>
+          <form
+            noValidate
+            className={inlineForm}
+            onSubmit={(event) => {
+              event.preventDefault()
+              submit('type', typeName, 'item-type-name', () => createType.mutate())
+            }}
+          >
+            <div className="min-w-0 flex-1">
+              <TextField
                 id="item-type-name"
+                label={t('settings.customization.typeNameLabel')}
+                maxLength={100}
                 value={typeName}
-                onChange={(event) => setTypeName(event.target.value)}
-                placeholder={t('settings.customization.typeNamePlaceholder')}
+                error={missing.type ? fieldError('missing') : null}
+                onChange={(event) => {
+                  setTypeName(event.target.value)
+                  setMissing((current) => ({ ...current, type: false }))
+                }}
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="item-type-icon">{t('settings.customization.typeIconLabel')}</Label>
-              <Input
-                id="item-type-icon"
-                value={typeIcon}
-                onChange={(event) => setTypeIcon(event.target.value)}
-                placeholder={t('settings.customization.typeIconPlaceholder')}
-              />
-            </div>
-            <Button
-              type="button"
-              onClick={() => createType.mutate()}
-              disabled={!typeName.trim() || createType.isPending}
-            >
-              <ListPlus className="mr-2 h-4 w-4" aria-hidden="true" />
-              {createType.isPending
-                ? t('settings.customization.creating')
-                : t('settings.customization.createType')}
+            <Button type="submit" variant="outline" className="mt-[1.625rem]" disabled={createType.isPending} aria-busy={createType.isPending}>
+              {t('settings.customization.createType')}
             </Button>
-          </div>
-
-          </EditableOnly>
-
-          <ul className="mt-5 divide-y rounded-md border">
-            {(itemTypes.data ?? []).length === 0 ? (
-              <li className="text-muted-foreground p-3 text-sm">
-                {t('settings.customization.emptyTypes')}
+          </form>
+        </EditableOnly>
+        {(itemTypes.data ?? []).length === 0 ? (
+          <BlockEmpty>{t('settings.customization.emptyTypes')}</BlockEmpty>
+        ) : (
+          <ul role="list" className={listClass}>
+            {itemTypes.data?.map((type) => (
+              <li key={type.id} className={rowClass}>
+                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{type.name}</span>
+                <EditableOnly>{deleteButton(type, 'Type', removeType.mutate)}</EditableOnly>
               </li>
-            ) : (
-              itemTypes.data?.map((type) => (
-                <li key={type.id} className="flex items-center justify-between gap-3 p-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{type.name}</p>
-                    {type.icon ? (
-                      <p className="text-muted-foreground truncate text-xs">{type.icon}</p>
-                    ) : null}
-                  </div>
-                  <EditableOnly>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeType.mutate(type.id)}
-                      aria-label={t('settings.customization.deleteType', { name: type.name })}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </EditableOnly>
-                </li>
-              ))
-            )}
+            ))}
           </ul>
-        </section>
+        )}
+      </SettingsSection>
 
-        <section className="bg-card rounded-lg border p-4">
-          <div className="flex items-start gap-3">
-            <div className="bg-primary/10 text-primary grid h-10 w-10 shrink-0 place-items-center rounded-md">
-              <ClipboardList className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">{t('settings.customization.fieldsTitle')}</h3>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {t('settings.customization.fieldsDescription')}
-              </p>
-            </div>
-          </div>
-
-          <EditableOnly>
-          <div className="mt-5 grid gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="custom-field-name">{t('settings.customization.fieldNameLabel')}</Label>
-              <Input
+      <SettingsSection id="customization-fields-title" title={t('settings.customization.fieldsTitle')}>
+        <EditableOnly>
+          <form
+            noValidate
+            className={inlineForm}
+            onSubmit={(event) => {
+              event.preventDefault()
+              submit('field', fieldName, 'custom-field-name', () => createField.mutate())
+            }}
+          >
+            <div className="min-w-0 flex-1">
+              <TextField
                 id="custom-field-name"
+                label={t('settings.customization.fieldNameLabel')}
+                maxLength={100}
                 value={fieldName}
-                onChange={(event) => setFieldName(event.target.value)}
-                placeholder={t('settings.customization.fieldNamePlaceholder')}
+                error={missing.field ? fieldError('missing') : null}
+                onChange={(event) => {
+                  setFieldName(event.target.value)
+                  setMissing((current) => ({ ...current, field: false }))
+                }}
               />
             </div>
-            <div className="grid gap-2">
+            <div className="grid w-32 gap-2">
               <Label id="custom-field-type-label">{t('settings.customization.fieldTypeLabel')}</Label>
               <Select value={fieldType} onValueChange={(value) => setFieldType(value as FieldType)}>
                 <SelectTrigger aria-labelledby="custom-field-type-label">
@@ -409,99 +418,121 @@ export function CustomizationPanel() {
                 </SelectContent>
               </Select>
             </div>
-            <Button
-              type="button"
-              onClick={() => createField.mutate()}
-              disabled={!fieldName.trim() || createField.isPending}
-            >
-              <ListPlus className="mr-2 h-4 w-4" aria-hidden="true" />
-              {createField.isPending
-                ? t('settings.customization.creating')
-                : t('settings.customization.createField')}
+            <Button type="submit" variant="outline" className="mt-[1.625rem]" disabled={createField.isPending} aria-busy={createField.isPending}>
+              {t('settings.customization.createField')}
             </Button>
-          </div>
-
-          </EditableOnly>
-
-          <ul className="mt-5 divide-y rounded-md border">
-            {(customFields.data ?? []).length === 0 ? (
-              <li className="text-muted-foreground p-3 text-sm">
-                {t('settings.customization.emptyFields')}
+          </form>
+        </EditableOnly>
+        {(customFields.data ?? []).length === 0 ? (
+          <BlockEmpty>{t('settings.customization.emptyFields')}</BlockEmpty>
+        ) : (
+          <ul role="list" className={listClass}>
+            {customFields.data?.map((field) => (
+              <li key={field.id} className={rowClass}>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="font-medium">{field.name}</span>
+                  <span className="text-muted-foreground"> · {fieldTypeLabel(t, field.field_type)}</span>
+                </span>
+                <EditableOnly>{deleteButton(field, 'Field', removeField.mutate)}</EditableOnly>
               </li>
-            ) : (
-              customFields.data?.map((field) => (
-                <li key={field.id} className="flex items-center justify-between gap-3 p-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{field.name}</p>
-                    <Badge variant="secondary" className="mt-1">
-                      {fieldTypeLabel(t, field.field_type)}
-                    </Badge>
-                  </div>
-                  <EditableOnly>
+            ))}
+          </ul>
+        )}
+      </SettingsSection>
+
+      <SettingsSection
+        id="customization-templates-title"
+        title={t('settings.customization.templatesTitle')}
+        description={t('settings.customization.templatesDescription')}
+      >
+        {(templates.data ?? []).length === 0 ? (
+          <BlockEmpty>{t('settings.customization.emptyTemplates')}</BlockEmpty>
+        ) : (
+          <ul role="list" className={listClass}>
+            {templates.data?.map((template) => (
+              <li key={template.id} className={rowClass}>
+                <div className="min-w-0">
+                  <p className="font-medium [overflow-wrap:anywhere]">{template.name}</p>
+                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                    {templateSummary(t, template.payload)}
+                  </p>
+                </div>
+                <EditableOnly>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
-                      onClick={() => removeField.mutate(field.id)}
-                      aria-label={t('settings.customization.deleteField', { name: field.name })}
+                      size="sm"
+                      onClick={() => {
+                        startEditingTemplate(template)
+                        document.getElementById('template-name')?.focus()
+                      }}
+                      aria-label={t('settings.customization.editTemplate', { name: template.name })}
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {t('settings.customization.edit')}
                     </Button>
-                  </EditableOnly>
-                </li>
-              ))
-            )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => duplicateTemplate.mutate(template)}
+                      disabled={duplicateTemplate.isPending}
+                      aria-label={t('settings.customization.duplicateTemplate', { name: template.name })}
+                    >
+                      {t('settings.customization.duplicate')}
+                    </Button>
+                    {deleteButton(template, 'Template', removeTemplate.mutate)}
+                  </div>
+                </EditableOnly>
+              </li>
+            ))}
           </ul>
-        </section>
+        )}
 
-        <section className="bg-card rounded-lg border p-4">
-          <div className="flex items-start gap-3">
-            <div className="bg-primary/10 text-primary grid h-10 w-10 shrink-0 place-items-center rounded-md">
-              <ClipboardList className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">{t('settings.customization.templatesTitle')}</h3>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {t('settings.customization.templatesDescription')}
-              </p>
-            </div>
-          </div>
-
-          <EditableOnly>
-          <div className="mt-5 grid gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="template-name">{t('settings.customization.templateNameLabel')}</Label>
-              <Input
-                id="template-name"
-                value={templateName}
-                onChange={(event) => setTemplateName(event.target.value)}
-                placeholder={t('settings.customization.templateNamePlaceholder')}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="template-item-name">
-                {t('settings.customization.templateItemNameLabel')}
-              </Label>
-              <Input
-                id="template-item-name"
-                value={templateItemName}
-                onChange={(event) => setTemplateItemName(event.target.value)}
-                placeholder={t('settings.customization.templateItemNamePlaceholder')}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="template-quantity">
-                {t('settings.customization.templateQuantityLabel')}
-              </Label>
-              <Input
-                id="template-quantity"
-                type="number"
-                min={0}
-                value={templateQuantity}
-                onChange={(event) => setTemplateQuantity(event.target.value)}
-                placeholder="1"
-              />
-            </div>
+        <EditableOnly>
+          <form
+            noValidate
+            aria-labelledby="template-form-title"
+            className="max-w-md space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              submit('template', templateName, 'template-name', () =>
+                editingTemplateId === null ? createTemplate.mutate() : updateTemplate.mutate(editingTemplateId),
+              )
+            }}
+          >
+            <h3 id="template-form-title" className="text-sm font-semibold">
+              {editingTemplateId === null
+                ? t('settings.customization.newTemplate')
+                : t('settings.customization.editingTemplate')}
+            </h3>
+            <TextField
+              id="template-name"
+              label={t('settings.customization.templateNameLabel')}
+              maxLength={100}
+              value={templateName}
+              error={missing.template ? fieldError('missing') : null}
+              onChange={(event) => {
+                setTemplateName(event.target.value)
+                setMissing((current) => ({ ...current, template: false }))
+              }}
+            />
+            <TextField
+              id="template-item-name"
+              label={t('settings.customization.templateItemNameLabel')}
+              value={templateItemName}
+              onChange={(event) => setTemplateItemName(event.target.value)}
+            />
+            <TextField
+              id="template-quantity"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              className="w-28"
+              label={t('settings.customization.templateQuantityLabel')}
+              value={templateQuantity}
+              onChange={(event) => setTemplateQuantity(event.target.value)}
+            />
             <div className="grid gap-2">
               <Label htmlFor="template-notes">{t('settings.customization.templateNotesLabel')}</Label>
               <Textarea
@@ -512,151 +543,75 @@ export function CustomizationPanel() {
               />
             </div>
             {(customFields.data ?? []).length > 0 ? (
-              <div className="grid gap-3 rounded-md border bg-muted/30 p-3">
-                <p className="text-sm font-medium">
-                  {t('settings.customization.templateCustomValuesTitle')}
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {customFields.data?.map((field) => {
-                    const key = String(field.id)
-                    const fieldId = `template-custom-field-${field.id}`
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-medium">{t('settings.customization.templateCustomValuesTitle')}</legend>
+                {customFields.data?.map((field) => {
+                  const key = String(field.id)
+                  const fieldId = `template-custom-field-${field.id}`
 
-                    if (field.field_type === 'bool') {
-                      return (
-                        <div key={field.id} className="flex items-center gap-2 rounded-md border bg-background px-3 py-2">
-                          <Checkbox
-                            id={fieldId}
-                            checked={templateCustomValues[key] === true}
-                            onCheckedChange={(checked) => {
-                              setTemplateCustomValues((current) => {
-                                const next = { ...current }
-                                if (checked === true) next[key] = true
-                                else delete next[key]
-                                return next
-                              })
-                            }}
-                          />
-                          <Label htmlFor={fieldId}>{field.name}</Label>
-                        </div>
-                      )
-                    }
-
-                    const inputType =
-                      field.field_type === 'number'
-                        ? 'number'
-                        : field.field_type === 'date'
-                          ? 'date'
-                          : 'text'
-
+                  if (field.field_type === 'bool') {
                     return (
-                      <div key={field.id} className="grid gap-2">
-                        <Label htmlFor={fieldId}>{field.name}</Label>
-                        <Input
+                      <div key={field.id} className="flex min-h-11 items-center gap-2">
+                        <Checkbox
                           id={fieldId}
-                          type={inputType}
-                          value={String(templateCustomValues[key] ?? '')}
-                          onInput={(event) => {
-                            updateTemplateCustomValue(key, event.currentTarget.value)
-                          }}
-                          onChange={(event) => {
-                            updateTemplateCustomValue(key, event.target.value)
+                          checked={templateCustomValues[key] === true}
+                          onCheckedChange={(checked) => {
+                            setTemplateCustomValues((current) => {
+                              const next = { ...current }
+                              if (checked === true) next[key] = true
+                              else delete next[key]
+                              return next
+                            })
                           }}
                         />
+                        <Label htmlFor={fieldId} className="font-normal">
+                          {field.name}
+                        </Label>
                       </div>
                     )
-                  })}
-                </div>
-              </div>
+                  }
+
+                  const inputType =
+                    field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text'
+
+                  return (
+                    <div key={field.id} className="grid gap-2">
+                      <Label htmlFor={fieldId}>{field.name}</Label>
+                      <Input
+                        id={fieldId}
+                        type={inputType}
+                        value={String(templateCustomValues[key] ?? '')}
+                        onInput={(event) => {
+                          updateTemplateCustomValue(key, event.currentTarget.value)
+                        }}
+                        onChange={(event) => {
+                          updateTemplateCustomValue(key, event.target.value)
+                        }}
+                      />
+                    </div>
+                  )
+                })}
+              </fieldset>
             ) : null}
-            <Button
-              type="button"
-              onClick={() =>
-                editingTemplateId === null
-                  ? createTemplate.mutate()
-                  : updateTemplate.mutate(editingTemplateId)
-              }
-              disabled={!templateName.trim() || createTemplate.isPending || updateTemplate.isPending}
-            >
-              <ListPlus className="mr-2 h-4 w-4" aria-hidden="true" />
-              {editingTemplateId === null
-                ? createTemplate.isPending
-                  ? t('settings.customization.creating')
-                  : t('settings.customization.createTemplate')
-                : updateTemplate.isPending
-                  ? t('settings.customization.updating')
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                disabled={createTemplate.isPending || updateTemplate.isPending}
+                aria-busy={createTemplate.isPending || updateTemplate.isPending}
+              >
+                {editingTemplateId === null
+                  ? t('settings.customization.createTemplate')
                   : t('settings.customization.updateTemplate')}
-            </Button>
-            {editingTemplateId !== null ? (
-              <Button type="button" variant="outline" onClick={resetTemplateForm}>
-                <X className="mr-2 h-4 w-4" aria-hidden="true" />
-                {t('settings.customization.cancelTemplateEdit')}
               </Button>
-            ) : null}
-          </div>
-
-          </EditableOnly>
-
-          <ul className="mt-5 divide-y rounded-md border">
-            {(templates.data ?? []).length === 0 ? (
-              <li className="text-muted-foreground p-3 text-sm">
-                {t('settings.customization.emptyTemplates')}
-              </li>
-            ) : (
-              templates.data?.map((template) => (
-                <li
-                  key={template.id}
-                  className="flex items-center justify-between gap-3 p-3 text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{template.name}</p>
-                    <p className="text-muted-foreground truncate text-xs">
-                      {templateSummary(t, template.payload)}
-                    </p>
-                  </div>
-                  <EditableOnly>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => startEditingTemplate(template)}
-                      aria-label={t('settings.customization.editTemplate', {
-                        name: template.name,
-                      })}
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => duplicateTemplate.mutate(template)}
-                      disabled={duplicateTemplate.isPending}
-                      aria-label={t('settings.customization.duplicateTemplate', {
-                        name: template.name,
-                      })}
-                    >
-                      <Copy className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeTemplate.mutate(template.id)}
-                      aria-label={t('settings.customization.deleteTemplate', {
-                        name: template.name,
-                      })}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </div>
-                  </EditableOnly>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-      </div>
-    </div>
+              {editingTemplateId !== null ? (
+                <Button type="button" variant="ghost" onClick={resetTemplateForm}>
+                  {t('settings.customization.cancelTemplateEdit')}
+                </Button>
+              ) : null}
+            </div>
+          </form>
+        </EditableOnly>
+      </SettingsSection>
+    </>
   )
 }

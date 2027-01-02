@@ -8,7 +8,7 @@ import { SettingsPageShell } from "@/components/settings/settings-page-shell"
 export default function SettingsLinkedAccountsPage() {
   const t = useTranslations("oauth.nav")
   return (
-    <SettingsPageShell title={t("title")} description={t("description")}>
+    <SettingsPageShell title={t("title")}>
       <LinkedAccountsPanel />
     </SettingsPageShell>
   )

@@ -1,20 +1,12 @@
 "use client"
 import { useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { QueryBlock } from "@/components/common/block-state"
+import { ConfirmAction } from "@/components/settings/confirm-action"
+import { TextField, focusFirstInvalid } from "@/components/settings/form-field"
+import { SettingsSection } from "@/components/settings/settings-page-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -26,7 +18,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { InviteGroupRole, InviteRead } from "@/lib/api/invites"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { signupInviteLink } from "@/lib/auth/signup-invite"
+import { formatDateTime } from "@/lib/format/date"
 import { useAuthOptions } from "@/features/auth/use-auth-options"
 import { useGroups } from "@/lib/hooks/use-groups"
 import { useCreateInvite, useInvites, useRevokeInvite } from "@/lib/hooks/use-invites"
@@ -34,13 +28,19 @@ import { useCreateInvite, useInvites, useRevokeInvite } from "@/lib/hooks/use-in
 const NO_GROUP = "none"
 const ROLES: readonly InviteGroupRole[] = ["editor", "viewer", "admin"]
 
-function clamp(value: string, min: number, max: number, fallback: number): number {
-  const parsed = Number.parseInt(value, 10)
-  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback
+function inRange(value: string, min: number, max: number): number | null {
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : null
 }
 
+/**
+ * 邀請：建立連結 → 複製或分享 → 在清單看狀態（可使用／已用完／已過期／已撤銷）→ 撤銷。
+ * 桌面清單是表格，手機每筆一列。
+ */
 export function InvitesPanel() {
   const t = useTranslations("invites.admin")
+  const locale = useLocale()
+  const describe = useApiErrorMessage()
   const options = useAuthOptions()
   const invites = useInvites()
   const groups = useGroups()
@@ -52,8 +52,10 @@ export function InvitesPanel() {
   const [maxUses, setMaxUses] = useState("1")
   const [groupId, setGroupId] = useState(NO_GROUP)
   const [role, setRole] = useState<InviteGroupRole>("editor")
+  const [errors, setErrors] = useState<{ days?: string; uses?: string }>({})
   const [link, setLink] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function"
 
   // 只能邀進自己管理的群組（擁有者或群組管理員），與後端的檢查一致。
   const manageable = (groups.data ?? []).filter(
@@ -61,19 +63,30 @@ export function InvitesPanel() {
   )
 
   const onCreate = async () => {
+    if (create.isPending) return
+    const expires = inRange(days, 1, 30)
+    const uses = inRange(maxUses, 1, 50)
+    const next = {
+      days: expires === null ? t("create.expiresError") : undefined,
+      uses: uses === null ? t("create.maxUsesError") : undefined,
+    }
+    setErrors(next)
+    if (expires === null || uses === null) {
+      return focusFirstInvalid(["invite-days", "invite-uses"], { "invite-days": next.days, "invite-uses": next.uses })
+    }
     try {
       const created = await create.mutateAsync({
         ...(note.trim() ? { note: note.trim() } : {}),
-        expires_in_days: clamp(days, 1, 30, 7),
-        max_uses: clamp(maxUses, 1, 50, 1),
+        expires_in_days: expires,
+        max_uses: uses,
         ...(groupId !== NO_GROUP ? { group_id: groupId, group_role: role } : {}),
       })
       // 連結只在這裡組一次：token 放在 `#` 之後，不會送到伺服器。
       setLink(signupInviteLink(window.location.origin, created.token))
       setCopied(false)
       setNote("")
-    } catch {
-      toast.error(t("create.failed"))
+    } catch (error) {
+      toast.error(describe(error, t("create.failed")))
     }
   }
 
@@ -82,8 +95,18 @@ export function InvitesPanel() {
     try {
       await navigator.clipboard.writeText(link)
       setCopied(true)
+      toast.success(t("created.copied"))
     } catch {
       toast.error(t("created.copyFailed"))
+    }
+  }
+
+  const onShare = async () => {
+    if (!link) return
+    try {
+      await navigator.share({ url: link })
+    } catch {
+      // 使用者取消分享不算錯誤
     }
   }
 
@@ -91,204 +114,230 @@ export function InvitesPanel() {
     try {
       await revoke.mutateAsync(invite.id)
       toast.success(t("revoked"))
-    } catch {
-      toast.error(t("revokeFailed"))
+    } catch (error) {
+      toast.error(describe(error, t("revokeFailed")))
     }
   }
 
-  const rows = invites.data ?? []
+  const label = (invite: InviteRead) => invite.note ?? t("noNote", { prefix: invite.token_prefix })
+  const statusClass = (invite: InviteRead) => (invite.status === "active" ? "" : "text-muted-foreground")
+  const joins = (invite: InviteRead) =>
+    invite.group_name && invite.group_role
+      ? t("group", { group: invite.group_name, role: t(`roles.${invite.group_role}`) })
+      : null
+  const revokeButton = (invite: InviteRead) =>
+    invite.status === "active" ? (
+      <ConfirmAction
+        trigger={
+          <Button size="sm" variant="outline" disabled={revoke.isPending}>
+            {t("revoke")}
+          </Button>
+        }
+        title={t("revokeTitle", { name: label(invite) })}
+        body={t("revokeBody")}
+        confirmLabel={t("confirmRevoke")}
+        cancelLabel={t("cancel")}
+        onConfirm={() => void onRevoke(invite)}
+      />
+    ) : null
 
   return (
-    <div className="max-w-3xl space-y-6">
-      {options ? (
-        <p className="text-sm text-muted-foreground">
-          {t(options.registration_mode === "invite" ? "modeInvite" : "modeOpen")}
-        </p>
+    <div className="space-y-6">
+      {options?.registration_mode === "open" ? (
+        <p className="max-w-measure text-sm text-muted-foreground">{t("modeOpen")}</p>
       ) : null}
 
-      {link ? (
-        <div role="status" className="space-y-2 rounded-sm border border-amber-500 bg-amber-50 p-3 text-sm dark:bg-amber-950">
-          <p className="font-medium">{t("created.title")}</p>
-          <code className="block break-all rounded-sm bg-background p-2 font-mono text-xs">{link}</code>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={onCopy}>
-              {copied ? t("created.copied") : t("created.copy")}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setLink(null)}>
-              {t("created.done")}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      <form
-        className="space-y-4 rounded-lg border bg-card p-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void onCreate()
-        }}
-      >
-        <h2 className="text-base font-semibold">{t("create.title")}</h2>
-        <div className="space-y-1.5">
-          <Label htmlFor="invite-note">{t("create.note")}</Label>
-          <Input
+      <SettingsSection id="invite-create-title" title={t("create.title")}>
+        <form
+          noValidate
+          className="max-w-md space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void onCreate()
+          }}
+        >
+          <TextField
             id="invite-note"
+            label={t("create.note")}
             value={note}
             maxLength={100}
+            hint={t("create.noteHint")}
             onChange={(event) => setNote(event.target.value)}
-            placeholder={t("create.notePlaceholder")}
           />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="invite-days">{t("create.expires")}</Label>
-            <Input
+          <div className="grid grid-cols-2 gap-4">
+            <TextField
               id="invite-days"
+              label={t("create.expires")}
               type="number"
               inputMode="numeric"
               min={1}
               max={30}
               value={days}
-              onChange={(event) => setDays(event.target.value)}
+              error={errors.days}
+              onChange={(event) => {
+                setDays(event.target.value)
+                setErrors((value) => ({ ...value, days: undefined }))
+              }}
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="invite-uses">{t("create.maxUses")}</Label>
-            <Input
+            <TextField
               id="invite-uses"
+              label={t("create.maxUses")}
               type="number"
               inputMode="numeric"
               min={1}
               max={50}
               value={maxUses}
-              onChange={(event) => setMaxUses(event.target.value)}
+              error={errors.uses}
+              onChange={(event) => {
+                setMaxUses(event.target.value)
+                setErrors((value) => ({ ...value, uses: undefined }))
+              }}
             />
           </div>
-        </div>
-        {manageable.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="invite-group">{t("create.group")}</Label>
-              <Select value={groupId} onValueChange={setGroupId}>
-                <SelectTrigger id="invite-group" aria-label={t("create.group")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_GROUP}>{t("create.groupNone")}</SelectItem>
-                  {manageable.map((group) => (
-                    <SelectItem key={group.id} value={group.id}>
-                      {group.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {groupId !== NO_GROUP ? (
+          {manageable.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="invite-role">{t("create.role")}</Label>
-                <Select value={role} onValueChange={(value) => setRole(value as InviteGroupRole)}>
-                  <SelectTrigger id="invite-role" aria-label={t("create.role")}>
+                <Label htmlFor="invite-group">{t("create.group")}</Label>
+                <Select value={groupId} onValueChange={setGroupId}>
+                  <SelectTrigger id="invite-group">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROLES.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(`roles.${value}`)}
+                    <SelectItem value={NO_GROUP}>{t("create.groupNone")}</SelectItem>
+                    {manageable.map((group) => (
+                      <SelectItem key={group.id} value={group.id}>
+                        {group.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-            ) : null}
+              {groupId !== NO_GROUP ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="invite-role">{t("create.role")}</Label>
+                  <Select value={role} onValueChange={(value) => setRole(value as InviteGroupRole)}>
+                    <SelectTrigger id="invite-role">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROLES.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(`roles.${value}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <Button type="submit" disabled={create.isPending} aria-busy={create.isPending}>
+            {t("create.submit")}
+          </Button>
+        </form>
+
+        {link ? (
+          <div role="status" className="max-w-measure space-y-2 rounded-md border border-input p-3">
+            <Label htmlFor="invite-link">{t("created.title")}</Label>
+            <Input
+              id="invite-link"
+              readOnly
+              value={link}
+              className="font-mono text-xs"
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void onCopy()}>
+                {copied ? t("created.copied") : t("created.copy")}
+              </Button>
+              {canShare ? (
+                <Button size="sm" variant="outline" onClick={() => void onShare()}>
+                  {t("created.share")}
+                </Button>
+              ) : null}
+              <Button size="sm" variant="ghost" onClick={() => setLink(null)}>
+                {t("created.done")}
+              </Button>
+            </div>
           </div>
         ) : null}
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? t("create.submitting") : t("create.submit")}
-        </Button>
-      </form>
+      </SettingsSection>
 
-      <section className="space-y-3" aria-labelledby="invite-list-title">
-        <h2 id="invite-list-title" className="text-base font-semibold">{t("list.title")}</h2>
-        {invites.isLoading ? (
-          <div
-            aria-busy="true"
-            aria-label={t("list.loading")}
-            className="h-24 animate-pulse rounded-lg border bg-muted/40"
-          />
-        ) : invites.isError ? (
-          <div className="space-y-2 rounded-sm border border-dashed p-4">
-            <p className="text-sm text-muted-foreground">{t("list.loadError")}</p>
-            <Button size="sm" variant="outline" onClick={() => invites.refetch()}>
-              {t("list.retry")}
-            </Button>
-          </div>
-        ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("list.empty")}</p>
-        ) : (
-          <ul className="divide-y rounded-lg border bg-card">
-            {rows.map((invite) => (
-              <li key={invite.id} className="flex flex-wrap items-start justify-between gap-3 p-3 text-sm">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium [overflow-wrap:anywhere]">
-                      {invite.note ?? t("noNote")}
-                    </span>
-                    <Badge variant={invite.status === "active" ? "default" : "secondary"}>
-                      {t(`status.${invite.status}`)}
-                    </Badge>
-                  </div>
-                  <p className="text-muted-foreground">
-                    {t("prefix")} <code className="font-mono">{invite.token_prefix}</code>
-                    {" · "}
-                    <span className="tabular-nums">
-                      {t("uses", { used: invite.use_count, max: invite.max_uses })}
-                    </span>
-                    {" · "}
-                    {t("expires", { date: new Date(invite.expires_at).toLocaleString() })}
-                  </p>
-                  {invite.group_name && invite.group_role ? (
-                    <p className="text-muted-foreground [overflow-wrap:anywhere]">
-                      {t("group", { group: invite.group_name, role: t(`roles.${invite.group_role}`) })}
-                    </p>
-                  ) : null}
-                  <p className="text-xs text-muted-foreground">
-                    {invite.created_by_username
-                      ? t("createdBy", {
-                          user: invite.created_by_username,
-                          date: new Date(invite.created_at).toLocaleString(),
-                        })
-                      : t("createdAt", { date: new Date(invite.created_at).toLocaleString() })}
-                  </p>
-                </div>
-                {invite.status === "active" ? (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="outline" disabled={revoke.isPending}>
-                        {t("revoke")}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>{t("revokeTitle")}</AlertDialogTitle>
-                        <AlertDialogDescription>{t("revokeBody")}</AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                        <AlertDialogAction
-                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                          onClick={() => void onRevoke(invite)}
-                        >
-                          {t("confirmRevoke")}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <SettingsSection id="invite-list-title" title={t("list.title")}>
+        <QueryBlock
+          query={invites}
+          isEmpty={(rows) => rows.length === 0}
+          empty={t("list.empty")}
+          errorMessage={t("list.loadError")}
+        >
+          {(rows) => (
+            <>
+              <table className="hidden w-full text-sm lg:table">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th scope="col" className="py-2 pr-4 font-medium">{t("cols.note")}</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">{t("cols.status")}</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">{t("cols.uses")}</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">{t("cols.expires")}</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">{t("cols.created")}</th>
+                    <th scope="col" className="py-2 font-medium">
+                      <span className="sr-only">{t("cols.actions")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((invite) => (
+                    <tr key={invite.id} className="border-b align-top">
+                      <th scope="row" className="py-2 pr-4 text-left font-medium [overflow-wrap:anywhere]">
+                        {label(invite)}
+                        {joins(invite) ? (
+                          <span className="block text-xs font-normal text-muted-foreground">{joins(invite)}</span>
+                        ) : null}
+                      </th>
+                      <td className={`py-2 pr-4 ${statusClass(invite)}`}>{t(`status.${invite.status}`)}</td>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {t("uses", { used: invite.use_count, max: invite.max_uses })}
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums">{formatDateTime(invite.expires_at, locale)}</td>
+                      <td className="py-2 pr-4 tabular-nums text-muted-foreground">
+                        {invite.created_by_username
+                          ? t("createdBy", {
+                              user: invite.created_by_username,
+                              date: formatDateTime(invite.created_at, locale),
+                            })
+                          : formatDateTime(invite.created_at, locale)}
+                      </td>
+                      <td className="py-1">{revokeButton(invite)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <ul role="list" className="divide-y border-y lg:hidden">
+                {rows.map((invite) => (
+                  <li key={invite.id} className="flex items-start justify-between gap-3 py-3 text-sm">
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-medium [overflow-wrap:anywhere]">{label(invite)}</p>
+                      <p className={statusClass(invite)}>
+                        {t(`status.${invite.status}`)}
+                        <span className="tabular-nums text-muted-foreground">
+                          {t("usesInline", { used: invite.use_count, max: invite.max_uses })}
+                        </span>
+                      </p>
+                      <p className="text-xs tabular-nums text-muted-foreground">
+                        {t("expires", { date: formatDateTime(invite.expires_at, locale) })}
+                      </p>
+                      {joins(invite) ? (
+                        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{joins(invite)}</p>
+                      ) : null}
+                    </div>
+                    {revokeButton(invite)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </QueryBlock>
+      </SettingsSection>
     </div>
   )
 }

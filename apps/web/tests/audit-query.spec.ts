@@ -140,6 +140,6 @@ test("non-admin cannot open the audit page or query the API", async ({ page, req
 
   await loginUi(page, username)
   await page.goto("/settings/audit")
-  await expect(page.getByText("此頁僅限管理員檢視。")).toBeVisible()
+  await expect(page.getByText("這個頁面只有管理員可以使用。")).toBeVisible()
   await expect(page.getByTestId("audit-table")).toHaveCount(0)
 })

@@ -9,8 +9,8 @@ export default function SettingsTokensPage() {
   const t = useTranslations()
   return (
     <SettingsPageShell
+      width="wide"
       title={t("settings.index.pages.tokens.title")}
-      description={t("settings.index.pages.tokens.description")}
     >
       <ApiTokensPanel />
     </SettingsPageShell>

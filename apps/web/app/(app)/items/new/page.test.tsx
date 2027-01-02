@@ -22,7 +22,13 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+const aiStatus = vi.hoisted(() => ({ enabled: true as boolean | undefined }))
+vi.mock("@/components/ai/use-ai-status", () => ({
+  useAiStatus: () => ({ enabled: aiStatus.enabled, isPending: false }),
+}))
+
 vi.mock("@/components/items/item-form", () => ({
+  ItemFormMessageError: class ItemFormMessageError extends Error {},
   ItemForm: (props: {
     itemTemplates?: Array<{ id: number; name: string }>
     onSubmit: (values: ItemFormValues) => void | Promise<void>
@@ -69,6 +75,7 @@ vi.mock("@/lib/hooks/use-categories", () => ({
 
 vi.mock("@/lib/hooks/use-items", () => ({
   useCreateItem: () => ({ isPending: false, mutateAsync: createItemMock }),
+  useItem: () => ({ data: undefined, isLoading: false }),
 }))
 
 vi.mock("@/lib/hooks/use-locations", () => ({
@@ -152,7 +159,7 @@ describe("NewItemPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
     await waitFor(() => expect(batchApi.createBatch).toHaveBeenCalled())
-    expect(batchApi.createBatch).toHaveBeenCalledWith("item-9", {}, "jwt")
+    expect(batchApi.createBatch).toHaveBeenCalledWith("item-9", { quantity: 4 }, "jwt")
     expect(order).toEqual(["item", "batch"])
   })
 
@@ -228,17 +235,19 @@ describe("NewItemPage AI batch intake entry (Phase 32)", () => {
   it("offers the batch intake entry card next to the manual form", async () => {
     renderPage()
 
-    expect(await screen.findByTestId("batch-entry-card")).toBeInTheDocument()
-    expect(screen.getByText("AI batch intake")).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        "Upload several photos; each one is recognized in turn with category, location, and tag suggestions.",
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open draft queue" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Add from photos or receipts" })).toHaveAttribute(
       "href",
       "/items/drafts",
     )
+  })
+
+  it("does not mention photo intake when the server has no AI configured", async () => {
+    aiStatus.enabled = false
+    renderPage()
+
+    expect(await screen.findByRole("button", { name: "submit-item" })).toBeInTheDocument()
+    expect(screen.queryByTestId("batch-entry-card")).not.toBeInTheDocument()
+    aiStatus.enabled = true
   })
 
   it("badges the number of drafts awaiting review", async () => {
@@ -249,7 +258,7 @@ describe("NewItemPage AI batch intake entry (Phase 32)", () => {
     })
     renderPage()
 
-    expect(await screen.findByTestId("batch-entry-badge")).toHaveTextContent("7 awaiting review")
+    expect(await screen.findByTestId("batch-entry-badge")).toHaveTextContent("(7 to review)")
   })
 
   it("hides the badge when nothing awaits review", async () => {
@@ -264,16 +273,7 @@ describe("NewItemPage AI batch intake entry (Phase 32)", () => {
     renderPage()
 
     expect(await screen.findByTestId("batch-entry-card")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open draft queue" })).toBeInTheDocument()
-    expect(screen.queryByTestId("batch-entry-badge")).not.toBeInTheDocument()
-  })
-
-  it("shows a checking hint while the counts load", async () => {
-    draftCountsMock.mockReturnValue({ data: undefined, isLoading: true, isError: false })
-    renderPage()
-
-    expect(await screen.findByTestId("batch-entry-card")).toBeInTheDocument()
-    expect(screen.getByText("Checking…")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Add from photos or receipts" })).toBeInTheDocument()
     expect(screen.queryByTestId("batch-entry-badge")).not.toBeInTheDocument()
   })
 

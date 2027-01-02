@@ -134,7 +134,8 @@ describe("use-notification-preferences", () => {
     await waitFor(() => {
       expect(queryClient.getQueryData(notificationPreferencesQueryKey)).toEqual(server)
     })
-    expect(vi.mocked(toast.success)).toHaveBeenCalled()
+    // 開關本身就顯示結果，成功不另外跳提示
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
   })
 
   it("rolls back the optimistic change and toasts on error", async () => {
@@ -163,6 +164,6 @@ describe("use-notification-preferences", () => {
     await waitFor(() => {
       expect(queryClient.getQueryData(notificationPreferencesQueryKey)).toEqual(fresh)
     })
-    expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Reset to defaults")
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Defaults restored")
   })
 })

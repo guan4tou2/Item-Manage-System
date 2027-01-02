@@ -47,3 +47,18 @@ export function useBootstrapAdmin() {
     },
   })
 }
+
+/**
+ * 站台是否還沒有管理員（舊資料庫或開放註冊）。只在目前使用者不是管理員時查詢；
+ * 舊版伺服器沒有這個端點時視為不可用，不重試。
+ */
+export function useBootstrapAdminStatus(enabled: boolean) {
+  const token = useAccessToken()
+  return useQuery({
+    queryKey: ["profile", "bootstrap-admin"],
+    queryFn: () => api.getBootstrapAdminStatus(token),
+    enabled: enabled && token !== null,
+    retry: false,
+    staleTime: STALE_TIME,
+  })
+}

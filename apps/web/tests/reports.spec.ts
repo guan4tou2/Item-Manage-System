@@ -291,7 +291,6 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
   const toggle = page.getByRole("switch", { name: "每月報表" })
   await expect(toggle).toBeChecked()
   await toggle.click()
-  await expect(page.getByText("月報已關閉")).toBeVisible()
   await expect(toggle).not.toBeChecked()
 
   // 關閉後：job 跳過、API 無列
@@ -311,7 +310,7 @@ test("月報：空資料使用者跳過；開關關閉不生成、重新開啟�
   // 重新開啟 → 再跑 job → 報表出現
   await page.goto("/settings/reports")
   await page.getByRole("switch", { name: "每月報表" }).click()
-  await expect(page.getByText("月報已開啟")).toBeVisible()
+  await expect(page.getByRole("switch", { name: "每月報表" })).toBeChecked()
 
   await runMonthlyReportJob(request, admin)
   const onList = await request.get("/api/reports", { headers: auth })
@@ -360,7 +359,6 @@ test("週報：開關、job 生成、通知 deep link 與冪等重跑", async ({
   const toggle = page.getByRole("switch", { name: "每週摘要" })
   await expect(toggle).not.toBeChecked()
   await toggle.click()
-  await expect(page.getByText("週報已開啟")).toBeVisible()
   await expect(toggle).toBeChecked()
 
   // 管理員觸發週報 job（cron 語義）：上一個完整 ISO 週

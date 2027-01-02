@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getApiErrorDetail } from "@/lib/api/client"
 import { uploadImage } from "@/lib/api/images"
@@ -167,13 +166,7 @@ export function DraftUploadZone() {
     : t("ai.drafts.upload.createFailed")
 
   return (
-    <Card data-testid="draft-upload-zone">
-      <CardHeader>
-        <CardTitle className="text-base">
-          {isReceipt ? t("ai.receipts.title") : t("ai.drafts.upload.title")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <section data-testid="draft-upload-zone" aria-label={isReceipt ? t("ai.receipts.title") : t("ai.drafts.upload.title")} className="space-y-3">
         <Tabs value={mode} onValueChange={switchMode}>
           <TabsList>
             <TabsTrigger value="photo">{t("ai.receipts.tabPhoto")}</TabsTrigger>
@@ -184,7 +177,7 @@ export function DraftUploadZone() {
         <div
           data-testid="draft-dropzone"
           className={cn(
-            "rounded-md border border-dashed p-4 text-center",
+            "flex flex-col items-center gap-3 rounded-md border border-dashed p-4 text-center",
             dragging && "border-primary bg-muted/40",
           )}
           onDragOver={(event) => {
@@ -198,9 +191,6 @@ export function DraftUploadZone() {
             accept(Array.from(event.dataTransfer?.files ?? []))
           }}
         >
-          <p className="text-sm text-muted-foreground">
-            {isReceipt ? t("ai.receipts.hint") : t("ai.drafts.upload.hint")}
-          </p>
           <input
             ref={inputRef}
             id="draft-photos"
@@ -211,31 +201,28 @@ export function DraftUploadZone() {
             aria-label={isReceipt ? t("ai.receipts.aria") : t("ai.drafts.upload.aria")}
             onChange={onInputChange}
           />
+          {/* 主要動作排在說明前面；處理中標籤不換字，進度寫在下面那一行 */}
           <Button
             type="button"
-            size="sm"
-            variant="outline"
-            className="mt-3"
             disabled={busy}
+            aria-busy={busy || undefined}
             onClick={() => inputRef.current?.click()}
           >
+            {isReceipt ? t("ai.receipts.choose") : t("ai.drafts.upload.choose")}
+          </Button>
+          <p role="status" className="text-sm text-muted-foreground">
             {busy
               ? isReceipt
                 ? t("ai.receipts.extracting")
                 : t("ai.drafts.upload.creating")
               : isReceipt
-                ? t("ai.receipts.choose")
-                : t("ai.drafts.upload.choose")}
-          </Button>
-          {isReceipt && busy ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("ai.receipts.extractingHint")}
-            </p>
-          ) : null}
+                ? t("ai.receipts.hint")
+                : t("ai.drafts.upload.hint")}
+          </p>
         </div>
 
         {ignored > 0 ? (
-          <p role="status" className="text-xs text-muted-foreground">
+          <p role="status" className="text-sm text-muted-foreground">
             {t("ai.drafts.upload.tooMany", { count: ignored })}
           </p>
         ) : null}
@@ -248,9 +235,9 @@ export function DraftUploadZone() {
                 data-testid={`upload-file-${index}`}
                 className="flex items-center justify-between gap-2 text-sm"
               >
-                <span className="truncate">{entry.file.name}</span>
-                <span className="flex items-center gap-2">
-                  <span className="text-muted-foreground">
+                <span className="min-w-0 truncate">{entry.file.name}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className={entry.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
                     {entry.status === "uploading"
                       ? t("ai.drafts.upload.uploading")
                       : entry.status === "uploaded"
@@ -290,7 +277,6 @@ export function DraftUploadZone() {
             </Button>
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+    </section>
   )
 }
