@@ -246,3 +246,27 @@ async def test_no_exported_text_cell_can_start_a_formula(client):
     assert summary["errors"] == [] and summary["created_count"] == 1
     (copy,) = (await client.get("/api/items", headers=other)).json()["items"]
     assert (copy["name"], copy["barcode"]) == ("=NAME()", '=HYPERLINK("http://x","y")')
+
+
+async def test_visible_export_hides_other_members_warehouse_names(client):
+    """安全複查 4：倉庫是個人的，`scope=visible` 不得帶出家人的倉庫名稱。"""
+    owner, _ = await _user(client, "csv_wh_owner")
+    member, _ = await _user(client, "csv_wh_member")
+    group = (await client.post("/api/groups", headers=owner, json={"name": "家"})).json()["id"]
+    await client.post(
+        f"/api/groups/{group}/members", headers=owner, json={"username": "csv_wh_member", "role": "editor"},
+    )
+    secret = (await client.post("/api/warehouses", headers=owner, json={"name": "老家地下室"})).json()
+    mine = (await client.post("/api/warehouses", headers=member, json={"name": "我的車庫"})).json()
+    await client.post("/api/items", headers=owner, json={
+        "name": "電視", "household_id": group, "warehouse_id": secret["id"],
+    })
+    await client.post("/api/items", headers=member, json={"name": "腳踏車", "warehouse_id": mine["id"]})
+
+    rows = {row["name"]: row for row in _rows(await client.get(EXPORT, headers=member, params={"scope": "visible"}))}
+    assert rows["電視"]["warehouse_name"] == ""
+    assert rows["腳踏車"]["warehouse_name"] == "我的車庫"
+    assert "老家地下室" not in (await client.get(EXPORT, headers=member, params={"scope": "visible"})).text
+    own = {row["name"]: row for row in _rows(await client.get(EXPORT, headers=owner, params={"scope": "visible"}))}
+    assert own["電視"]["warehouse_name"] == "老家地下室"
+

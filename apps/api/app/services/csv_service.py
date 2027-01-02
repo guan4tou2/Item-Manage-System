@@ -169,7 +169,8 @@ async def export_csv(
     rows = list((await session.execute(stmt)).scalars().all())
 
     # warehouse is a plain FK without a relationship on Item; fetch names in bulk
-    wh_ids = {r.warehouse_id for r in rows if r.warehouse_id is not None}
+    # 倉庫是個人的：只查自己物品的倉庫，家人的倉庫名稱不出現在匯出檔。
+    wh_ids = {r.warehouse_id for r in rows if r.warehouse_id is not None and r.owner_id == owner_id}
     wh_names: dict[int, str] = {}
     if wh_ids:
         w_stmt = select(Warehouse).where(Warehouse.id.in_(wh_ids))
@@ -233,7 +234,7 @@ async def export_csv(
             "currency": account_currency,
             "category_name": item.category.name if item.category else "",
             "location_path": location_paths.get(item.location_id, "") if item.location_id else "",
-            "warehouse_name": wh_names.get(item.warehouse_id, "") if item.warehouse_id else "",
+            "warehouse_name": wh_names.get(item.warehouse_id, "") if mine and item.warehouse_id else "",
             "tag_names": tag_names,
             "notes": notes or "",
             "is_favorite": "true" if item.is_favorite else "false",
