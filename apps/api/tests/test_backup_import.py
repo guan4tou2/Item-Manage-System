@@ -179,7 +179,7 @@ async def test_import_dry_run_writes_nothing(client, auth):
 async def test_import_dry_run_summary_counts_partial(client, auth):
     doc = {
         "format_version": 4,
-        "items": [_item("好的"), {"id": "33333333-3333-3333-3333-333333333333", "name": "  "}],
+        "items": [_item("好的"), {"id": "33333333-3333-3333-3333-333333333333"}],
         "tags": [{"id": 1, "name": "標"}],
     }
     r = await _post(client, auth, doc=doc)
@@ -676,7 +676,7 @@ async def test_partial_import_applies_valid_rows(client, auth):
         "format_version": 4,
         "items": [
             _item("好的"),
-            {"id": "bad", "name": "  "},
+            {"id": "bad"},
             {"id": "bad2", "name": "其次", "quantity": -1},
         ],
     }
