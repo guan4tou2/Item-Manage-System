@@ -69,7 +69,7 @@ docker compose exec scheduler python scripts/scheduler.py --run expiry-scan
 
 `POST /api/jobs/{job_name}/run` 需要**管理員**身分。以管理員帳號登入後：
 
-1. 前往 **設定 → API Tokens**（`/settings/tokens`）
+1. 前往 **設定 → API 權杖**（`/settings/tokens`）
 2. 輸入名稱（例如 `cron-expiry`）→「建立 Token」
 3. **立即複製 Token**（只會顯示這一次）
 
@@ -136,7 +136,7 @@ curl -fsS -X POST "$IMS_BASE_URL/api/jobs/expiry-scan/run" -H "Authorization: Be
 curl -fsS "$IMS_BASE_URL/api/jobs/expiry-scan/status" -H "Authorization: Bearer $IMS_PAT"
 ```
 
-也可以直接在 UI 檢查：**設定 → 通知與提醒 → 提醒排程**。剛觸發過應顯示「成功」＋時間；超過 26 小時未執行會出現停跑警示與 cron 片段。
+也可以直接在 UI 檢查：**設定 → 提醒排程**。剛觸發過應顯示「成功」＋時間；超過 26 小時未執行會出現停跑警示與 cron 片段。
 
 同頁的「傳送測試通知」會建立一則站內通知，並顯示已設定的 Email、LINE、Telegram、Web Push 管道本次送出成功或失敗。每位使用者每分鐘最多測試一次。這能檢查通知投遞；排程是否正常仍以 job 上次執行時間為準。
 
