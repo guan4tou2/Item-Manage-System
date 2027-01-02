@@ -47,7 +47,7 @@ test("items full CRUD lifecycle", async ({ page, request }) => {
   await page.goto("/items")
   await expect(page.getByRole("link", { name: "燈泡" })).toBeVisible()
 
-  await page.getByPlaceholder("搜尋物品名稱或描述…").fill("燈")
+  await page.getByPlaceholder("搜尋名稱、條碼、標籤或備註…").fill("燈")
   await expect(page.getByRole("link", { name: "燈泡" })).toBeVisible()
 
   await page.getByRole("link", { name: "燈泡" }).click()
@@ -130,7 +130,7 @@ test.describe("filtered list recovery", () => {
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible()
     await expect(error).toBeHidden()
 
-    const search = page.getByRole("textbox", { name: "搜尋物品名稱或描述…" })
+    const search = page.getByPlaceholder("搜尋名稱、條碼、標籤或備註…")
     await search.fill("找不到的驗收品名")
     await expect(page.getByText("沒有符合條件的物品", { exact: true })).toBeVisible()
     await page.getByRole("button", { name: "清除搜尋與篩選" }).click()

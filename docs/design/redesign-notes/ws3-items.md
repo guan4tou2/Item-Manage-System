@@ -176,3 +176,51 @@
 - 真實手機上的鍵盤位移、相機選檔、iOS Safari 的 `beforeunload`（iOS 多半不顯示）沒有實機測。
 - 在裝置上縮圖只在 Chromium 驗證；不支援 `createImageBitmap` 的瀏覽器會退回原檔並受 10MB 檢查把關。
 - 列印輸出只看了螢幕版面，沒有實際列印。
+
+## 10. 後端契約變更的採用（WS-8，合併 `1ff90b2` 之後）
+
+依 `ws8-backend.md` 把網頁端跟上新的契約。QA 的 8090 沒有這些後端變更，以下全部以單元測試與模擬回應確認，
+**沒有對真的 API 操作過**；要在新的正式模式 QA 環境實際操作的項目列在最後。
+
+| 項目 | 做了什麼 | 主要檔案 |
+| --- | --- | --- |
+| 型別錯誤 | 新增 `lib/api/fixtures.ts`（`itemFixture`、`locationFixture`、`locationNodeFixture`、`categoryFixture`、`categoryNodeFixture`），測試只寫自己在意的欄位；沒有用 `as any` | `lib/api/fixtures.ts` |
+| RO-03 | 建立時送 `track_batches`、`expiry_date`，不再補 `POST /batches`；編輯頁開啟追蹤改呼叫 `POST /batches/enable`；離線佇列的步驟相同。只開追蹤、數量 0 可以存（尚未進貨）；填了到期日數量要 1 以上 | `lib/offline/steps.ts`、`submission.ts`、`lib/api/batches.ts`、`items/new`、`items/[id]/edit` |
+| RO-07 | 物品頁、編輯頁、清單、首頁快速記錄都以 `can_edit` 決定可否修改。家庭的編輯者：可改內容、取用、補貨、借出、歸還。只給擁有者：照片、批次追蹤與批次、自訂欄位、分享設定、最愛、轉移、刪除、刪除借用紀錄。對自己隱藏的成本／備註欄位不顯示 | `items/[id]/page.tsx`、`edit/page.tsx`、`item-form.tsx`（`hidden`）、`loan-card.tsx`、`quick-record.tsx` |
+| RO-01 | 位置與分類：最上層節點選單有「與家庭共用／收回共用」（參加多個群組時每個群組一項），新增最上層時可選共用範圍；共用的樹標示「家庭共用」或「某人共用」；`can_edit=false` 的節點只留檢視項目；不同人建立的樹不能互相搬移。說明改為：預設私人、最上層共用後家人才看得到、不會自動合併。標籤仍是個人的。家庭頁編輯者的說明同步 | `components/taxonomy/sharing.tsx`、`locations-panel.tsx`、`categories-panel.tsx`、`lib/hooks/use-household-sharing.ts` |
+| RO-06 | 物品照片、AI 草稿、平面圖、保固附件、CSV 匯入：413 顯示伺服器的 `max_bytes`，415 列出 `allowed`，空檔與沒有 JSON 的 413 也有說明；用戶端預先檢查保留 | `lib/api/upload-error.ts`、`use-upload-error.ts` |
+| RO-12 | 逐列錯誤讀 `value` 與新代碼；`IMPORT_COLUMNS` 改為範本欄位；範例檔的欄名列取自 `import-template.csv?lang=`；匯出帶 `lang`，在家庭群組裡可勾選 `scope=visible` | `components/settings/csv-panel.tsx`、`csv-errors.ts`、`lib/api/items-bulk.ts` |
+| RO-13 | 清單列與物品頁讀 `loans_active`／`loan_due`／`loan_overdue` 顯示「借出中」「借出逾期未還」，家人也看得到 | `items-table.tsx`、`items/[id]/page.tsx` |
+| RO-14 | 物品頁新增「數量紀錄」（收合，展開才讀）：原因、誰、時間、加減、結存；不顯示內部原因字串 | `components/items/quantity-history.tsx` |
+| RO-16 | 搜尋框提示改為「搜尋名稱、條碼、標籤或備註…」 | 訊息 |
+| RO-17 | 低庫存篩選（`low_stock=true`）與數量排序，寫進網址 | `items-list-client.tsx`、`lib/items/filters.ts` |
+| RO-18 | 垃圾桶每列多「永久刪除」，以寫出物品名稱的 destructive 確認對話框確認；還原不需確認 | `items/trash/page.tsx` |
+| RO-02 | 首頁低庫存區塊本來就沒有用戶端的擁有者篩選；借出區塊的歸還日與逾期改讀物品欄位；最近活動優先用 `delta`、`detail` | `components/dashboard/*` |
+| RO-04（清單） | `updateList`／`updateEntry` 與 mutation 接受 `ifMatch`，`listConflict()` 辨識 412。**目前沒有畫面會 PATCH 清單或條目**（只有勾選、排序、新增、刪除，這些端點不收 `If-Match`），所以還沒有使用者會看到的 412 | `lib/api/lists.ts`、`lib/hooks/use-lists.ts` |
+
+### 需要擁有者決定
+
+- 位置／分類的「收回共用」沒有確認對話框（可再共用一次復原；家人還有物品在裡面時伺服器會擋下並說明件數）。
+- 新增最上層位置／分類時預設「只有自己」（與後端預設一致）。要改成預設共用只需改預設值。
+- 編輯者可以用「合併重複物品」與提醒：沿用原本「可調整庫存的人」的範圍，沒有另外收緊。
+
+### 還沒有在真的 API 上操作的（合併後請在新的 QA 環境確認）
+
+1. 編輯者帳號：打開家人分享的物品 → 編輯 → 儲存；借出與歸還；確認看不到照片、批次追蹤、自訂欄位、刪除。
+2. 批次物品：新增數量 6＋到期日 → 物品頁顯示 6、一筆批次；編輯頁開啟追蹤 → 儲存後數量不變。
+3. 位置與分類：擁有者把最上層設為共用 → 成員看到並能新增子節點；檢視者只能看；收回共用被 `in_use_by_members` 擋下時的訊息。
+4. 最上層混有不同人的樹時的上移／下移與拖曳排序（伺服器的 reorder 是否接受混合擁有者沒有確認；拖曳已在用戶端擋下）。
+5. 上傳 11MB 圖片與 PDF 的伺服器訊息；CSV 匯入 Big5 檔、中文欄名、各錯誤代碼；匯出 `lang=zh-TW` 與 `scope=visible`。
+6. 清單的借出標記在 375 寬的排版、低庫存篩選與數量排序的結果、數量紀錄的內容、永久刪除後物品真的消失。
+7. 受邀成員的首頁三個區塊有家庭資料。
+8. e2e 規格只更新了搜尋框的文字，沒有執行。
+
+### 訊息鍵（這一輪）
+
+新增 `items.detail.sharedEditable`／`onLoan`／`onLoanDue`、`items.edit.notEditable`／`sharedEditor`、`items.upload.*`、`items.history.*`、
+`items.list.sort.quantity_asc`／`quantity_desc`、`items.trash.purge*`、`taxonomy.sharing.*`、`locations.scope.family`、`taxonomy.scope.family`／`tags`、
+`settings.csv.includeFamily`／`requirements.optional`／多個 `columns.*` 與 `errors.*`。
+移除 `items.detail.sharedLimited`、`locations.scope.member`／`owner`、`taxonomy.scope.member`／`owner`／`memberTags`／`ownerTags`。
+改寫 `items.list.searchPlaceholder`、`items.form.validation.trackQuantityMin`、`locations.tree.emptyMember`、`collab.roles.can.editor`、
+`settings.csv.exportDescription`／`sampleRow`／`requirements.format`／`errors.encoding`。
+`locations.*`、`taxonomy.*`、`collab.*`、`settings.csv.*` 原本屬於 WS-5／WS-6，這一輪依協調者指示修改。
