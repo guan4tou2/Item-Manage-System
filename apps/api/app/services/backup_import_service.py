@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
+from collections.abc import Iterable
 from typing import Any, Literal, Optional, get_args
 from uuid import UUID, uuid4
 
@@ -466,8 +467,25 @@ def _owned_item_ids(owner_id: UUID):
     return select(Item.id).where(Item.owner_id == owner_id)
 
 
-async def existing_counts(session: AsyncSession, owner_id: UUID) -> dict[str, int]:
-    """各實體目前列數（顯示「現有」用）。"""
+def _wiped_stocktakes(owner_id: UUID, kept_groups: Iterable[UUID]):
+    """取代時會清掉的盤點：家庭盤點是大家的紀錄（也不在備份裡），只清私人的與隨家庭一起消失的。"""
+    own_groups = select(Group.id).where(Group.owner_id == owner_id, Group.id.not_in(list(kept_groups)))
+    return and_(
+        Stocktake.owner_id == owner_id,
+        or_(Stocktake.household_id.is_(None), Stocktake.household_id.in_(own_groups)),
+    )
+
+
+async def existing_counts(
+    session: AsyncSession, owner_id: UUID, retention: backup_retention.Retention | None = None
+) -> dict[str, int]:
+    """各實體目前列數（顯示「現有」用）。
+
+    取代模式不算會保留的家庭盤點：它們不在備份裡也不會被清掉，算進來預覽會像是要消失。
+    """
+    stocktake_scope = Stocktake.owner_id == owner_id
+    if retention is not None:
+        stocktake_scope = _wiped_stocktakes(owner_id, retention.groups.values())
     not_deleted_item_ids = select(Item.id).where(
         Item.owner_id == owner_id, Item.is_deleted.is_(False)
     )
@@ -540,7 +558,7 @@ async def existing_counts(session: AsyncSession, owner_id: UUID) -> dict[str, in
             select(func.count()).select_from(UserList).where(UserList.owner_id == owner_id)
         ),
         "stocktakes": await count(
-            select(func.count()).select_from(Stocktake).where(Stocktake.owner_id == owner_id)
+            select(func.count()).select_from(Stocktake).where(stocktake_scope)
         ),
         "webhooks": await count(
             select(func.count()).select_from(Webhook).where(Webhook.owner_id == owner_id)
@@ -574,11 +592,7 @@ def _wipe_statements(
     own_webhooks = select(Webhook.id).where(Webhook.owner_id == owner_id)
     own_tags = select(Tag.id).where(Tag.owner_id == owner_id, Tag.id.not_in(keep["tags"]))
     own_groups = select(Group.id).where(Group.owner_id == owner_id, Group.id.not_in(keep["groups"]))
-    # 家庭盤點是大家的紀錄（也不在備份裡）；只清私人的與隨家庭一起消失的。
-    stocktake_scope = and_(
-        Stocktake.owner_id == owner_id,
-        or_(Stocktake.household_id.is_(None), Stocktake.household_id.in_(own_groups)),
-    )
+    stocktake_scope = _wiped_stocktakes(owner_id, keep["groups"])
     own_stocktakes = select(Stocktake.id).where(stocktake_scope)
     shopping_scope = or_(ShoppingEntry.owner_id == owner_id, ShoppingEntry.household_id.in_(own_groups))
     own_shopping = select(ShoppingEntry.id).where(shopping_scope)
@@ -1168,14 +1182,13 @@ async def build_plan(
     version, lists, preferences = _prepare_payload(payload)
 
     ctx = _Ctx(mode, lists)
-    counts = await existing_counts(session, owner_id)
-    for key, value in counts.items():
-        ctx.summaries[key].existing = value
     for key, rows in lists.items():
         ctx.summaries[key].imported = len(rows)
     ctx.summaries["preferences"].imported = 1
     retention = await backup_retention.load(session, owner_id) if mode == "replace" else None
     ctx.retention = retention
+    for key, value in (await existing_counts(session, owner_id, retention)).items():
+        ctx.summaries[key].existing = value
     same_account = payload.get("owner_id") == str(owner_id)
 
     # ---- categories / locations（樹狀，名稱匹配）----

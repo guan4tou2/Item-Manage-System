@@ -7,7 +7,7 @@ import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-function CloseLabel() {
+export function CloseLabel() {
   const t = useTranslations('a11y')
   return <span className="sr-only">{t('dismissDialog')}</span>
 }

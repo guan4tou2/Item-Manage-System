@@ -182,6 +182,12 @@ async def test_household_with_other_members_survives_with_its_shared_data(client
     assert shopping.status_code in (200, 201), shopping.text
     assert counts["shopping_entries"] == 1 and counts["group_members"] >= 1
 
+    # 留下來的家庭盤點不算進「現有」，預覽才不會顯示成 1 → 0；沒有成員的家庭會清掉，照實算。
+    alone = await _post(client, owner, "groups", name="空的家庭")
+    await _post(client, owner, "stocktakes", name="會清掉的盤點", household_id=alone["id"])
+    preview = await _restore(client, owner, backup, dry_run=True)
+    assert _entity(preview, "stocktakes")["existing"] == 1
+
     body = await _restore(client, owner, backup)
     assert body["status"] == "ok"
     groups = _entity(body, "groups_owned")
