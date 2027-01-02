@@ -112,6 +112,7 @@ Copy-Item .env.example .env
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_BOT_BASIC_ID` | 選填；LINE 官方帳號的 webhook 簽章、回覆與推播、加好友連結（見[LINE 官方帳號](#line-官方帳號messaging-api)） |
 | `BARCODE_EXTERNAL_LOOKUP_ENABLED`、`BARCODE_LOOKUP_CONTACT` | 預設 `false`。設為 `true` 後，家中查不到的條碼會送到 `world.openfoodfacts.org`／`openlibrary.org` 查詢，主機需能連出這兩個網站的 443 port。聯絡方式（網址或信箱）會附在請求的 User-Agent，留空使用專案網址 |
 | `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM` | 選填；寄送密碼重設信與 Email 通知。主機與寄件地址都有值才會寄信 |
+| `SMTP_SECURITY` | 選填，預設 `auto`：連接埠 465 用隱含 TLS，其餘用 STARTTLS。也可明確指定 `starttls` 或 `ssl`。只開 465 的服務（例如 Cloudflare `smtp.mx.cloudflare.net`）把 `SMTP_PORT` 設為 465 即可；兩種方式都會驗證伺服器憑證 |
 | `AI_MODE` | 正式環境使用 `live`；`stub` 僅允許 dev，非 dev 會拒絕啟動 |
 | `GEMINI_API_KEY`、`GEMINI_MODEL` | 選填；live AI 辨識需要 key。模型預設 `gemini-3.6-flash`，被 Google 停用時改這裡 |
 | `NEXT_PUBLIC_API_BASE` | Web 呼叫 API 的路徑，Compose 部署維持 `/api` |

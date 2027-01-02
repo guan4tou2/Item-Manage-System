@@ -168,6 +168,7 @@ Copy-Item .env.example .env
 | `SCHEDULER_*`、`BACKUP_*` | 內建排程與自動備份，預設啟用 |
 | `GEMINI_API_KEY` | （選）啟用 AI 辨識 |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | （選）Email 通知與密碼重設 |
+| `SMTP_PORT` / `SMTP_SECURITY` | （選）預設 587 與 `auto`：465 用隱含 TLS，其餘用 STARTTLS；可指定 `starttls`、`ssl` |
 | `TELEGRAM_BOT_TOKEN` | （選）Telegram 推播 |
 | `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` | （選）Web Push |
 

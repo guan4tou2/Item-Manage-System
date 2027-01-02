@@ -168,6 +168,7 @@ Use Python 3.13, Node.js 22, pnpm 9.12.0, uv, and a reachable PostgreSQL 16 inst
 | `SCHEDULER_*`, `BACKUP_*` | built-in scheduler and automatic backup, on by default |
 | `GEMINI_API_KEY` | (opt) enables AI recognition |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` | (opt) email notifications and password reset |
+| `SMTP_PORT` / `SMTP_SECURITY` | (opt) default 587 and `auto`: port 465 uses implicit TLS, any other port STARTTLS; or set `starttls` / `ssl` |
 | `TELEGRAM_BOT_TOKEN` | (opt) Telegram push |
 | `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` | (opt) Web Push |
 

@@ -12,6 +12,7 @@ AiMode = Literal["live", "stub"]
 
 #: 註冊模式（Phase 54）：`open` 任何人可註冊；`invite` 需要有效邀請（第一個帳號例外）。
 RegistrationMode = Literal["open", "invite"]
+SmtpSecurity = Literal["auto", "starttls", "ssl"]
 
 
 class Settings(BaseSettings):
@@ -43,6 +44,9 @@ class Settings(BaseSettings):
     # Email (SMTP)
     smtp_host: str = Field(default="")
     smtp_port: int = Field(default=587)
+    # 連線加密：starttls（先明文再升級，常見於 587）、ssl（一連上就是 TLS，常見於 465）、
+    # auto（預設：465 用 ssl，其餘用 starttls）。兩種都驗證伺服器憑證。
+    smtp_security: SmtpSecurity = Field(default="auto")
     smtp_user: str = Field(default="")
     smtp_password: str = Field(default="")
     smtp_from: str = Field(default="")
