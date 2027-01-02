@@ -1,4 +1,5 @@
 'use client'
+import { loginUrlForCurrentPage } from '@/lib/auth/return-path'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
 import {
@@ -61,7 +62,8 @@ function useExit() {
       const clear = () => {
         useAuthStore.getState().clear()
         document.cookie = 'ims_token=; Max-Age=0; Path=/; SameSite=Lax'
-        window.location.replace('/login')
+        // 閒置登出：重新登入後回到原本的頁面
+        window.location.replace(loginUrlForCurrentPage())
       }
       const timer = window.setTimeout(clear, 3500)
       logout.mutate(undefined, {

@@ -2,11 +2,13 @@
 
 import { postAuthDestination } from "@/lib/auth/household-invite"
 import { useEffect, useState } from "react"
+import type { Route } from "next"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 
 import { parseApiError } from "@/lib/api/errors"
+import { clearSignedOut, readReturnPath } from "@/lib/auth/return-path"
 import { SIGNUP_INVITE_KEY } from "@/lib/auth/signup-invite"
 import { useLogin } from "@/lib/auth/use-auth"
 
@@ -51,16 +53,25 @@ export function LoginForm() {
   })
   const [oauthError, setOauthError] = useState<OAuthErrorCode | null>(null)
   const [hasInvite, setHasInvite] = useState(false)
+  // 工作階段結束前所在的頁面（?next=）；只接受站內相對路徑
+  const [returnTo, setReturnTo] = useState<string | null>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    const next = readReturnPath()
+    clearSignedOut()
+    setReturnTo(next)
     const code = params.get("oauth_error")
     if (code !== null) {
       setOauthError(
         (OAUTH_ERRORS as readonly string[]).includes(code) ? (code as OAuthErrorCode) : "unknown",
       )
       // 代碼讀完就從網址列移除，重新整理時不再顯示舊的錯誤。
-      window.history.replaceState(null, "", window.location.pathname)
+      window.history.replaceState(
+        null,
+        "",
+        next ? `${window.location.pathname}?next=${encodeURIComponent(next)}` : window.location.pathname,
+      )
     }
     // 從邀請連結進來、又回到登入頁的人：保留回到註冊頁的入口。
     try {
@@ -90,7 +101,9 @@ export function LoginForm() {
     feedback.clear()
     try {
       await login.mutateAsync({ username, password })
-      router.push(postAuthDestination())
+      // 待加入的家庭邀請優先；否則回到原本的頁面
+      const destination = postAuthDestination()
+      router.push(destination === "/join" ? destination : ((returnTo ?? destination) as Route))
     } catch (err) {
       const parsed = parseApiError(err)
       if (parsed.status === 401) {
@@ -154,7 +167,7 @@ export function LoginForm() {
           {t("passwordRecovery.requestTitle")}
         </Link>
       </div>
-      <OAuthButtons providers={options?.providers ?? []} intent="login" />
+      <OAuthButtons providers={options?.providers ?? []} intent="login" next={returnTo ?? undefined} />
       {status === "loading" || firstAccount ? null : inviteOnly ? (
         <p className="text-sm text-muted-foreground">{t("login.inviteOnly")}</p>
       ) : (

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -65,6 +65,25 @@ describe("LoginForm error copy", () => {
     sessionStorage.clear()
     window.history.replaceState(null, "", "/login")
   })
+
+  it("returns to the page the session ended on", async () => {
+    window.history.replaceState(null, "", "/login?next=%2Fitems%2Fnew%3Ftemplate%3D3")
+    mocks.mutateAsync.mockResolvedValue(undefined)
+    renderForm()
+    submit("alice", "secret1234")
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/items/new?template=3"))
+  })
+
+  it.each(["https%3A%2F%2Fevil.example.net", "%2F%2Fevil.example.net", "%2F%5Cevil.example.net", "%2Flogin"])(
+    "goes to the dashboard instead of the unsafe next %s",
+    async (next) => {
+      window.history.replaceState(null, "", `/login?next=${next}`)
+      mocks.mutateAsync.mockResolvedValue(undefined)
+      renderForm()
+      submit("alice", "secret1234")
+      await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/dashboard"))
+    },
+  )
 
   it("links to account registration", () => {
     renderForm()
