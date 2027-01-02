@@ -36,7 +36,7 @@ function renderSection(locale: 'en' | 'zh-TW' = 'en') {
   return render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale={locale} messages={locale === 'en' ? enMessages : zhMessages}>
-        <LineBindingCode />
+        <LineBindingCode manualEntry={<p>manual entry</p>} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   )
@@ -52,11 +52,20 @@ describe('LineBindingCode', () => {
     vi.mocked(api.getLineBindingStatus).mockResolvedValue(base)
   })
 
-  it('explains that codes are unavailable without a webhook', async () => {
+  it('shows only the manual entry when the server has no webhook, without explaining server setup', async () => {
     vi.mocked(api.getLineBindingStatus).mockResolvedValue({ ...base, webhook_configured: false })
-    renderSection()
-    expect(await screen.findByText(/no LINE webhook configured/)).toBeInTheDocument()
+    const { container } = renderSection()
+    expect(await screen.findByText('manual entry')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Generate binding code' })).not.toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/webhook/i)
+    expect(container.querySelector('details')).toBeNull()
+  })
+
+  it('tucks the manual entry away when binding codes are available', async () => {
+    const { container } = renderSection()
+    await screen.findByRole('button', { name: 'Generate binding code' })
+    expect(container.querySelector('details')).toHaveTextContent('Link with a user ID instead')
+    expect(container.querySelector('details')).toHaveTextContent('manual entry')
   })
 
   it('generates a code and shows how to send it', async () => {
@@ -69,9 +78,9 @@ describe('LineBindingCode', () => {
 
     expect(await screen.findByText('ABCD-EFGH')).toBeInTheDocument()
     expect(api.createLineBindingCode).toHaveBeenCalledWith('jwt')
-    expect(screen.getByText(/one-on-one chat only, never a group/)).toBeInTheDocument()
+    expect(screen.getByText(/one-to-one chat only, not a group/)).toBeInTheDocument()
     expect(screen.getByText(/single use/)).toBeInTheDocument()
-    expect(screen.getByText(/Waiting for the code/)).toBeInTheDocument()
+    expect(screen.getByText(/Waiting for LINE to receive the code/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Generate again' })).toBeInTheDocument()
   })
 
@@ -108,7 +117,7 @@ describe('LineBindingCode', () => {
       { timeout: 8000 },
     )
     expect(screen.queryByText('ABCD-EFGH')).not.toBeInTheDocument()
-    expect(toast.success).toHaveBeenCalledWith('LINE account linked.')
+    expect(toast.success).toHaveBeenCalledWith('LINE account linked')
   }, 12000)
 
   it('flags a manually entered, unverified link', async () => {

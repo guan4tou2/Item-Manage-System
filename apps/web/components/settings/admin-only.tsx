@@ -4,43 +4,42 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 
+import { BlockEmpty, BlockError, BlockLoading } from "@/components/common/block-state"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/lib/hooks/use-profile"
 
-/** admin-only 子頁守衛：載入中骨架、非 admin 空態（附返回設定）、權限查詢失敗可重試。 */
+/**
+ * 管理員頁面的守衛。導覽不會把這些頁面列給非管理員；直接輸入網址時在這裡擋下，
+ * 並提供回到設定的下一步（NAV-05）。後端仍會驗證權限。
+ */
 export function AdminOnly({ children }: { children: ReactNode }) {
   const t = useTranslations()
   const me = useMe()
 
-  if (me.isLoading) {
-    return (
-      <div
-        aria-busy="true"
-        aria-label={t("settings.adminOnly.loading")}
-        className="h-24 animate-pulse rounded-lg border bg-muted/40"
-      />
-    )
+  if (me.data === undefined) {
+    if (me.isError) {
+      return (
+        <BlockError
+          message={t("settings.adminOnly.error")}
+          onRetry={() => void me.refetch()}
+          retrying={me.isFetching}
+        />
+      )
+    }
+    return <BlockLoading rows={2} />
   }
 
-  if (me.isError) {
+  if (me.data.is_admin !== true) {
     return (
-      <div className="space-y-2 rounded-sm border border-dashed p-4">
-        <p className="text-sm text-muted-foreground">{t("settings.adminOnly.error")}</p>
-        <Button size="sm" variant="outline" onClick={() => me.refetch()}>
-          {t("settings.adminOnly.retry")}
-        </Button>
-      </div>
-    )
-  }
-
-  if (me.data?.is_admin !== true) {
-    return (
-      <div className="space-y-2 rounded-sm border border-dashed p-4">
-        <p className="text-sm text-muted-foreground">{t("settings.adminOnly.prompt")}</p>
-        <Button asChild size="sm" variant="outline">
-          <Link href="/settings">{t("settings.adminOnly.back")}</Link>
-        </Button>
-      </div>
+      <BlockEmpty
+        action={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/settings">{t("settings.adminOnly.back")}</Link>
+          </Button>
+        }
+      >
+        {t("settings.adminOnly.prompt")}
+      </BlockEmpty>
     )
   }
 

@@ -10,7 +10,6 @@ export default function SettingsProfilePage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.profile.title")}
-      description={t("settings.index.pages.profile.description")}
     >
       <ProfileForm />
     </SettingsPageShell>

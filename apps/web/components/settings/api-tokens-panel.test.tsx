@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -64,33 +64,50 @@ describe("ApiTokensPanel", () => {
     vi.mocked(api.deleteToken).mockResolvedValue(undefined)
   })
 
-  it("lists existing tokens", async () => {
+  it("lists existing tokens in a table with when they were last used", async () => {
     renderPanel()
-
-    expect(await screen.findByText("CI")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: t.delete })).toBeInTheDocument()
+    const table = await screen.findByRole("table")
+    expect(within(table).getByRole("rowheader", { name: "CI" })).toBeInTheDocument()
+    expect(within(table).getByText(t.neverUsed)).toBeInTheDocument()
+    expect(within(table).getByRole("button", { name: "Delete token “CI”" })).toBeInTheDocument()
   })
 
-  it("creates a token and reveals it once", async () => {
+  it("creates a token and reveals it once, ready to copy", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } })
     renderPanel()
-
-    fireEvent.change(screen.getByPlaceholderText(t.namePlaceholder), {
-      target: { value: "Mobile" },
-    })
+    fireEvent.change(screen.getByLabelText(t.nameLabel), { target: { value: "Mobile" } })
     fireEvent.click(screen.getByRole("button", { name: t.create }))
 
-    expect(await screen.findByText("tok_secret")).toBeInTheDocument()
-    expect(screen.getByText(t.created)).toBeInTheDocument()
+    expect(await screen.findByLabelText(t.created)).toHaveValue("tok_secret")
     expect(vi.mocked(api.createToken)).toHaveBeenCalledWith("Mobile", "jwt")
+    fireEvent.click(screen.getByRole("button", { name: t.copy }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("tok_secret"))
+    fireEvent.click(screen.getByRole("button", { name: t.close }))
+    expect(screen.queryByLabelText(t.created)).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 
-  it("deletes a token", async () => {
+  it("asks for a name instead of disabling the button", async () => {
     renderPanel()
+    fireEvent.click(screen.getByRole("button", { name: t.create }))
+    expect(await screen.findByRole("alert")).toHaveTextContent(enMessages.errors.field.missing)
+    expect(vi.mocked(api.createToken)).not.toHaveBeenCalled()
+  })
 
-    fireEvent.click(await screen.findByRole("button", { name: t.delete }))
+  it("deletes a token only after a confirmation that names it", async () => {
+    renderPanel()
+    const table = await screen.findByRole("table")
+    fireEvent.click(within(table).getByRole("button", { name: "Delete token “CI”" }))
+    expect(vi.mocked(api.deleteToken)).not.toHaveBeenCalled()
+    const dialog = screen.getByRole("alertdialog", { name: "Delete the API token “CI”?" })
+    fireEvent.click(within(dialog).getByRole("button", { name: t.deleteConfirm }))
+    await waitFor(() => expect(vi.mocked(api.deleteToken)).toHaveBeenCalledWith("t1", "jwt"))
+  })
 
-    await waitFor(() => {
-      expect(vi.mocked(api.deleteToken)).toHaveBeenCalledWith("t1", "jwt")
-    })
+  it("tells an empty list from a failed load", async () => {
+    vi.mocked(api.listTokens).mockResolvedValue([])
+    renderPanel()
+    expect(await screen.findByText(t.empty)).toBeInTheDocument()
   })
 })

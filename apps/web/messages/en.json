@@ -78,16 +78,15 @@
     "reverseHelp": "Record the amount {member} has already received back from {payer} after the store refunded the purchase."
   },
   "notificationSchedule": {
-    "title": "Notification schedule",
+    "title": "Quiet hours and daily digest",
     "quiet": "Quiet hours",
-    "quietHelp": "Routine external alerts pause during these hours. In-app alerts, urgent reminders, and account notices continue.",
+    "quietHelp": "No notifications are sent outside the app during these hours. In-app notifications, important reminders and account notices still appear.",
     "timezone": "Time zone",
-    "timezoneHelp": "Enter a time zone name such as Asia/Taipei.",
     "start": "From",
     "end": "Until",
     "differentTimes": "The start and end times must differ.",
     "digest": "Daily digest",
-    "digestHelp": "Summarizes unread notifications from the previous day according to your notification preferences. A digest scheduled during quiet hours waits until they end.",
+    "digestHelp": "Once a day, collects unread notifications from the day before. If the digest time falls in quiet hours, it is sent when they end.",
     "digestTime": "Digest time",
     "channel": "Channel",
     "channels": {
@@ -98,16 +97,14 @@
       "web_push": "Web push"
     },
     "unavailable": "Unavailable",
-    "schedulerStale": "The digest job has yet to run recently. Ask the administrator to check the scheduler.",
-    "lastChecked": "Latest date checked {date}",
-    "save": "Save schedule",
-    "saving": "Saving…",
-    "saved": "Schedule saved.",
-    "saveError": "Could not save the schedule. Check the time zone and times.",
-    "channelError": "That channel is unavailable. Choose a configured channel.",
-    "loading": "Loading notification schedule…",
+    "schedulerStale": "The digest has not run recently, so digests may not have been sent.",
+    "lastChecked": "Last digest: {date}",
+    "save": "Save",
+    "saved": "Notification schedule saved",
+    "saveError": "Could not save the notification schedule. Try again.",
+    "channelError": "This channel is not available right now. Choose another one.",
     "loadError": "Could not load the notification schedule.",
-    "retry": "Retry"
+    "digestHelpInApp": "Once a day, a summary of the previous day’s unread notifications."
   },
   "shoppingPlus": {
     "existingItem": "From inventory",
@@ -276,22 +273,21 @@
     "apply": "Update now",
     "none": "No record yet",
     "refresh": "Refresh",
-    "error": "Could not load system health. Try again.",
-    "loading": "Checking system health…",
-    "asOf": "Checked {time} (Taipei)",
+    "error": "Could not read the system health status.",
+    "asOf": "Checked (Taipei time): {time}",
     "backup": "Full backup",
     "corrupt": "Some records are unreadable. Check the backup tool.",
-    "backupFailed": "Last backup failed at {time}",
-    "created": "Last verified backup created · {time}",
-    "restored": "Restored {time}",
-    "verified": "Verified {time}",
-    "backupHint": "Only the full backup tool reports here. Personal exports are excluded. Test restores regularly.",
+    "backupFailed": "The latest backup failed: {time}",
+    "created": "Latest verified backup: {time}",
+    "restored": "Restore drill: {time}",
+    "verified": "Verified: {time}",
+    "backupHint": "The server backs up automatically once a day. Only its results are shown here, not backups exported by people.",
     "disk": "Media storage",
     "free": "{free} free of {total}",
     "used": "Disk space used",
     "diskUnknown": "Disk space unavailable",
     "files": "{count} registered files · {size}. Other data may share this disk.",
-    "jobs": "Latest job starts",
+    "jobs": "Scheduled jobs",
     "expiry": "Expiry scan",
     "digest": "Notification digest",
     "weekly": "Weekly report",
@@ -299,13 +295,20 @@
     "failed": "Failed",
     "succeeded": "Succeeded",
     "issues": "{count} errors",
-    "stale": "No run in {hours} hours. Check the schedule.",
-    "notices": "Notifications and tests",
+    "stale": "No run for over {hours} hours.",
+    "notices": "Notifications",
     "volume": "{count} in-app notices created site-wide in the last 24 hours.",
-    "tested": "My last test · {time}",
+    "tested": "My last test notification: {time}",
     "sent": "Sent",
-    "noticeHint": "Only tested external channels appear here. Check the receiving device to confirm delivery.",
-    "testLink": "Check reminders"
+    "testLink": "Send a test notification",
+    "cols": {
+      "job": "Job",
+      "status": "Status",
+      "lastRun": "Last run"
+    },
+    "channelResult": "{channel}: {result}",
+    "notSent": "Not sent",
+    "lineGroupDigest": "LINE group digest"
   },
   "living": {
     "privateReview": "Choose a private item to receive the recurring reminder.",
@@ -1839,103 +1842,99 @@
     }
   },
   "settings": {
-    "subtitle": "Manage account access, preferences, integrations, and data movement from one operational workspace.",
     "title": "Settings",
     "adminOnly": {
       "back": "Back to settings",
       "error": "Could not verify your permissions. Try again.",
-      "loading": "Loading…",
-      "prompt": "This page is available to administrators only.",
-      "retry": "Retry"
+      "prompt": "Only administrators can use this page."
     },
     "index": {
       "groups": {
-        "admin": {
-          "description": "Member accounts and audit log",
-          "title": "Administration"
-        },
-        "integrations": {
-          "description": "Webhooks, API tokens, import/export, and taxonomy",
-          "title": "Integrations & data"
-        },
         "notifications": {
-          "description": "Notification channels and per-type preferences",
-          "title": "Notifications & reminders"
+          "title": "Notifications"
         },
-        "personal": {
-          "description": "Account details, password, and personal preferences",
-          "title": "Personal"
-        }
-      },
-      "loadError": "Could not load settings. Try again.",
-      "loading": "Loading settings…",
-      "pages": {
-        "audit": {
-          "description": "Recorded system activity",
-          "title": "Audit log"
+        "account": {
+          "title": "Account"
         },
-        "backup": {
-          "description": "Export and restore your data",
-          "title": "Backup"
-        },
-        "channels": {
-          "description": "Link Email, LINE, Telegram, and browser push",
-          "title": "Notification channels"
-        },
-        "customization": {
-          "description": "Item types, custom fields, and templates",
-          "title": "Customization"
+        "family": {
+          "title": "Family members"
         },
         "data": {
-          "description": "Bulk import and export items as CSV",
-          "title": "Import and export"
+          "title": "Data"
+        },
+        "connections": {
+          "title": "Optional connections"
+        },
+        "advanced": {
+          "title": "Advanced"
+        }
+      },
+      "pages": {
+        "audit": {
+          "title": "Audit log",
+          "keywords": "activity history, log"
+        },
+        "backup": {
+          "title": "Backup",
+          "keywords": "export, import, restore, JSON"
+        },
+        "channels": {
+          "title": "Notification channels",
+          "keywords": "email, LINE, Telegram, browser push, web push"
+        },
+        "customization": {
+          "title": "Customization",
+          "keywords": "item types, custom fields, templates"
+        },
+        "data": {
+          "title": "Import and export",
+          "keywords": "CSV, import, export, asset inventory, insurance, claim, moving, PDF"
         },
         "operations": {
           "title": "System health",
-          "description": "Full backups, scheduled jobs, notifications and media storage"
+          "keywords": "backup, scheduled jobs, disk, storage"
         },
         "members": {
-          "description": "Activate, deactivate accounts, and roles",
-          "title": "Members"
+          "title": "Members",
+          "keywords": "users, accounts, deactivate, activate, administrator"
         },
         "notifications": {
-          "description": "Choose which channels deliver each notification type",
-          "title": "Notification preferences"
+          "title": "Notification preferences",
+          "keywords": "notification types, quiet hours, do not disturb, daily digest, time zone"
         },
         "password": {
-          "description": "Change your login password",
-          "title": "Password"
+          "title": "Password",
+          "keywords": "change password, sign out of all devices, sign in"
         },
         "preferences": {
-          "description": "Language and theme",
-          "title": "Preferences"
+          "title": "Preferences",
+          "keywords": "language, theme, dark, light, currency, AI, update, version"
         },
         "profile": {
-          "description": "Display name and email",
-          "title": "Profile"
+          "title": "Profile",
+          "keywords": "email, username, account"
         },
         "reminders": {
-          "description": "Expiry reminder thresholds and last run status",
-          "title": "Reminder schedule"
+          "title": "Reminder schedule",
+          "keywords": "expiry reminders, thresholds, schedule, last run, test notification"
         },
         "reports": {
-          "description": "Monthly and weekly report generation and delivery",
-          "title": "Scheduled reports"
+          "title": "Scheduled reports",
+          "keywords": "monthly report, weekly summary"
         },
         "taxonomy": {
-          "description": "Organize the item taxonomy",
-          "title": "Categories, locations and tags"
+          "title": "Categories, locations and tags",
+          "keywords": "categories, locations, tags"
         },
         "tokens": {
-          "description": "Tokens for scripts and mobile apps",
-          "title": "API tokens"
+          "title": "API tokens",
+          "keywords": "token, PAT, scripts, programmatic access"
         },
         "webhooks": {
-          "description": "Push events to external systems",
-          "title": "Webhooks"
+          "title": "Webhooks",
+          "keywords": "events, receiving URL, deliveries, integration"
         }
-      },
-      "retry": "Retry"
+      }
     },
     "notificationPreferences": {
       "cancel": "Cancel",
@@ -1946,27 +1945,20 @@
         "telegram": "Telegram",
         "web_push": "Browser push"
       },
-      "defaultsDetail": "All notifications default to on. The only exceptions are Email, LINE, and Telegram for “Expiring soon” and “Expired”, which default off (in-app and browser push stay on).",
-      "defaultsSummary": "Using defaults",
-      "goLink": "Link now",
       "groups": {
         "collab": "Loans and sharing",
         "items": "Item alerts",
         "system": "System & reports"
       },
-      "loadError": "Could not load notification preferences. Try again.",
-      "loading": "Loading notification preferences…",
-      "lockedTooltip": "This notification type cannot be turned off",
-      "reset": "Reset to defaults",
-      "resetBody": "All custom notification preferences will be cleared and return to defaults.",
-      "resetConfirm": "Reset",
-      "resetTitle": "Reset to defaults?",
-      "retry": "Retry",
+      "loadError": "Could not load notification preferences.",
+      "reset": "Restore defaults",
+      "resetBody": "Every switch you changed goes back to its default.",
+      "resetConfirm": "Restore defaults",
+      "resetTitle": "Restore notification preferences to the defaults?",
       "toast": {
-        "reset": "Reset to defaults",
-        "resetFailed": "Reset failed. Try again",
-        "updated": "Preferences updated",
-        "updateFailed": "Update failed, reverted"
+        "reset": "Defaults restored",
+        "resetFailed": "Could not restore the defaults. Try again.",
+        "updateFailed": "Could not update the preference. It is back to the previous setting."
       },
       "toggleAria": "{type}: {channel}",
       "typeColumn": "Notification type",
@@ -1984,65 +1976,58 @@
           "accepted": "Transfer accepted",
           "request": "Transfer request"
         }
-      }
+      },
+      "title": "Notification types",
+      "locked": "Always on",
+      "moreChannels": "Channels you have not linked are not listed here.",
+      "moreChannelsLink": "Manage notification channels"
     },
     "reminders": {
-      "testTitle": "Test notification delivery",
-      "testDescription": "Send an in-app test notification and check configured email, LINE, Telegram, and Web Push channels. Check the last run below for schedule health.",
+      "testTitle": "Test notification",
+      "testDescription": "Sends a test notification in the app and to the channels you have linked.",
       "testSend": "Send test notification",
-      "testSending": "Sending…",
-      "testInAppOnly": "In-app notification created; no external channel is configured.",
-      "testResult": "In-app notification created; external channels: {channels}",
-      "testWait": "You can run this test once per minute. Try again shortly.",
-      "testFailed": "Test delivery failed. Try again.",
-      "loading": "Loading reminder schedule…",
-      "loadFailed": "Could not load the reminder schedule.",
-      "retry": "Retry",
-      "thresholdsTitle": "Current thresholds",
+      "testInAppOnly": "In-app notification created. You have not linked any other channel.",
+      "testResult": "In-app notification created. {channels}",
+      "testFailed": "Could not send the test notification. Try again.",
+      "loadFailed": "Could not load the reminder schedule status.",
+      "thresholdsTitle": "When reminders are sent",
       "thresholdAdvance": "{days} days before expiry",
       "thresholdDueToday": "On the expiry day",
-      "thresholdExpiredStop": "Daily after expiry, up to {days} days",
-      "thresholdsNote": "Thresholds are fixed in this version and shown read-only.",
+      "thresholdExpiredStop": "Daily after expiry, up to day {days}",
+      "thresholdsNote": "The server checks expiry dates once a day. These times are fixed and cannot be changed yet.",
       "lastRunTitle": "Last run",
       "lastRunNever": "Not run yet",
       "lastRunRunning": "Running",
       "lastRunSucceeded": "Succeeded",
       "lastRunFailed": "Failed",
-      "lastRunSummary": "{processed} processed · {emitted} digests sent",
-      "warnNever": "The reminder job has never run. Set up an external daily cron.",
-      "warnStale": "No run for over {hours} hours. Check the cron schedule.",
-      "warnFailed": "The last run failed. Check the schedule and run history.",
-      "setupCronHint": "Add this line to the server crontab (daily, Asia/Taipei 09:00):",
-      "setupPatHint": "Requires an admin PAT:",
-      "setupPatLink": "Create access token",
-      "setupDocsHint": "Full examples (systemd timer / GitHub Actions):",
-      "setupDocsLink": "Scheduling docs"
+      "lastRunSummary": "{processed} checked, {emitted} reminders sent",
+      "warnNever": "The reminder job has not run yet, so expiry reminders may not have been sent.",
+      "warnStale": "No run for over {hours} hours, so expiry reminders may not have been sent.",
+      "warnFailed": "The last run failed, so expiry reminders may not have been sent.",
+      "warnAdminLink": "Check the schedule in System health",
+      "warnAskAdmin": "Tell your administrator.",
+      "testChannelSent": "{channel}: sent",
+      "testChannelFailed": "{channel}: not sent",
+      "testChannelSeparator": ", ",
+      "testInAppDone": "An in-app notification was created.",
+      "testDescriptionInApp": "Send a test notification to the app."
     },
     "reports": {
-      "title": "Scheduled reports",
-      "description": "Monthly and weekly report generation and delivery",
       "toggleTitle": "Monthly report",
-      "toggleDescription": "Generate last month's report on the 1st and deliver it via in-app notification and email.",
-      "scheduleNote": "Generated on the 1st of each month (Asia/Taipei)",
+      "toggleDescription": "Generated on the 1st for the previous month. You are notified according to your notification preferences.",
       "weeklyTitle": "Weekly digest",
-      "weeklyDescription": "Generate last week's report every Monday and deliver it via in-app notification and email.",
-      "weeklyScheduleNote": "Generated every Monday (Asia/Taipei)",
-      "historyLink": "View report history",
-      "monthlySavedOn": "Monthly reports turned on",
-      "monthlySavedOff": "Monthly reports turned off",
-      "weeklySavedOn": "Weekly reports turned on",
-      "weeklySavedOff": "Weekly reports turned off",
-      "saveFailed": "Could not update the report settings. Try again.",
-      "loading": "Loading report settings…",
-      "loadError": "Could not load the report settings",
-      "retry": "Retry"
+      "weeklyDescription": "Generated every Monday for the previous week. You are notified according to your notification preferences.",
+      "historyLink": "View reports",
+      "saveFailed": "Could not update the report setting. Try again.",
+      "loadError": "Could not load report settings."
     },
     "profile": {
       "email": "Email",
       "username": "Username",
       "save": "Save",
-      "saved": "Saved",
-      "conflict": "Email or username already in use"
+      "saved": "Profile saved",
+      "usernameHint": "3 to 50 characters. You sign in with it.",
+      "saveFailed": "Could not save your profile. Try again."
     },
     "password": {
       "current": "Current password",
@@ -2051,33 +2036,37 @@
       "mismatch": "Passwords do not match",
       "save": "Change password",
       "saved": "Password updated",
-      "wrongCurrent": "Current password is incorrect",
       "savedOtherDevices": "Other devices have been signed out; this device stays signed in.",
       "logoutAll": {
         "title": "Sign out of all devices",
-        "description": "Sign out every device where you are currently signed in, including this one. You will need to sign in again. API tokens are not affected; manage them under API tokens.",
+        "description": "Includes this device. You will need to sign in again. API tokens are not affected.",
         "button": "Sign out of all devices",
         "confirmTitle": "Sign out of all devices?",
         "confirmBody": "All sessions will be revoked and you will be redirected to the sign-in page.",
         "cancel": "Cancel",
-        "confirm": "Sign out",
+        "confirm": "Sign out of all devices",
         "failed": "Could not sign out of all devices. Try again."
-      }
+      },
+      "lengthHint": "8 to 128 characters.",
+      "show": "Show password",
+      "hide": "Hide password",
+      "saveFailed": "Could not change the password. Try again."
     },
     "preferences": {
       "theme": "Theme",
       "language": "Language",
       "currency": "Currency",
-      "currencyHint": "Currency used for item costs and inventory value; no FX conversion",
+      "currencyHint": "Changes how amounts are shown, without converting them. Example:",
       "aiSharing": "AI data sharing",
-      "aiSharingHint": "Allows AI search and Q&A to send item summaries (name, category, location, quantity, expiry) to Google Gemini. Photos, costs, and notes are never sent.",
+      "aiSharingHint": "When on, AI search and questions send item names, categories, locations, quantities and expiry dates to Google Gemini. Photos, costs and notes are not sent.",
       "aiSharingOn": "AI data sharing enabled",
       "aiSharingOff": "AI data sharing disabled",
-      "saveFailed": "Could not save preferences",
-      "saved": "Preferences saved"
+      "saveFailed": "Could not save the preference. Try again.",
+      "saved": "Preferences saved",
+      "appUpdate": "App update"
     },
     "admin": {
-      "emptyTable": "No users yet",
+      "emptyTable": "No other members yet.",
       "actions": {
         "activate": "Activate",
         "deactivate": "Deactivate",
@@ -2086,153 +2075,171 @@
       "status": {
         "active": "Active",
         "inactive": "Inactive",
-        "admin": "Admin"
+        "admin": "Admin",
+        "separator": ", "
       },
       "errors": {
-        "cannotDeactivateSelf": "Cannot deactivate yourself",
-        "cannotRemoveLastAdmin": "Cannot deactivate the last admin"
+        "updateFailed": "Could not change the account status. Try again.",
+        "testFailed": "Could not send the test notification. Try again."
       },
-      "testSent": "Test notification sent",
+      "testSent": "Test notification sent to {name}",
       "cols": {
-        "username": "User",
+        "username": "Username",
         "email": "Email",
         "flags": "Status",
         "actions": "Actions"
-      }
+      },
+      "invite": "Invite a member",
+      "you": " (you)",
+      "activated": "{name} activated",
+      "deactivated": "{name} deactivated"
     },
     "tokens": {
-      "created": "Token created. Copy it now; it will not be shown again:",
-      "copied": "I've copied it",
-      "namePlaceholder": "Token name, for example CI or phone app",
+      "created": "API token (shown only once)",
       "create": "Create token",
-      "empty": "No tokens yet",
+      "empty": "No API tokens yet.",
       "createdAt": "Created {date}",
-      "lastUsed": "Last used {date}",
+      "lastUsed": "Last used: {date}",
       "neverUsed": "Never used",
-      "delete": "Delete"
+      "delete": "Delete",
+      "createTitle": "Create an API token",
+      "nameLabel": "Token name",
+      "nameHint": "Say what it is for, so you can tell tokens apart later.",
+      "createFailed": "Could not create the API token. Try again.",
+      "copy": "Copy token",
+      "copiedToast": "Token copied",
+      "copyFailed": "Could not copy. Select the token manually.",
+      "close": "Close",
+      "listTitle": "Tokens",
+      "cols": {
+        "name": "Name",
+        "created": "Created",
+        "lastUsed": "Last used",
+        "actions": "Actions"
+      },
+      "deleteToken": "Delete token “{name}”",
+      "deleteTitle": "Delete the API token “{name}”?",
+      "deleteBody": "Anything using this token loses access at once. This cannot be undone.",
+      "deleteConfirm": "Delete token",
+      "cancel": "Cancel",
+      "deleted": "Token “{name}” deleted",
+      "deleteFailed": "Could not delete the API token. Try again."
     },
     "customization": {
       "createField": "Create field",
       "createTemplate": "Create template",
       "createType": "Create type",
-      "creating": "Creating…",
       "cancelTemplateEdit": "Cancel editing",
-      "deleteField": "Delete custom field {name}",
-      "deleteTemplate": "Delete template {name}",
-      "deleteType": "Delete item type {name}",
-      "description": "Define the reusable structure behind item records before using it in item workflows.",
-      "duplicateTemplate": "Duplicate template {name}",
-      "editTemplate": "Edit template {name}",
-      "emptyFields": "No custom fields yet",
-      "emptyPayload": "No defaults set",
-      "emptyTemplates": "No templates yet",
-      "emptyTypes": "No item types yet",
+      "deleteField": "Delete custom field “{name}”",
+      "deleteTemplate": "Delete template “{name}”",
+      "deleteType": "Delete item type “{name}”",
+      "duplicateTemplate": "Duplicate template “{name}”",
+      "editTemplate": "Edit template “{name}”",
+      "emptyFields": "No custom fields yet.",
+      "emptyPayload": "No defaults",
+      "emptyTemplates": "No templates yet.",
+      "emptyTypes": "No item types yet.",
       "fieldNameLabel": "Field name",
-      "fieldNamePlaceholder": "Warranty date",
-      "fieldsDescription": "Add extra typed attributes that can later be captured on items.",
       "fieldsTitle": "Custom fields",
       "fieldTypeLabel": "Field type",
       "fieldTypes": {
-        "bool": "Boolean",
+        "bool": "Yes/no",
         "date": "Date",
         "number": "Number",
         "text": "Text"
       },
-      "loading": "Loading customization settings…",
       "templateItemNameLabel": "Default item name",
-      "templateItemNamePlaceholder": "AA battery",
       "templateNameLabel": "Template name",
-      "templateNamePlaceholder": "Restock pack",
       "templateNotesLabel": "Default notes",
       "templateCustomValuesTitle": "Custom field defaults",
       "templateCopyName": "{name} copy",
       "templateQuantityLabel": "Default quantity",
-      "templatesDescription": "Save common item defaults for repeated inventory entries.",
+      "templatesDescription": "Choose a template when adding an item to start with these defaults.",
       "templatesTitle": "Item templates",
       "templateSummaryNameQty": "{name} · qty {quantity}",
-      "title": "Customization",
       "toast": {
-        "deleteFailed": "Could not delete this customization setting.",
-        "saveFailed": "Could not save customization settings.",
-        "saved": "Customization settings saved."
+        "deleteFailed": "Could not delete. Try again.",
+        "saveFailed": "Could not save. Try again.",
+        "saved": "Saved",
+        "deleted": "“{name}” deleted"
       },
-      "typeIconLabel": "Icon key",
-      "typeIconPlaceholder": "plug",
       "typeNameLabel": "Type name",
-      "typeNamePlaceholder": "Appliance",
-      "typesDescription": "Group items by operational type without changing categories.",
       "typesTitle": "Item types",
-      "updateTemplate": "Update template",
-      "updating": "Updating…"
+      "updateTemplate": "Save template",
+      "loadFailed": "Could not load item types, custom fields and templates.",
+      "delete": "Delete",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "deleteTypeTitle": "Delete the item type “{name}”?",
+      "deleteTypeBody": "Items with this type are left without a type; the items themselves stay. This cannot be undone.",
+      "deleteFieldTitle": "Delete the custom field “{name}”?",
+      "deleteFieldBody": "Everything entered in this field on every item is deleted too. This cannot be undone.",
+      "deleteTemplateTitle": "Delete the template “{name}”?",
+      "deleteTemplateBody": "Items already created from this template are not affected. This cannot be undone.",
+      "newTemplate": "New template",
+      "editingTemplate": "Edit template"
     },
     "channels": {
       "linked": "Linked",
-      "loading": "Loading notification channels…",
       "notLinked": "Not linked",
-      "serverMissing": "Server missing",
-      "serverReady": "Server ready",
       "test": "Send test",
       "unlink": "Unlink",
       "email": {
-        "description": "Uses the email address on your account.",
-        "test": "Send test email",
-        "title": "Email"
+        "description": "Sent to the email address on your account.",
+        "title": "Email",
+        "status": "Sent to {email}"
       },
       "line": {
-        "description": "Pushes notifications to a linked LINE user.",
-        "save": "Save LINE",
+        "save": "Link",
         "title": "LINE",
-        "userIdLabel": "LINE user ID",
-        "userIdPlaceholder": "U1234567890"
+        "userIdLabel": "LINE user ID"
       },
       "telegram": {
         "chatIdLabel": "Telegram chat ID",
-        "chatIdPlaceholder": "123456789",
-        "description": "Pushes notifications through your Telegram bot.",
-        "save": "Save Telegram",
+        "save": "Link",
         "title": "Telegram"
       },
       "toast": {
-        "saveFailed": "Could not save the channel link.",
-        "saved": "Channel link saved.",
-        "subscribeFailed": "Could not subscribe this browser.",
-        "subscribed": "This browser is subscribed.",
-        "testDelivered": "Test notification delivered.",
-        "testFailed": "Test notification was not delivered.",
-        "unlinkFailed": "Could not unlink the channel.",
-        "unlinked": "Channel unlinked."
+        "saveFailed": "Could not link. Check what you entered and try again.",
+        "saved": "Linked",
+        "subscribeFailed": "Could not subscribe this browser. Check that the browser allows notifications.",
+        "subscribed": "This browser is subscribed",
+        "testDelivered": "Test notification sent",
+        "testFailed": "The test notification was not sent. Try again.",
+        "unlinkFailed": "Could not unlink. Try again.",
+        "unlinked": "Unlinked",
+        "removed": "Browser subscription removed"
       },
       "webPush": {
-        "createdAt": "Linked {date}",
-        "description": "{count, plural, =0 {No browsers linked.} one {# browser linked.} other {# browsers linked.}}",
-        "linkedCount": "{count, plural, =0 {0 browsers} one {# browser} other {# browsers}}",
-        "loadingSubscriptions": "Loading browser subscriptions…",
-        "noSubscriptions": "No browsers are linked yet.",
-        "remove": "Remove subscription",
+        "createdAt": "Subscribed {date}",
+        "description": "{count, plural, =0 {No browser subscribed yet} one {# browser subscribed} other {# browsers subscribed}}",
+        "remove": "Remove",
         "subscribe": "Subscribe this browser",
-        "subscribing": "Subscribing…",
-        "subscriptions": "Browser subscriptions",
+        "subscriptions": "Subscribed browsers",
         "title": "Browser push"
-      }
+      },
+      "intro": "In-app notifications need no setup. The channels below are optional and appear in notification preferences once linked.",
+      "loadError": "Could not load notification channels.",
+      "cancel": "Cancel",
+      "testChannel": "Send a test to {channel}",
+      "unlinkChannel": "Unlink {channel}",
+      "unlinkTitle": "Unlink {channel}?",
+      "unlinkBody": "You will stop receiving notifications on {channel}. You can link it again later.",
+      "notConfigured": "This server is not set up for {channels}, so they are not listed here.",
+      "noneConfigured": "This server has no outside notification channels set up ({channels}), so notifications appear in the app only.",
+      "listSeparator": ", "
     },
     "webhooks": {
-      "active": "Active",
       "allEvents": "All item events",
       "attempt": "Attempt {attempt}",
       "clearFilter": "Clear filter",
       "create": "Create webhook",
-      "createDescription": "Send item lifecycle changes to another system with an optional HMAC signature.",
-      "createFailed": "Could not create webhook",
-      "createTitle": "Add a receiving URL",
-      "createdAt": "Created {date}",
-      "creating": "Creating…",
-      "deleteWebhook": "Delete {name}",
-      "deliveriesFor": "Recent deliveries for {name}",
+      "createTitle": "Add a webhook",
+      "deleteWebhook": "Delete webhook “{name}”",
+      "deliveriesFor": "Delivery history for {name}",
       "deliveriesTitle": "Delivery history",
-      "emptyBody": "Add a receiving URL and it is notified when items are created, updated or deleted.",
-      "emptyTitle": "No webhooks yet",
-      "endpointsDescription": "Check delivery status, pause a receiving URL, or resend failed notifications.",
-      "endpointsTitle": "Receiving URLs",
+      "emptyTitle": "No webhooks yet.",
+      "endpointsTitle": "Webhooks",
       "events": {
         "item": {
           "created": "Item created",
@@ -2249,7 +2256,6 @@
         "failed": "Failed",
         "pending": "Pending retry"
       },
-      "filterEmptyBody": "Try a different filter.",
       "filterEmptyTitle": "No matching deliveries",
       "healthy": "Healthy",
       "inactive": "Inactive",
@@ -2257,28 +2263,16 @@
       "listLoadFailed": "Could not load webhooks.",
       "loadFailed": "Could not load delivery history.",
       "loadMore": "Load more",
-      "loading": "Loading webhooks…",
-      "loadingDeliveries": "Loading delivery history…",
-      "loadingMore": "Loading…",
       "nameLabel": "Webhook name",
-      "namePlaceholder": "Inventory sync",
       "needsAttention": "Needs attention",
       "nextRetryAt": "Next retry {date}",
-      "noDeliveriesBody": "Deliveries appear after items are created, updated, or deleted.",
-      "noDeliveriesTitle": "No deliveries yet",
-      "noSelection": "Create or select a webhook to inspect delivery attempts.",
+      "noDeliveriesTitle": "No deliveries yet.",
       "processRetries": "Resend failed notifications",
-      "processedSummary": "Processed {processed} retries, {succeeded} succeeded, {remaining} remaining.",
-      "processedTitle": "Retry processing complete",
-      "processing": "Processing…",
-      "retryLoad": "Try again",
+      "processedSummary": "Resent {processed}, {succeeded} succeeded, {remaining} still waiting.",
       "retryNow": "Retry now",
       "retryScheduled": "Retry scheduled",
-      "retrying": "Retrying…",
-      "secretHelp": "When set, requests include X-IMS-Signature using HMAC-SHA256.",
-      "secretLabel": "Signing secret",
-      "secretPlaceholder": "Optional secret",
-      "selectWebhook": "Select a receiving URL to see its recent deliveries.",
+      "secretHelp": "When set, each request carries an X-IMS-Signature header (HMAC-SHA256).",
+      "secretLabel": "Signing secret (optional)",
       "stats": {
         "successRate": "Success rate {pct}% ({succeeded} of {total})",
         "lastSuccess": "Last success: {date}"
@@ -2296,11 +2290,30 @@
         "nextRetry": "Next retry",
         "actions": "Actions"
       },
-      "toggleActive": "Toggle {name}",
-      "urlNotAllowed": "This URL is not allowed: only public http/https addresses are supported, not private networks, localhost, or URLs containing credentials.",
-      "tryAgain": "Check the receiving URL and try again.",
+      "toggleActive": "Enable webhook “{name}”",
+      "urlNotAllowed": "This URL cannot be used. Only public http or https addresses are accepted, not private networks, localhost or URLs with credentials.",
+      "tryAgain": "Could not create the webhook. Check the receiving URL and try again.",
       "urlLabel": "Receiving URL",
-      "waiting": "Waiting"
+      "waiting": "Waiting",
+      "never": "Not yet",
+      "createdToast": "Webhook “{name}” created",
+      "toggleFailed": "Could not change the webhook. Try again.",
+      "deletedToast": "Webhook “{name}” deleted",
+      "deleteFailed": "Could not delete the webhook. Try again.",
+      "retryFailed": "Could not resend the notification. Try again.",
+      "eventsRequired": "Choose at least one event.",
+      "listSeparator": ", ",
+      "viewDeliveries": "Show delivery history for {name}",
+      "delete": "Delete",
+      "deleteTitle": "Delete the webhook “{name}”?",
+      "deleteBody": "This receiving URL stops getting notifications and its delivery history is deleted. This cannot be undone.",
+      "deleteConfirm": "Delete webhook",
+      "cols": {
+        "name": "Name and URL",
+        "enabled": "Enabled"
+      },
+      "urlHint": "Public http or https addresses only.",
+      "filterLabel": "Filter deliveries"
     },
     "audit": {
       "loading": "Loading…",
@@ -2324,90 +2337,115 @@
       "prev": "Previous",
       "next": "Next",
       "export": "Export CSV",
-      "exporting": "Exporting…",
-      "exportFailed": "Export failed. Try again",
+      "exportFailed": "Could not export the audit log. Try again.",
       "details": "Details",
       "hideDetails": "Hide",
       "noMatches": "No records match the filters",
-      "loadFailed": "Failed to load audit logs",
-      "retry": "Retry"
+      "loadFailed": "Could not load the audit log."
     },
     "csv": {
-      "title": "Bulk import and export",
-      "exportDescription": "Exported CSV contains all non-deleted items; columns: ",
-      "importDescription": "Columns: name (required), quantity, min_quantity, cost (up to 2 decimals), currency (must match your account currency), description, notes, category_name, location_floor, location_room, location_zone, warehouse_name. Missing categories, locations and warehouses are created.",
-      "exporting": "Exporting…",
-      "downloadCsv": "Download CSV",
-      "importing": "Importing…",
-      "selectCsvImport": "Select CSV to import",
+      "exportDescription": "Download a CSV of all your own items that are not deleted.",
+      "downloadCsv": "Export CSV",
+      "selectCsvImport": "Choose a CSV file",
       "toast": {
-        "exportDone": "Export complete",
-        "exportFailed": "Export failed",
+        "exportDone": "CSV exported",
+        "exportFailed": "Could not export the CSV. Try again.",
         "imported": "Imported {count} items",
-        "importFailedWithErrors": "Import failed. Check the error list",
-        "importFailed": "Import failed"
+        "importFailedWithErrors": "Nothing was imported. See the errors below.",
+        "importFailed": "Could not import the CSV. Try again."
       },
       "summary": {
-        "totalRows": "Total rows: ",
-        "created": "Created: ",
-        "failed": "Failed: ",
         "errorRow": "Row {row}: {reason}",
-        "moreErrors": "…and {count} more errors"
+        "moreErrors": "{count} more errors are not listed.",
+        "line": "{total} rows: {created} imported, {failed} not imported.",
+        "errorsLabel": "Rows that were not imported",
+        "fixHint": "The other rows were imported. Fix these rows and import only them, to avoid duplicates."
+      },
+      "exportTitle": "Export items",
+      "importTitle": "Import items",
+      "downloadSample": "Download sample file",
+      "sampleRow": "Toilet paper|12|2|199|TWD|3-ply pack of 12||Household|1F|Bathroom|Cabinet|",
+      "requirements": {
+        "title": "The file must meet these conditions:",
+        "format": "A UTF-8 CSV whose first row holds the column names. Editing the sample file is the safest start.",
+        "name": "Every row needs an item name (name). Other columns may be empty.",
+        "numbers": "Quantity (quantity) and minimum stock (min_quantity) are whole numbers from 0. Cost (cost) is a number.",
+        "currency": "Leave currency (currency) empty, or use your account currency, {currency}."
+      },
+      "columns": {
+        "name": "Item name (name)",
+        "quantity": "Quantity (quantity)",
+        "min_quantity": "Minimum stock (min_quantity)",
+        "cost": "Cost (cost)",
+        "currency": "Currency (currency)",
+        "integerEither": "Quantity (quantity) or minimum stock (min_quantity)"
+      },
+      "errors": {
+        "nameRequired": "The item name (name) is missing.",
+        "missingNameColumn": "The first row has no “name” column, so nothing was imported. Compare the column names with the sample file.",
+        "encoding": "The file is not UTF-8, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
+        "currency": "Currency {value} differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
+        "currencyUnknown": "The currency differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
+        "integer": "{column} must be a whole number; this row has “{value}”.",
+        "integerNoValue": "{column} must be a whole number.",
+        "negative": "{column} cannot be below 0.",
+        "cost": "Cost (cost) must be a number from 0 with at most two decimals.",
+        "generic": "Something in this row has the wrong format. Compare it with the sample file.",
+        "genericField": "{column} has the wrong format. Compare it with the sample file."
       }
     },
     "backup": {
       "export": {
         "title": "Export backup",
-        "description": "Download a complete backup (JSON) covering items, categories/locations/tags/warehouses, customization, lists, stocktakes, webhooks, and preferences. Audit logs and API tokens are never included.",
+        "description": "Downloads a JSON file with your items, categories, locations, tags, warehouses, customization, lists, stocktakes, webhooks and preferences. Audit logs and API tokens are not included.",
         "download": "Download backup",
-        "preparing": "Preparing…",
         "toast": {
           "done": "Backup download started",
-          "failed": "Export failed"
+          "failed": "Could not download the backup. Try again."
         }
       },
       "import": {
         "title": "Import backup",
-        "description": "Upload a previously exported JSON backup.",
+        "description": "After you choose a file you see a preview first. Nothing is written until you confirm.",
         "selectFile": "Select backup file",
-        "empty": "Nothing is written until you pick a backup file and confirm the preview.",
-        "analyzing": "Parsing and comparing…",
+        "analyzing": "Comparing the backup file…",
         "modeLabel": "Import mode",
-        "modeCreateOnly": "Add only (keep existing data)",
-        "modeReplace": "Replace all (wipe first)",
-        "confirm": "Confirm import",
+        "modeCreateOnly": "Add only, keep existing data",
+        "modeReplace": "Replace everything, clear first and then import",
+        "confirm": "Import backup",
         "emptySummary": "Nothing to import from this backup.",
-        "hardError": "Could not read the backup file",
+        "hardError": "Could not read the backup file.",
         "importFailed": "Import failed. Try again.",
-        "errorsTitle": "Row errors",
+        "errorsTitle": "Rows that cannot be imported",
         "errorRow": "{entity} #{index}: {message}",
-        "moreErrors": "…and {count} more",
-        "warningsTitle": "Warnings",
-        "reconciliationTitle": "Batch reconciliation mismatch",
-        "reconciliationRow": "\"{name}\" quantity {quantity} vs. {batch_total} in open batches"
+        "moreErrors": "{count} more are not listed.",
+        "warningsTitle": "Note",
+        "reconciliationTitle": "Quantity differs from the batch total",
+        "reconciliationRow": "\"{name}\" quantity {quantity} vs. {batch_total} in open batches",
+        "confirmReplace": "Clear and import backup"
       },
       "summary": {
         "title": "Import preview",
-        "entity": "Entity",
+        "entity": "Data type",
         "existing": "Existing",
         "after": "After import",
         "created": "Created",
         "reused": "Reused",
-        "renamed": "Renamed",
+        "renamed": "Created renamed",
         "skipped": "Skipped",
         "errors": "Errors",
         "replaceNote": "\"After import\" is the expected count after replacement.",
         "mobileFlow": "Existing {existing} → after {after}"
       },
       "replace": {
-        "warning": "This will delete {count} existing rows and cannot be undone.",
+        "warning": "This deletes {count} existing records and cannot be undone.",
         "downloadFirst": "Download backup first",
         "confirmLabel": "Type REPLACE to confirm"
       },
       "result": {
         "ok": "Import complete: {created} created, {deleted} deleted.",
-        "partial": "Import complete: {created} created, {deleted} deleted, with {errors} row errors.",
-        "error": "Import failed. Nothing was changed.",
+        "partial": "Import finished: {created} created, {deleted} deleted, and {errors} could not be imported.",
+        "error": "Import failed. No data was changed.",
         "recheck": "Re-check"
       },
       "entities": {
@@ -2436,10 +2474,14 @@
       }
     },
     "bootstrap": {
-      "prompt": "If this installation has no administrator, you can become the first one.",
-      "confirm": "Become the first admin",
-      "success": "You are now an admin"
-    }
+      "prompt": "This site has no administrator yet.",
+      "confirm": "Become the administrator",
+      "success": "You are now an administrator",
+      "confirmTitle": "Become the administrator of this site?",
+      "confirmBody": "Administrators can invite and deactivate members and see the audit log and system health.",
+      "failed": "Could not make you an administrator. The site may already have one."
+    },
+    "cancel": "Cancel"
   },
   "viewer": {
     "badge": "Viewer",
@@ -3055,19 +3097,17 @@
     },
     "nav": {
       "title": "Sign-in methods",
-      "description": "Password and linked LINE or Google accounts"
+      "keywords": "LINE, Google, password, sign in, linked accounts"
     },
     "settings": {
-      "loading": "Loading sign-in methods…",
       "loadError": "Could not load sign-in methods.",
-      "retry": "Retry",
       "password": "Password",
       "passwordSet": "Set",
       "passwordUnset": "Not set",
       "changePassword": "Change password",
       "setPasswordIntro": "Set a password to also sign in with your username and password.",
       "newPassword": "New password",
-      "passwordHint": "Use 8 to 128 characters.",
+      "passwordHint": "8 to 128 characters.",
       "confirmPassword": "Confirm new password",
       "mismatch": "The passwords do not match",
       "savePassword": "Set password",
@@ -3076,30 +3116,32 @@
       "passwordFailed": "Could not set the password. Try again.",
       "linked": "Linked",
       "notLinked": "Not linked",
-      "unavailable": "Disabled on this site",
+      "unavailable": ", disabled on this site",
       "lastLogin": "Last sign-in {date}",
       "neverLogin": "Never used to sign in",
       "lastMethod": "This is your only way to sign in. Set a password or link another account before unlinking.",
       "link": "Link",
-      "linking": "Opening {provider}…",
       "unlink": "Unlink",
       "unlinkTitle": "Unlink {provider}?",
-      "unlinkBody": "You will no longer be able to sign in to IMS with this {provider} account.",
+      "unlinkBody": "You will no longer be able to sign in with this {provider} account.",
       "cancel": "Cancel",
       "confirmUnlink": "Unlink",
       "linkedToast": "{provider} account linked.",
       "unlinkedToast": "{provider} unlinked",
       "linkFailed": "Could not start linking. Try again.",
       "unlinkFailed": "Could not unlink. Try again.",
-      "noProviders": "LINE and Google sign-in are not enabled on this site.",
-      "noPasswordYet": "This account was created with an external sign-in and has no password yet. Set one under Sign-in methods.",
-      "goToLoginMethods": "Go to sign-in methods"
+      "noProviders": "This site only uses a username and password to sign in.",
+      "noPasswordYet": "This account has no password yet. Set one under Sign-in methods.",
+      "goToLoginMethods": "Go to sign-in methods",
+      "separator": ", ",
+      "linkProvider": "Link {provider}",
+      "unlinkProvider": "Unlink {provider}"
     }
   },
   "invites": {
     "nav": {
       "title": "Invites",
-      "description": "Create and revoke sign-up invite links"
+      "keywords": "invite link, sign up, family, join, revoke"
     },
     "signup": {
       "checking": "Checking your invite…",
@@ -3111,27 +3153,28 @@
       "required": "Registration is by invitation. Ask an administrator for an invite link and open this page from it."
     },
     "admin": {
-      "modeInvite": "Registration is invite-only: only people with a valid invite link can create an account.",
-      "modeOpen": "Registration is open: anyone can create an account. Invites only choose which household group to join.",
+      "modeOpen": "Registration is open, so anyone can create an account. Invites only choose which household group to join.",
       "create": {
-        "title": "Create an invite",
-        "note": "Note",
-        "notePlaceholder": "For example: for Mom",
-        "expires": "Valid for (days, 1–30)",
-        "maxUses": "Number of uses (1–50)",
+        "title": "Create an invite link",
+        "note": "Note (optional)",
+        "expires": "Valid for (days)",
+        "maxUses": "Number of uses",
         "group": "Household group to join",
         "groupNone": "None",
         "role": "Group role",
-        "submit": "Create invite",
-        "submitting": "Creating…",
-        "failed": "Could not create the invite. Try again."
+        "submit": "Create invite link",
+        "failed": "Could not create the invite link. Try again.",
+        "noteHint": "Only administrators see it. Use it to tell who the link is for.",
+        "expiresError": "Enter a whole number from 1 to 30.",
+        "maxUsesError": "Enter a whole number from 1 to 50."
       },
       "created": {
-        "title": "Invite link created. Copy it now; it is shown only once:",
+        "title": "Invite link (shown only once)",
         "copy": "Copy link",
-        "copied": "Copied",
+        "copied": "Link copied",
         "copyFailed": "Could not copy. Select the link manually.",
-        "done": "Done"
+        "done": "Close",
+        "share": "Share link"
       },
       "roles": {
         "editor": "Editor",
@@ -3140,9 +3183,7 @@
       },
       "list": {
         "title": "Invites",
-        "loading": "Loading invites…",
         "loadError": "Could not load invites.",
-        "retry": "Retry",
         "empty": "No invites yet."
       },
       "status": {
@@ -3151,20 +3192,27 @@
         "used_up": "Used up",
         "revoked": "Revoked"
       },
-      "noNote": "(no note)",
-      "prefix": "Code starts with",
-      "uses": "{used} of {max} uses",
+      "noNote": "Code starting {prefix}",
+      "uses": "{used} of {max}",
       "expires": "Expires {date}",
       "group": "Joins “{group}” ({role})",
-      "createdBy": "Created by {user} on {date}",
-      "createdAt": "Created on {date}",
+      "createdBy": "{user}, {date}",
       "revoke": "Revoke",
-      "revokeTitle": "Revoke this invite?",
+      "revokeTitle": "Revoke the invite “{name}”?",
       "revokeBody": "The link can no longer be used to create an account. Accounts already created are not affected.",
       "cancel": "Cancel",
-      "confirmRevoke": "Revoke",
+      "confirmRevoke": "Revoke invite",
       "revoked": "Invite revoked",
-      "revokeFailed": "Could not revoke the invite. Try again."
+      "revokeFailed": "Could not revoke the invite. Try again.",
+      "cols": {
+        "note": "Note",
+        "status": "Status",
+        "uses": "Uses",
+        "expires": "Expires",
+        "created": "Created",
+        "actions": "Actions"
+      },
+      "usesInline": ", {used} of {max} uses"
     }
   },
   "lineBot": {
@@ -3176,21 +3224,18 @@
       "expires": "Valid until {time}, single use. Generate a new one if you leave this page."
     },
     "personal": {
-      "title": "Link with a binding code",
-      "intro": "No user ID needed. Generate a code, then send it to the official account in a one-on-one LINE chat to link it to this account.",
-      "addFriend": "Add the official account as a friend first:",
+      "intro": "Generate a code and send it to the official account in a one-to-one LINE chat to link it to this account.",
+      "addFriend": "First add the official account as a friend:",
       "generate": "Generate binding code",
       "regenerate": "Generate again",
-      "generating": "Generating…",
-      "generateFailed": "Could not generate a binding code. Try again later.",
-      "unavailable": "The server has no LINE webhook configured yet, so only the manual user ID is available.",
-      "send": "Send this code to the official account in LINE. Use the one-on-one chat only, never a group.",
-      "waiting": "Waiting for the code to arrive from LINE…",
+      "generateFailed": "Could not generate a code. Try again.",
+      "send": "Send this code to the official account in LINE. Use the one-to-one chat only, not a group.",
+      "waiting": "Waiting for LINE to receive the code…",
       "verified": "Verified with a binding code. You can use query commands in a bound household LINE group.",
       "unverified": "The current link is a manually entered user ID. It is not verified and cannot use group commands.",
-      "linkedToast": "LINE account linked.",
+      "linkedToast": "LINE account linked",
       "loadFailed": "Could not load the LINE binding status.",
-      "retry": "Retry"
+      "manualSummary": "Link with a user ID instead"
     },
     "group": {
       "title": "LINE group",
@@ -3333,7 +3378,7 @@
   },
   "assetExport": {
     "title": "Property inventory",
-    "description": "Put items, photos, model and serial numbers, purchase details and estimated value into one inventory for insurance claims or moving.",
+    "description": "Collects items, photos, model and serial numbers, purchase details and estimated value into a PDF or CSV for insurance claims or moving.",
     "open": "Export property inventory",
     "dialogTitle": "Export property inventory",
     "dialogDescription": "Choose which items to include, then download a PDF or CSV.",

@@ -8,10 +8,10 @@ import enMessages from "@/messages/en.json"
 
 import { InvitesPanel } from "./invites-panel"
 
-const mocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const mocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), mode: "invite" }))
 vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }))
 vi.mock("@/features/auth/use-auth-options", () => ({
-  useAuthOptions: () => ({ providers: [], registration_mode: "invite", invite_required: true }),
+  useAuthOptions: () => ({ providers: [], registration_mode: mocks.mode, invite_required: true }),
 }))
 
 const t = enMessages.invites.admin
@@ -60,6 +60,7 @@ describe("InvitesPanel", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.mode = "invite"
     list = []
     fetchMock.mockReset()
     fetchMock.mockImplementation(async (input, init) => {
@@ -84,15 +85,26 @@ describe("InvitesPanel", () => {
     useAuthStore.getState().clear()
   })
 
-  it("states the registration mode and the empty list", async () => {
+  /** 手機清單（桌面表格在 jsdom 也會渲染，斷言時指定其中一個）。 */
+  const rowsList = async () => (await screen.findAllByRole("list")).at(-1) as HTMLElement
+
+  it("explains open registration only when it applies, and shows the empty list", async () => {
     renderPanel()
-    expect(screen.getByText(t.modeInvite)).toBeInTheDocument()
     expect(await screen.findByText(t.list.empty)).toBeInTheDocument()
+    expect(screen.queryByText(t.modeOpen)).not.toBeInTheDocument()
     // 沒有可管理的群組時不顯示群組欄位
     expect(screen.queryByLabelText(t.create.group)).not.toBeInTheDocument()
   })
 
+  it("says that anyone can sign up when registration is open", async () => {
+    mocks.mode = "open"
+    renderPanel()
+    expect(await screen.findByText(t.modeOpen)).toBeInTheDocument()
+  })
+
   it("creates an invite and shows the link once, with the token in the fragment", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } })
     renderPanel()
     await screen.findByText(t.list.empty)
     fireEvent.change(screen.getByLabelText(t.create.note), { target: { value: "  For Mom  " } })
@@ -101,33 +113,47 @@ describe("InvitesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: t.create.submit }))
 
     const link = `${window.location.origin}/signup#invite=${TOKEN}`
-    expect(await screen.findByText(link)).toBeInTheDocument()
+    expect(await screen.findByLabelText(t.created.title)).toHaveValue(link)
     const call = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ note: "For Mom", expires_in_days: 14, max_uses: 3 })
 
-    // 清單只有辨識前綴，沒有完整 token
-    const row = (await screen.findByText("For Mom")).closest("li") as HTMLElement
-    expect(within(row).getByText("tttttt")).toBeInTheDocument()
-    expect(within(row).getByText(t.status.active)).toBeInTheDocument()
-    expect(within(row).getByText("0 of 1 uses")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: t.created.copy }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(link))
+    expect(mocks.success).toHaveBeenCalledWith(t.created.copied)
+
+    // 清單只有狀態與用量，沒有完整 token
+    const row = (await within(await rowsList()).findByText("For Mom")).closest("li") as HTMLElement
+    expect(row).toHaveTextContent(t.status.active)
+    expect(row).toHaveTextContent("0 of 1 uses")
     expect(row).not.toHaveTextContent(TOKEN)
 
     fireEvent.click(screen.getByRole("button", { name: t.created.done }))
-    expect(screen.queryByText(link)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(t.created.title)).not.toBeInTheDocument()
   })
 
-  it("revokes an active invite after confirmation", async () => {
+  it("reports an out-of-range value under the field instead of silently changing it", async () => {
+    renderPanel()
+    await screen.findByText(t.list.empty)
+    fireEvent.change(screen.getByLabelText(t.create.expires), { target: { value: "99" } })
+    fireEvent.click(screen.getByRole("button", { name: t.create.submit }))
+
+    expect(await screen.findByText(t.create.expiresError)).toBeInTheDocument()
+    expect(screen.getByLabelText(t.create.expires)).toHaveAttribute("aria-invalid", "true")
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false)
+  })
+
+  it("revokes an active invite after a confirmation that names it", async () => {
     list = [invite()]
     renderPanel()
-    fireEvent.click(await screen.findByRole("button", { name: t.revoke }))
-    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click((await within(await rowsList()).findAllByRole("button", { name: t.revoke }))[0]!)
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke the invite “For Mom”?" })
     expect(dialog).toHaveTextContent(t.revokeBody)
     fireEvent.click(within(dialog).getByRole("button", { name: t.confirmRevoke }))
 
     await waitFor(() => expect(mocks.success).toHaveBeenCalledWith(t.revoked))
     const call = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE")
     expect(String(call?.[0])).toMatch(/\/admin\/invites\/inv-1$/)
-    expect(await screen.findByText(t.status.revoked)).toBeInTheDocument()
+    expect(await within(await rowsList()).findByText(t.status.revoked)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: t.revoke })).not.toBeInTheDocument()
   })
 
@@ -138,11 +164,16 @@ describe("InvitesPanel", () => {
     ]
     renderPanel()
 
-    expect(await screen.findByText(t.noNote)).toBeInTheDocument()
-    expect(screen.getByText("Joins “Our home” (Viewer)")).toBeInTheDocument()
-    expect(screen.getByText(t.status.used_up)).toBeInTheDocument()
-    expect(screen.getByText(t.status.expired)).toBeInTheDocument()
+    const rows = within(await rowsList())
+    expect(await rows.findByText("Code starting tttttt")).toBeInTheDocument()
+    expect(rows.getByText("Joins “Our home” (Viewer)")).toBeInTheDocument()
+    expect(rows.getByText(t.status.used_up)).toBeInTheDocument()
+    expect(rows.getByText(t.status.expired)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: t.revoke })).not.toBeInTheDocument()
+    // 桌面表格有相同的資料與欄名
+    const table = screen.getByRole("table")
+    expect(within(table).getAllByRole("row")).toHaveLength(3)
+    expect(within(table).getByRole("columnheader", { name: t.cols.expires })).toBeInTheDocument()
   })
 
   it("keeps the form filled when creation fails", async () => {
@@ -164,6 +195,6 @@ describe("InvitesPanel", () => {
     )
     renderPanel()
     expect(await screen.findByText(t.list.loadError)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: t.list.retry })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: enMessages.state.retry })).toBeInTheDocument()
   })
 })

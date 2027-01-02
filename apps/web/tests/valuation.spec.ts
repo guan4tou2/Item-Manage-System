@@ -82,7 +82,7 @@ test("幣別偏好切 JPY：估值前綴變 ¥ 且重整後維持", async ({ pag
 
   await page.goto("/settings/preferences")
   await expect(page.getByText("幣別", { exact: true })).toBeVisible()
-  await page.getByRole("combobox").nth(2).click()
+  await page.getByRole("combobox", { name: "幣別" }).click()
   await page.getByRole("option", { name: "日圓（JPY）" }).click()
   await expect(page.getByText("偏好已儲存")).toBeVisible()
 

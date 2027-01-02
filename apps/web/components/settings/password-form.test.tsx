@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ApiError } from "@/lib/api/client"
 import enMessages from "@/messages/en.json"
 
 import { PasswordForm } from "./password-form"
@@ -44,14 +45,27 @@ describe("PasswordForm", () => {
     mocks.changeMutateAsync.mockResolvedValue(undefined)
   })
 
-  it("blocks submission when the confirmation does not match", () => {
+  it("flags a mismatched confirmation while typing and blocks sending until it matches", async () => {
     renderForm()
 
     fill("oldpass123", "newpass123", "different1")
+    const save = screen.getByRole("button", { name: t.save })
+    expect(save).toBeDisabled()
 
-    expect(screen.getByText(t.mismatch)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: t.save })).toBeDisabled()
+    expect(await screen.findByText(t.mismatch)).toBeInTheDocument()
+    expect(screen.getByLabelText(t.confirm)).toHaveAttribute("aria-invalid", "true")
     expect(mocks.changeMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it("lets people reveal what they typed and supports password managers", () => {
+    renderForm()
+
+    const current = screen.getByLabelText(t.current)
+    expect(current).toHaveAttribute("type", "password")
+    expect(current).toHaveAttribute("autocomplete", "current-password")
+    expect(screen.getByLabelText(t.new)).toHaveAttribute("autocomplete", "new-password")
+    fireEvent.click(screen.getAllByRole("button", { name: t.show })[0]!)
+    expect(current).toHaveAttribute("type", "text")
   })
 
   it("submits a valid password change and toasts success", async () => {
@@ -71,15 +85,17 @@ describe("PasswordForm", () => {
     })
   })
 
-  it("toasts the wrong-current-password error on failure", async () => {
-    mocks.changeMutateAsync.mockRejectedValue(new Error("401"))
+  it("shows a wrong current password under that field and keeps the new one", async () => {
+    mocks.changeMutateAsync.mockRejectedValue(new ApiError(422, { detail: "current_password incorrect" }))
     renderForm()
 
     fill("badpass123", "newpass123", "newpass123")
     fireEvent.click(screen.getByRole("button", { name: t.save }))
 
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t.wrongCurrent)
-    })
+    const current = screen.getByLabelText(t.current)
+    await waitFor(() => expect(current).toHaveAttribute("aria-invalid", "true"))
+    expect(current).toHaveAccessibleDescription(enMessages.errors.code.current_password_incorrect)
+    expect(screen.getByLabelText(t.new)).toHaveValue("newpass123")
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
   })
 })

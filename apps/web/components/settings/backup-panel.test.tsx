@@ -145,7 +145,7 @@ describe("BackupPanel import card", () => {
     const { container } = renderPanel()
 
     // 無檔案空態
-    expect(screen.getByText(t.import.empty)).toBeInTheDocument()
+    expect(screen.getByText(t.import.description)).toBeInTheDocument()
 
     const file = backupFile()
     await userEvent.upload(fileInput(container), file)
@@ -297,10 +297,10 @@ describe("BackupPanel import card", () => {
       expect(vi.mocked(api.downloadBackup)).toHaveBeenCalledWith("jwt"),
     )
 
-    const confirmButton = screen.getByRole("button", { name: t.import.confirm })
+    const confirmButton = screen.getByRole("button", { name: t.import.confirmReplace })
     expect(confirmButton).toBeDisabled()
 
-    const confirmInput = screen.getByPlaceholderText("REPLACE")
+    const confirmInput = screen.getByLabelText(t.replace.confirmLabel)
     await userEvent.type(confirmInput, "WRONG")
     expect(confirmButton).toBeDisabled()
 
@@ -404,8 +404,8 @@ describe("BackupPanel import execution", () => {
     )
     await userEvent.upload(fileInput(container), backupFile())
     await screen.findByText(t.replace.warning.replace("{count}", "7"))
-    await userEvent.type(screen.getByPlaceholderText("REPLACE"), "REPLACE")
-    await userEvent.click(screen.getByRole("button", { name: t.import.confirm }))
+    await userEvent.type(screen.getByLabelText(t.replace.confirmLabel), "REPLACE")
+    await userEvent.click(screen.getByRole("button", { name: t.import.confirmReplace }))
 
     await waitFor(() =>
       expect(vi.mocked(api.importBackup)).toHaveBeenLastCalledWith(
@@ -420,7 +420,7 @@ describe("BackupPanel import execution", () => {
     )
   })
 
-  it("reports a partial import with row errors in orange", async () => {
+  it("reports a partial import with row errors as a warning", async () => {
     vi.mocked(api.importBackup)
       .mockResolvedValueOnce(dryRunResult)
       .mockResolvedValueOnce({

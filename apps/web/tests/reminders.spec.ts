@@ -218,16 +218,16 @@ test("設定頁提醒排程：IA 入口、門檻與上次執行（唯讀）", as
 
   await loginUi(page, username, password)
   await page.goto("/settings")
-  await page.getByRole("link", { name: "提醒排程" }).click()
+  await page.getByRole("navigation", { name: "設定" }).getByRole("link", { name: "提醒排程" }).click()
   await page.waitForURL("**/settings/reminders")
 
   await expect(page.getByRole("heading", { name: "提醒排程" })).toBeVisible()
-  await expect(page.getByText("到期前30天提醒")).toBeVisible()
-  await expect(page.getByText("到期前7天提醒")).toBeVisible()
-  await expect(page.getByText("到期當天提醒")).toBeVisible()
-  await expect(page.getByText("過期後每日提醒，至過期14天止")).toBeVisible()
+  await expect(page.getByText("到期前30天", { exact: true })).toBeVisible()
+  await expect(page.getByText("到期前7天", { exact: true })).toBeVisible()
+  await expect(page.getByText("到期當天", { exact: true })).toBeVisible()
+  await expect(page.getByText("過期後每天一次，到過期第14天為止")).toBeVisible()
   await expect(page.getByText("成功")).toBeVisible()
   await expect(
-    page.getByText("提醒排程還沒有執行過。請設定外部cron每天呼叫一次。"),
+    page.getByText("提醒排程還沒有執行過，到期提醒可能沒有送出。"),
   ).toHaveCount(0)
 })

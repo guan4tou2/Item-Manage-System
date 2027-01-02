@@ -10,7 +10,6 @@ export default function SettingsBackupPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.backup.title")}
-      description={t("settings.index.pages.backup.description")}
     >
       <BackupPanel />
     </SettingsPageShell>

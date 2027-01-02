@@ -10,7 +10,6 @@ export default function SettingsRemindersPage() {
   return (
     <SettingsPageShell
       title={t("settings.index.pages.reminders.title")}
-      description={t("settings.index.pages.reminders.description")}
     >
       <RemindersPanel />
     </SettingsPageShell>

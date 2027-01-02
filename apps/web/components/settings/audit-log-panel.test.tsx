@@ -242,7 +242,7 @@ describe("AuditLogPanel", () => {
     renderPanel()
 
     const alert = await screen.findByRole("alert")
-    expect(alert).toHaveTextContent("Failed to load audit logs")
+    expect(alert).toHaveTextContent("Could not load the audit log.")
     expect(within(alert).getByRole("button", { name: "Retry" })).toBeInTheDocument()
   })
 

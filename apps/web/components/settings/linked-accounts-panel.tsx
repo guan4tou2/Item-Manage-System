@@ -1,25 +1,16 @@
 "use client"
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
+import { QueryBlock } from "@/components/common/block-state"
+import { ConfirmAction } from "@/components/settings/confirm-action"
+import { PasswordField, focusFirstInvalid } from "@/components/settings/form-field"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { getApiErrorDetail } from "@/lib/api/client"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
+import { formatDateTime } from "@/lib/format/date"
 import { OAUTH_PROVIDERS, startLink, type OAuthProvider } from "@/lib/api/oauth"
 import { leaveTo } from "@/lib/auth/navigate"
 import { useAccessToken } from "@/lib/auth/use-auth"
@@ -42,25 +33,39 @@ const LINK_ERRORS = [
 
 function InitialPasswordForm() {
   const t = useTranslations("oauth.settings")
+  const fieldError = useTranslations("errors.field")
+  const describe = useApiErrorMessage()
   const setPassword = useSetInitialPassword()
   const [next, setNext] = useState("")
   const [confirm, setConfirm] = useState("")
-  const mismatch = next !== "" && confirm !== "" && next !== confirm
+  const [errors, setErrors] = useState<{ next?: string; confirm?: string }>({})
 
   const submit = async () => {
-    if (mismatch || next.length < 8) return
+    if (setPassword.isPending) return
+    const local = {
+      next: !next ? fieldError("missing") : next.length < 8 ? fieldError("tooShort", { min: 8 }) : undefined,
+      confirm: !confirm ? fieldError("missing") : confirm !== next ? t("mismatch") : undefined,
+    }
+    setErrors(local)
+    if (local.next || local.confirm) {
+      return focusFirstInvalid(["initial-password", "initial-password-confirm"], {
+        "initial-password": local.next,
+        "initial-password-confirm": local.confirm,
+      })
+    }
     try {
       await setPassword.mutateAsync(next)
       toast.success(t("passwordSaved"), { description: t("passwordSavedOtherDevices") })
       setNext("")
       setConfirm("")
-    } catch {
-      toast.error(t("passwordFailed"))
+    } catch (error) {
+      toast.error(describe(error, t("passwordFailed")))
     }
   }
 
   return (
     <form
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -68,32 +73,32 @@ function InitialPasswordForm() {
       className="mt-3 max-w-md space-y-4"
     >
       <p className="text-sm text-muted-foreground">{t("setPasswordIntro")}</p>
-      <div className="space-y-1">
-        <Label htmlFor="initial-password">{t("newPassword")}</Label>
-        <Input
-          id="initial-password"
-          type="password"
-          autoComplete="new-password"
-          aria-describedby="initial-password-hint"
-          value={next}
-          onChange={(event) => setNext(event.target.value)}
-        />
-        <p id="initial-password-hint" className="text-sm text-muted-foreground">
-          {t("passwordHint")}
-        </p>
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="initial-password-confirm">{t("confirmPassword")}</Label>
-        <Input
-          id="initial-password-confirm"
-          type="password"
-          autoComplete="new-password"
-          value={confirm}
-          onChange={(event) => setConfirm(event.target.value)}
-        />
-        {mismatch ? <p className="text-sm text-destructive">{t("mismatch")}</p> : null}
-      </div>
-      <Button type="submit" disabled={setPassword.isPending || mismatch || next.length < 8}>
+      <PasswordField
+        id="initial-password"
+        label={t("newPassword")}
+        autoComplete="new-password"
+        maxLength={128}
+        value={next}
+        error={errors.next}
+        hint={t("passwordHint")}
+        onChange={(event) => {
+          setNext(event.target.value)
+          setErrors((value) => ({ ...value, next: undefined }))
+        }}
+      />
+      <PasswordField
+        id="initial-password-confirm"
+        label={t("confirmPassword")}
+        autoComplete="new-password"
+        maxLength={128}
+        value={confirm}
+        error={errors.confirm}
+        onChange={(event) => {
+          setConfirm(event.target.value)
+          setErrors((value) => ({ ...value, confirm: undefined }))
+        }}
+      />
+      <Button type="submit" disabled={setPassword.isPending} aria-busy={setPassword.isPending}>
         {t("savePassword")}
       </Button>
     </form>
@@ -104,6 +109,7 @@ export function LinkedAccountsPanel() {
   const t = useTranslations("oauth.settings")
   const errors = useTranslations("oauth.errors")
   const names = useTranslations("oauth.providers")
+  const locale = useLocale()
   const token = useAccessToken()
   const methods = useLoginMethods()
   const unlink = useUnlinkIdentity()
@@ -125,24 +131,8 @@ export function LinkedAccountsPanel() {
     window.history.replaceState(null, "", window.location.pathname)
   }, [t, errors, names])
 
-  if (methods.isLoading) {
-    return (
-      <div
-        aria-busy="true"
-        aria-label={t("loading")}
-        className="h-40 animate-pulse rounded-lg border bg-muted/40"
-      />
-    )
-  }
-  if (methods.isError || !methods.data) {
-    return (
-      <div className="space-y-2 rounded-sm border border-dashed p-4">
-        <p className="text-sm text-muted-foreground">{t("loadError")}</p>
-        <Button size="sm" variant="outline" onClick={() => methods.refetch()}>
-          {t("retry")}
-        </Button>
-      </div>
-    )
+  if (methods.data === undefined) {
+    return <QueryBlock query={methods} loadingRows={3} errorMessage={t("loadError")}>{() => null}</QueryBlock>
   }
 
   const { has_password: hasPassword, identities, providers } = methods.data
@@ -178,7 +168,7 @@ export function LinkedAccountsPanel() {
   )
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="max-w-measure space-y-4">
       {notice ? (
         <p
           role={notice.kind === "error" ? "alert" : "status"}
@@ -187,14 +177,12 @@ export function LinkedAccountsPanel() {
           {notice.text}
         </p>
       ) : null}
-      <ul className="divide-y rounded-lg border bg-card">
-        <li className="p-4 text-sm">
+      <ul role="list" className="divide-y border-y">
+        <li className="py-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-3">
               <span className="font-medium">{t("password")}</span>
-              <Badge variant={hasPassword ? "default" : "secondary"}>
-                {hasPassword ? t("passwordSet") : t("passwordUnset")}
-              </Badge>
+              <span className="text-muted-foreground">{hasPassword ? t("passwordSet") : t("passwordUnset")}</span>
             </div>
             {hasPassword ? (
               <Button asChild size="sm" variant="outline">
@@ -214,55 +202,57 @@ export function LinkedAccountsPanel() {
             !hasPassword &&
             usableIdentities.filter((row) => row.provider !== provider).length === 0
           return (
-            <li key={provider} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+            <li key={provider} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
               <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-3">
                   <span className="font-medium">{name}</span>
-                  <Badge variant={identity ? "default" : "secondary"}>
+                  <span className="text-muted-foreground">
                     {identity ? t("linked") : t("notLinked")}
-                  </Badge>
-                  {enabled ? null : <Badge variant="outline">{t("unavailable")}</Badge>}
+                    {enabled ? null : t("unavailable")}
+                  </span>
                 </div>
                 {identity ? (
                   <p className="text-muted-foreground [overflow-wrap:anywhere]">
                     {[
                       identity.display_name ?? identity.email,
                       identity.last_login_at
-                        ? t("lastLogin", { date: new Date(identity.last_login_at).toLocaleString() })
+                        ? t("lastLogin", { date: formatDateTime(identity.last_login_at, locale) })
                         : t("neverLogin"),
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(t("separator"))}
                   </p>
                 ) : null}
                 {isLast ? <p className="text-muted-foreground">{t("lastMethod")}</p> : null}
               </div>
               {identity ? (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button size="sm" variant="outline" disabled={isLast || unlink.isPending}>
+                <ConfirmAction
+                  trigger={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={t("unlinkProvider", { provider: name })}
+                      disabled={isLast || unlink.isPending}
+                    >
                       {t("unlink")}
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>{t("unlinkTitle", { provider: name })}</AlertDialogTitle>
-                      <AlertDialogDescription>{t("unlinkBody", { provider: name })}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                      <AlertDialogAction
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        onClick={() => void confirmUnlink(provider)}
-                      >
-                        {t("confirmUnlink")}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                  }
+                  title={t("unlinkTitle", { provider: name })}
+                  body={t("unlinkBody", { provider: name })}
+                  confirmLabel={t("confirmUnlink")}
+                  cancelLabel={t("cancel")}
+                  onConfirm={() => void confirmUnlink(provider)}
+                />
               ) : (
-                <Button size="sm" variant="outline" disabled={linking !== null} onClick={() => void beginLink(provider)}>
-                  {linking === provider ? t("linking", { provider: name }) : t("link")}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={t("linkProvider", { provider: name })}
+                  aria-busy={linking === provider}
+                  disabled={linking !== null}
+                  onClick={() => void beginLink(provider)}
+                >
+                  {t("link")}
                 </Button>
               )}
             </li>

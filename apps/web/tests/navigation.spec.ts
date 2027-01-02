@@ -152,26 +152,25 @@ test("settings 索引頁與子路由可達性抽查", async ({ page, request }) 
   await page.getByRole("button", { name: /登入/ }).click()
   await page.waitForURL("**/dashboard")
 
-  // 索引頁：群組卡（新註冊一律非 admin，管理群組隱藏）
+  // 桌面：/settings 直接落在個人資料，分頁清單固定在旁邊（新註冊一律非 admin，沒有家庭成員群組）
   await page.goto("/settings")
-  await expect(page.getByText("個人", { exact: true })).toBeVisible()
-  await expect(page.getByText("通知與提醒", { exact: true })).toBeVisible()
-  await expect(page.getByText("整合與資料", { exact: true })).toBeVisible()
+  await page.waitForURL("**/settings/profile")
+  const settingsNav = page.getByRole("navigation", { name: "設定" })
+  await expect(settingsNav.getByText("帳號", { exact: true })).toBeVisible()
+  await expect(settingsNav.getByText("通知", { exact: true })).toBeVisible()
+  await expect(settingsNav.getByText("資料", { exact: true })).toBeVisible()
+  await expect(settingsNav.getByText("家庭成員", { exact: true })).toHaveCount(0)
 
   // 子路由 1：個人資料
-  await page.getByRole("link", { name: /個人資料/ }).click()
-  await page.waitForURL("**/settings/profile")
   await expect(page.getByRole("heading", { name: "個人資料" })).toBeVisible()
 
   // 子路由 2：通知管道
-  await page.goto("/settings")
-  await page.getByRole("link", { name: /通知管道/ }).click()
+  await settingsNav.getByRole("link", { name: "通知管道" }).click()
   await page.waitForURL("**/settings/channels")
   await expect(page.getByRole("heading", { name: "通知管道" })).toBeVisible()
 
-  // 子路由 3：taxonomy（既有頁面經索引卡可達）
-  await page.goto("/settings")
-  await page.getByRole("link", { name: /分類／位置／標籤/ }).click()
+  // 子路由 3：taxonomy（既有頁面經分頁清單可達）
+  await settingsNav.getByRole("link", { name: "分類／位置／標籤" }).click()
   await page.waitForURL("**/settings/taxonomy")
   await expect(page.getByRole("heading", { name: "分類與位置" })).toBeVisible()
 })

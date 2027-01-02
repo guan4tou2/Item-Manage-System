@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
-import { getApiErrorDetail } from "@/lib/api/client"
 import * as api from "@/lib/api/notification-preferences"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
 import { STALE_TIME } from "./constants"
@@ -26,6 +26,7 @@ export function useUpdateNotificationPreferences() {
   const token = useAccessToken()
   const qc = useQueryClient()
   const t = useTranslations("settings.notificationPreferences")
+  const describe = useApiErrorMessage()
   return useMutation({
     mutationFn: (updates: api.NotificationPreferenceUpdate[]) =>
       api.updateNotificationPreferences(updates, token),
@@ -54,11 +55,11 @@ export function useUpdateNotificationPreferences() {
       if (context?.previous) {
         qc.setQueryData(notificationPreferencesQueryKey, context.previous)
       }
-      toast.error(getApiErrorDetail(error) ?? t("toast.updateFailed"))
+      toast.error(describe(error, t("toast.updateFailed")))
     },
     onSuccess: (snapshot) => {
+      // 開關本身就顯示結果，成功不另外跳提示（HIG-07）
       qc.setQueryData(notificationPreferencesQueryKey, snapshot)
-      toast.success(t("toast.updated"))
     },
   })
 }
@@ -67,6 +68,7 @@ export function useResetNotificationPreferences() {
   const token = useAccessToken()
   const qc = useQueryClient()
   const t = useTranslations("settings.notificationPreferences")
+  const describe = useApiErrorMessage()
   return useMutation({
     mutationFn: () => api.resetNotificationPreferences(token),
     onSuccess: (snapshot) => {
@@ -74,7 +76,7 @@ export function useResetNotificationPreferences() {
       toast.success(t("toast.reset"))
     },
     onError: (error) => {
-      toast.error(getApiErrorDetail(error) ?? t("toast.resetFailed"))
+      toast.error(describe(error, t("toast.resetFailed")))
     },
   })
 }

@@ -22,3 +22,8 @@ export async function changePassword(body: PasswordChangeBody, token: string | n
 export async function bootstrapAdmin(token: string | null): Promise<UserPublic> {
   return (await apiFetch("/auth/bootstrap-admin", { method: "POST", accessToken: token })).json()
 }
+
+/** 站台是否還沒有任何管理員。api-types 尚未重新產生，型別手寫。 */
+export async function getBootstrapAdminStatus(token: string | null): Promise<{ available: boolean }> {
+  return (await apiFetch("/auth/bootstrap-admin", { accessToken: token })).json()
+}

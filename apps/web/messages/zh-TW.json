@@ -78,16 +78,15 @@
     "reverseHelp": "商店已退款。填寫{member}已從{payer}收回的差額。"
   },
   "notificationSchedule": {
-    "title": "通知排程",
+    "title": "安靜時段與每日摘要",
     "quiet": "安靜時段",
-    "quietHelp": "這段時間會暫停一般外部通知。站內通知、重要提醒及帳號通知照常顯示。",
+    "quietHelp": "這段時間不送出站外通知。站內通知、重要提醒與帳號通知照常顯示。",
     "timezone": "時區",
-    "timezoneHelp": "輸入時區名稱，例如Asia/Taipei。",
     "start": "開始",
     "end": "結束",
-    "differentTimes": "開始與結束時間須不同。",
+    "differentTimes": "開始與結束時間不能相同。",
     "digest": "每日摘要",
-    "digestHelp": "依通知偏好彙整前一天的未讀通知。如果摘要時間落在安靜時段，會等到時段結束再送出。",
+    "digestHelp": "每天一次彙整前一天的未讀通知。摘要時間落在安靜時段時，會等時段結束再送出。",
     "digestTime": "摘要時間",
     "channel": "接收管道",
     "channels": {
@@ -98,16 +97,14 @@
       "web_push": "網頁推播"
     },
     "unavailable": "目前不可用",
-    "schedulerStale": "近期沒有摘要排程紀錄，請管理員確認排程狀態。",
-    "lastChecked": "最近檢查日期{date}",
-    "save": "儲存排程",
-    "saving": "儲存中…",
-    "saved": "已儲存通知排程。",
-    "saveError": "無法儲存排程。請確認時區與時間。",
-    "channelError": "此管道目前無法使用。請選擇已設定的管道。",
-    "loading": "載入通知排程中…",
+    "schedulerStale": "最近沒有摘要的執行紀錄，摘要可能沒有送出。",
+    "lastChecked": "上次送出摘要：{date}",
+    "save": "儲存",
+    "saved": "通知排程已儲存",
+    "saveError": "無法儲存通知排程，請再試一次。",
+    "channelError": "這個管道目前無法使用，請改選其他管道。",
     "loadError": "無法載入通知排程。",
-    "retry": "重試"
+    "digestHelpInApp": "每天一次彙整前一天的未讀通知。"
   },
   "shoppingPlus": {
     "existingItem": "選擇庫存物品",
@@ -276,22 +273,21 @@
     "apply": "立即更新",
     "none": "尚無紀錄",
     "refresh": "重新檢查",
-    "error": "無法讀取系統健康狀態，請再試一次。",
-    "loading": "正在檢查系統…",
-    "asOf": "檢查時間（臺北）{time}",
+    "error": "無法讀取系統健康狀態。",
+    "asOf": "檢查時間（臺北）：{time}",
     "backup": "整站備份",
     "corrupt": "部分備份紀錄無法讀取，請檢查備份工具。",
-    "backupFailed": "最近一次備份失敗於{time}",
-    "created": "最近通過校驗的備份建立於{time}",
-    "restored": "還原時間{time}",
-    "verified": "校驗時間{time}",
-    "backupHint": "僅記錄整站備份工具的結果。個人匯出不列入，請定期演練還原。",
+    "backupFailed": "最近一次備份失敗：{time}",
+    "created": "最近一份通過校驗的備份：{time}",
+    "restored": "還原演練：{time}",
+    "verified": "校驗：{time}",
+    "backupHint": "伺服器每天自動備份一次，這裡只顯示它的結果，不含個人匯出的備份。",
     "disk": "媒體儲存空間",
     "free": "可用{free}，共{total}",
     "used": "磁碟已用空間",
     "diskUnknown": "無法讀取磁碟空間",
     "files": "已登錄{count}個檔案，共{size}。磁碟也可能包含其他資料。",
-    "jobs": "排程最近執行時間",
+    "jobs": "排程",
     "expiry": "到期檢查",
     "digest": "通知摘要",
     "weekly": "週報",
@@ -299,13 +295,20 @@
     "failed": "失敗",
     "succeeded": "成功",
     "issues": "發生{count}個錯誤",
-    "stale": "已超過{hours}小時未執行，請檢查排程。",
-    "notices": "通知與測試",
+    "stale": "已超過{hours}小時沒有執行。",
+    "notices": "通知",
     "volume": "全站過去24小時建立{count}則站內通知。",
-    "tested": "我的最近測試 · {time}",
+    "tested": "我上次的測試通知：{time}",
     "sent": "已送出",
-    "noticeHint": "只顯示有測試的外部管道，請在收件裝置確認是否收到。",
-    "testLink": "前往提醒檢查"
+    "testLink": "傳送測試通知",
+    "cols": {
+      "job": "排程",
+      "status": "狀態",
+      "lastRun": "上次執行"
+    },
+    "channelResult": "{channel}：{result}",
+    "notSent": "未送出",
+    "lineGroupDigest": "LINE群組摘要"
   },
   "living": {
     "privateReview": "選擇私人物品作為定期檢查的提醒對象。",
@@ -1839,103 +1842,99 @@
     }
   },
   "settings": {
-    "subtitle": "集中管理帳號存取、偏好設定、整合與資料匯出入。",
     "title": "設定",
     "adminOnly": {
-      "back": "返回設定",
+      "back": "回到設定",
       "error": "無法確認你的權限，請再試一次。",
-      "loading": "載入中…",
-      "prompt": "此頁僅限管理員檢視。",
-      "retry": "重試"
+      "prompt": "這個頁面只有管理員可以使用。"
     },
     "index": {
       "groups": {
-        "admin": {
-          "description": "成員帳號與稽核記錄",
-          "title": "管理"
-        },
-        "integrations": {
-          "description": "Webhook、API權杖、匯入匯出與分類結構",
-          "title": "整合與資料"
-        },
         "notifications": {
-          "description": "通知管道與各類型通知偏好",
-          "title": "通知與提醒"
+          "title": "通知"
         },
-        "personal": {
-          "description": "帳號資料、密碼與個人偏好",
-          "title": "個人"
-        }
-      },
-      "loadError": "無法載入設定，請稍後再試。",
-      "loading": "載入設定中…",
-      "pages": {
-        "audit": {
-          "description": "系統操作歷程",
-          "title": "稽核記錄"
+        "account": {
+          "title": "帳號"
         },
-        "backup": {
-          "description": "匯出與還原完整資料",
-          "title": "備份"
-        },
-        "channels": {
-          "description": "連結Email、LINE、Telegram與瀏覽器推播",
-          "title": "通知管道"
-        },
-        "customization": {
-          "description": "物品類型、自訂欄位與模板",
-          "title": "自訂結構"
+        "family": {
+          "title": "家庭成員"
         },
         "data": {
-          "description": "以CSV批次匯入與匯出物品",
-          "title": "資料匯出入"
+          "title": "資料"
+        },
+        "connections": {
+          "title": "選用的連線"
+        },
+        "advanced": {
+          "title": "進階"
+        }
+      },
+      "pages": {
+        "audit": {
+          "title": "稽核記錄",
+          "keywords": "操作歷程、紀錄、log"
+        },
+        "backup": {
+          "title": "備份",
+          "keywords": "匯出、匯入、還原、JSON"
+        },
+        "channels": {
+          "title": "通知管道",
+          "keywords": "Email、LINE、Telegram、瀏覽器推播、Web Push"
+        },
+        "customization": {
+          "title": "自訂結構",
+          "keywords": "物品類型、自訂欄位、模板"
+        },
+        "data": {
+          "title": "匯入與匯出",
+          "keywords": "CSV、匯入、匯出、財產清冊、保險、理賠、搬家、PDF"
         },
         "operations": {
           "title": "系統健康",
-          "description": "整站備份、排程、通知與媒體儲存空間"
+          "keywords": "備份、排程、磁碟、儲存空間"
         },
         "members": {
-          "description": "啟用、停用帳號與權限",
-          "title": "成員管理"
+          "title": "成員管理",
+          "keywords": "使用者、帳號、停用、啟用、管理員"
         },
         "notifications": {
-          "description": "選擇每種通知要透過哪些管道發送",
-          "title": "通知偏好"
+          "title": "通知偏好",
+          "keywords": "通知類型、安靜時段、勿擾、每日摘要、時區"
         },
         "password": {
-          "description": "變更登入密碼",
-          "title": "密碼"
+          "title": "密碼",
+          "keywords": "變更密碼、登出所有裝置、登入"
         },
         "preferences": {
-          "description": "語言與主題",
-          "title": "偏好"
+          "title": "偏好",
+          "keywords": "語言、主題、深色、暗色、亮色、幣別、AI、更新、版本"
         },
         "profile": {
-          "description": "顯示名稱與電子郵件",
-          "title": "個人資料"
+          "title": "個人資料",
+          "keywords": "電子郵件、Email、使用者名稱、帳號"
         },
         "reminders": {
-          "description": "到期提醒的掃描門檻與上次執行狀態",
-          "title": "提醒排程"
+          "title": "提醒排程",
+          "keywords": "到期提醒、門檻、排程、上次執行、測試通知"
         },
         "reports": {
-          "description": "月報與週報的生成與寄送開關",
-          "title": "定期報表"
+          "title": "定期報表",
+          "keywords": "月報、週報、每月、每週"
         },
         "taxonomy": {
-          "description": "整理物品的分類結構",
-          "title": "分類／位置／標籤"
+          "title": "分類／位置／標籤",
+          "keywords": "分類、位置、標籤"
         },
         "tokens": {
-          "description": "供程式與行動App存取的權杖",
-          "title": "API權杖"
+          "title": "API權杖",
+          "keywords": "Token、PAT、程式存取、腳本"
         },
         "webhooks": {
-          "description": "將事件推送到外部系統",
-          "title": "Webhooks"
+          "title": "Webhook",
+          "keywords": "事件、接收網址、傳送紀錄、整合"
         }
-      },
-      "retry": "重試"
+      }
     },
     "notificationPreferences": {
       "cancel": "取消",
@@ -1946,27 +1945,20 @@
         "telegram": "Telegram",
         "web_push": "瀏覽器推播"
       },
-      "defaultsDetail": "通知預設全部開啟；唯獨「即將到期」與「已過期」的Email、LINE、Telegram提醒預設關閉（保留站內與瀏覽器推播）。",
-      "defaultsSummary": "目前使用預設值",
-      "goLink": "前往綁定",
       "groups": {
         "collab": "借還與共用",
         "items": "物品提醒",
         "system": "系統與報表"
       },
-      "loadError": "無法載入通知偏好，請稍後再試。",
-      "loading": "載入通知偏好中…",
-      "lockedTooltip": "此類通知不可關閉",
-      "reset": "重置為預設",
-      "resetBody": "所有自訂的通知偏好將被清除，回復為預設值。",
-      "resetConfirm": "確認重置",
-      "resetTitle": "重置為預設？",
-      "retry": "重試",
+      "loadError": "無法載入通知偏好。",
+      "reset": "恢復預設值",
+      "resetBody": "你調整過的開關都會回到預設值。",
+      "resetConfirm": "恢復預設值",
+      "resetTitle": "要把通知偏好恢復為預設值嗎？",
       "toast": {
-        "reset": "已重置為預設",
-        "resetFailed": "重置失敗，請稍後再試",
-        "updated": "偏好已更新",
-        "updateFailed": "更新失敗，已回復原設定"
+        "reset": "已恢復預設值",
+        "resetFailed": "無法恢復預設值，請再試一次。",
+        "updateFailed": "無法更新通知偏好，已回到原本的設定。"
       },
       "toggleAria": "{type}：{channel}",
       "typeColumn": "通知類型",
@@ -1984,65 +1976,58 @@
           "accepted": "轉移完成",
           "request": "轉移請求"
         }
-      }
+      },
+      "title": "通知類型",
+      "locked": "不可關閉",
+      "moreChannels": "尚未連結的通知管道不會列在這裡。",
+      "moreChannelsLink": "管理通知管道"
     },
     "reminders": {
-      "testTitle": "測試通知送達",
-      "testDescription": "傳送一則站內測試通知，並檢查已設定的Email、LINE、Telegram與Web Push管道。排程狀態仍需看下方的上次執行時間。",
+      "testTitle": "測試通知",
+      "testDescription": "傳送一則測試通知到站內，以及你已連結的通知管道。",
       "testSend": "傳送測試通知",
-      "testSending": "傳送中…",
-      "testInAppOnly": "站內通知已建立；尚未設定外部通知管道。",
-      "testResult": "站內通知已建立；外部管道：{channels}",
-      "testWait": "每分鐘只能測試一次，請稍後再試。",
-      "testFailed": "測試通知失敗，請稍後再試。",
-      "loading": "載入提醒排程狀態…",
-      "loadFailed": "無法載入提醒排程狀態。",
-      "retry": "重試",
-      "thresholdsTitle": "目前門檻",
-      "thresholdAdvance": "到期前{days}天提醒",
-      "thresholdDueToday": "到期當天提醒",
-      "thresholdExpiredStop": "過期後每日提醒，至過期{days}天止",
-      "thresholdsNote": "本版門檻為固定值，僅顯示不可調整。",
+      "testInAppOnly": "站內通知已建立。你還沒有連結其他通知管道。",
+      "testResult": "站內通知已建立。{channels}",
+      "testFailed": "無法傳送測試通知，請再試一次。",
+      "loadFailed": "無法載入提醒排程的狀態。",
+      "thresholdsTitle": "提醒時間",
+      "thresholdAdvance": "到期前{days}天",
+      "thresholdDueToday": "到期當天",
+      "thresholdExpiredStop": "過期後每天一次，到過期第{days}天為止",
+      "thresholdsNote": "伺服器每天檢查一次到期日。這些時間是固定的，目前不能調整。",
       "lastRunTitle": "上次執行",
       "lastRunNever": "尚未執行過",
       "lastRunRunning": "執行中",
       "lastRunSucceeded": "成功",
       "lastRunFailed": "失敗",
-      "lastRunSummary": "處理{processed}筆・發送{emitted}則摘要",
-      "warnNever": "提醒排程還沒有執行過。請設定外部cron每天呼叫一次。",
-      "warnStale": "已超過{hours}小時沒有執行。請檢查cron設定。",
-      "warnFailed": "上次執行發生錯誤。請檢查排程與執行紀錄。",
-      "setupCronHint": "在伺服器crontab加入（每日台北時間09:00）：",
-      "setupPatHint": "需要管理員PAT：",
-      "setupPatLink": "建立存取權杖",
-      "setupDocsHint": "完整範例（systemd timer／GitHub Actions）：",
-      "setupDocsLink": "排程文件"
+      "lastRunSummary": "檢查{processed}筆，送出{emitted}則提醒",
+      "warnNever": "提醒排程還沒有執行過，到期提醒可能沒有送出。",
+      "warnStale": "已超過{hours}小時沒有執行，到期提醒可能沒有送出。",
+      "warnFailed": "上次執行失敗，到期提醒可能沒有送出。",
+      "warnAdminLink": "到系統健康查看排程",
+      "warnAskAdmin": "請通知管理員。",
+      "testChannelSent": "{channel}：已送出",
+      "testChannelFailed": "{channel}：未送出",
+      "testChannelSeparator": "、",
+      "testInAppDone": "站內通知已建立。",
+      "testDescriptionInApp": "傳送一則測試通知到站內。"
     },
     "reports": {
-      "title": "定期報表",
-      "description": "月報與週報的生成與寄送開關",
       "toggleTitle": "每月報表",
-      "toggleDescription": "於每月1日生成上個月的報表，並以站內通知與Email寄送。",
-      "scheduleNote": "生成時間：每月1日（Asia/Taipei）",
+      "toggleDescription": "每月1日產生上個月的報表，完成後依通知偏好通知你。",
       "weeklyTitle": "每週摘要",
-      "weeklyDescription": "於每週一生成上一週的報表，並以站內通知與Email寄送。",
-      "weeklyScheduleNote": "生成時間：每週一（Asia/Taipei）",
-      "historyLink": "查看報表歷史",
-      "monthlySavedOn": "月報已開啟",
-      "monthlySavedOff": "月報已關閉",
-      "weeklySavedOn": "週報已開啟",
-      "weeklySavedOff": "週報已關閉",
-      "saveFailed": "無法更新報表設定，請稍後再試",
-      "loading": "載入報表設定…",
-      "loadError": "無法載入報表設定",
-      "retry": "重試"
+      "weeklyDescription": "每週一產生上一週的摘要，完成後依通知偏好通知你。",
+      "historyLink": "查看報表",
+      "saveFailed": "無法更新報表設定，請再試一次。",
+      "loadError": "無法載入報表設定。"
     },
     "profile": {
       "email": "電子郵件",
       "username": "使用者名稱",
       "save": "儲存",
-      "saved": "已儲存",
-      "conflict": "此電子郵件或使用者名稱已被使用"
+      "saved": "個人資料已儲存",
+      "usernameHint": "3到50個字元，登入時使用。",
+      "saveFailed": "無法儲存個人資料，請再試一次。"
     },
     "password": {
       "current": "目前密碼",
@@ -2051,188 +2036,210 @@
       "mismatch": "兩次輸入的新密碼不一致",
       "save": "變更密碼",
       "saved": "密碼已更新",
-      "wrongCurrent": "目前密碼不正確",
       "savedOtherDevices": "其他裝置已登出，目前這台裝置仍保持登入。",
       "logoutAll": {
         "title": "登出所有裝置",
-        "description": "登出所有已登入的裝置（包含這台），之後需要重新登入。API權杖不受影響，請至「API權杖」管理。",
+        "description": "包含這台裝置，之後需要重新登入。API權杖不受影響。",
         "button": "登出所有裝置",
         "confirmTitle": "要登出所有裝置嗎？",
         "confirmBody": "所有登入狀態都會失效，並導回登入頁。",
         "cancel": "取消",
-        "confirm": "登出",
+        "confirm": "登出所有裝置",
         "failed": "無法登出所有裝置，請再試一次。"
-      }
+      },
+      "lengthHint": "8到128個字元。",
+      "show": "顯示密碼",
+      "hide": "隱藏密碼",
+      "saveFailed": "無法變更密碼，請再試一次。"
     },
     "preferences": {
       "theme": "主題",
       "language": "語言",
       "currency": "幣別",
-      "currencyHint": "成本與庫存估值顯示的幣別，不做匯率換算",
+      "currencyHint": "只改變金額的顯示，不換算匯率。範例：",
       "aiSharing": "AI資料分享",
-      "aiSharingHint": "允許AI搜尋與問答把物品摘要（名稱、分類、位置、數量、到期日）傳送給Google Gemini；照片、成本與備註不會傳送。",
+      "aiSharingHint": "開啟後，AI搜尋與問答會把物品的名稱、分類、位置、數量與到期日傳給Google Gemini。照片、成本與備註不會傳送。",
       "aiSharingOn": "已開啟AI資料分享",
       "aiSharingOff": "已關閉AI資料分享",
-      "saveFailed": "無法儲存偏好",
-      "saved": "偏好已儲存"
+      "saveFailed": "無法儲存偏好，請再試一次。",
+      "saved": "偏好已儲存",
+      "appUpdate": "應用程式更新"
     },
     "admin": {
-      "emptyTable": "尚無使用者",
+      "emptyTable": "還沒有其他成員。",
       "actions": {
         "activate": "啟用",
         "deactivate": "停用",
-        "sendTest": "寄送測試通知"
+        "sendTest": "傳送測試通知"
       },
       "status": {
-        "active": "啟用中",
+        "active": "使用中",
         "inactive": "已停用",
-        "admin": "管理員"
+        "admin": "管理員",
+        "separator": "、"
       },
       "errors": {
-        "cannotDeactivateSelf": "無法停用自己",
-        "cannotRemoveLastAdmin": "無法停用最後一位管理員"
+        "updateFailed": "無法變更帳號狀態，請再試一次。",
+        "testFailed": "無法傳送測試通知，請再試一次。"
       },
-      "testSent": "測試通知已送出",
+      "testSent": "已傳送測試通知給{name}",
       "cols": {
-        "username": "使用者",
+        "username": "使用者名稱",
         "email": "電子郵件",
         "flags": "狀態",
         "actions": "操作"
-      }
+      },
+      "invite": "邀請成員",
+      "you": "（你）",
+      "activated": "已啟用{name}",
+      "deactivated": "已停用{name}"
     },
     "tokens": {
-      "created": "權杖已建立。請現在複製，之後不會再顯示：",
-      "copied": "我已複製",
-      "namePlaceholder": "權杖名稱，例如CI、手機App",
+      "created": "API權杖（只會顯示這一次）",
       "create": "建立權杖",
-      "empty": "還沒有權杖",
-      "createdAt": "建立於{date}",
-      "lastUsed": "上次使用{date}",
-      "neverUsed": "從未使用",
-      "delete": "刪除"
+      "empty": "還沒有API權杖。",
+      "createdAt": "建立：{date}",
+      "lastUsed": "上次使用：{date}",
+      "neverUsed": "還沒用過",
+      "delete": "刪除",
+      "createTitle": "建立API權杖",
+      "nameLabel": "權杖名稱",
+      "nameHint": "寫出用途，之後才分得出是哪一個。",
+      "createFailed": "無法建立API權杖，請再試一次。",
+      "copy": "複製權杖",
+      "copiedToast": "已複製權杖",
+      "copyFailed": "無法複製，請手動選取權杖。",
+      "close": "關閉",
+      "listTitle": "已建立的權杖",
+      "cols": {
+        "name": "名稱",
+        "created": "建立時間",
+        "lastUsed": "上次使用",
+        "actions": "操作"
+      },
+      "deleteToken": "刪除權杖「{name}」",
+      "deleteTitle": "要刪除API權杖「{name}」嗎？",
+      "deleteBody": "使用這個權杖的程式會立刻無法存取，刪除後無法復原。",
+      "deleteConfirm": "刪除權杖",
+      "cancel": "取消",
+      "deleted": "已刪除權杖「{name}」",
+      "deleteFailed": "無法刪除API權杖，請再試一次。"
     },
     "customization": {
       "createField": "建立欄位",
       "createTemplate": "建立模板",
       "createType": "建立類型",
-      "creating": "建立中…",
       "cancelTemplateEdit": "取消編輯",
-      "deleteField": "刪除自訂欄位{name}",
-      "deleteTemplate": "刪除模板{name}",
-      "deleteType": "刪除物品類型{name}",
-      "description": "先定義物品資料的可重用結構，之後可接到新增、編輯與盤點流程。",
-      "duplicateTemplate": "複製模板{name}",
-      "editTemplate": "編輯模板{name}",
-      "emptyFields": "尚無自訂欄位",
-      "emptyPayload": "尚未設定預設值",
-      "emptyTemplates": "尚無模板",
-      "emptyTypes": "尚無物品類型",
+      "deleteField": "刪除自訂欄位「{name}」",
+      "deleteTemplate": "刪除模板「{name}」",
+      "deleteType": "刪除物品類型「{name}」",
+      "duplicateTemplate": "複製模板「{name}」",
+      "editTemplate": "編輯模板「{name}」",
+      "emptyFields": "還沒有自訂欄位。",
+      "emptyPayload": "沒有預設值",
+      "emptyTemplates": "還沒有模板。",
+      "emptyTypes": "還沒有物品類型。",
       "fieldNameLabel": "欄位名稱",
-      "fieldNamePlaceholder": "保固日期",
-      "fieldsDescription": "新增可套用到物品上的額外型別欄位。",
       "fieldsTitle": "自訂欄位",
       "fieldTypeLabel": "欄位型別",
       "fieldTypes": {
-        "bool": "布林值",
+        "bool": "是／否",
         "date": "日期",
         "number": "數字",
         "text": "文字"
       },
-      "loading": "讀取自訂結構設定中…",
       "templateItemNameLabel": "預設物品名稱",
-      "templateItemNamePlaceholder": "AA電池",
       "templateNameLabel": "模板名稱",
-      "templateNamePlaceholder": "補貨包",
       "templateNotesLabel": "預設備註",
       "templateCustomValuesTitle": "自訂欄位預設值",
       "templateCopyName": "{name}副本",
       "templateQuantityLabel": "預設數量",
-      "templatesDescription": "儲存常用物品預設值，讓重複新增更快。",
+      "templatesDescription": "新增物品時選一個模板，會先填好這些預設值。",
       "templatesTitle": "物品模板",
       "templateSummaryNameQty": "{name} · 數量{quantity}",
-      "title": "自訂結構",
       "toast": {
-        "deleteFailed": "無法刪除此自訂設定。",
-        "saveFailed": "無法儲存自訂設定。",
-        "saved": "自訂設定已儲存。"
+        "deleteFailed": "無法刪除，請再試一次。",
+        "saveFailed": "無法儲存，請再試一次。",
+        "saved": "已儲存",
+        "deleted": "已刪除「{name}」"
       },
-      "typeIconLabel": "圖示鍵",
-      "typeIconPlaceholder": "plug",
       "typeNameLabel": "類型名稱",
-      "typeNamePlaceholder": "電器",
-      "typesDescription": "用操作類型整理物品，不影響既有分類。",
       "typesTitle": "物品類型",
-      "updateTemplate": "更新模板",
-      "updating": "更新中…"
+      "updateTemplate": "儲存模板",
+      "loadFailed": "無法載入物品類型、自訂欄位與模板。",
+      "delete": "刪除",
+      "edit": "編輯",
+      "duplicate": "複製",
+      "deleteTypeTitle": "要刪除物品類型「{name}」嗎？",
+      "deleteTypeBody": "使用這個類型的物品會變成沒有類型，物品本身不會刪除。刪除後無法復原。",
+      "deleteFieldTitle": "要刪除自訂欄位「{name}」嗎？",
+      "deleteFieldBody": "所有物品在這個欄位填的內容會一併刪除，無法復原。",
+      "deleteTemplateTitle": "要刪除模板「{name}」嗎？",
+      "deleteTemplateBody": "用這個模板建立過的物品不受影響。刪除後無法復原。",
+      "newTemplate": "新增模板",
+      "editingTemplate": "編輯模板"
     },
     "channels": {
       "linked": "已連結",
-      "loading": "讀取通知管道中…",
-      "notLinked": "未連結",
-      "serverMissing": "伺服器未設定",
-      "serverReady": "伺服器已就緒",
-      "test": "送出測試",
+      "notLinked": "尚未連結",
+      "test": "傳送測試",
       "unlink": "解除連結",
       "email": {
-        "description": "使用帳號上的email位址。",
-        "test": "送出email測試",
-        "title": "Email"
+        "description": "寄到帳號的電子郵件。",
+        "title": "Email",
+        "status": "寄到{email}"
       },
       "line": {
-        "description": "將通知推送到已連結的LINE使用者。",
-        "save": "儲存LINE",
+        "save": "連結",
         "title": "LINE",
-        "userIdLabel": "LINE user ID",
-        "userIdPlaceholder": "U1234567890"
+        "userIdLabel": "LINE user ID"
       },
       "telegram": {
         "chatIdLabel": "Telegram chat ID",
-        "chatIdPlaceholder": "123456789",
-        "description": "透過Telegram bot推送通知。",
-        "save": "儲存Telegram",
+        "save": "連結",
         "title": "Telegram"
       },
       "toast": {
-        "saveFailed": "無法儲存管道連結。",
-        "saved": "已儲存管道連結。",
-        "subscribeFailed": "無法訂閱此瀏覽器。",
-        "subscribed": "此瀏覽器已訂閱。",
-        "testDelivered": "測試通知已送達。",
-        "testFailed": "測試通知未送達。",
-        "unlinkFailed": "無法解除管道連結。",
-        "unlinked": "已解除管道連結。"
+        "saveFailed": "無法連結，請確認內容後再試一次。",
+        "saved": "已連結",
+        "subscribeFailed": "無法訂閱這個瀏覽器，請確認瀏覽器允許通知。",
+        "subscribed": "已訂閱這個瀏覽器",
+        "testDelivered": "測試通知已送出",
+        "testFailed": "測試通知沒有送出，請再試一次。",
+        "unlinkFailed": "無法解除連結，請再試一次。",
+        "unlinked": "已解除連結",
+        "removed": "已移除這個瀏覽器的訂閱"
       },
       "webPush": {
-        "createdAt": "連結於{date}",
-        "description": "{count, plural, =0 {尚無瀏覽器連結。} other {已連結# 個瀏覽器。}}",
-        "linkedCount": "{count, plural, =0 {0個瀏覽器} other {# 個瀏覽器}}",
-        "loadingSubscriptions": "讀取瀏覽器訂閱中…",
-        "noSubscriptions": "尚未連結任何瀏覽器。",
-        "remove": "移除訂閱",
-        "subscribe": "訂閱此瀏覽器",
-        "subscribing": "訂閱中…",
-        "subscriptions": "瀏覽器訂閱",
-        "title": "Web Push"
-      }
+        "createdAt": "訂閱於{date}",
+        "description": "{count, plural, =0 {還沒有訂閱的瀏覽器} other {已訂閱# 個瀏覽器}}",
+        "remove": "移除",
+        "subscribe": "訂閱這個瀏覽器",
+        "subscriptions": "已訂閱的瀏覽器",
+        "title": "瀏覽器推播"
+      },
+      "intro": "站內通知不需要設定。下面的管道都是選用的，連結後才會出現在通知偏好。",
+      "loadError": "無法載入通知管道。",
+      "cancel": "取消",
+      "testChannel": "傳送測試到{channel}",
+      "unlinkChannel": "解除{channel}連結",
+      "unlinkTitle": "要解除{channel}的連結嗎？",
+      "unlinkBody": "解除後不會再從{channel}收到通知，之後可以重新連結。",
+      "notConfigured": "這台伺服器沒有設定{channels}，所以這裡沒有列出。",
+      "noneConfigured": "這台伺服器沒有設定站外的通知管道（{channels}），通知只會出現在站內。",
+      "listSeparator": "、"
     },
     "webhooks": {
-      "active": "啟用中",
       "allEvents": "所有物品事件",
       "attempt": "第{attempt}次",
       "clearFilter": "清除篩選",
       "create": "建立webhook",
-      "createDescription": "將物品建立、更新、刪除事件送到其他系統，可選擇HMAC簽章。",
-      "createFailed": "無法建立webhook",
-      "createTitle": "新增接收網址",
-      "createdAt": "建立於{date}",
-      "creating": "建立中…",
-      "deleteWebhook": "刪除{name}",
-      "deliveriesFor": "{name}的最近傳送紀錄",
+      "createTitle": "新增webhook",
+      "deleteWebhook": "刪除webhook「{name}」",
+      "deliveriesFor": "{name}的傳送紀錄",
       "deliveriesTitle": "傳送紀錄",
-      "emptyBody": "新增接收網址後，物品有新增、修改或刪除時會通知它。",
-      "emptyTitle": "尚無webhook",
-      "endpointsDescription": "查看傳送狀況、暫停接收網址，或重送失敗的通知。",
-      "endpointsTitle": "已設定的接收網址",
+      "emptyTitle": "還沒有webhook。",
+      "endpointsTitle": "已設定的webhook",
       "events": {
         "item": {
           "created": "物品建立",
@@ -2249,7 +2256,6 @@
         "failed": "失敗",
         "pending": "待重試"
       },
-      "filterEmptyBody": "試試其他篩選條件。",
       "filterEmptyTitle": "沒有符合的傳送紀錄",
       "healthy": "正常",
       "inactive": "已停用",
@@ -2257,28 +2263,16 @@
       "listLoadFailed": "無法載入webhook清單。",
       "loadFailed": "無法載入傳送紀錄。",
       "loadMore": "載入更多",
-      "loading": "讀取webhook中…",
-      "loadingDeliveries": "讀取傳送紀錄中…",
-      "loadingMore": "載入中…",
       "nameLabel": "Webhook名稱",
-      "namePlaceholder": "庫存同步",
       "needsAttention": "需處理",
       "nextRetryAt": "下次重試{date}",
-      "noDeliveriesBody": "建立、更新或刪除物品後，傳送紀錄會顯示在這裡。",
-      "noDeliveriesTitle": "尚無傳送紀錄",
-      "noSelection": "建立或選取webhook來查看傳送嘗試。",
+      "noDeliveriesTitle": "還沒有傳送紀錄。",
       "processRetries": "重送失敗的通知",
-      "processedSummary": "已處理{processed}筆重試，{succeeded}筆成功，{remaining}筆仍待處理。",
-      "processedTitle": "重試處理完成",
-      "processing": "處理中…",
-      "retryLoad": "重試",
+      "processedSummary": "已重送{processed}筆，{succeeded}筆成功，還有{remaining}筆待重試。",
       "retryNow": "立即重試",
       "retryScheduled": "已排程重試",
-      "retrying": "重試中…",
-      "secretHelp": "設定後，請求會帶上使用HMAC-SHA256產生的X-IMS-Signature。",
-      "secretLabel": "簽章密鑰",
-      "secretPlaceholder": "選填密鑰",
-      "selectWebhook": "選一個接收網址，查看最近的傳送紀錄。",
+      "secretHelp": "填了以後，每個請求會帶X-IMS-Signature標頭（HMAC-SHA256）。",
+      "secretLabel": "簽章密鑰（選填）",
       "stats": {
         "successRate": "成功率{pct}%（成功{succeeded}／總{total}）",
         "lastSuccess": "最近成功：{date}"
@@ -2296,11 +2290,30 @@
         "nextRetry": "下次重試",
         "actions": "操作"
       },
-      "toggleActive": "切換{name}",
-      "urlNotAllowed": "此網址不被允許：僅支援公開的http／https位址，不可為內網、localhost或含帳號密碼。",
-      "tryAgain": "請檢查接收網址後再試一次。",
+      "toggleActive": "啟用webhook「{name}」",
+      "urlNotAllowed": "不能使用這個網址。只接受公開的http或https位址，不能是內部網路、localhost，也不能含帳號密碼。",
+      "tryAgain": "無法建立webhook，請檢查接收網址後再試一次。",
       "urlLabel": "接收網址",
-      "waiting": "等待觸發"
+      "waiting": "等待觸發",
+      "never": "還沒有",
+      "createdToast": "已建立webhook「{name}」",
+      "toggleFailed": "無法變更webhook，請再試一次。",
+      "deletedToast": "已刪除webhook「{name}」",
+      "deleteFailed": "無法刪除webhook，請再試一次。",
+      "retryFailed": "無法重送通知，請再試一次。",
+      "eventsRequired": "至少選一種事件。",
+      "listSeparator": "、",
+      "viewDeliveries": "查看{name}的傳送紀錄",
+      "delete": "刪除",
+      "deleteTitle": "要刪除webhook「{name}」嗎？",
+      "deleteBody": "這個接收網址不會再收到通知，傳送紀錄也會一併刪除，無法復原。",
+      "deleteConfirm": "刪除webhook",
+      "cols": {
+        "name": "名稱與網址",
+        "enabled": "啟用"
+      },
+      "urlHint": "只接受公開的http或https網址。",
+      "filterLabel": "篩選傳送紀錄"
     },
     "audit": {
       "loading": "讀取中…",
@@ -2324,90 +2337,115 @@
       "prev": "上一頁",
       "next": "下一頁",
       "export": "匯出CSV",
-      "exporting": "匯出中…",
-      "exportFailed": "匯出失敗，請再試一次",
+      "exportFailed": "無法匯出稽核記錄，請再試一次。",
       "details": "詳情",
       "hideDetails": "收起",
       "noMatches": "沒有符合條件的紀錄",
-      "loadFailed": "無法載入稽核紀錄",
-      "retry": "重試"
+      "loadFailed": "無法載入稽核記錄。"
     },
     "csv": {
-      "title": "批次匯入與匯出",
-      "exportDescription": "匯出CSV包含所有未刪除的物品；欄位：",
-      "importDescription": "欄位：name（必填）、quantity、min_quantity、cost（最多2位小數）、currency（須與帳號幣別相同）、description、notes、category_name、location_floor、location_room、location_zone、warehouse_name。沒有的分類、位置或倉庫會自動建立。",
-      "exporting": "匯出中…",
-      "downloadCsv": "下載CSV",
-      "importing": "匯入中…",
-      "selectCsvImport": "選擇CSV匯入",
+      "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。",
+      "downloadCsv": "匯出CSV",
+      "selectCsvImport": "選擇CSV檔案",
       "toast": {
-        "exportDone": "匯出完成",
-        "exportFailed": "匯出失敗",
+        "exportDone": "已匯出CSV",
+        "exportFailed": "無法匯出CSV，請再試一次。",
         "imported": "已匯入{count}筆",
-        "importFailedWithErrors": "匯入失敗，請檢查錯誤列表",
-        "importFailed": "匯入失敗"
+        "importFailedWithErrors": "沒有匯入任何物品，請查看下方的錯誤。",
+        "importFailed": "無法匯入CSV，請再試一次。"
       },
       "summary": {
-        "totalRows": "總列數：",
-        "created": "成功建立：",
-        "failed": "失敗：",
         "errorRow": "第{row}列：{reason}",
-        "moreErrors": "…還有{count}筆錯誤"
+        "moreErrors": "還有{count}筆錯誤沒有列出。",
+        "line": "共{total}列，匯入{created}筆，{failed}列沒有匯入。",
+        "errorsLabel": "沒有匯入的資料",
+        "fixHint": "其他列已經匯入。改好這幾列後，只匯入這幾列，以免重複。"
+      },
+      "exportTitle": "匯出物品",
+      "importTitle": "匯入物品",
+      "downloadSample": "下載範例檔",
+      "sampleRow": "衛生紙|12|2|199|TWD|三層，一串12包||日用品|1F|浴室|置物櫃|",
+      "requirements": {
+        "title": "檔案要符合這些條件：",
+        "format": "UTF-8編碼的CSV，第一列是欄名。用範例檔改最不會出錯。",
+        "name": "每一列都要有物品名稱（name），其他欄可以留空。",
+        "numbers": "數量（quantity）和最低庫存（min_quantity）填0以上的整數，金額（cost）填數字。",
+        "currency": "幣別（currency）留空，或填帳號的幣別{currency}。"
+      },
+      "columns": {
+        "name": "物品名稱（name）",
+        "quantity": "數量（quantity）",
+        "min_quantity": "最低庫存（min_quantity）",
+        "cost": "金額（cost）",
+        "currency": "幣別（currency）",
+        "integerEither": "數量（quantity）或最低庫存（min_quantity）"
+      },
+      "errors": {
+        "nameRequired": "沒有填物品名稱（name）。",
+        "missingNameColumn": "檔案第一列沒有name欄，所以沒有匯入任何物品。請對照範例檔的欄名。",
+        "encoding": "檔案不是UTF-8編碼，所以沒有匯入任何物品。在Excel另存新檔時選「CSV UTF-8（逗號分隔）」。",
+        "currency": "幣別{value}和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
+        "currencyUnknown": "幣別和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
+        "integer": "{column}要填整數，這一列填的是「{value}」。",
+        "integerNoValue": "{column}要填整數。",
+        "negative": "{column}不能小於0。",
+        "cost": "金額（cost）要是0以上的數字，最多兩位小數。",
+        "generic": "這一列有資料的格式不正確，請對照範例檔。",
+        "genericField": "{column}的格式不正確，請對照範例檔。"
       }
     },
     "backup": {
       "export": {
         "title": "匯出備份",
-        "description": "下載完整備份（JSON），包含物品、分類／位置／標籤／倉庫、自訂結構、清單、盤點、Webhook與偏好設定；不含稽核記錄與API權杖。",
+        "description": "下載一份JSON，包含你的物品、分類、位置、標籤、倉庫、自訂結構、清單、盤點、Webhook與偏好。不含稽核記錄與API權杖。",
         "download": "下載備份",
-        "preparing": "準備中…",
         "toast": {
           "done": "備份已開始下載",
-          "failed": "匯出失敗"
+          "failed": "無法下載備份，請再試一次。"
         }
       },
       "import": {
         "title": "匯入備份",
-        "description": "上傳先前匯出的JSON備份。",
+        "description": "選擇備份檔後先顯示預覽，確認後才會寫入。",
         "selectFile": "選擇備份檔",
-        "empty": "選擇備份檔後會先顯示預覽，確認後才會寫入。",
-        "analyzing": "解析與比對中…",
+        "analyzing": "正在比對備份檔…",
         "modeLabel": "匯入模式",
-        "modeCreateOnly": "只新增（保留現有資料）",
-        "modeReplace": "取代全部（先清空再匯入）",
-        "confirm": "確認匯入",
+        "modeCreateOnly": "只新增，保留現有資料",
+        "modeReplace": "取代全部，先清空再匯入",
+        "confirm": "匯入備份",
         "emptySummary": "備份中沒有可匯入的資料。",
-        "hardError": "無法讀取備份檔",
+        "hardError": "無法讀取備份檔。",
         "importFailed": "匯入失敗，請再試一次。",
-        "errorsTitle": "列級錯誤",
+        "errorsTitle": "無法匯入的資料",
         "errorRow": "{entity} #{index}：{message}",
-        "moreErrors": "…還有{count}筆",
-        "warningsTitle": "提醒",
-        "reconciliationTitle": "批次對帳不一致",
-        "reconciliationRow": "「{name}」數量{quantity}，未耗盡批次合計{batch_total}"
+        "moreErrors": "還有{count}筆沒有列出。",
+        "warningsTitle": "注意",
+        "reconciliationTitle": "數量與批次合計不一致",
+        "reconciliationRow": "「{name}」數量{quantity}，未耗盡批次合計{batch_total}",
+        "confirmReplace": "清空並匯入備份"
       },
       "summary": {
         "title": "匯入預覽",
-        "entity": "實體",
+        "entity": "資料類型",
         "existing": "現有",
         "after": "匯入後",
         "created": "建立",
         "reused": "沿用",
-        "renamed": "加後綴",
+        "renamed": "改名建立",
         "skipped": "略過",
         "errors": "錯誤",
         "replaceNote": "「匯入後」為取代後的預期筆數。",
         "mobileFlow": "現有{existing} → 匯入後{after}"
       },
       "replace": {
-        "warning": "將刪除{count}筆現有資料，且無法復原。",
+        "warning": "會刪除{count}筆現有資料，無法復原。",
         "downloadFirst": "先下載備份",
-        "confirmLabel": "輸入REPLACE以確認"
+        "confirmLabel": "輸入REPLACE確認"
       },
       "result": {
         "ok": "匯入完成：建立{created}筆、刪除{deleted}筆。",
-        "partial": "匯入完成：建立{created}筆、刪除{deleted}筆，另有{errors}筆列級錯誤。",
-        "error": "匯入失敗，未變更任何資料。",
+        "partial": "匯入完成：建立{created}筆、刪除{deleted}筆，另有{errors}筆無法匯入。",
+        "error": "匯入失敗，沒有變更任何資料。",
         "recheck": "重新比對"
       },
       "entities": {
@@ -2436,10 +2474,14 @@
       }
     },
     "bootstrap": {
-      "prompt": "若系統尚無管理員，你可以成為首位管理員。",
-      "confirm": "成為首位管理員",
-      "success": "你已成為管理員"
-    }
+      "prompt": "這個站台還沒有管理員。",
+      "confirm": "成為管理員",
+      "success": "你已成為管理員",
+      "confirmTitle": "要成為這個站台的管理員嗎？",
+      "confirmBody": "管理員可以邀請與停用成員，並查看稽核記錄與系統健康。",
+      "failed": "無法成為管理員，站台可能已經有管理員。"
+    },
+    "cancel": "取消"
   },
   "viewer": {
     "badge": "檢視者",
@@ -3055,19 +3097,17 @@
     },
     "nav": {
       "title": "登入方式",
-      "description": "密碼與LINE、Google帳號連結"
+      "keywords": "LINE、Google、密碼、登入、連結帳號"
     },
     "settings": {
-      "loading": "載入登入方式…",
       "loadError": "無法載入登入方式。",
-      "retry": "重試",
       "password": "密碼",
       "passwordSet": "已設定",
       "passwordUnset": "尚未設定",
       "changePassword": "變更密碼",
       "setPasswordIntro": "設定密碼後，也可以用使用者名稱和密碼登入。",
       "newPassword": "新密碼",
-      "passwordHint": "請輸入8至128個字元。",
+      "passwordHint": "8到128個字元。",
       "confirmPassword": "再次輸入新密碼",
       "mismatch": "兩次輸入的密碼不一致",
       "savePassword": "設定密碼",
@@ -3076,30 +3116,32 @@
       "passwordFailed": "無法設定密碼，請再試一次。",
       "linked": "已連結",
       "notLinked": "尚未連結",
-      "unavailable": "站台未啟用",
-      "lastLogin": "上次登入{date}",
+      "unavailable": "，站台已停用",
+      "lastLogin": "上次登入：{date}",
       "neverLogin": "尚未用它登入過",
       "lastMethod": "這是你唯一的登入方式。請先設定密碼或連結另一個帳號，才能解除連結。",
       "link": "連結",
-      "linking": "正在前往{provider}…",
       "unlink": "解除連結",
-      "unlinkTitle": "要解除{provider}連結嗎？",
-      "unlinkBody": "解除後就不能再用這個{provider}帳號登入IMS。",
+      "unlinkTitle": "要解除{provider}的連結嗎？",
+      "unlinkBody": "解除後不能再用這個{provider}帳號登入。",
       "cancel": "取消",
       "confirmUnlink": "解除連結",
       "linkedToast": "已連結{provider}帳號。",
       "unlinkedToast": "已解除{provider}連結",
       "linkFailed": "無法開始連結，請再試一次。",
       "unlinkFailed": "無法解除連結，請再試一次。",
-      "noProviders": "站台尚未啟用LINE或Google登入。",
-      "noPasswordYet": "這個帳號是用外部登入建立的，還沒有密碼。請到「登入方式」設定。",
-      "goToLoginMethods": "前往登入方式"
+      "noProviders": "這個站台只用使用者名稱與密碼登入。",
+      "noPasswordYet": "這個帳號還沒有密碼，請到「登入方式」設定。",
+      "goToLoginMethods": "前往登入方式",
+      "separator": "，",
+      "linkProvider": "連結{provider}",
+      "unlinkProvider": "解除{provider}連結"
     }
   },
   "invites": {
     "nav": {
       "title": "邀請",
-      "description": "建立與撤銷註冊邀請連結"
+      "keywords": "邀請連結、註冊、家人、加入、撤銷"
     },
     "signup": {
       "checking": "正在確認邀請…",
@@ -3111,27 +3153,28 @@
       "required": "本站採邀請制。請向管理員索取邀請連結，再從那個連結開啟本頁。"
     },
     "admin": {
-      "modeInvite": "目前為邀請制：只有持有效邀請連結的人可以建立帳號。",
-      "modeOpen": "目前為開放註冊：任何人都可以建立帳號，邀請只用來指定要加入的家庭群組。",
+      "modeOpen": "目前開放註冊，任何人都可以建立帳號。邀請只用來指定要加入的家庭群組。",
       "create": {
-        "title": "建立邀請",
-        "note": "備註",
-        "notePlaceholder": "例如：給媽媽",
-        "expires": "有效天數（1–30）",
-        "maxUses": "可使用次數（1–50）",
+        "title": "建立邀請連結",
+        "note": "備註（選填）",
+        "expires": "有效天數",
+        "maxUses": "可使用次數",
         "group": "加入的家庭群組",
         "groupNone": "不指定",
         "role": "群組角色",
-        "submit": "建立邀請",
-        "submitting": "建立中…",
-        "failed": "無法建立邀請，請再試一次。"
+        "submit": "建立邀請連結",
+        "failed": "無法建立邀請連結，請再試一次。",
+        "noteHint": "只有管理員看得到，用來分辨這個連結給誰。",
+        "expiresError": "請輸入1到30的整數。",
+        "maxUsesError": "請輸入1到50的整數。"
       },
       "created": {
-        "title": "邀請連結已建立，請立即複製（只會顯示這一次）：",
+        "title": "邀請連結（只會顯示這一次）",
         "copy": "複製連結",
-        "copied": "已複製",
+        "copied": "已複製連結",
         "copyFailed": "無法複製，請手動選取連結。",
-        "done": "我已複製"
+        "done": "關閉",
+        "share": "分享連結"
       },
       "roles": {
         "editor": "可編輯",
@@ -3139,11 +3182,9 @@
         "admin": "群組管理員"
       },
       "list": {
-        "title": "邀請紀錄",
-        "loading": "載入邀請…",
+        "title": "已建立的邀請",
         "loadError": "無法載入邀請。",
-        "retry": "重試",
-        "empty": "尚未建立任何邀請。"
+        "empty": "還沒有邀請。"
       },
       "status": {
         "active": "可使用",
@@ -3151,20 +3192,27 @@
         "used_up": "已用完",
         "revoked": "已撤銷"
       },
-      "noNote": "（無備註）",
-      "prefix": "代碼開頭",
-      "uses": "已用{used}／{max}次",
-      "expires": "{date}到期",
+      "noNote": "代碼開頭{prefix}",
+      "uses": "{used}／{max}",
+      "expires": "到期：{date}",
       "group": "加入「{group}」（{role}）",
-      "createdBy": "{user}建立於{date}",
-      "createdAt": "建立於{date}",
+      "createdBy": "{user}，{date}",
       "revoke": "撤銷",
-      "revokeTitle": "要撤銷這個邀請嗎？",
-      "revokeBody": "撤銷後，這個邀請連結就不能再用來建立帳號。已經建立的帳號不受影響。",
+      "revokeTitle": "要撤銷「{name}」這個邀請嗎？",
+      "revokeBody": "撤銷後這個連結不能再用來建立帳號，已建立的帳號不受影響。",
       "cancel": "取消",
-      "confirmRevoke": "撤銷",
+      "confirmRevoke": "撤銷邀請",
       "revoked": "邀請已撤銷",
-      "revokeFailed": "無法撤銷邀請，請再試一次。"
+      "revokeFailed": "無法撤銷邀請，請再試一次。",
+      "cols": {
+        "note": "備註",
+        "status": "狀態",
+        "uses": "使用次數",
+        "expires": "到期時間",
+        "created": "建立",
+        "actions": "操作"
+      },
+      "usesInline": "，已用{used}／{max}次"
     }
   },
   "lineBot": {
@@ -3176,21 +3224,18 @@
       "expires": "{time}前有效，只能使用一次。離開此頁後需重新產生。"
     },
     "personal": {
-      "title": "用綁定碼連結",
-      "intro": "不需要查user ID。產生綁定碼後，在LINE與官方帳號的一對一聊天傳送它，就會連結到這個帳號。",
-      "addFriend": "請先加入官方帳號好友：",
+      "intro": "產生綁定碼，在LINE的一對一聊天傳給官方帳號，就會連結到這個帳號。",
+      "addFriend": "先加官方帳號為好友：",
       "generate": "產生綁定碼",
       "regenerate": "重新產生",
-      "generating": "產生中…",
-      "generateFailed": "無法產生綁定碼，請稍後再試。",
-      "unavailable": "伺服器尚未設定LINE webhook，目前只能手動輸入user ID。",
-      "send": "請在LINE把這組綁定碼傳給官方帳號。只在一對一聊天傳送，不要貼到群組。",
-      "waiting": "等待LINE端傳送綁定碼…",
+      "generateFailed": "無法產生綁定碼，請再試一次。",
+      "send": "在LINE把這組綁定碼傳給官方帳號。只在一對一聊天傳送，不要貼到群組。",
+      "waiting": "等待LINE收到綁定碼…",
       "verified": "已用綁定碼驗證。你可以在已綁定的家庭LINE群組使用查詢指令。",
       "unverified": "目前連結的是手動輸入的user ID，尚未驗證，無法使用群組查詢指令。",
-      "linkedToast": "LINE帳號已連結。",
+      "linkedToast": "LINE帳號已連結",
       "loadFailed": "無法讀取LINE綁定狀態。",
-      "retry": "重試"
+      "manualSummary": "改用user ID連結"
     },
     "group": {
       "title": "LINE群組",
@@ -3333,7 +3378,7 @@
   },
   "assetExport": {
     "title": "財產清冊",
-    "description": "把物品、照片、型號序號、購買資訊與估計價值整理成一份清冊，供保險理賠或搬家時使用。",
+    "description": "把物品、照片、型號序號、購買資訊與估計價值整理成PDF或CSV，保險理賠或搬家時使用。",
     "open": "匯出財產清冊",
     "dialogTitle": "匯出財產清冊",
     "dialogDescription": "選擇要列入的物品，再下載PDF或CSV。",

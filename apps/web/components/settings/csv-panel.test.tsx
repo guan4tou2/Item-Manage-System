@@ -8,7 +8,11 @@ import * as api from "@/lib/api/items-bulk"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import enMessages from "@/messages/en.json"
 
-import { CsvPanel } from "./csv-panel"
+import { CsvPanel, IMPORT_COLUMNS, sampleCsv } from "./csv-panel"
+
+vi.mock("@/lib/preferences/use-preferences", () => ({
+  usePreferences: () => ({ data: { currency: "TWD" } }),
+}))
 
 vi.mock("@/lib/auth/use-auth", () => ({
   useAccessToken: () => "jwt",
@@ -77,22 +81,70 @@ describe("CsvPanel", () => {
     await waitFor(() => {
       expect(vi.mocked(api.importItemsCsv)).toHaveBeenCalledWith(file, "jwt")
     })
-    // 匯入摘要：total_rows=2、created_count=2 以 strong 節點呈現（直文本節點為標籤）。
-    expect(await screen.findAllByText("2", { selector: "strong" })).toHaveLength(2)
+    expect(await screen.findByText("2 rows: 2 imported, 0 not imported.")).toBeInTheDocument()
     // toast 由 next-intl 內插 count 後以單一引數呼叫。
     expect(vi.mocked(toast.success)).toHaveBeenCalledTimes(1)
   })
 
-  it("documents the cost and currency columns (matches EXPORT_COLUMNS)", () => {
+  it("offers a sample file instead of printing the column list", () => {
     renderPanel()
 
-    // 欄位清單：min_quantity 後緊接 cost、currency
-    expect(screen.getByText(/id, name, description, barcode/)).toHaveTextContent(
-      "quantity, min_quantity, cost, currency, category_name",
-    )
-    // 匯入說明需提及 cost（最多 2 位小數）與 currency（帳號幣別）
-    expect(screen.getByText(/cost \(up to 2 decimals\)/)).toBeInTheDocument()
-    expect(screen.getByText(/currency \(must match your account currency\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/location_floor/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: t.downloadSample })).toBeInTheDocument()
+    const lines = sampleCsv("JPY", t.sampleRow.split("|")).replace("\uFEFF", "").trim().split("\r\n")
+    expect(lines[0]).toBe(IMPORT_COLUMNS.join(","))
+    const cells = lines[1]!.split(",")
+    expect(cells).toHaveLength(IMPORT_COLUMNS.length)
+    expect(cells[IMPORT_COLUMNS.indexOf("currency")]).toBe("JPY")
+  })
+
+  it("says what the file must contain before a file is chosen", () => {
+    renderPanel()
+    const list = screen.getByRole("list", { name: t.requirements.title })
+    expect(list).toHaveTextContent("Every row needs an item name (name).")
+    expect(list).toHaveTextContent("TWD")
+  })
+
+  it("explains each failed row in plain language, never the server's raw text", async () => {
+    vi.mocked(api.importItemsCsv).mockResolvedValue({
+      total_rows: 4,
+      created_count: 1,
+      errors: [
+        { row: 2, reason: "name is required" },
+        { row: 3, reason: "invalid literal for int() with base 10: 'abc'" },
+        { row: 4, field: "cost", code: "invalid_number" },
+      ],
+    } as never)
+    const { container } = renderPanel()
+
+    const file = new File(["name\n"], "items.csv", { type: "text/csv" })
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [file] },
+    })
+
+    const errors = await screen.findByRole("list", { name: t.summary.errorsLabel })
+    expect(errors).toHaveTextContent("Row 2: The item name (name) is missing.")
+    expect(errors).toHaveTextContent("Row 3: Quantity (quantity) or minimum stock (min_quantity) must be a whole number; this row has “abc”.")
+    expect(errors).toHaveTextContent("Row 4: Cost (cost) must be a number from 0 with at most two decimals.")
+    expect(errors).not.toHaveTextContent("invalid literal")
+    expect(screen.getByText(t.summary.fixHint)).toBeInTheDocument()
+  })
+
+  it("lists the rows that failed", async () => {
+    vi.mocked(api.importItemsCsv).mockResolvedValue({
+      total_rows: 1,
+      created_count: 0,
+      errors: [{ row: 2, reason: "name is required" }],
+    } as never)
+    const { container } = renderPanel()
+
+    const file = new File(["name\n"], "items.csv", { type: "text/csv" })
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [file] },
+    })
+
+    expect(await screen.findByText("Row 2: The item name (name) is missing.")).toBeInTheDocument()
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t.toast.importFailedWithErrors)
   })
 })
 

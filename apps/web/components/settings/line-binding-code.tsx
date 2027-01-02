@@ -1,13 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
 import { BindingCodeDisplay } from '@/components/line/binding-code-display'
+import { BlockError } from '@/components/common/block-state'
 import { Button } from '@/components/ui/button'
 import { createLineBindingCode, getLineBindingStatus, type LineBindingCode } from '@/lib/api/line-bot'
+import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import { useAccessToken } from '@/lib/auth/use-auth'
 
 /** 顯示綁定碼期間輪詢連結狀態的間隔（毫秒）。 */
@@ -16,11 +18,15 @@ const POLL_MS = 4000
 /**
  * 個人 LINE 綁定：在這裡產生短效綁定碼，再到 LINE 與官方帳號的一對一聊天傳送。
  * webhook 收到後會把傳送者的 LINE 帳號連到目前登入的帳號（不需要自己查 user ID）。
+ *
+ * `manualEntry`：手動輸入 user ID 的表單。伺服器沒有 webhook 時它是唯一的方式，直接顯示；
+ * 有 webhook 時收在「改用 user ID」底下，不佔版面。
  */
-export function LineBindingCode() {
+export function LineBindingCode({ manualEntry }: { manualEntry?: ReactNode }) {
   const t = useTranslations('lineBot.personal')
   const token = useAccessToken()
   const queryClient = useQueryClient()
+  const describe = useApiErrorMessage()
   // `wasVerified`：產生當下是否已驗證。已驗證的人重新綁定時，無法從狀態看出是否完成，
   // 因此只在「未驗證 → 已驗證」時自動收起綁定碼。
   const [issued, setIssued] = useState<(LineBindingCode & { wasVerified: boolean }) | null>(null)
@@ -42,7 +48,7 @@ export function LineBindingCode() {
       setIssued({ ...data, wasVerified: verified })
       setPolling(true)
     },
-    onError: () => toast.error(t('generateFailed')),
+    onError: (error) => toast.error(describe(error, t('generateFailed'))),
   })
 
   const completed = issued !== null && !issued.wasVerified && verified
@@ -68,30 +74,31 @@ export function LineBindingCode() {
   if (status.isLoading) return null
   if (status.isError || !status.data) {
     return (
-      <p role="alert" className="text-sm">
-        {t('loadFailed')}{' '}
-        <button type="button" className="underline" onClick={() => void status.refetch()}>
-          {t('retry')}
-        </button>
-      </p>
+      <>
+        <BlockError
+          message={t('loadFailed')}
+          onRetry={() => void status.refetch()}
+          retrying={status.isFetching}
+        />
+        {manualEntry}
+      </>
     )
   }
 
   const data = status.data
   if (!data.webhook_configured) {
-    return <p className="text-muted-foreground text-sm">{t('unavailable')}</p>
+    return <>{manualEntry}</>
   }
 
   return (
     <div className="space-y-3">
       <div>
-        <h3 className="text-sm font-medium">{t('title')}</h3>
-        <p className="text-muted-foreground mt-1 text-sm">{t('intro')}</p>
+        <p className="text-muted-foreground text-sm">{t('intro')}</p>
         {data.bot_basic_id ? (
           <p className="mt-1 text-sm">
             {t('addFriend')}{' '}
             <a
-              className="underline"
+              className="text-primary underline underline-offset-4"
               href={`https://line.me/R/ti/p/${encodeURIComponent(data.bot_basic_id)}`}
               target="_blank"
               rel="noreferrer"
@@ -127,10 +134,19 @@ export function LineBindingCode() {
         variant={data.verified || showCode ? 'outline' : 'default'}
         size="sm"
         onClick={() => generate.mutate()}
+        aria-busy={generate.isPending}
         disabled={generate.isPending}
       >
-        {generate.isPending ? t('generating') : showCode ? t('regenerate') : t('generate')}
+        {showCode ? t('regenerate') : t('generate')}
       </Button>
+      {manualEntry ? (
+        <details className="text-sm">
+          <summary className="flex min-h-11 cursor-pointer items-center text-muted-foreground">
+            {t('manualSummary')}
+          </summary>
+          <div className="pt-1">{manualEntry}</div>
+        </details>
+      ) : null}
     </div>
   )
 }

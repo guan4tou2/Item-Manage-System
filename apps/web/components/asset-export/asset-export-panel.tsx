@@ -3,8 +3,8 @@
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 
+import { SettingsSection } from "@/components/settings/settings-page-shell"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 import { AssetExportDialog } from "./asset-export-dialog"
 
@@ -14,17 +14,11 @@ export function AssetExportPanel() {
   const [open, setOpen] = useState(false)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{t("description")}</p>
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          {t("open")}
-        </Button>
-        {open ? <AssetExportDialog open onOpenChange={setOpen} /> : null}
-      </CardContent>
-    </Card>
+    <SettingsSection id="asset-export-title" title={t("title")} description={t("description")}>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        {t("open")}
+      </Button>
+      {open ? <AssetExportDialog open onOpenChange={setOpen} /> : null}
+    </SettingsSection>
   )
 }
