@@ -53,17 +53,25 @@ function userLabel(row: AuditLogRead): string {
   return "—"
 }
 
-function resourceLabel(row: AuditLogRead): string {
-  if (!row.resource_id) return row.resource_type
-  return `${row.resource_type} / ${row.resource_id.slice(0, 8)}`
-}
-
 export function AuditLogPanel() {
   const t = useTranslations()
   const locale = useLocale()
   const token = useAccessToken()
   const describe = useApiErrorMessage()
   const formatTime = (value: string) => formatDateTime(value, locale)
+  /** 伺服器記的是代碼；目錄裡沒有的（新版伺服器）也說明它是一個動作，並保留代碼可供查詢。 */
+  const actionLabel = (code: string) => {
+    const key = `settings.audit.actions.${code}` as never
+    return t.has(key) ? t(key) : t("settings.audit.otherAction", { code })
+  }
+  const resourceTypeLabel = (code: string) => {
+    const key = `settings.audit.resources.${code}` as never
+    return t.has(key) ? t(key) : t("settings.audit.otherResource", { code })
+  }
+  const resourceLabel = (row: AuditLogRead) =>
+    row.resource_id
+      ? `${resourceTypeLabel(row.resource_type)} / ${row.resource_id.slice(0, 8)}`
+      : resourceTypeLabel(row.resource_type)
 
   const [query, setQuery] = useState("")
   const [keyword, setKeyword] = useState("")
@@ -211,7 +219,7 @@ export function AuditLogPanel() {
               <SelectItem value={ALL}>{t("settings.audit.allActions")}</SelectItem>
               {actionOptions.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.value}
+                  {actionLabel(item.value)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -233,7 +241,7 @@ export function AuditLogPanel() {
               </SelectItem>
               {resourceOptions.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.value}
+                  {resourceTypeLabel(item.value)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -341,8 +349,8 @@ export function AuditLogPanel() {
                         {formatTime(row.created_at)}
                       </TableCell>
                       <TableCell className="text-xs">{userLabel(row)}</TableCell>
-                      <TableCell>
-                        <span className="font-mono text-xs">{row.action}</span>
+                      <TableCell className="text-sm" title={row.action}>
+                        {actionLabel(row.action)}
                       </TableCell>
                       <TableCell className="text-xs">
                         {resourceLabel(row)}
@@ -395,7 +403,7 @@ export function AuditLogPanel() {
                 className="py-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs">{row.action}</span>
+                  <span className="min-w-0 text-sm font-medium" title={row.action}>{actionLabel(row.action)}</span>
                   <time dateTime={row.created_at} className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                     {formatTime(row.created_at)}
                   </time>

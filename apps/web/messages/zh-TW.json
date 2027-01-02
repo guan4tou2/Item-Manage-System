@@ -2526,7 +2526,7 @@
       "colResource": "資源",
       "colMeta": "詳情",
       "search": "搜尋",
-      "searchPlaceholder": "動作、資源或內容…",
+      "searchPlaceholder": "資源編號或內容…",
       "action": "動作",
       "allActions": "全部動作",
       "resourceType": "資源類型",
@@ -2543,7 +2543,81 @@
       "details": "詳情",
       "hideDetails": "收起",
       "noMatches": "沒有符合條件的紀錄",
-      "loadFailed": "無法載入稽核記錄。"
+      "loadFailed": "無法載入稽核記錄。",
+      "otherAction": "其他動作（{code}）",
+      "otherResource": "其他（{code}）",
+      "actions": {
+        "auth": {
+          "login": "登入",
+          "login_failed": "登入失敗",
+          "logout_all": "登出所有裝置",
+          "password_reset": "用連結重設密碼",
+          "bootstrap_admin": "成為管理員"
+        },
+        "user": {
+          "password_changed": "變更密碼",
+          "password_set": "設定密碼"
+        },
+        "admin": {
+          "user": {
+            "set_active": "啟用或停用帳號"
+          }
+        },
+        "oauth": {
+          "account_created": "用第三方登入建立帳號",
+          "linked": "綁定第三方登入",
+          "unlinked": "解除第三方登入"
+        },
+        "token": {
+          "created": "建立API權杖",
+          "deleted": "刪除API權杖"
+        },
+        "invite": {
+          "created": "建立邀請",
+          "revoked": "撤銷邀請",
+          "used": "使用邀請"
+        },
+        "group": {
+          "member_added": "新增群組成員",
+          "member_role_changed": "變更群組成員角色",
+          "member_removed": "移除群組成員"
+        },
+        "item": {
+          "deleted": "物品移到垃圾桶",
+          "bulk_deleted": "多件物品移到垃圾桶",
+          "restored": "還原物品",
+          "purged": "永久刪除物品"
+        },
+        "list": {
+          "share_created": "建立清單分享連結",
+          "share_revoked": "撤銷清單分享連結"
+        },
+        "backup": {
+          "import": "匯入備份"
+        },
+        "asset_inventory": {
+          "export": "匯出財產清冊"
+        },
+        "notification": {
+          "test_delivery": "傳送測試通知"
+        },
+        "line": {
+          "user_linked": "綁定LINE帳號",
+          "group_bound": "綁定LINE群組",
+          "group_unbound": "解除綁定LINE群組"
+        }
+      },
+      "resources": {
+        "user": "帳號",
+        "group": "家庭群組",
+        "item": "物品",
+        "invite": "邀請",
+        "api_token": "API權杖",
+        "list_share": "清單分享連結",
+        "backup": "備份",
+        "asset_inventory": "財產清冊",
+        "notification": "通知"
+      }
     },
     "csv": {
       "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。欄名跟著介面語言，檔案可以原樣匯回。",
@@ -2554,14 +2628,16 @@
         "exportFailed": "無法匯出CSV，請再試一次。",
         "imported": "已匯入{count}筆",
         "importFailedWithErrors": "沒有匯入任何物品，請查看下方的錯誤。",
-        "importFailed": "無法匯入CSV，請再試一次。"
+        "importFailed": "無法匯入CSV，請再試一次。",
+        "checkFailed": "無法檢查這個檔案，請再試一次。"
       },
       "summary": {
         "errorRow": "第{row}列：{reason}",
         "moreErrors": "還有{count}筆錯誤沒有列出。",
-        "line": "共{total}列，匯入{created}筆，{failed}列沒有匯入。",
+        "line": "共{total}列：新增{created}件，略過{skipped}列，{failed}列有錯。",
         "errorsLabel": "沒有匯入的資料",
-        "fixHint": "其他列已經匯入。改好這幾列後，只匯入這幾列，以免重複。"
+        "fixHint": "其他列已經匯入。改好這幾列後，只匯入這幾列，以免重複。",
+        "noPreview": "伺服器不支援匯入前預覽，這個檔案沒有先讓你確認就匯入了。"
       },
       "exportTitle": "匯出物品",
       "importTitle": "匯入物品",
@@ -2613,7 +2689,25 @@
         "expiryNeedsQuantity": "填了到期日（expiry_date），數量（quantity）要1以上。",
         "boolean": "{column}填「是」或「否」，這一列填的是「{value}」。"
       },
-      "includeFamily": "包含家人共用的物品（對你隱藏的成本與備註會留空）"
+      "includeFamily": "包含家人共用的物品（對你隱藏的成本與備註會留空）",
+      "preview": {
+        "checking": "檢查檔案中…",
+        "importing": "匯入中…",
+        "title": "匯入前確認",
+        "create": "會新增{count}件物品。",
+        "nothing": "沒有可以新增的物品。",
+        "skipped": "略過{count}列：已經有這件物品，或物品屬於家人。",
+        "skippedLabel": "略過的物品",
+        "skippedRow": {
+          "already_exists": "第{row}列：{name}（已經有了）",
+          "not_yours": "第{row}列：{name}（屬於家人）"
+        },
+        "skippedMore": "還有{count}列沒有列出。",
+        "errors": "{count}列有錯，不會匯入：",
+        "confirm": "匯入{count}件物品",
+        "cancel": "取消",
+        "close": "關閉"
+      }
     },
     "backup": {
       "export": {
@@ -2911,7 +3005,8 @@
     "saved": "已更新分享範圍",
     "failed": "無法儲存分享範圍",
     "retry": "重試",
-    "manage": "管理家庭"
+    "manage": "管理家庭",
+    "fromLocation": "這個位置和「{group}」共用，所以物品也預設分享給他們。"
   },
   "familyPlus": {
     "hideCost": "對家庭成員隱藏成本",
@@ -3600,7 +3695,8 @@
     "retry": "重試",
     "retryAll": "全部重試",
     "connectionLost": "有{count}個區塊連不上伺服器。",
-    "undo": "復原"
+    "undo": "復原",
+    "unavailable": "暫時讀不到。"
   },
   "errors": {
     "offline": "目前離線，連上網路後再試一次。",
@@ -3695,7 +3791,8 @@
     "showPassword": "顯示密碼",
     "throttled": "嘗試次數過多，請稍後再試。",
     "throttledSeconds": "嘗試次數過多，請在{seconds}秒後再試。",
-    "throttledMinutes": "嘗試次數過多，請在{minutes}分鐘後再試。"
+    "throttledMinutes": "嘗試次數過多，請在{minutes}分鐘後再試。",
+    "needsJavaScript": "這個網站需要JavaScript才能登入。請在瀏覽器設定開啟JavaScript，再重新載入。"
   },
   "join": {
     "title": "加入家庭群組",

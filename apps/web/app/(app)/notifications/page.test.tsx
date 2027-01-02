@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -40,11 +41,10 @@ vi.mock("@/lib/hooks/use-notifications", () => ({
   }),
 }))
 
-const items = vi.hoisted(() => ({ states: [] as { data?: unknown; error?: unknown }[] }))
-vi.mock("@tanstack/react-query", async (original) => ({
-  ...(await original<typeof import("@tanstack/react-query")>()),
-  useQueries: ({ queries }: { queries: unknown[] }) => queries.map((_, index) => items.states[index] ?? {}),
-}))
+const items = vi.hoisted(() => ({ list: vi.fn() }))
+vi.mock("@/lib/api/items", () => ({ listItems: (...args: unknown[]) => items.list(...args) }))
+/** 目前存在的物品；`total` 大於列出的數量時代表還有下一頁。 */
+const inventory = (rows: unknown[], total = rows.length) => items.list.mockResolvedValue({ items: rows, total })
 vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "token" }))
 
 vi.mock("sonner", () => ({
@@ -56,6 +56,7 @@ vi.mock("sonner", () => ({
   ),
 }))
 
+const ITEM = "2d34dfdc-0fe8-4af5-949a-55305f1d04e8"
 const lowStockRow: NotificationRead = {
   id: "id-1",
   user_id: "u1",
@@ -69,9 +70,11 @@ const lowStockRow: NotificationRead = {
 
 function renderPage() {
   return render(
-    <NextIntlClientProvider locale="en" messages={enMessages}>
-      <NotificationsPage />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <NotificationsPage />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   )
 }
 
@@ -82,7 +85,8 @@ describe("NotificationsPage", () => {
     mocks.filter = null
     mocks.query = {}
     mocks.undo = undefined
-    items.states = []
+    items.list.mockReset()
+    items.list.mockReturnValue(new Promise(() => {}))
     mocks.notifications = { items: [lowStockRow], total: 1, unread_count: 1 }
   })
 
@@ -112,28 +116,46 @@ describe("NotificationsPage", () => {
       .toHaveAttribute("href", "/shopping?item=2d34dfdc-0fe8-4af5-949a-55305f1d04e8")
   })
 
-  it("says so when the item has been restocked since, and drops the restock link", () => {
-    items.states = [{ data: { quantity: 11, min_quantity: 2, unit: "tubes" } }]
+  it("says so when the item has been restocked since, and drops the restock link", async () => {
+    inventory([{ id: ITEM, quantity: 11, min_quantity: 2, unit: "tubes" }])
     renderPage()
-    expect(screen.getByTestId("stale-notice")).toHaveTextContent("Restocked. Now 11 tubes")
+    expect(await screen.findByTestId("stale-notice")).toHaveTextContent("Restocked. Now 11 tubes")
     expect(screen.queryByRole("link", { name: "Review restock" })).not.toBeInTheDocument()
   })
 
-  it("keeps the restock link while the item is still at or below its minimum", () => {
-    items.states = [{ data: { quantity: 2, min_quantity: 2, unit: "" } }]
+  it("keeps the restock link while the item is still at or below its minimum", async () => {
+    inventory([{ id: ITEM, quantity: 2, min_quantity: 2, unit: "" }])
     renderPage()
+    await act(async () => {})
     expect(screen.queryByTestId("stale-notice")).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Review restock" })).toBeInTheDocument()
   })
 
   it("does not link to an item that no longer exists", async () => {
-    const { ApiError } = await import("@/lib/api/client")
-    items.states = [{ error: new ApiError(404, { detail: "item not found" }) }]
+    inventory([{ id: "other", quantity: 1, min_quantity: null, unit: "" }])
     renderPage()
-    expect(screen.getByTestId("stale-notice")).toHaveTextContent("This item was deleted")
+    expect(await screen.findByTestId("stale-notice")).toHaveTextContent("This item was deleted")
     expect(screen.queryByRole("link", { name: /牙膏/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /^Unread/ }))
     expect(mocks.markReadMutate).toHaveBeenCalledWith("id-1")
+  })
+
+  it("calls an item deleted only after the whole inventory was read, without asking for it by id", async () => {
+    items.list
+      .mockResolvedValueOnce({ items: [{ id: "other", quantity: 1, min_quantity: null, unit: "" }], total: 101 })
+      .mockResolvedValueOnce({ items: [{ id: ITEM, quantity: 1, min_quantity: 2, unit: "" }], total: 101 })
+    renderPage()
+    await act(async () => {})
+    expect(items.list).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId("stale-notice")).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /牙膏/ })).toBeInTheDocument()
+  })
+
+  it("leaves notices unmarked when the inventory cannot be read", async () => {
+    items.list.mockRejectedValue(new Error("down"))
+    renderPage()
+    await act(async () => {})
+    expect(screen.queryByTestId("stale-notice")).not.toBeInTheDocument()
   })
 
   it("hides a deleted notification at once and deletes it only after the undo window", () => {

@@ -249,7 +249,10 @@ describe("i18n messages", () => {
       .map((relative) => fs.readFileSync(path.resolve(__dirname, "..", "..", relative), "utf8"))
       .join("\n")
 
-    const keys = enKeys.filter((key) => key.startsWith("settings.audit."))
+    // 動作與資源的名稱由代碼組出鍵，是否齊全由 audit-log-panel.test.tsx 對照 API 原始碼
+    const keys = enKeys.filter(
+      (key) => key.startsWith("settings.audit.") && !/^settings\.audit\.(actions|resources)\./.test(key),
+    )
     const missing = keys.filter((key) => !sources.includes(key))
     expect(missing).toEqual([])
   })

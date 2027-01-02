@@ -6,7 +6,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { GroupSummary } from "@/lib/api/groups"
-import type { HouseholdSharing } from "@/lib/hooks/use-household-sharing"
+import { useHouseholdSharing, type HouseholdSharing } from "@/lib/hooks/use-household-sharing"
+import { cn } from "@/lib/utils"
 
 type Translate = ReturnType<typeof useTranslations>
 
@@ -58,6 +59,25 @@ export function sharedLabel(t: Translate, sharing: HouseholdSharing, node: Share
   if (!node.owner_id || node.owner_id === sharing.me) return t("taxonomy.sharing.shared")
   const owner = sharing.memberName(node.owner_id)
   return owner ? t("taxonomy.sharing.sharedBy", { owner }) : t("taxonomy.sharing.shared")
+}
+
+/**
+ * 選位置、分類時的共用標示，文字與管理頁相同（N-03）：兩棵同名的樹靠它分辨。
+ * 下層的節點標示它所屬那棵樹的共用範圍；沒有共用的節點不顯示，也不多讀任何資料。
+ */
+export function SharedMark({ node, className }: { node?: SharedNode | null; className?: string }) {
+  return node?.household_id ? <SharedMarkText node={node} className={className} /> : null
+}
+
+function SharedMarkText({ node, className }: { node: SharedNode; className?: string }) {
+  const t = useTranslations()
+  const sharing = useHouseholdSharing()
+  const label = sharedLabel(t, sharing, { owner_id: node.owner_id, household_id: node.household_id })
+  return (
+    <span data-testid="shared-mark" className={cn("ml-2 shrink-0 text-xs font-normal text-muted-foreground", className)}>
+      {label}
+    </span>
+  )
 }
 
 /**
