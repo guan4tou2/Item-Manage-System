@@ -28023,6 +28023,17 @@
             "type": "integer",
             "title": "Suggested Quantity"
           },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
           "active": {
             "type": "boolean",
             "title": "Active"

@@ -188,6 +188,7 @@ export function ShoppingClient() {
                           <p className="tabular-nums text-muted-foreground">
                             {t("stock", { quantity: item.quantity, unit: item.unit }).trim()}
                             {low ? ` · ${t("suggestedAmount", { count: item.suggested_quantity, unit: item.unit }).trim()}` : ""}
+                            {item.days_left != null ? ` · ${item.days_left > 0 ? t("daysLeft", { count: item.days_left }) : t("almostGone")}` : ""}
                           </p>
                         </div>
                         {item.active ? <p className="text-sm text-muted-foreground">{t("alreadyAdded")}</p>

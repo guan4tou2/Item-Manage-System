@@ -43,7 +43,7 @@ async def test_snapshot_defaults(db_session, user):
     snap = await svc.get_snapshot(db_session, user.id)
 
     assert [t["key"] for t in snap["types"]] == list(svc.TYPE_KEYS)
-    assert len(snap["types"]) == 11
+    assert len(snap["types"]) == 12
     locked = {t["key"]: t["locked"] for t in snap["types"]}
     assert locked["group_invite"] is True
     assert locked["system"] is True

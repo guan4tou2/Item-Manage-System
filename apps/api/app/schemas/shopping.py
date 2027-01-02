@@ -98,6 +98,8 @@ class ShoppingSuggestion(BaseModel):
     quantity: int
     min_quantity: int | None
     suggested_quantity: int
+    #: 依每日用量估算還能用幾天；沒有設定每日用量、或還很久才用完時為空
+    days_left: int | None = None
     active: bool
     can_add: bool
 

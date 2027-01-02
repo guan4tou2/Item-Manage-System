@@ -42,7 +42,6 @@ from app.services import (
     preferences_service,
     item_history_service,
     low_stock_service,
-    notifications_service,
     versioning,
     webhooks_service,
 )
@@ -447,14 +446,7 @@ async def create_item(
         and created.min_quantity > 0
         and created.quantity < created.min_quantity
     ):
-        await notifications_service.emit(
-            session,
-            user_id=owner_id,
-            type="low_stock",
-            title=f"「{created.name}」庫存不足",
-            body=f"目前數量：{created.quantity}，提醒閾值：{created.min_quantity}",
-            link=f"/items/{created.id}",
-        )
+        await low_stock_service.emit_low(session, created)
     if body.expiry_date is not None:
         await expiry_scan.check_item(session, created.id)
     result = await _read_with_location(
@@ -577,17 +569,13 @@ async def update_item(
     if was_low or now_low:
         # 補貨或調低門檻後通知已不成立就撤下；仍不足則更新通知上的數量（與儲存同一筆交易）。
         await low_stock_service.sync_notices(session, item)
+    if "household_id" in fields:
+        await session.flush()
+        await low_stock_service.prune_notices(session, [item.id])
     saved = await items_repository.save(session, item)
     # 只有數量變動跨過門檻才發新通知；單純調高門檻不發（既有行為）。
     if quantity_changing and now_low and old_quantity >= saved.min_quantity:
-        await notifications_service.emit(
-            session,
-            user_id=owner_id,
-            type="low_stock",
-            title=f"「{saved.name}」庫存不足",
-            body=f"目前數量：{saved.quantity}，提醒閾值：{saved.min_quantity}",
-            link=f"/items/{saved.id}",
-        )
+        await low_stock_service.emit_low(session, saved)
         await webhooks_service.dispatch(session, owner_id, "inventory.low", {
             "id": str(saved.id), "quantity": saved.quantity, "minimum": saved.min_quantity,
         })
@@ -656,6 +644,9 @@ async def bulk_update_items(
                 item.tags = tags
         _advance_version(item)
 
+    if "household_id" in fields_set:
+        await session.flush()
+        await low_stock_service.prune_notices(session, [item.id for item in items])
     await session.commit()
     for item in items:
         await webhooks_service.dispatch(

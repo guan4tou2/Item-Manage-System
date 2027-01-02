@@ -61,6 +61,7 @@ export function NotificationPreferencesPanel() {
           <SettingsSection
             id="notification-types-title"
             title={t("title")}
+            description={t("description")}
             actions={
               data.has_custom ? (
                 <ConfirmAction

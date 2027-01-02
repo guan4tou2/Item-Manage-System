@@ -42,6 +42,7 @@ const CHANNELS = ["in_app", "email", "line", "telegram", "web_push"] as const
 
 const TYPES = [
   { key: "low_stock", group: "items", locked: false },
+  { key: "running_out", group: "items", locked: false },
   { key: "expiring_soon", group: "items", locked: false },
   { key: "expired", group: "items", locked: false },
   { key: "loan_open", group: "collab", locked: false },

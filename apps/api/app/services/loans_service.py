@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User
 from app.repositories import items_repository, loans_repository
 from app.schemas.loan import LoanCreate, LoanRead
+from app.services import loan_notices, low_stock_service
 from app.services.handoff_service import reserved_quantity
 from app.services.household_service import get_item
 
@@ -81,13 +82,15 @@ async def create_loan(
         expected_return=body.expected_return,
         notes=body.notes, quantity=body.quantity,
     )
-    return _to_read(loan, borrower)
+    result = _to_read(loan, borrower)
+    await loan_notices.lent(session, item, loan, actor_id=user_id, borrower=borrower)
+    return result
 
 
 async def mark_returned(
     session: AsyncSession, user_id: UUID, item_id: UUID, loan_id: UUID, quantity: int | None = None
 ) -> LoanRead:
-    await get_item(session, user_id, item_id, write=True, for_update=True)
+    item = await get_item(session, user_id, item_id, write=True, for_update=True)
     loan = await loans_repository.get(session, item_id, loan_id)
     if loan is None:
         raise HTTPException(status_code=404, detail="loan not found")
@@ -101,7 +104,13 @@ async def mark_returned(
         borrower = (await session.execute(
             select(User).where(User.id == returned.borrower_user_id)
         )).scalar_one_or_none()
-    return _to_read(returned, borrower)
+    result = _to_read(returned, borrower)
+    if await loans_repository.get_active(session, item_id) is None:
+        # 都還回來了，逾期提醒不再成立。
+        await low_stock_service.dismiss_for_items(session, [item_id], type="loan_overdue")
+        await session.commit()
+    await loan_notices.returned(session, item, returned, actor_id=user_id)
+    return result
 
 
 async def delete_loan(

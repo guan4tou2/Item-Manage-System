@@ -14,7 +14,7 @@ from app.repositories import (
     transfers_repository,
 )
 from app.schemas.transfer import TransferCreate, TransferRead
-from app.services import notifications_service
+from app.services import low_stock_service, notifications_service
 
 
 async def _to_read(session, t) -> TransferRead:
@@ -115,6 +115,8 @@ async def accept_transfer(
         raise HTTPException(status_code=409, detail="item is currently on loan")
     item.owner_id = t.to_user_id
     item.household_id = None
+    await session.flush()
+    await low_stock_service.prune_notices(session, [item.id])
     resolved = await transfers_repository.resolve(session, t, status="accepted")
     recipient = (await session.execute(
         select(User).where(User.id == t.to_user_id)

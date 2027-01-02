@@ -30,10 +30,12 @@ from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.item_history import QuantityLog
 from app.schemas.daily_use import DailyUseRead, DailyUseRow, DailyUseWrite, UnfinishedRead
-from app.services import household_service
+from app.services import household_service, low_stock_service
 
 #: 首頁列出「幾天內會用完」
 SOON_DAYS = 14
+#: 剩這麼多天時發通知，來得及去買
+NOTIFY_DAYS = 7
 #: 超過這麼久的預估沒有意義，也避免日期溢位
 _MAX_DAYS = 3650
 
@@ -117,7 +119,7 @@ def _read(
 
 
 async def _read_many(
-    session: AsyncSession, rows: Sequence[tuple[DailyUse, Item]]
+    session: AsyncSession, rows: Sequence[tuple[DailyUse, Item]], today: date | None = None,
 ) -> list[tuple[Item, DailyUseRead]]:
     if not rows:
         return []
@@ -138,7 +140,7 @@ async def _read_many(
         .where(ItemBatch.item_id.in_(ids), ItemBatch.quantity > 0)
     ):
         batches[item_id].append((quantity, expiry))
-    today = today_taipei()
+    today = today or today_taipei()
     return [(item, _read(plan, item, changes[item.id], batches[item.id], today)) for plan, item in rows]
 
 
@@ -202,3 +204,48 @@ async def running_out(session: AsyncSession, user_id: UUID, within_days: int) ->
         if read.days_left <= within_days
     ]
     return sorted(found, key=lambda row: (row.days_left, row.item_name))
+
+
+async def notify_running_out(session: AsyncSession, day: date) -> tuple[int, int]:
+    """每日掃描：剩不到一週時提醒擁有者與家人一次；補貨之後再快用完會重新提醒。"""
+    from app.services import notifications_service
+
+    rows = (await session.execute(
+        select(DailyUse, Item).join(Item, Item.id == DailyUse.item_id)
+        .where(Item.is_deleted.is_(False), Item.quantity > 0)
+        .order_by(DailyUse.item_id).with_for_update(of=DailyUse, skip_locked=True)
+    )).all()
+    plans = {item.id: plan for plan, item in rows}
+    due: list[tuple[Item, DailyUseRead]] = []
+    restocked: list[UUID] = []
+    for item, read in await _read_many(session, rows, day):
+        plan = plans[item.id]
+        if read.days_left > NOTIFY_DAYS:
+            if plan.notified_on is not None:
+                plan.notified_on = None
+                restocked.append(item.id)
+        elif plan.notified_on is None:
+            plan.notified_on = day
+            due.append((item, read))
+    await low_stock_service.dismiss_for_items(session, restocked, type="running_out")
+    due.sort(key=lambda row: (row[1].days_left, row[0].name))
+    family = await household_service.notice_recipients(session, [(item.owner_id, item.household_id) for item, _ in due])
+    by_user: dict[UUID, list[tuple[UUID, str, DailyUseRead]]] = defaultdict(list)
+    for item, read in due:
+        for user_id in family[(item.owner_id, item.household_id)]:
+            by_user[user_id].append((item.id, item.name, read))
+    await session.commit()
+    for user_id, notices in by_user.items():
+        item_id, name, read = notices[0]
+        when = (
+            "依每日用量估算，差不多用完了" if read.days_left == 0
+            else f"約剩 {read.days_left} 天（{read.runs_out_on.year}/{read.runs_out_on.month}/{read.runs_out_on.day}）"
+        )
+        one = len(notices) == 1
+        await notifications_service.emit(
+            session, user_id=user_id, type="running_out",
+            title=f"「{name}」快用完了" if one else f"{len(notices)} 件物品快用完了",
+            body=when if one else f"最急：{name}，{when}",
+            link=f"/items/{item_id}" if one else "/shopping",
+        )
+    return len(due), len(by_user)

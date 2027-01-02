@@ -24,9 +24,10 @@ DEFAULT_ENABLED = True
 
 CHANNELS: tuple[str, ...] = ("in_app", "email", "line", "telegram", "web_push")
 
-# 有序 11 類（key, group）；群組：items／collab／system
+# 有序 12 類（key, group）；群組：items／collab／system
 TYPES: tuple[tuple[str, str], ...] = (
     ("low_stock", "items"),
+    ("running_out", "items"),
     ("expiring_soon", "items"),
     ("expired", "items"),
     ("loan_open", "collab"),

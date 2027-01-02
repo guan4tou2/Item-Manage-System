@@ -8838,6 +8838,8 @@ export interface components {
             min_quantity: number | null;
             /** Suggested Quantity */
             suggested_quantity: number;
+            /** Days Left */
+            days_left?: number | null;
             /** Active */
             active: boolean;
             /** Can Add */

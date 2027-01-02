@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, _utcnow
@@ -30,3 +30,5 @@ class DailyUse(Base):
     #: 在 `counted_at` 那天還有多少；之後用天數與數量紀錄往後推
     remaining: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     counted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    #: 已提醒「快用完」的日期；剩的量回到門檻以上就清掉，下次快用完會再提醒
+    notified_on: Mapped[date | None] = mapped_column(Date)

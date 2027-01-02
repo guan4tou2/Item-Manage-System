@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -12,6 +13,7 @@ from app.models.category import Category
 from app.models.group import Group, GroupMember
 from app.models.item import Item
 from app.models.location import Location
+from app.models.user import User
 
 
 ItemScope = Literal["visible", "mine", "private", "household"]
@@ -101,6 +103,39 @@ async def detach_lost_taxonomy(session: AsyncSession) -> int:
         )
         detached += result.rowcount or 0
     return detached
+
+
+#: (擁有者, 物品所屬家庭)；同一組的物品通知對象相同
+ItemAudience = tuple[UUID, UUID | None]
+
+
+async def notice_recipients(
+    session: AsyncSession, audiences: Iterable[ItemAudience],
+) -> dict[ItemAudience, list[UUID]]:
+    """物品提醒要通知誰：擁有者，加上看得到它的家人（家庭擁有者與長期成員）。
+
+    有期限的訪客不通知：他們看得到，但家裡的提醒與他們無關。擁有者排第一。
+    """
+    wanted = set(audiences)
+    households = {household for _, household in wanted if household is not None}
+    members: dict[UUID, list[UUID]] = {}
+    if households:
+        joined = select(GroupMember.group_id, GroupMember.user_id).where(
+            GroupMember.group_id.in_(households), GroupMember.expires_at.is_(None),
+        )
+        people = select(Group.id, Group.owner_id).where(Group.id.in_(households)).union(joined).subquery()
+        group_id, user_id = people.c
+        for household, member in await session.execute(
+            select(group_id, user_id).join(User, User.id == user_id)
+            .where(User.is_active.is_(True)).order_by(User.username)
+        ):
+            members.setdefault(household, []).append(member)
+    return {
+        (owner, household): list(dict.fromkeys(
+            [owner, *(members.get(household, []) if household is not None else [])]
+        ))
+        for owner, household in wanted
+    }
 
 
 def can_read_cost(item: Item, user_id: UUID) -> bool:

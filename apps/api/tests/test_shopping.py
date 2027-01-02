@@ -48,7 +48,8 @@ async def test_shopping_suggestions_claim_partial_receipt_and_history(client):
     board = (await client.get("/api/shopping", headers=editor)).json()
     assert board["suggestions"] == [{
         "item_id": item_id, "item_name": "白米", "scope_name": "家", "unit": "包",
-        "quantity": 1, "min_quantity": 3, "suggested_quantity": 6, "active": False, "can_add": True,
+        "quantity": 1, "min_quantity": 3, "suggested_quantity": 6, "days_left": None,
+        "active": False, "can_add": True,
     }]
     assert (await client.get("/api/shopping", headers=outsider)).json()["suggestions"] == []
     entry = await add(client, editor, item_id, only_if_low=True)

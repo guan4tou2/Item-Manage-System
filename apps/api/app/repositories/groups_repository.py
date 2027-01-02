@@ -10,6 +10,7 @@ from app.models.group import Group, GroupMember
 from app.models.item import Item
 from app.models.location import Location
 from app.services.household_service import active_membership, detach_lost_taxonomy
+from app.services.low_stock_service import prune_notices
 
 
 async def create(session: AsyncSession, *, owner_id: UUID, name: str) -> Group:
@@ -86,6 +87,7 @@ async def _release_trees(session: AsyncSession, model, *conditions) -> None:
 
 
 async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
+    shared = list(await session.scalars(select(Item.id).where(Item.household_id == group_id)))
     stmt = sa_delete(Group).where(Group.id == group_id, Group.owner_id == owner_id)
     result = await session.execute(stmt)
     if result.rowcount:
@@ -95,6 +97,7 @@ async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
             await _release_trees(session, model, model.household_id == group_id)
         # 樹回到私人後，其他人掛在上面的物品已經看不到它：解除連結。
         await detach_lost_taxonomy(session)
+        await prune_notices(session, shared)
     await session.commit()
     return (result.rowcount or 0) > 0
 
@@ -154,6 +157,7 @@ async def set_member_role(
 async def remove_member(
     session: AsyncSession, group_id: UUID, user_id: UUID
 ) -> bool:
+    shared = list(await session.scalars(select(Item.id).where(Item.household_id == group_id)))
     stmt = sa_delete(GroupMember).where(
         GroupMember.group_id == group_id, GroupMember.user_id == user_id
     )
@@ -167,5 +171,6 @@ async def remove_member(
             await _release_trees(session, model, model.household_id == group_id, model.owner_id == user_id)
         # 離開的人看不到家庭的樹、留下的人看不到他收回的樹：兩邊的物品都解除連結。
         await detach_lost_taxonomy(session)
+        await prune_notices(session, shared)
     await session.commit()
     return (result.rowcount or 0) > 0

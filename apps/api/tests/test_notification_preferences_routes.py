@@ -28,7 +28,7 @@ async def test_get_default_snapshot(client, auth):
     assert r.status_code == 200
     body = r.json()
 
-    assert len(body["types"]) == 11
+    assert len(body["types"]) == 12
     assert body["types"][0] == {"key": "low_stock", "group": "items", "locked": False}
     assert {"key": "group_invite", "group": "collab", "locked": True} in body["types"]
     assert {"key": "system", "group": "system", "locked": True} in body["types"]
