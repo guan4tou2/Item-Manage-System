@@ -270,3 +270,24 @@ async def test_visible_export_hides_other_members_warehouse_names(client):
     own = {row["name"]: row for row in _rows(await client.get(EXPORT, headers=owner, params={"scope": "visible"}))}
     assert own["電視"]["warehouse_name"] == "老家地下室"
 
+
+async def test_import_refuses_files_over_the_row_cap(client, auth, monkeypatch):  # noqa: F811
+    """安全複查 7：列數有上限，超過時整個檔案拒收並回報代碼；上限內分批寫入。"""
+    monkeypatch.setattr(csv_service, "MAX_IMPORT_ROWS", 7)
+    monkeypatch.setattr(csv_service, "IMPORT_BATCH_ROWS", 3)
+    too_many = "name\n" + "".join(f"物品{i}\n" for i in range(8))
+    summary = await _import(client, auth, too_many)
+    assert summary["created_count"] == 0
+    assert [(e["row"], e["code"], e["value"]) for e in summary["errors"]] == [(0, "too_many_rows", "7")]
+    assert (await client.get("/api/items", headers=auth)).json()["total"] == 0
+
+    # 剛好在上限內（空白列不算），跨過多個批次都寫入。
+    ok = "name,quantity\n" + "".join(f"物品{i},{i}\n,\n" for i in range(7))
+    summary = await _import(client, auth, ok)
+    assert (summary["created_count"], summary["total_rows"], summary["errors"]) == (7, 7, [])
+    assert (await client.get("/api/items", headers=auth)).json()["total"] == 7
+
+
+def test_default_row_cap_is_a_few_thousand():
+    assert 1000 <= csv_service.MAX_IMPORT_ROWS <= 10000
+    assert csv_service.IMPORT_BATCH_ROWS < csv_service.MAX_IMPORT_ROWS

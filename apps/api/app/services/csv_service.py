@@ -89,6 +89,11 @@ HEADERS_ZH: dict[str, str] = {
 }
 _HEADER_KEYS = {label: key for key, label in HEADERS_ZH.items()}
 
+#: 一次匯入的列數上限（不含標題列與空白列）。家用規模綽綽有餘；更多請分檔。
+MAX_IMPORT_ROWS = 5000
+#: 每這麼多列送出一次，避免整個檔案的物件都堆在記憶體裡等最後一次寫入。
+IMPORT_BATCH_ROWS = 500
+
 MAX_NAME, MAX_BARCODE, MAX_UNIT = 200, 32, 32
 MAX_CATEGORY, MAX_LOCATION, MAX_WAREHOUSE, MAX_TAG = 100, 50, 100, 50
 _TRUE = {"true", "1", "yes", "y", "是", "✓"}
@@ -476,6 +481,10 @@ async def _ensure_location_path(
     return parent.id if parent is not None else None
 
 
+def _is_blank(row: dict) -> bool:
+    return not any((value or "").strip() for value in row.values() if isinstance(value, str))
+
+
 def _decode(raw_bytes: bytes) -> str | None:
     """UTF-8（可含 BOM）；不是的話試 Big5——台灣的 Excel 另存 CSV 預設就是它。"""
     for encoding in ("utf-8-sig", "cp950"):
@@ -512,6 +521,22 @@ async def import_csv(
             total_rows=0,
         )
 
+    # 先數列數（只數、不建立任何東西）：超過上限整個檔案拒收，不做到一半。
+    counted = 0
+    for probe in csv.DictReader(io.StringIO(text)):
+        if _is_blank(probe):
+            continue
+        counted += 1
+        if counted > MAX_IMPORT_ROWS:
+            return ImportSummary(
+                created_count=0,
+                errors=[RowError(
+                    row=0, code="too_many_rows", value=str(MAX_IMPORT_ROWS),
+                    reason=f"file has more than {MAX_IMPORT_ROWS} rows; split it and import in parts",
+                )],
+                total_rows=counted,
+            )
+
     reader = csv.DictReader(io.StringIO(text))
     if reader.fieldnames is not None:
         reader.fieldnames = _normalize_headers(list(reader.fieldnames))
@@ -525,7 +550,7 @@ async def import_csv(
         )
 
     errors: list[RowError] = []
-    to_create: list[Item] = []
+    created = 0
     cat_cache: dict[str, int] = {}
     wh_cache: dict[str, int] = {}
     loc_cache: dict[tuple[str, ...], Location] = {}
@@ -536,7 +561,7 @@ async def import_csv(
     account_currency = currency_from_raw(raw_prefs)
 
     for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is header
-        if not any((value or "").strip() for value in row.values() if isinstance(value, str)):
+        if _is_blank(row):
             continue  # Excel 常在檔尾留下只有逗號的空白列
         total += 1
         try:
@@ -637,13 +662,15 @@ async def import_csv(
             session.add(ItemBatch(
                 item_id=item.id, quantity=qty, expiry_date=expiry, received_at=today_taipei(),
             ))
-        to_create.append(item)
+        created += 1
+        if created % IMPORT_BATCH_ROWS == 0:
+            await session.flush()  # 分批送出，待寫入的物件數量有上限
 
-    if to_create:
+    if created:
         await session.commit()
 
     return ImportSummary(
-        created_count=len(to_create),
+        created_count=created,
         errors=errors,
         total_rows=total,
     )
