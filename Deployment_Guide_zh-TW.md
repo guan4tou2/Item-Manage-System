@@ -155,6 +155,14 @@ SMTP_FROM=ims@example.com
 - 服務在非標準的連接埠提供隱含 TLS 時，才需要明確設 `SMTP_SECURITY=ssl`。
 - 兩種方式都會驗證伺服器憑證。
 
+#### 用 Cloudflare 寄信（免費方案）
+
+網域已經在 Cloudflare 時可以不用另外找寄信服務。免費方案**只能寄給驗證過的地址**：每位家人的信箱都要先加到 Email Routing 的 Destination addresses，並由本人按下確認信。
+
+1. 在 Email Sending 為**子網域**（例如 `ims.example.com`）啟用寄信。會新增 `cf-bounce.ims`（MX、SPF、DKIM）與 `_dmarc.ims`，不影響主網域原本的信箱設定。啟用後要等幾分鐘才能寄。
+2. 建立只有 Email Sending 權限的 API 權杖。
+3. 填入 `.env`：`SMTP_HOST=smtp.mx.cloudflare.net`、`SMTP_PORT=465`、`SMTP_USER=api_token`、`SMTP_PASSWORD=（API 權杖）`、`SMTP_FROM=noreply@ims.example.com`。
+
 改完 `.env` 重新 `up`。確認方式：在登入頁按「忘記密碼？」寄一封重設信給自己；沒收到時看 `docker compose logs api`。主機需要能連出該 SMTP 伺服器的連接埠。
 
 ## 沒有 SMTP 時復原帳號
@@ -301,6 +309,20 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 ```
 
 `.env` 已經設了 `COMPOSE_PROFILES=tunnel` 的話，用 `up` 也可以。接著依[從外部驗證](#從外部驗證)確認。
+
+### 選用：在 Cloudflare 擋掉不需要的連線
+
+**只允許台灣連線**（免費方案有 5 條自訂規則）：Security › WAF › Custom rules，動作選 Block，運算式：
+
+```text
+(http.host eq "ims.example.com" and ip.src.country ne "TW" and not starts_with(http.request.uri.path, "/api/line/webhook"))
+```
+
+- LINE 平台從國外呼叫 webhook，所以要排除那個路徑。
+- 家人出國、使用國外 VPN 或 iCloud 私密轉送時會連不上，需要時先把規則關掉。
+- 條件一定要包含 `http.host`，才不會影響同一個網域的其他服務。
+
+**Bot Fight Mode** 是整個網域的開關，免費方案不能排除個別路徑。開啟的狀態下，一般瀏覽器、`curl` 與模擬的 LINE webhook 請求都沒有被擋；還沒有用真正的 LINE 平台測過。LINE 收不到回應時，先到 Security › Events 看是不是被它擋下。
 
 對整個網域套用 Cloudflare Access 之類的額外登入牆之前，先確認站台需要被外部服務直接呼叫的路徑已設為例外：`/api/line/webhook`（LINE 平台呼叫）以及 `/api/auth/oauth/line/callback`、`/api/auth/oauth/google/callback`（使用者的瀏覽器從 LINE／Google 導回）。
 
@@ -593,7 +615,7 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 - **受邀成員看得到家庭範圍的統計**，包含家人共用物品的數量；對他隱藏成本的物品不計入金額。
 - **通知會被撤下**：補貨到門檻以上、物品移到垃圾桶或永久刪除後，對應的通知會從通知頁移除。
 - **成員離開後**，他放在別人共用位置或分類裡的物品會變成沒有位置或未分類（物品本身不變）。
-- **CSV**：匯出檔以 UTF-8 BOM 開頭；匯入一次最多 5000 列。自行以程式讀取匯出檔時請用 `utf-8-sig` 解碼。
+- **CSV**：匯出檔以 UTF-8 BOM 開頭；匯入一次最多 5000 列，選檔後先預覽、確認才寫入，已經有的物品會略過。自行以程式讀取匯出檔時請用 `utf-8-sig` 解碼。
 - **刪除共用的分類前要先清空**；私人分類不變。
 - **SMTP**：連接埠 465 現在會自動使用隱含 TLS（見[Email（SMTP）](#emailsmtp)）。
 - **API 錯誤格式**：位置與分類的 `409`、上傳的 `400`／`413`／`415` 等回應的 `detail` 由字串改為 `{code, ...}` 物件。自行串接 API 的程式需要調整，細節見 [CHANGELOG](CHANGELOG.md)。
@@ -658,7 +680,8 @@ docker compose run --rm api alembic downgrade 0049   # 必須用新版映像執�
 下列項目在這一輪只以測試替身或模擬方式驗證。第一次上線時請當作需要自己確認的步驟，遇到與本文不符之處以實際行為為準。
 
 - **Cloudflare Tunnel**：[用指令與 API 建立通道](#不經儀表板用指令與-api-建立通道)的流程已在一台 Windows＋Docker Desktop 主機上以真實通道走過：`cloudflared` 註冊四條連線，從外部確認登入頁回應 200、`http://` 轉到 `https://`、回應帶 `Strict-Transport-Security`、nginx 記錄到的是訪客的真實 IP、沒有邀請碼的註冊回 403、`/api/docs` 回 404、連續打錯密碼後回 429。步驟 2、3 的 API 呼叫當時使用的是 `cert.pem` 內含的權杖，沒有另外建立 API 權杖；以另建的 API 權杖執行、以及 Zero Trust 儀表板的操作路徑沒有實際走過。
-- **SMTP 連接埠 465（隱含 TLS）**：以單元測試確認連線方式的選擇，沒有對真實的寄信服務寄信。
+- **SMTP 連接埠 465（隱含 TLS）**：以單元測試確認連線方式的選擇。Cloudflare Email Sending 已為子網域啟用，並以 API 送出一封測試信（已排入寄送）；還沒有用 SMTP 從本系統寄過。
+- **只允許台灣連線的 WAF 規則**：依國家封鎖在測試路徑上確認有效，規則開啟時從台灣連線正常；沒有從國外連線確認。
 - **`ENVIRONMENT=production` 經通道的完整登入**（Secure cookie）：只在 `http://localhost` 上以正式模式完成登入與操作；經公開網址、用手機與行動網路登入還沒有人實際做過。
 - **LINE Login 與 Google 登入**：沒有真實憑證；授權、換發 token 與 ID token 驗證以模擬的授權伺服器測試。主控台步驟未實際操作。
 - **LINE 官方帳號**：webhook 簽章、回覆、推播、群組加入事件與額度查詢皆未對真實 LINE 平台測試。
