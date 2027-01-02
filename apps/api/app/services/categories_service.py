@@ -146,6 +146,7 @@ async def update(session: AsyncSession, user_id: UUID, category_id: int, body: C
     if cascade:
         nodes = await repo.subtree(session, cat.id)
         if cat.household_id is not None and new_household != cat.household_id:
+            await household_service.detach_lost_taxonomy(session)
             foreign = await session.scalar(select(func.count(Item.id)).where(
                 Item.category_id.in_([node.id for node in nodes]),
                 Item.owner_id != cat.owner_id, Item.is_deleted.is_(False),

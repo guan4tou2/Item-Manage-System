@@ -9,7 +9,7 @@ from app.models.category import Category
 from app.models.group import Group, GroupMember
 from app.models.item import Item
 from app.models.location import Location
-from app.services.household_service import active_membership
+from app.services.household_service import active_membership, detach_lost_taxonomy
 
 
 async def create(session: AsyncSession, *, owner_id: UUID, name: str) -> Group:
@@ -72,6 +72,8 @@ async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
             await session.execute(
                 sa_update(model).where(model.household_id == group_id).values(household_id=None)
             )
+        # 樹回到私人後，其他人掛在上面的物品已經看不到它：解除連結。
+        await detach_lost_taxonomy(session)
     await session.commit()
     return (result.rowcount or 0) > 0
 
@@ -144,5 +146,7 @@ async def remove_member(
             await session.execute(sa_update(model).where(
                 model.household_id == group_id, model.owner_id == user_id,
             ).values(household_id=None))
+        # 離開的人看不到家庭的樹、留下的人看不到他收回的樹：兩邊的物品都解除連結。
+        await detach_lost_taxonomy(session)
     await session.commit()
     return (result.rowcount or 0) > 0

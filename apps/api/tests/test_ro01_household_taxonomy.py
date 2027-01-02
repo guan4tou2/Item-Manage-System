@@ -340,3 +340,102 @@ async def test_tag_filter_does_not_reveal_other_households_tag_names(client):
     # 編輯者看不到擁有者的私人物品，所以擁有者私人標籤的 id 對他沒有作用。
     private_only = await client.get("/api/items", headers=editor, params={"tag_ids": mine["機密"]})
     assert private_only.json()["items"] == []
+
+
+async def _private_item_in(client, headers, location_id=None, category_id=None, name="私人物品"):
+    body = {"name": name} | ({"location_id": location_id} if location_id else {}) | (
+        {"category_id": category_id} if category_id else {}
+    )
+    created = await client.post("/api/items", headers=headers, json=body)
+    assert created.status_code == 201, created.text
+    return created.json()
+
+
+async def test_removed_member_no_longer_holds_or_sees_the_shared_tree(client):
+    """安全複查 2：被移除的成員不能用自己的私人物品卡住擁有者的樹，也不再看到它的名稱。"""
+    owner, editor, _viewer, _outsider, group, _owner_id, editor_id = await _family(client, "hold")
+    kitchen, _fridge = await _kitchen(client, owner, group)
+    food = (await client.post(
+        "/api/categories", headers=owner, json={"name": "食品", "household_id": group},
+    )).json()
+    item = await _private_item_in(client, editor, kitchen["id"], food["id"])
+    assert item["location"]["path"] == "廚房" and item["category"]["name"] == "食品"
+
+    # 還是成員的時候，擁有者不能收回（他的物品真的在用）。
+    held = await client.patch(f"/api/locations/{kitchen['id']}", headers=owner, json={"household_id": None})
+    assert held.status_code == 409 and held.json()["detail"]["code"] == "in_use_by_members"
+
+    removed = await client.delete(f"/api/groups/{group}/members/{editor_id}", headers=owner)
+    assert removed.status_code == 204
+    after = (await client.get(f"/api/items/{item['id']}", headers=editor)).json()
+    assert after["location"] is None and after["category"] is None
+
+    renamed = await client.patch(f"/api/locations/{kitchen['id']}", headers=owner, json={"name": "秘密基地"})
+    assert renamed.status_code == 200
+    assert "秘密基地" not in (await client.get(f"/api/items/{item['id']}", headers=editor)).text
+    assert (await client.get("/api/items", headers=editor, params={"location_id": kitchen["id"]})).json()["total"] == 0
+
+    for path in (f"/api/locations/{kitchen['id']}", f"/api/categories/{food['id']}"):
+        unshared = await client.patch(path, headers=owner, json={"household_id": None})
+        assert unshared.status_code == 200, unshared.text
+
+
+async def test_leaving_member_takes_their_tree_and_others_items_are_detached(client):
+    owner, editor, _viewer, _outsider, group, _owner_id, editor_id = await _family(client, "hold2")
+    garage = (await client.post(
+        "/api/locations", headers=editor, json={"name": "車庫", "household_id": group},
+    )).json()
+    item = await _private_item_in(client, owner, garage["id"], name="腳踏車")
+    assert item["location"]["path"] == "車庫"
+
+    assert (await client.delete(f"/api/groups/{group}/members/{editor_id}", headers=editor)).status_code == 204
+    assert (await client.get(f"/api/items/{item['id']}", headers=owner)).json()["location"] is None
+    # 離開的人可以刪掉自己收回的空位置。
+    assert (await client.delete(f"/api/locations/{garage['id']}", headers=editor)).status_code == 204
+
+
+async def test_dissolving_the_household_detaches_members_items(client):
+    owner, editor, _viewer, _outsider, group, *_ = await _family(client, "hold3")
+    kitchen, fridge = await _kitchen(client, owner, group)
+    theirs = await _private_item_in(client, editor, fridge["id"])
+    mine = await _private_item_in(client, owner, fridge["id"], name="我的")
+
+    assert (await client.delete(f"/api/groups/{group}", headers=owner)).status_code == 204
+    assert (await client.get(f"/api/items/{theirs['id']}", headers=editor)).json()["location"] is None
+    assert (await client.get(f"/api/items/{mine['id']}", headers=owner)).json()["location"]["path"] == "廚房 / 冰箱"
+    blocked = await client.delete(f"/api/locations/{fridge['id']}", headers=owner)
+    assert blocked.status_code == 409 and blocked.json()["detail"]["items"] == 1  # 只剩擁有者自己的那一件
+
+
+async def test_expired_membership_is_cleaned_up_by_the_guard_and_the_daily_job(client, db_session):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.models.group import GroupMember
+    from app.services import expiry_scan
+
+    owner, editor, _viewer, _outsider, group, _owner_id, editor_id = await _family(client, "hold4")
+    kitchen, fridge = await _kitchen(client, owner, group)
+    in_fridge = await _private_item_in(client, editor, fridge["id"])
+    in_kitchen = await _private_item_in(client, editor, kitchen["id"], name="另一件")
+    await db_session.execute(update(GroupMember).where(GroupMember.user_id == editor_id).values(
+        expires_at=datetime.now(UTC) - timedelta(hours=1),
+    ))
+    await db_session.commit()
+
+    # 期限到了沒有事件；擁有者要刪除時，失效的連結不算數。
+    assert (await client.delete(f"/api/locations/{fridge['id']}", headers=owner)).status_code == 204
+    assert (await client.get(f"/api/items/{in_fridge['id']}", headers=editor)).json()["location"] is None
+
+    # 每日排程也會收尾。
+    await db_session.execute(update(GroupMember).where(GroupMember.user_id == editor_id).values(expires_at=None))
+    await db_session.commit()
+    again = await _private_item_in(client, editor, kitchen["id"], name="第三件")
+    await db_session.execute(update(GroupMember).where(GroupMember.user_id == editor_id).values(
+        expires_at=datetime.now(UTC) - timedelta(hours=1),
+    ))
+    await db_session.commit()
+    await expiry_scan.scan(db_session)
+    for item in (in_kitchen, again):
+        assert (await client.get(f"/api/items/{item['id']}", headers=editor)).json()["location"] is None

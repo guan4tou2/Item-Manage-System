@@ -21,7 +21,7 @@ from app.models.home import HomeRecord
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.repositories import expiry_alerts_repository as alerts_repo
-from app.services import food_service, jobs_service, notifications_service
+from app.services import food_service, household_service, jobs_service, notifications_service
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +168,14 @@ async def scan(
     day = today if today is not None else today_taipei()
     result = jobs_service.JobResult()
 
+    try:
+        # 限時檢視者的期限是查詢時才判斷的，沒有「到期」事件；每日在這裡收尾。
+        if await household_service.detach_lost_taxonomy(session):
+            await session.commit()
+    except Exception as exc:  # noqa: BLE001 — 不影響到期掃描
+        await session.rollback()
+        logger.exception("解除失效的位置／分類連結失敗")
+        result.errors.append(f"taxonomy: {type(exc).__name__}")
     try:
         result.processed, result.emitted = await _due_reminders(session, day)
     except Exception as exc:
