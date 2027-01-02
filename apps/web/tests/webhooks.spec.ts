@@ -54,10 +54,10 @@ test("webhook deliveries：列表、概覽、篩選、展開與重試", async ({
   await expect(table.getByText("網路錯誤", { exact: true })).toBeVisible()
   await expect(table.getByText("第1次", { exact: true })).toBeVisible()
 
-  // 概覽：成功率、最近成功（尚未成功 → —）
+  // 概覽：成功率、最近成功（尚未成功 → 還沒有）
   const stats = page.getByTestId("deliveries-stats")
   await expect(stats).toContainText("成功率0%（成功0／總1）")
-  await expect(stats).toContainText("最近成功：—")
+  await expect(stats).toContainText("最近成功：還沒有")
 
   // response excerpt 展開／收合
   await table.getByRole("button", { name: "顯示回應內容" }).click()

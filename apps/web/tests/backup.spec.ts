@@ -115,7 +115,9 @@ test("匯出下載＋create_only round-trip：B 匯入 A 的備份", async ({ br
   await pageB.goto("/items")
   await expect(pageB.getByRole("link", { name: "帳篷" })).toBeVisible()
   await expect(pageB.getByRole("link", { name: "睡袋" })).toBeVisible()
-  await expect(pageB.getByRole("button", { name: "重要" })).toBeVisible()
+  for (const name of ["帳篷", "睡袋"]) {
+    await expect(pageB.getByRole("row", { name: new RegExp(name) }).getByText("重要", { exact: true })).toBeVisible()
+  }
   await pageB.context().close()
 })
 
