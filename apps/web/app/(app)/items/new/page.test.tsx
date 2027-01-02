@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl"
-import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useAuthStore } from "@/lib/auth/auth-store"
@@ -143,44 +142,27 @@ describe("NewItemPage", () => {
     expect(await screen.findByRole("button", { name: "Restock pack" })).toBeInTheDocument()
   })
 
-  it("creates the item first, then the first batch when tracking is on", async () => {
-    const order: string[] = []
-    createItemMock.mockImplementation(async () => {
-      order.push("item")
-      return { id: "item-9" }
-    })
-    vi.mocked(batchApi.createBatch).mockImplementation(async () => {
-      order.push("batch")
-      return {} as never
-    })
-
-    renderPage()
-    fireEvent.click(screen.getByRole("button", { name: "enable-tracking" }))
-    fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
-
-    await waitFor(() => expect(batchApi.createBatch).toHaveBeenCalled())
-    expect(batchApi.createBatch).toHaveBeenCalledWith("item-9", { quantity: 4 }, "jwt")
-    expect(order).toEqual(["item", "batch"])
-  })
-
-  it("surfaces a toast when the first batch fails", async () => {
+  // RO-03：批次追蹤隨建立一次送出，數量 N 就是 N，不再補一個 POST /batches
+  it("sends track_batches with the visible quantity in the create request", async () => {
     createItemMock.mockResolvedValue({ id: "item-9" })
-    vi.mocked(batchApi.createBatch).mockRejectedValue(new Error("boom"))
 
     renderPage()
     fireEvent.click(screen.getByRole("button", { name: "enable-tracking" }))
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
-    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled())
+    await waitFor(() => expect(createItemMock).toHaveBeenCalled())
+    expect(createItemMock.mock.calls[0]?.[0]).toMatchObject({ track_batches: true, quantity: 4 })
+    expect(batchApi.createBatch).not.toHaveBeenCalled()
   })
 
-  it("skips batch creation when tracking stays off", async () => {
+  it("does not send track_batches when tracking stays off", async () => {
     createItemMock.mockResolvedValue({ id: "item-9" })
 
     renderPage()
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
     await waitFor(() => expect(createItemMock).toHaveBeenCalled())
+    expect(createItemMock.mock.calls[0]?.[0]).not.toHaveProperty("track_batches")
     expect(batchApi.createBatch).not.toHaveBeenCalled()
   })
 })

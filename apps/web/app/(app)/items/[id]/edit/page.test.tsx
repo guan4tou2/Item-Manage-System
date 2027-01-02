@@ -16,7 +16,7 @@ import { OfflineStorageError, type PendingItem } from "@/lib/offline/storage"
 
 const push = vi.hoisted(() => vi.fn())
 const updateMock = vi.hoisted(() => vi.fn())
-const createBatchMock = vi.hoisted(() => vi.fn())
+const enableBatchesMock = vi.hoisted(() => vi.fn())
 
 const itemFixture = {
   id: "item-1",
@@ -99,7 +99,7 @@ vi.mock("@/lib/hooks/use-items", async (importOriginal) => ({
 }))
 
 vi.mock("@/lib/hooks/use-batches", () => ({
-  useCreateBatch: () => ({ isPending: false, mutateAsync: createBatchMock }),
+  useEnableBatches: () => ({ isPending: false, mutateAsync: enableBatchesMock }),
 }))
 
 vi.mock("@/lib/hooks/use-categories", () => ({
@@ -137,7 +137,7 @@ describe("EditItemPage batch tracking", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     updateMock.mockResolvedValue({ updated_at: "2026-06-19T00:00:01Z" })
-    createBatchMock.mockResolvedValue({})
+    enableBatchesMock.mockResolvedValue({})
   })
 
   // RO-21：開關跟其他欄位一樣，按「儲存變更」才送出；按取消就什麼都沒變
@@ -148,17 +148,17 @@ describe("EditItemPage batch tracking", () => {
 
     await waitFor(() => expect(screen.getByTestId("tracking")).toHaveTextContent("true"))
     expect(screen.getByTestId("locked")).toHaveTextContent("false")
-    expect(createBatchMock).not.toHaveBeenCalled()
+    expect(enableBatchesMock).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
-    await waitFor(() => expect(createBatchMock).toHaveBeenCalledWith({}))
-    expect(updateMock.mock.invocationCallOrder[0] ?? 0).toBeLessThan(createBatchMock.mock.invocationCallOrder[0] ?? 0)
+    await waitFor(() => expect(enableBatchesMock).toHaveBeenCalledWith())
+    expect(updateMock.mock.invocationCallOrder[0] ?? 0).toBeLessThan(enableBatchesMock.mock.invocationCallOrder[0] ?? 0)
     await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
   })
 
   it("keeps the form and explains when enabling tracking fails after the save", async () => {
-    createBatchMock.mockRejectedValue(new Error("boom"))
+    enableBatchesMock.mockRejectedValue(new Error("boom"))
 
     renderPage()
 
@@ -326,7 +326,7 @@ describe("Phase 52 offline edit", () => {
     const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
     renderPage()
     fireEvent.click(await screen.findByRole("button", { name: "enable-tracking" }))
-    expect(createBatchMock).not.toHaveBeenCalled()
+    expect(enableBatchesMock).not.toHaveBeenCalled()
     expect(screen.getByText(enMessages.offline.unsyncedChanges)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ client_id: "original-key", base_updated_at: "original-base", created_at: "original-date", status: "pending" })))

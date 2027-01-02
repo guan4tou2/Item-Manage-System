@@ -1481,7 +1481,7 @@
         "packSizeInvalid": "Enter a whole number, 1 or more",
         "quantityMax": "Quantity is too large",
         "unitMax": "Unit must be 32 characters or fewer",
-        "trackQuantityMin": "Quantity must be at least 1 when the item has an expiry date or tracks batches"
+        "trackQuantityMin": "Quantity must be at least 1 when the item has an expiry date"
       },
       "formLabel": "Item details",
       "unit": "Unit",

@@ -643,8 +643,9 @@ export function ItemForm({
           setShowSummary(true)
           return
         }
-        // 批次至少要有 1 件：數量 0 時第一批建不起來，物品會停在半完成狀態
-        if (allowExpiryDate && tracking && values.quantity < 1) {
+        // 到期日屬於第一批：數量 0 就沒有批次可以掛（伺服器同樣會拒絕）。
+        // 只開批次追蹤、數量 0 是「還沒進貨」，可以存
+        if (allowExpiryDate && values.expiry_date && values.quantity < 1) {
           form.setError("quantity", { type: "server", message: t("items.form.validation.trackQuantityMin") })
           setFormErrors([])
           setShowSummary(true)

@@ -1481,7 +1481,7 @@
         "packSizeInvalid": "請輸入1以上的整數",
         "quantityMax": "數量太大",
         "unitMax": "單位不得超過32字元",
-        "trackQuantityMin": "有到期日或追蹤批次時，數量至少為1"
+        "trackQuantityMin": "填了到期日，數量至少要1"
       },
       "formLabel": "物品資料",
       "unit": "單位",

@@ -25,7 +25,7 @@ import { isApiError } from "@/lib/api/client"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
-import { useCreateBatch } from "@/lib/hooks/use-batches"
+import { useEnableBatches } from "@/lib/hooks/use-batches"
 import { useCategories } from "@/lib/hooks/use-categories"
 import { useItem, useUpdateItem } from "@/lib/hooks/use-items"
 import { useLocations } from "@/lib/hooks/use-locations"
@@ -100,7 +100,7 @@ export default function EditItemPage() {
   const [conflict, setConflict] = useState<ItemRead | null>(null)
   const [formKey, setFormKey] = useState(0)
   const update = useUpdateItem(id)
-  const enableBatches = useCreateBatch(id)
+  const enableBatches = useEnableBatches(id)
   const cats = useCategories()
   const locs = useLocations()
   const tags = useTags()
@@ -225,8 +225,8 @@ export default function EditItemPage() {
     }
     if (enableOnSave) {
       try {
-        // 省略 quantity → 既有數量併入第一批
-        await enableBatches.mutateAsync({})
+        // 既有數量併入第一批；數量 0 時不產生批次
+        await enableBatches.mutateAsync()
       } catch (error) {
         throw new ItemFormMessageError(describe(error, t("items.form.trackBatchesEnableFailed")))
       }

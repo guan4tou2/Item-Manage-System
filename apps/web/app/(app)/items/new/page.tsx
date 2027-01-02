@@ -120,11 +120,6 @@ export default function NewItemPage() {
       // 物品已建立、自訂欄位沒存好：留在表單上，再送一次會沿用同一個 Idempotency-Key，不會重複建立
       throw new ItemFormMessageError(t("items.form.customValuesFailed"))
     }
-    if (outcome.partial === "batch") {
-      toast.error(t("items.form.trackBatchesEnableFailed"))
-      router.push(`/items/${outcome.item.id}`)
-      return
-    }
     toast.success(t("items.toast.created", { name: values.name }))
     if (continuous && !editing) {
       setDefaults({ ...empty, category_id: values.category_id, location_id: values.location_id })

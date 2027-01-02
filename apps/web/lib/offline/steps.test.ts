@@ -30,7 +30,9 @@ it("create requests match the real online submission in payload, order and idemp
   const calls = capture()
   await submitItem(draft, draft.client_id, "token")
   expect(serializedSteps(draft)).toEqual(calls)
-  expect(calls).toHaveLength(6)
+  // 建立 1 次＋自訂欄位 4 次；批次隨建立送出，沒有另外的 POST /batches
+  expect(calls).toHaveLength(5)
+  expect(calls[0]).toMatchObject({ method: "POST", path: "/items", body: { track_batches: true, quantity: 2 } })
 })
 it.each([false, true])("update requests match online including tracked quantity (%s) and custom clear/write", async (tracking) => {
   const calls = capture()

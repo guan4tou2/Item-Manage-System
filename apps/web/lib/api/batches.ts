@@ -1,5 +1,6 @@
 import type { paths } from "@ims/api-types"
 import { apiFetch } from "./client"
+import type { ItemRead } from "./items"
 
 type BatchRead = paths["/api/items/{item_id}/batches"]["get"]["responses"]["200"]["content"]["application/json"][number]
 type BatchCreate = paths["/api/items/{item_id}/batches"]["post"]["requestBody"]["content"]["application/json"]
@@ -67,6 +68,17 @@ export async function consumeFefo(
     method: "POST", body: JSON.stringify(body), accessToken,
   })
   return (await res.json()) as BatchConsumeResult
+}
+
+/** 把既有物品改成批次追蹤（冪等）；數量 0 時不產生批次。 */
+export async function enableBatches(
+  itemId: string,
+  accessToken: string | null,
+): Promise<ItemRead> {
+  const res = await apiFetch(`/items/${itemId}/batches/enable`, {
+    method: "POST", accessToken,
+  })
+  return (await res.json()) as ItemRead
 }
 
 export async function disableBatches(
