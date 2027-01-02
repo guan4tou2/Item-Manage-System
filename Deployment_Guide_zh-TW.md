@@ -58,22 +58,22 @@ Copy-Item .env.example .env
 
 註冊預設為邀請制（`REGISTRATION_MODE=invite`）。資料庫還沒有任何帳號時，第一個註冊的人不需要邀請，**並自動成為管理員**。
 
-1. 服務啟動後，立刻在部署主機或家中區域網路開啟 `http://localhost/signup`（或主機的區域網路位址），頁面會顯示「這是本站的第一個帳號，建立後會成為管理員」。
-2. 建立你自己的帳號。登入後「設定」會出現「邀請」「成員管理」等管理頁面。
+1. 服務啟動後，立刻在部署主機或家中區域網路開啟 `http://localhost/`（或主機的區域網路位址）。站台還沒有帳號時，登入頁會顯示「本站還沒有帳號。」與「建立第一個帳號」；按下後（或直接開啟 `/signup`）頁面會顯示「這是本站的第一個帳號，建立後會成為管理員。」。
+2. 建立你自己的帳號。登入後進入「首頁」；「設定」的「家庭成員」群組會出現「成員管理」與「邀請」，「進階」群組會出現「系統健康」與「稽核記錄」。
 3. 之後的家人一律用「設定 › 邀請」產生的連結加入。
 
 **在完成這一步之前不要啟用通道或對外開放**：第一個連到註冊頁的人會取得管理員權限。
 
 ## 第一次對外上線的順序
 
-順序有意義：先有管理員帳號，再開對外入口。做完「必要步驟」，站台就能完整使用：家人用手機或電腦的瀏覽器開啟 HTTPS 網址、以帳號密碼登入、安裝到主畫面、掃碼、收站內通知，都不需要任何 LINE 或 Google 設定。
+順序有意義：先有管理員帳號，再開對外入口。做完「必要步驟」，站台就能完整使用：家人用手機或電腦的瀏覽器開啟 HTTPS 網址、以使用者名稱與密碼登入、安裝到主畫面、掃描、收站內通知，都不需要任何 LINE 或 Google 設定。
 
 ### 必要步驟
 
 1. **啟動前**：複製 `.env.example` 為 `.env`，換掉 `POSTGRES_PASSWORD`（`DATABASE_URL` 裡的密碼要一致）與 `JWT_SECRET`。資料庫密碼只在第一次建立 volume 時生效，之後改 `.env` 不會改變資料庫裡的密碼。
 2. **在區域網路啟動並建立自己的帳號**：`make up`（Windows：`./scripts/ims.ps1 up`），依[建立第一個帳號](#建立第一個帳號)完成，確認自己是管理員。此時 `ENVIRONMENT` 維持 `dev`，才能從區域網路的 HTTP 網址登入。
 3. **切換為正式設定**：在 `.env` 設定 `ENVIRONMENT=production`、`PUBLIC_WEB_URL=https://你的網域`、`CORS_ORIGINS=["https://你的網域"]`，並確認 `REGISTRATION_MODE=invite`。
-4. **建立 Cloudflare Tunnel**：依[對外開放](#對外開放cloudflare-tunnel)取得 token，Public Hostname 的服務指向 `http://nginx:8080`；在 `.env` 填入 `TUNNEL_TOKEN`、`COMPOSE_PROFILES=tunnel`、`HTTP_BIND=127.0.0.1`，再執行一次 `up`。
+4. **建立 Cloudflare Tunnel**：依[對外開放](#對外開放cloudflare-tunnel)取得 token（用儀表板，或用[指令與 API](#不經儀表板用指令與-api-建立通道)），Public Hostname 的服務指向 `http://nginx:8080`；在 `.env` 填入 `TUNNEL_TOKEN`、`COMPOSE_PROFILES=tunnel`、`HTTP_BIND=127.0.0.1`，再執行一次 `up`。
 5. **用 HTTPS 網址登入**，確認步驟 2 的帳號可以登入。之後家人在家裡也用這個網址。
 6. **驗證**：依[上線後檢查](#上線後檢查)的必要項目逐項確認。
 7. **邀請家人**：在「設定 › 邀請」產生連結傳給家人。家人用手機或電腦的瀏覽器開啟、建立帳號，並可安裝到主畫面（見[使用手冊](User_Manual_zh-TW.md#用手機或電腦的瀏覽器使用)）。
@@ -90,7 +90,7 @@ Copy-Item .env.example .env
 | Google 登入 | 登入頁多一個「使用 Google 登入」 | Google OAuth 用戶端 | [Google 登入](#google-登入) |
 | LINE 官方帳號 | 在 LINE 收通知、家庭 LINE 群組摘要與查詢指令 | LINE 官方帳號（Messaging API channel） | [LINE 官方帳號](#line-官方帳號messaging-api) |
 | 條碼外部查詢 | 掃到沒登記的條碼時查公開資料庫 | 不需要 | `.env` 設 `BARCODE_EXTERNAL_LOOKUP_ENABLED=true` |
-| Email 通知與密碼重設信 | 忘記密碼可自助重設 | SMTP 帳號 | `.env` 的 `SMTP_*` |
+| Email 通知與密碼重設信 | 忘記密碼可自助重設 | SMTP 帳號 | [Email（SMTP）](#emailsmtp) |
 
 同時要用 LINE 登入與 LINE 官方帳號時，兩個 channel 請建在同一個 Provider 底下。每加一項，改完 `.env` 重新 `up`，再做[上線後檢查](#上線後檢查)的對應選用項目。
 
@@ -107,6 +107,7 @@ Copy-Item .env.example .env
 | `CORS_ORIGINS` | JSON 陣列，例如 `["https://ims.example.com"]` |
 | `PUBLIC_WEB_URL` | 實際對外網址，用於 QR、通知信連結、邀請連結與第三方登入回呼；必須是 https 才能啟用 LINE／Google 登入 |
 | `REGISTRATION_MODE` | `invite`（預設，未設定也是）或 `open`。家用部署維持 `invite` |
+| `SHARE_NEW_ROOTS_WITH_HOUSEHOLD` | 預設 `true`：家庭群組的擁有者或管理員（只管理一個家庭群組時）新建的最上層位置與分類，沒有另外選擇時預設與家庭共用。設為 `false` 則一律預設私人。只影響之後新建的，不改動既有資料；一般成員新建的一律預設私人 |
 | `LINE_LOGIN_CHANNEL_ID`、`LINE_LOGIN_CHANNEL_SECRET` | 選填；兩者都有值才出現「使用 LINE 登入」（見[LINE 登入](#line-登入line-login)） |
 | `GOOGLE_OAUTH_CLIENT_ID`、`GOOGLE_OAUTH_CLIENT_SECRET` | 選填；兩者都有值才出現「使用 Google 登入」（見[Google 登入](#google-登入)） |
 | `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`LINE_BOT_BASIC_ID` | 選填；LINE 官方帳號的 webhook 簽章、回覆與推播、加好友連結（見[LINE 官方帳號](#line-官方帳號messaging-api)） |
@@ -128,9 +129,37 @@ API 的 `MEDIA_DIR` 由 Compose 設為 `/app/media` 並掛載 `media` volume。W
 
 改完 `.env` 後重新執行 `up`，Compose 會以新設定重建受影響的容器。機密（secret、token、密碼）只寫在 `.env`，不要貼到聊天、issue 或截圖裡。
 
+## Email（SMTP）
+
+選用。設定後可以寄密碼重設信與 Email 通知；`SMTP_HOST` 與 `SMTP_FROM` 都有值才會寄信。
+
+```dotenv
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURITY=auto
+SMTP_USER=（SMTP 帳號）
+SMTP_PASSWORD=（SMTP 密碼）
+SMTP_FROM=ims@example.com
+```
+
+`SMTP_SECURITY` 決定連線怎麼加密：
+
+| 值 | 行為 |
+|------|------|
+| `auto`（預設） | `SMTP_PORT` 是 465 時用隱含 TLS（一連上就加密），其他連接埠用 STARTTLS |
+| `starttls` | 一律先以明文連線再升級為 TLS（常見於 587） |
+| `ssl` | 一律用隱含 TLS（常見於 465） |
+
+- **只開 465 的寄信服務**（例如 Cloudflare 的 `smtp.mx.cloudflare.net`）：把 `SMTP_PORT` 設為 `465`，`SMTP_SECURITY` 維持 `auto` 即可，不需要另外設 `ssl`。
+- 原本使用 587 與 STARTTLS 的設定不用改。
+- 服務在非標準的連接埠提供隱含 TLS 時，才需要明確設 `SMTP_SECURITY=ssl`。
+- 兩種方式都會驗證伺服器憑證。
+
+改完 `.env` 重新 `up`。確認方式：在登入頁按「忘記密碼？」寄一封重設信給自己；沒收到時看 `docker compose logs api`。主機需要能連出該 SMTP 伺服器的連接埠。
+
 ## 沒有 SMTP 時復原帳號
 
-在部署主機的專案目錄執行互動式指令，以帳號名稱（不是 Email）指定本人或家人的帳號：
+在部署主機的專案目錄執行互動式指令，以使用者名稱（不是 Email）指定本人或家人的帳號：
 
 ```bash
 docker compose exec api python scripts/reset_password.py ACCOUNT_USERNAME
@@ -180,11 +209,104 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 
 瀏覽 `https://ims.example.com` 並登入；回應應帶有 `Strict-Transport-Security`。沒有填 `TUNNEL_TOKEN` 就啟用 `tunnel` profile 時，`cloudflared` 會不斷重啟並在日誌顯示 token 無效，其餘服務不受影響。若通道要停用，移除 `COMPOSE_PROFILES=tunnel` 後 `make down && make up`。
 
+### 不經儀表板：用指令與 API 建立通道
+
+不想在 Zero Trust 儀表板操作時，可以用 `cloudflared` 容器加上 Cloudflare API 完成同一件事。結果一樣是**遠端管理的通道**：ingress 存在 Cloudflare，主機上的 `cloudflared` 服務只需要 `TUNNEL_TOKEN`，與本專案的 `docker-compose.yml` 相容。
+
+以下步驟依 Cloudflare 的公開文件撰寫，網域一律以 `ims.example.com`、通道名稱以 `ims-home` 為例。過程中出現的通道 ID、帳號 ID、API 權杖與 token 都不要貼到聊天、issue 或截圖裡。
+
+**1. 登入，取得 `cert.pem`**
+
+用與 Compose 相同版本的映像執行登入，憑證存到使用者資料夾底下的 `.cloudflared`：
+
+```powershell
+# Windows（PowerShell）
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.cloudflared" | Out-Null
+docker run --rm -it -v "$env:USERPROFILE\.cloudflared:/home/nonroot/.cloudflared" cloudflare/cloudflared:2026.12.2 tunnel login
+```
+
+```bash
+# Linux／macOS
+mkdir -p "$HOME/.cloudflared"
+docker run --rm -it -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" cloudflare/cloudflared:2026.12.2 tunnel login
+```
+
+容器裡沒有瀏覽器，指令會印出一個網址。用自己的瀏覽器開啟、登入 Cloudflare 並選擇要使用的網域，完成後 `.cloudflared` 資料夾會多一個 `cert.pem`。Linux 上若寫不進去，先讓該資料夾對容器內的使用者可寫。
+
+`cert.pem` 內含可以管理這個帳號通道與 DNS 的權杖，等同帳號層級的憑證：不要提交進版本庫、不要放進專案目錄。設定完成後可以刪除；要作廢時到 Cloudflare 的 **My Profile → API Tokens** 刪除對應的 Cloudflare Tunnel API Token。
+
+**2. 建立通道**
+
+建議直接用 API 建立遠端管理的通道。需要一個具有 **Account › Cloudflare Tunnel › Edit** 權限的 API 權杖（在 **My Profile → API Tokens** 建立），以及帳號 ID。以下以環境變數 `CLOUDFLARE_API_TOKEN`、`ACCOUNT_ID` 表示，請只在目前的終端設定，不要寫進檔案。Windows 的 PowerShell 請把 `curl` 寫成 `curl.exe`。
+
+```bash
+curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/cfd_tunnel" \
+  --request POST \
+  --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data '{"name":"ims-home","config_src":"cloudflare"}'
+```
+
+回應的 `result.id` 是通道 ID，下面以 `TUNNEL_ID` 表示。
+
+也可以用 `cloudflared tunnel create ims-home`（同樣掛載步驟 1 的資料夾）。這樣建立的是本機管理的通道，還會在 `.cloudflared` 產生一個憑證 JSON 檔；它要搭配本專案只帶 token 的 `cloudflared` 服務，仍須用步驟 3 把 ingress 存到 Cloudflare。這個轉換沒有在本專案驗證過，因此建議用 API 建立。
+
+**3. 設定 ingress，指向 `http://nginx:8080`**
+
+把下列內容存成 `ingress.json`（放在專案目錄以外，用完刪除）：
+
+```json
+{
+  "config": {
+    "ingress": [
+      { "hostname": "ims.example.com", "service": "http://nginx:8080" },
+      { "service": "http_status:404" }
+    ]
+  }
+}
+```
+
+```bash
+curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID/configurations" \
+  --request PUT \
+  --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data "@ingress.json"
+```
+
+- 服務位址必須是 `http://nginx:8080`。`nginx` 是 Compose 網路內的服務名稱；`:8080` 是只有 Compose 網路連得到、會採用 `CF-Connecting-IP` 的入口。**不要**填 `nginx:80`、`localhost` 或主機位址，也不要在 `docker-compose.yml` 發佈 `8080`（見[TLS 與 proxy](#tls-與-proxy)）。
+- 最後一條沒有 `hostname` 的規則是必要的，沒有對應主機名稱的請求會得到 404。
+
+**4. 建立 DNS 紀錄**
+
+```bash
+docker run --rm -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" cloudflare/cloudflared:2026.12.2 tunnel route dns ims-home ims.example.com
+```
+
+Windows 把 `$HOME/.cloudflared` 換成 `$env:USERPROFILE\.cloudflared`。這會建立一筆指向 `<通道 ID>.cfargotunnel.com` 的 CNAME。`ims-home` 也可以換成通道 ID。
+
+**5. 取得 token 並寫進 `.env`**
+
+```bash
+docker run --rm -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" cloudflare/cloudflared:2026.12.2 tunnel token ims-home
+```
+
+或用 API：`GET https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID/token`，token 在回應的 `result`。把那一長串填進 `.env` 的 `TUNNEL_TOKEN`，其餘變數與[二、在部署主機的 `.env`](#二在部署主機的-env)相同。
+
+**6. 以 `tunnel` profile 啟動**
+
+```bash
+make up-tunnel                 # Windows：./scripts/ims.ps1 up-tunnel
+docker compose logs cloudflared   # 應出現 Registered tunnel connection
+```
+
+`.env` 已經設了 `COMPOSE_PROFILES=tunnel` 的話，用 `up` 也可以。接著依[從外部驗證](#從外部驗證)確認。
+
 對整個網域套用 Cloudflare Access 之類的額外登入牆之前，先確認站台需要被外部服務直接呼叫的路徑已設為例外：`/api/line/webhook`（LINE 平台呼叫）以及 `/api/auth/oauth/line/callback`、`/api/auth/oauth/google/callback`（使用者的瀏覽器從 LINE／Google 導回）。
 
 ## LINE 登入（LINE Login）
 
-選用。不設定時登入頁只有帳號密碼，其他功能不受影響。
+選用。不設定時登入頁只有使用者名稱與密碼，其他功能不受影響。
 
 以下主控台步驟依 LINE 的公開文件撰寫，介面名稱可能隨改版不同；本專案尚未以真實 channel 走過一遍。
 
@@ -332,16 +454,53 @@ make backup-verify   # 驗證最新一份
 3. 用無痕視窗開啟 `https://你的網域/signup`：應顯示本站採邀請制，無法直接建立帳號。
 4. 在「設定 › 邀請」建立一個邀請，用無痕視窗開啟連結，確認顯示邀請有效；測試完撤銷。
 5. 從區域網路的另一台裝置開啟 `http://主機位址/`：設定 `HTTP_BIND=127.0.0.1` 後應該連不上。
-6. 用**手機**的瀏覽器開啟 HTTPS 網址並登入：可以安裝到主畫面，「掃碼」能開啟相機。再用**電腦**的瀏覽器登入同一個帳號，確認資料一致。
+6. 用**手機**的瀏覽器開啟 HTTPS 網址並登入：可以安裝到主畫面，「掃描」能開啟相機。再用**電腦**的瀏覽器登入同一個帳號，確認資料一致。
 7. `docker compose exec scheduler python scripts/scheduler.py --list` 列出各工作與上次執行時間。
 8. `make backup` 後 `make backup-verify` 通過，主機的 `BACKUP_DIR` 有新的資料夾。
 9. 管理員在「設定 › 系統健康」看到備份與排程的最近紀錄。
+
+### 從外部驗證
+
+在**不在家中網路**的裝置上執行（例如手機分享的網路），確認對外看到的是預期的行為。把 `ims.example.com` 換成自己的網域。
+
+| 檢查 | 指令 | 預期 |
+|------|------|------|
+| 服務有回應 | `curl -s https://ims.example.com/api/health` | `{"status":"ok","service":"ims-api"}` |
+| 資料庫可用 | `curl -s https://ims.example.com/api/health/ready` | `{"status":"ready"}` |
+| HSTS | `curl -sI https://ims.example.com/` | 標頭裡有 `strict-transport-security` |
+| HTTP 會導向 HTTPS | `curl -sI http://ims.example.com/` | `301`，`location` 是 `https://` 開頭 |
+| 未簽章的 LINE webhook 被拒絕 | `curl -s -o /dev/null -w "%{http_code}" -X POST https://ims.example.com/api/line/webhook -d "{}"` | `401`（已設定 LINE 官方帳號）或 `503`（沒有設定）。**不應該是 `200`** |
+| API 文件頁關閉 | `curl -s -o /dev/null -w "%{http_code}" https://ims.example.com/api/docs`，以及 `/api/redoc`、`/api/openapi.json` | 都是 `404` |
+| 註冊需要邀請 | 用無痕視窗開啟 `https://ims.example.com/signup` | 顯示本站採邀請制，沒有表單 |
+| 區域網路不能繞過 | 從家中另一台裝置開啟 `http://主機位址/` | 連不上（`HTTP_BIND=127.0.0.1`） |
+
+Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道指到了 `nginx:80`；API 文件頁回 `200`，代表 `ENVIRONMENT` 還是 `dev` 或設了 `API_DOCS_ENABLED=true`。
+
+### 正式環境設定一覽
+
+對外開放前，`.env` 應該是：
+
+| 設定 | 值 | 沒設好的後果 |
+|------|------|------|
+| `ENVIRONMENT` | `production` | cookie 沒有 `Secure`、API 文件頁開著、接受範例 `JWT_SECRET` |
+| `JWT_SECRET`、`POSTGRES_PASSWORD` | 自己產生的值 | 使用範例值時，`production` 會拒絕啟動（`JWT_SECRET`） |
+| `PUBLIC_WEB_URL` | `https://ims.example.com` | 邀請連結、QR、通知信的連結指向錯的網址；LINE／Google 登入不啟用 |
+| `CORS_ORIGINS` | `["https://ims.example.com"]` | 瀏覽器的跨來源請求被拒 |
+| `HTTP_BIND` | `127.0.0.1` | 區域網路可以不經 Cloudflare、以 HTTP 直接連入 |
+| `REGISTRATION_MODE` | `invite`（預設） | 任何連得到網址的人都能建立帳號 |
+| `TUNNEL_TOKEN`、`COMPOSE_PROFILES` | token、`tunnel` | 通道不會啟動 |
+
+另外確認：
+
+- **第一個帳號是你自己**。第一個註冊的帳號會成為管理員，必須在對外開放前建立（見[建立第一個帳號](#建立第一個帳號)）。
+- **備份有在跑，而且有複製到別的裝置**（見[自動備份](#自動備份)）。
+- `docker-compose.yml` 的 `ports:` 沒有發佈 `8080`。
 
 ### 選用項目（有設定才需要）
 
 - **LINE／Google 登入**：登入頁出現對應按鈕，並以自己的帳號在「設定 › 登入方式」連結後實際登入一次。
 - **LINE 官方帳號**：Webhook 的 Verify 成功；在「設定 › 通知管道」產生綁定碼並完成綁定；「設定 › 提醒排程」按「傳送測試通知」後 LINE 收到訊息。
-- **條碼外部查詢**：在「掃碼」輸入一個家中沒有的商品條碼，畫面顯示查詢結果或「公開資料庫查無此條碼」，而不是「外部商品查詢未啟用」。
+- **條碼外部查詢**：在「掃描」輸入一個家中沒有的商品條碼，畫面顯示查詢結果或「公開資料庫查無此條碼」，而不是「外部商品查詢未啟用」。
 
 ## 驗證與資料保存
 
@@ -403,6 +562,56 @@ make backup-verify   # 驗證最新一份
 
   降到 `0048` 會刪除 LINE 綁定碼、家庭 LINE 群組綁定、webhook 去重紀錄與 `line_user_links.verified_at`；降到 `0047` 會再刪除所有第三方登入連結與邀請。只用 LINE／Google 登入、沒有設定密碼的帳號之後無法登入，需由維護者以[互動式帳號復原](#沒有-smtp-時復原帳號)設定密碼。
 
+## 升級到 Phase 59（介面改版與實測修正）
+
+### 升級
+
+1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`），並把備份複製到另一台裝置。這次升級會改資料庫結構，建議另做一次[停機完整備份](docs/operations/service-backup.md)。
+2. 取得新版程式碼。
+3. 對照新的 [`.env.example`](.env.example)。新增的變數只有 `SMTP_SECURITY`（預設 `auto`）與 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`（預設 `true`），沒有加也能啟動。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy` 與 `0051_scoped_root_names`。
+5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
+6. 請家人重新整理頁面；已安裝到主畫面的裝置出現「有新版本可用」時按「查看更新」。
+
+兩個 migration 做的事：
+
+- `0050`：在 `locations` 與 `categories` 加上可為空的 `household_id`。既有資料列的值是空的，也就是維持私人。
+- `0051`：把最上層位置與分類的名稱唯一索引拆成「私人」與「共用」兩條。只換索引，不搬動也不改名任何資料列。
+
+兩者已在 PostgreSQL 16 上以還原的實際測試資料副本驗證：`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。
+
+### 既有的位置與分類：不需要做任何事
+
+- 升級後，每個人原有的位置與分類**全部維持私人**，不會自動共用，也不會自動合併。
+- 要讓全家用同一套，由其中一人在最上層的位置或分類選「與家庭共用」，其他人把物品搬過去。步驟見[使用手冊](User_Manual_zh-TW.md#共用位置與分類)。
+- **之後新建的**最上層位置與分類：建立者是家庭群組的擁有者或管理員（只管理一個家庭群組）時預設與家庭共用，表單上可以取消；其他人預設私人。要全站改成一律預設私人，設 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD=false`。
+
+### 這次升級會改變的行為
+
+- **網址**：`/` 不再是介紹頁，未登入時轉到 `/login`，登入後到 `/dashboard`。`/categories` 轉到 `/settings/taxonomy`。書籤不用改，會自動轉址。
+- **家庭編輯者的權限放寬**：編輯者可以修改、借出與歸還家人共用的物品。不希望某位家人修改時，把他的角色改成檢視者。
+- **受邀成員看得到家庭範圍的統計**，包含家人共用物品的數量；對他隱藏成本的物品不計入金額。
+- **通知會被撤下**：補貨到門檻以上、物品移到垃圾桶或永久刪除後，對應的通知會從通知頁移除。
+- **成員離開後**，他放在別人共用位置或分類裡的物品會變成沒有位置或未分類（物品本身不變）。
+- **CSV**：匯出檔以 UTF-8 BOM 開頭；匯入一次最多 5000 列。自行以程式讀取匯出檔時請用 `utf-8-sig` 解碼。
+- **刪除共用的分類前要先清空**；私人分類不變。
+- **SMTP**：連接埠 465 現在會自動使用隱含 TLS（見[Email（SMTP）](#emailsmtp)）。
+- **API 錯誤格式**：位置與分類的 `409`、上傳的 `400`／`413`／`415` 等回應的 `detail` 由字串改為 `{code, ...}` 物件。自行串接 API 的程式需要調整，細節見 [CHANGELOG](CHANGELOG.md)。
+- 邀請檢查與第三方登入的失敗計數會在部署當下歸零；登入鎖定不受影響。
+
+### 回復到升級前
+
+建議的做法仍是**還原升級前的備份**。只降資料庫版本時：
+
+```bash
+docker compose stop web api scheduler
+docker compose run --rm api alembic downgrade 0049   # 必須用新版映像執行
+# 接著 checkout 舊版程式碼，再 make up
+```
+
+- 降到 `0050`：同一個擁有者若有同名的私人與共用最上層位置（或分類），除了最早的一筆以外，名稱後面會加上 ` #id`；資料保留。
+- 降到 `0049`：移除 `household_id`，所有共用的位置與分類回到各自擁有者的私人範圍，家人會看不到；物品上的位置與分類不變。
+
 ## 疑難排解
 
 以下是本專案在 Windows 11 主機安裝與測試過程中實際遇到的問題，以及對外上線時常見的設定錯誤。
@@ -423,7 +632,7 @@ make backup-verify   # 驗證最新一份
 | 現象 | 原因與處理 |
 |------|------------|
 | 用區域網路的 `http://主機位址/` 登入後馬上又回到登入頁 | `ENVIRONMENT` 不是 `dev` 時 refresh cookie 帶 `Secure`，瀏覽器不會在一般 HTTP 連線儲存它。改用 HTTPS 網址；只在區域網路試用時維持 `ENVIRONMENT=dev` |
-| 掃碼頁無法開啟相機、無法安裝到主畫面、Web Push 無法訂閱 | 瀏覽器只在 HTTPS（或 `localhost`）提供相機、Service Worker 與推播。手機請用 HTTPS 網址 |
+| 掃描頁無法開啟相機、無法安裝到主畫面、Web Push 無法訂閱 | 瀏覽器只在 HTTPS（或 `localhost`）提供相機、Service Worker 與推播。手機請用 HTTPS 網址 |
 | 註冊頁顯示本站採邀請制 | 預設行為。第一個帳號以外都需要邀請連結；管理員到「設定 › 邀請」建立 |
 | 沒有人是管理員，或管理員是不認識的人 | 第一個註冊的帳號會成為管理員。若對外開放前沒有先建立自己的帳號，請停止通道、從備份還原或重建資料庫後重來 |
 | 登入頁沒有「使用 LINE／Google 登入」 | ID 與 secret 要成對填寫；`PUBLIC_WEB_URL` 必須是 https；改完 `.env` 要重新 `up` |
@@ -435,6 +644,8 @@ make backup-verify   # 驗證最新一份
 | 現象 | 原因與處理 |
 |------|------------|
 | `cloudflared` 不斷重啟 | `TUNNEL_TOKEN` 空白或錯誤；`docker compose logs cloudflared` 會顯示原因 |
+| 通道已連線，但對外網址回 503 或 404 | 通道在 Cloudflare 沒有 ingress 規則，或 `hostname` 與實際網域不同。用儀表板的 Public Hostname 或[設定 ingress 的 API](#不經儀表板用指令與-api-建立通道)補上 |
+| 對外網址顯示 Cloudflare 錯誤 1016 | DNS 的 CNAME 指向的通道沒有在執行；確認 `cloudflared` 容器在跑 |
 | 對外網址回 502 或 Bad Gateway | Public Hostname 的服務不是 `http://nginx:8080`，或 `nginx` 尚未 healthy |
 | 經通道登入時被判定為同一個來源而過早鎖定，或沒有 HSTS | 服務指到了 `nginx:80`。改為 `nginx:8080` |
 | LINE Webhook Verify 失敗 | `503`：沒填 `LINE_CHANNEL_SECRET`；`401`：secret 不符。若 `docker compose logs nginx` 沒有對應的請求，檢查網址、Cloudflare 的存取或安全規則是否擋下 LINE 的呼叫 |
@@ -446,7 +657,8 @@ make backup-verify   # 驗證最新一份
 
 下列項目在這一輪只以測試替身或模擬方式驗證。第一次上線時請當作需要自己確認的步驟，遇到與本文不符之處以實際行為為準。
 
-- **真實的 Cloudflare Tunnel**：沒有以真實 token 建立通道。`nginx:8080` 的信任鏈（`CF-Connecting-IP`、`X-Forwarded-Proto`、HSTS）是以自行送出的標頭模擬。
+- **真實的 Cloudflare Tunnel**：沒有以真實 token 建立通道。`nginx:8080` 的信任鏈（`CF-Connecting-IP`、`X-Forwarded-Proto`、HSTS）是以自行送出的標頭模擬。[用指令與 API 建立通道](#不經儀表板用指令與-api-建立通道)的步驟依 Cloudflare 公開文件撰寫，沒有在本專案的測試中執行。
+- **SMTP 連接埠 465（隱含 TLS）**：以單元測試確認連線方式的選擇，沒有對真實的寄信服務寄信。
 - **`ENVIRONMENT=production` 經通道的完整登入**（Secure cookie）。
 - **LINE Login 與 Google 登入**：沒有真實憑證；授權、換發 token 與 ID token 驗證以模擬的授權伺服器測試。主控台步驟未實際操作。
 - **LINE 官方帳號**：webhook 簽章、回覆、推播、群組加入事件與額度查詢皆未對真實 LINE 平台測試。
