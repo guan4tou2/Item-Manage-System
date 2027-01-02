@@ -4,7 +4,23 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 主要的使用方式是瀏覽器：手機與電腦是同一個網站、同一套功能，可安裝成 PWA。LINE 登入、Google 登入、LINE 通知與 LINE 群組機器人是選用的附加功能，各節標示「選用」者不設定也不影響其他功能。
 
-依使用者任務查需求、功能入口與限制，先看[需求與功能對照](docs/product/requirements-features.md)。高階總覽請看 [README.md](README.md)；逐 phase 變更請看 [CHANGELOG.md](CHANGELOG.md)。
+依使用者任務查需求、功能入口與限制，先看[需求與功能對照](docs/product/requirements-features.md)。高階總覽請看 [README.md](README.md)；逐 phase 變更請看 [CHANGELOG.md](CHANGELOG.md)；操作步驟請看[使用手冊](User_Manual_zh-TW.md)。
+
+---
+
+## 介面與導覽（Phase 59）
+
+桌面（1024px 以上）與手機同等重要，各自設計；平板直向使用手機的導覽。設計規則見 [DESIGN.md](DESIGN.md)，介面用語見[用語表](docs/design/glossary.md)。
+
+- **到達頁**：`/` 未登入時轉到 `/login`，登入後到 `/dashboard`（首頁）。工作階段結束後登入頁帶 `?next=`，登入完回到原頁；只接受站內路徑，自己登出不帶
+- **桌面頁首**：直接列出首頁、物品、掃描、採買、我的家、統計（下拉含報表）、盤點、位置、清單、家人共用；放不下時由後往前收進「更多」（以量測決定，不是固定斷點），「更多」固定有「分類與標籤」與「設定」。入口定義在 `apps/web/components/shell/nav-items.ts`
+- **手機底欄**：五格，依序為首頁、物品、掃描（正中）、採買、我的家；其餘從左上角的選單進入。通知只在頁首的鈴鐺
+- **路由**：`/categories` 只剩轉址到 `/settings/taxonomy`（分類與標籤）；位置只在 `/locations`；盤點分成 `/stocktakes` 與 `/stocktakes/[id]`；桌面的 `/settings` 直接進入 `/settings/profile`
+- **設定**：分成帳號、通知、家庭成員、資料、選用的連線、進階六組。桌面左側常駐分區清單，手機與平板是分組清單加搜尋。管理員頁面不列給一般成員
+- **共用的狀態**：每個區塊各自有載入、空白、錯誤與「重試」；讀取請求 12 秒逾時；兩個以上區塊連不上伺服器時顯示連線橫幅與「全部重試」，伺服器恢復後自動重試
+- **可復原的動作不確認**：取用、補貨、移到垃圾桶、刪除通知與清單項目改為完成後提供「復原」；不可復原的動作才跳確認框，標題寫出對象
+- **表單**：行內驗證與頂端錯誤摘要取代瀏覽器原生提示；所有表單明確使用 `method="post"`，頁面載入完成前送出也不會把欄位值帶進網址
+- **已移除**：根網址的介紹頁、首頁的統計數字磚與庫存估值卡、簡易模式、`/categories` 頁面、`/settings/taxonomy` 的位置分頁
 
 ---
 
@@ -13,15 +29,25 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 **資料欄位**：`name`（必填）、`description`、`quantity`（預設 1、non-neg 約束）、`min_quantity`（選，用於低庫存警示）、`notes`、`is_favorite`、`image_id`、`category_id`、`location_id`、`warehouse_id`、`tags[]`、`created_at` / `updated_at`、`is_deleted`（soft delete）。
 
 **主要路由**：
-- `GET /api/items` — 列表 + 搜尋（`q`、`category_id`、`location_id`、`location_scope`、`warehouse_id`、`tag_ids[]`、`favorite`、`expiry`、`loan`、數量上下限、`sort`、`page`、`per_page`）
+- `GET /api/items` — 列表 + 搜尋（`q`、`category_id`、`location_id`、`location_scope`、`warehouse_id`、`tag_ids[]`、`favorite`、`expiry`、`loan`、`low_stock`、數量上下限、`sort`、`page`、`per_page`）。`q` 比對名稱、描述、條碼、標籤名稱與備註（對檢視者隱藏的備註不參與）；`sort` 可為 `expiry_asc`、`name_asc`、`name_desc`、`created_desc`、`updated_desc`、`quantity_asc`、`quantity_desc`
 - `POST /api/items` / `GET|PATCH|DELETE /api/items/{id}`
 - `POST /api/items/{id}/favorite` 切換收藏
-- `GET /api/items/trash` 查看本人已刪除物品、`POST /api/items/{id}/restore` 還原原筆資料
-- `GET /api/items/{id}/history` 觀看 quantity log + version snapshot 合併時序
+- `GET /api/items/trash` 查看本人已刪除物品、`POST /api/items/{id}/restore` 還原原筆資料、`DELETE /api/items/{id}/permanent` 永久刪除（限擁有者，物品必須已在垃圾桶；附屬資料一併刪除，照片檔不刪；寫入稽核 `item.purged`）。沒有「清空垃圾桶」
+- `GET /api/items/{id}/history` 觀看 quantity log + version snapshot 合併時序；`GET /api/items/{id}/quantity-logs` 每列含 `username`、`delta`、`reason_code`、`detail`，家庭成員可讀
+- `ItemRead` 另有 `can_edit`（目前使用者能否修改內容）、`loans_active`、`loan_due`、`loan_overdue`
+
+**清單與物品頁（Phase 59）**：
+- 清單每列可直接「取用1」「補貨1」，提示上可復原；低庫存與借出狀態標示在列上；篩選、排序與到期切換寫入網址。手機是單列清單，桌面是表格
+- 物品頁有「用完」（歸零，可復原）、「複製成新物品」與「數量紀錄」；刪除是移到垃圾桶，不確認、可復原
+- 新增與編輯表單的未儲存內容存在裝置的 localStorage（依使用者，保留兩週），重新整理、切頁或登入逾時後還原
+- 照片：可上傳 JPEG、PNG、WebP、GIF，上限 10 MB（`MAX_IMAGE_BYTES`）。超過 1.5 MB 的照片先在裝置上縮到長邊 2000px；上傳被拒時顯示伺服器回報的上限與可接受格式（`413 {code: file_too_large, max_bytes}`、`415 {code: unsupported_media_type, allowed}`）
+- 編輯時 `PATCH` 帶 `If-Match` 且只送改過的欄位；`412` 時不寫入，列出對方改了哪些欄位，可再存一次或放棄自己的修改
+- 數量、門檻與 id 超出整數範圍，或名稱全為空白時回 `422`；名稱會去除頭尾空白
 
 ### 批次成本（Phase 49）
 
 - 啟用批次管理（`track_batches`）的物品，每個批次可選填 `unit_cost`；未填時退回物品層級的 `cost`（即「預設單價」）
+- 建立時 `POST /api/items` 可直接帶 `track_batches` 與 `expiry_date`：有送數量就建立一筆該數量的批次，沒送數量則數量為 0、不建批次。既有物品以 `POST /api/items/{id}/batches/enable` 改為批次追蹤（冪等，不會多出一筆批次）
 - 估值口徑：未啟用批次維持 `cost × quantity`；啟用批次改為 `Σ 未耗盡批次（quantity × 有效單價）`，未定價批次以 0 計
 - `GET /api/stats/value` 的總值、未定價數與三個分布，以及月報／週報期末估值，都使用同一個 valuation 定義；期初估值以目前加權平均單價反推（近似值）
 - Web：批次新增／編輯對話框加選填「單位成本」；批次列有成本時顯示單價；物品詳情顯示批次估值小計
@@ -30,15 +56,16 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ## 🏷 分類體系
 
-- **分類（Categories）** — `parent_id` 組成分類樹；同一使用者的同層分類名稱唯一
-- **位置（Locations）** — `parent_id` 組成任意深度的位置樹，可用樓層 / 房間 / 區域命名；`sort_order` 支援手動排序；可附樓層平面圖並在圖上標示子位置的區域（Phase 47）：`/locations/{id}/plan` 檢視時點區域即可看到該位置（含子孫）的物品；編輯時拖曳畫矩形或用鍵盤調整。區域存於子位置的 `plan_region`（相對父位置圖片的 0–1 矩形），搬移位置或移除圖片時由伺服器自動清除
+- **分類（Categories）** — `parent_id` 組成分類樹，在「設定 › 分類與標籤」（`/settings/taxonomy`）管理：可改名、移到其他分類底下；同一層重複名稱由前端擋下。刪除後物品變成未分類、子分類移到最上層
+- **位置（Locations）** — `parent_id` 組成任意深度的位置樹，可用樓層 / 房間 / 區域命名；`sort_order` 支援手動排序；可附樓層平面圖並在圖上標示子位置的區域（Phase 47）：`/locations/{id}/plan` 檢視時點區域即可看到該位置（含子孫）的物品；編輯時拖曳畫矩形或用鍵盤調整。區域存於子位置的 `plan_region`（相對父位置圖片的 0–1 矩形），搬移位置或移除圖片時由伺服器自動清除。`/locations` 輸入 `廚房/冰箱/冷凍層` 可一次建立多層（`/`、`／`、`>`、`›` 都是分隔）；每列的選單可新增下一層、改名、搬移、上移、下移與刪除，桌面另支援拖曳與鍵盤。刪除前必須清空，對話框可直接把物品搬到別的位置
+- **家庭共用的位置與分類（Migration 0050）** — `locations`、`categories` 有可為空的 `household_id`。預設私人；在**最上層**設定共用後整棵樹一起共用，子節點沿用父節點。家庭的擁有者、管理員與編輯者可在共用的樹下新增、改名、搬移、排序與刪除，檢視者唯讀；只有樹的擁有者能改共用範圍。家人還有物品放在裡面時不能收回（`409 in_use_by_members`）。成員離開或家庭群組解散時，該成員共用的樹回到私人。既有資料不會自動共用或合併；不同擁有者的樹不能互相搬移。`LocationRead`、`CategoryRead` 帶 `owner_id`、`household_id`、`can_edit`。位置與分類的改名沒有版本檢查，兩人同時改時後寫入者覆蓋
 - **倉庫（Warehouses）** — 跨實體場所隔離，`(owner_id, name)` 唯一
-- **標籤（Tags）** — 多對多，同時支援物品間共用
+- **標籤（Tags）** — 多對多，屬於各自的帳號，不能設為家庭共用。標籤清單另外列出家人共用物品上的標籤，同名合併，篩選以名稱比對。可改名、合併、刪除與清理沒有使用的標籤
 - **自訂欄位（Custom Fields）** — `item_types` 定義某類物品有哪些自訂欄位；`item_templates` 定義預設值組合；每件物品可在 `custom_values` JSON 存值
 
 ---
 
-## 📷 QR / 掃碼
+## 📷 QR／掃描
 
 ### 產生（Phase 13）
 - `GET /api/items/{id}/label.png` 直接回 PNG 標籤（QR + 物品名）
@@ -52,12 +79,13 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `/items/labels` 頁「下載 PDF」按鈕，檔名 `item-labels-YYYYMMDD.pdf`；既有「列印」保留
 
 ### 掃描（Phase 15）
-- `/scan` 路由 + 全域導航「掃碼」入口
+- `/scan` 路由；桌面頁首與手機底欄（正中）都有「掃描」入口
+- 掃到物品標籤或只有一件符合的條碼時留在掃描頁，顯示現有數量並可直接「取用」或「補貨」，可復原；多件符合時列出候選。桌面左邊是取景與輸入框、右邊是結果
+- 輸入框接受條碼、物品 ID、關鍵字，以及貼上的電子發票 QR 內容；桌面自動聚焦，可接 USB 條碼掃描器連續掃。8／12／13 碼檢查碼不符時先提示可能打錯一碼
 - 掃描元件僅在瀏覽器端動態載入；優先使用原生 `BarcodeDetector`，不支援時退回 `@zxing/browser`，辨識 QR 與常見一維商品條碼
 - 偏好後置相機（`facingMode: "environment"`）；本系統物品 QR 可開詳情、位置 QR 可開對應位置清單；同一商品條碼有多筆時顯示候選
 - `extractItemIdFromPayload()` 純函式識別：完整 URL、巢狀路徑前綴、裸 UUID、大小寫不敏感、前後空白
-- 相機拒權 / 無相機 / 初始化錯誤三種狀態都有繁中文案
-- 桌機 fallback：貼 URL、UUID 或關鍵字可搜尋 / 導航
+- 相機權限被拒、沒有相機、初始化錯誤各有說明；權限被拒時說明到網站設定允許相機，並可直接輸入條碼
 
 ### 條碼查商品資料（Phase 25、Phase 57）
 
@@ -108,18 +136,21 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ---
 
-## 🤝 借出 / 協作
+## 🤝 借出與家人共用
 
 ### 借出（Loans）
 - `item_loans` 表含 `borrower_user_id`（系統內部用戶）或 `borrower_label`（外部姓名）二擇一
 - 可分借多人。借出量扣除已歸還量為在外數量，總和不能超過庫存。歸還時用 `?quantity=` 指定部分歸還，省略則歸還該筆餘額。
 - `POST /api/items/{id}/loans` 開借出，`POST /api/items/{id}/loans/{loan_id}/return` 歸還
-- 儀表板自動排序未歸還、計算 `is_overdue`
+- 首頁的「借出中」把逾期的排最前並標示「逾期未還」；物品清單與物品頁以 `loans_active`、`loan_due`、`loan_overdue` 標示借出中與逾期
+- 物品所屬家庭的擁有者、管理員與編輯者可以借出與歸還家人共用的物品；刪除借用紀錄限物品擁有者
 
 ### 群組（Groups）
 - 每件物品透過 `household_id` 指定一個家庭，留空代表私人。舊資料亦預設私人。支援單次邀請連結及 QR、移交擁有權及退出。退出者分享的物品回到私人範圍。
 - `GET /api/items` 支援 `owner_scope` 篩選所有可見、本人、私人、家庭，另可指定 `household_id`。分享會揭露位置和家庭提醒，可分別隱藏成本與備註。新物品可設定預設分享範圍，既有物品可批次調整。唯讀邀請可指定加入後的有效時數。
-- 群組角色：`admin` / `editor` / `viewer`；擁有者與 admin 可管理成員，editor 可編輯獲授權內容，viewer 僅檢視
+- 群組角色：擁有者、`admin`（管理員）、`editor`（編輯者）、`viewer`（檢視者）。擁有者與管理員可管理成員與邀請；擁有者另可移交擁有權或刪除家庭群組
+- **編輯者可修改家人共用的物品**：擁有者、管理員與編輯者可以 `PATCH` 共用物品的內容、取用、補貨、借出與歸還。只有物品擁有者能改分享範圍（`household_id`）、`hide_cost`、`hide_notes`、`warehouse_id`、`image_id`；刪除、批次操作、加入最愛、轉移也限擁有者。非擁有者改這些欄位回 `403 {code: owner_only_fields}`；檢視者 `403`，家庭以外的人 `404`。對編輯者隱藏的成本與備註不會被表單的空值蓋掉
+- 家庭邀請連結 24 小時內有效、只能用一次，產生新連結後舊的失效。`POST /api/groups/join/preview` 讓 `/join` 在接受前顯示家庭群組、擁有者、人數、角色與期限，不消耗邀請；邀請碼讀取後立即從網址列移除
 - 轉移紀錄：位置 / 倉庫變更進 `item_transfers` 表
 
 ### 清單分享唯讀連結（Phase 50）
@@ -139,6 +170,8 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `notifications` 表，每用戶個別計數未讀
 - `/api/notifications` 列表 + mark-as-read
 - 低庫存、借出到期、歡迎訊息、群組邀請
+- **通知跟著物品現況**：數量回到門檻以上、或門檻被移除或調低時，撤下（刪除）這件物品的庫存不足通知；仍不足但數量變了則更新通知上的數字。物品移到垃圾桶、被合併或永久刪除時移除指向它的通知；還原時若仍不足，補一則站內通知。建立或修改到期日、補貨或採買入庫帶到期日時立即檢查，不等每日排程。只調高門檻不會發新通知
+- 通知頁一列一則；刪除後 8 秒內可復原；篩選寫入網址（`?filter=unread`）
 
 ### 外部管道（fail-soft，失敗不影響通知建立）
 | 管道 | 實作 |
@@ -155,7 +188,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 選用的互動管道。站內通知、Web Push 與 Email 不依賴它；群組指令能查的內容在瀏覽器都查得到。需要部署者建立 LINE 官方帳號的 Messaging API channel，並設定 `LINE_CHANNEL_SECRET` 與 `LINE_CHANNEL_ACCESS_TOKEN`；`LINE_BOT_BASIC_ID` 只用來在設定頁顯示加好友連結。設定步驟見[部署指南](Deployment_Guide_zh-TW.md#line-官方帳號messaging-api)。
 
 - **Webhook**：`POST /api/line/webhook`。未設定 channel secret 回 `503`；`X-Line-Signature` 缺少或不符回 `401`；驗證通過一律回 `200`。以 `webhookEventId` 去重（紀錄保留 3 天），單次最多處理 100 個事件
-- **個人綁定**：「設定 › 通知管道」的 LINE 卡片產生 8 碼綁定碼（10 分鐘內有效、只能用一次），在與官方帳號的一對一聊天傳送即完成，不必查 user ID。綁定碼若被貼到群組會立即作廢。手動輸入 user ID 的舊方式仍可收通知，但未經驗證，不能在群組下查詢指令
+- **個人綁定**：「設定 › 通知管道」的 LINE 區塊產生 8 碼綁定碼（10 分鐘內有效、只能用一次），在與官方帳號的一對一聊天傳送即完成，不必查 user ID。綁定碼若被貼到群組會立即作廢。手動輸入 user ID 的舊方式仍可收通知，但未經驗證，不能在群組下查詢指令
 - **LINE 登入自動連結**：用 LINE 登入成功後，若已設定 Messaging API channel、且帳號尚未有經綁定碼驗證的連結，會自動建立通知連結。只有 LINE Login channel 與 Messaging API channel 建在同一個 Provider 底下才成立（不同 Provider 的 user ID 不同）；仍需先把官方帳號加為好友才收得到訊息
 - **家庭群組**：把官方帳號邀進 LINE 群組後，由家庭群組的擁有者或管理員在群組頁的「LINE 群組」產生綁定碼，再由已完成個人綁定的成員在該 LINE 群組傳送 `/綁定 綁定碼`。一個家庭群組對應一個 LINE 群組；不支援多人聊天室（room）
 - **群組摘要**：工作 `line-group-digest`。每個群組可設每天、每週一或關閉（預設每天 09:00，臺北時間），內容為即將到期、低庫存與待採買，各區塊最多 5 筆。沒有項目不推播；內容與上次相同時約 6.5 天內不重送；送出前先查剩餘額度與群組人數，額度不足就略過並記錄
@@ -188,24 +221,24 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 冪等：同使用者同期間僅一列；空月／空週仍建列但**不通知**；無可見物品不建列；逐使用者錯誤隔離
 - 交付：站內 `report_ready`＋Email（zh-TW／en、fail-soft）；deep link `/reports/{id}`
 - `GET /api/reports`（`generated_at DESC`、回傳 `kind`）／`GET /api/reports/{id}`（僅本人；他人 404）
-- Web `/reports` 清單混合兩種報表（「週報」徽章＋日期範圍）、詳情依 `kind` 切換文案、空狀態分流；`/settings/reports` 兩個獨立開關
+- Web `/reports` 清單混合兩種報表：768px 以上是表格（期間、類型、物品、新增、取用、估值變化、產生時間），手機是逐列摘要；詳情依 `kind` 切換文案，沒有動態的週期只顯示一句說明；`/settings/reports` 兩個獨立開關
 - `GET /api/jobs/{job_name}/status` 的 `thresholds.stale_after_hours`：`expiry-scan` 26h／`report.weekly` 170h／`report.monthly` 770h
 
 ---
 
 ## 家庭日常
 
-- 首次設定可預覽位置、分類範本及選填的家庭群組。帳號至少 7 天未使用時，儀表板提供回訪摘要與待辦。
+- 首次設定可預覽位置、分類範本及選填的家庭群組。帳號至少 7 天未使用時，首頁提供回訪摘要與待辦。全新帳號的首頁只有「設定家庭空間」與「直接新增物品」；受邀加入的成員不會看到設定精靈。
 - 「庫存整理助手」依本人有效物品檢查失效關聯、數量與批次或借出數不一致、重複條碼、缺位置／分類／照片及尚未或久未盤點。照片檢查涵蓋資料庫關聯，未逐檔檢查媒體內容。
 - 物品詳情的上次盤點取符合條件的已完成盤點，分辨線上、離線與舊紀錄時間。一般編輯不刷新盤點日期。
 - 新增、詳情、批次分享以 `POST /api/share-preview` 預覽家人能看到的欄位。送出既有物品時檢查版本。
 
-- **取用與補貨**　`/api/inventory` 記錄基本單位、整包換算、補滿、耗損及撤銷。跨過最低門檻才觸發通知。各位置彙總限制為同條碼、同單位的可見項目。私有且未追蹤批次的條碼物品可分裝。儀表板提供近 30 天取用與耗損統計、家庭動態。
-- **採買**　`/shopping` 使用 `/api/shopping`。同一範圍與物品僅保留一筆進行中需求，支援認領、暫緩、部分購買及分次入庫。購買與收貨分開，重送使用相同請求識別碼。
-- **我的家**　`/home` 使用 `/api/home/records` 顯示開封、保固、保養、待歸位與遺失提醒。提醒權限跟隨物品。到期透過 `expiry-scan` 向擁有者發送一次摘要。生活清單有九種範本，支援防災包人數、搬家箱號、換季標籤與私人週期檢查。保養選擇連動耗材時，庫存與提醒會一起寫入。
+- **取用與補貨**　`/api/inventory` 記錄基本單位、整包換算、補滿、耗損及撤銷。跨過最低門檻才觸發通知。各位置彙總限制為同條碼、同單位的可見項目。私有且未追蹤批次的條碼物品可分裝。物品頁提供近 30 天取用與耗損統計，家庭動態在「我的家 › 待辦」。
+- **採買**　`/shopping` 使用 `/api/shopping`。同一範圍與物品僅保留一筆進行中需求，支援認領、暫緩、部分購買及分次入庫。購買與收貨分開，重送使用相同請求識別碼。頁面上一行輸入即可加入項目；每列一個主要動作「已買」或「入庫」，可復原（入庫的復原是做一筆退回），其餘動作在列尾選單；可入庫的項目超過一項時有「全部入庫」。別人先認領時在該列顯示原因。
+- **我的家**　`/home` 使用 `/api/home/records` 顯示開封、保固、保養、待歸位與遺失提醒。提醒權限跟隨物品。到期透過 `expiry-scan` 向擁有者發送一次摘要。分頁固定為待辦、食品、整理、工具、這台裝置，寫入網址。生活清單有九種範本，支援防災包人數、搬家箱號、換季標籤與私人週期檢查。保養選擇連動耗材時，庫存與提醒會一起寫入。
 - **採買明細**　未建檔需求可先記名稱與單位，收貨才建物品。可記商店、實付、部分退貨、退款和月預算。AI 收據草稿可綁定明細，避免同一品項再次建檔。
 - **食品**　開封餘量可連結批次，追蹤常溫、冷藏及冷凍歷史。今日優先、每月浪費與料理建議在 `/home?tab=food`，料理比對採本機規則。有指派的提醒允許受指派者回報。
-- **家庭盤點**　線上依位置指派，分區進度每 4 秒更新。同一件被他人先記錄時要重新核對。個人離線盤點另行準備。
+- **家庭盤點**　線上依位置指派，分區進度每 4 秒更新。同一件被他人先記錄時要重新核對。個人離線盤點另行準備。盤點分工顯示位置的完整路徑。
 - **搜尋與整理**　`/api/living/search` 查可見物品、私人位置、住所、清單、家庭及成員。`/api/living/review` 列出可嘗試復原的異動、已刪、久未異動及低庫存項目。`/api/living/unpack/{location_id}` 僅移動來源直屬的自有物品。
 - **資產檔案**　`/api/living/assets/{item_id}` 限物主使用，儲存時比對版號。包含型號、序號、購入資訊、耗材、位置照片標記、附件及維護歷史。事件日誌不會自動變更庫存。資產檔案可彙整成財產清冊匯出（見[財產清冊匯出](#-財產清冊匯出phase-58)）。
 - **實際可用量**　`/api/living/availability/{item_id}` 和首頁搜尋列出存放路徑、總量、未歸還量與有效預留扣除後的可用量。寫入會重新檢查庫存。
@@ -220,10 +253,15 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 每張盤點單存於 `stocktakes`。`POST /api/stocktakes/{id}/scan` 會在 `stocktake_items` 記錄掃描當時的帳面庫存及實際清點數量，重掃同一物品即可更新這筆紀錄。
 - `POST /api/stocktakes/{id}/complete` 把「實際清點數量 − 掃描當時帳面庫存」加到目前庫存，保留掃描後的進出貨。結算會一次提交整張單的庫存、批次、數量紀錄與完成狀態。
 - 對於有盤點差異的物品，如果物品已失效、差額會使庫存低於零，或另一張單在掃描後已調整該物品，結算會回傳 `409` 及物品 ID，整張單維持開啟。重疊盤點可重新清點並記錄該物品後再結算。
+- Web：`/stocktakes` 是開始表單與盤點清單，`/stocktakes/[id]` 是盤點畫面。一列一件、依位置分組，數量欄預填帳面數量：相同按「相同」，不同改數字後按 Enter。分頁「未盤／已盤／差異」寫入網址；搜尋接受名稱或條碼（含 USB 條碼掃描器）。完成前列出差異與未盤件數；已完成或已取消的盤點唯讀
 
 ---
 
-## 📊 儀表板與統計（Phase 4 + Phase 12）
+## 📊 首頁與統計（Phase 4 + Phase 12）
+
+首頁（`/dashboard`）只列需要處理的事：搜尋、到期（已過期、7 天內到期）、低庫存、借出中、提醒、最近活動；沒有內容的區塊不顯示。統計數字與估值在 `/statistics`：庫存估值、近 30 天新增，以及依分類、位置、標籤、倉庫的數量表，名稱連到篩選後的物品清單。
+
+統計端點使用物品清單的可見範圍（自己的加上家人共用的），受邀成員看得到家庭的資料；金額類排除別人擁有且對檢視者隱藏成本的物品。`/by-warehouse` 與倉庫價值只算自己的。`/by-location` 的標籤是完整路徑，`/by-tag` 以名稱合併各人的同名標籤。
 
 ### Overview（`GET /api/stats/overview`）
 總計：items、quantity、categories、locations、tags、warehouses、low_stock_items、active_loans。
@@ -239,7 +277,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - `/api/stats/active-loans` — 未歸還借出，含 `is_overdue` 旗標
 
 ### 活動流
-- `/api/stats/activity` — 合併 `quantity_logs` / `item_loans` 開借出 + 歸還 / `item_versions` 快照，依時間倒序
+- `/api/stats/activity` — 合併 `quantity_logs` / `item_loans` 開借出 + 歸還 / `item_versions` 快照，依時間倒序；每筆另有 `delta`、`reason`（穩定代碼）與 `detail`（借用人、盤點名稱）。介面以這些欄位組成中文句子，不顯示內部字串
 
 ---
 
@@ -287,7 +325,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
   - 通知：`notification.test_delivery`
 - `GET /api/admin/audit-logs`：篩選 `action`／`resource_type`／`user_id`／`q`（涵蓋 action／resource_type／resource_id／meta）／`created_from`／`created_to`；**分頁信封** `{items,total,limit,offset,facets}`；`user_email` 由 LEFT JOIN 取得
 - `GET /api/admin/audit-logs/export.csv`：套用相同篩選、UTF-8 BOM、上限 10,000 列；公式起首字元會加 `'` 中和（CSV injection）
-- `/settings/audit` 查詢台：動作／資源類型下拉（選項來自 facets）、關鍵字 300ms debounce、日期起訖、分頁、`meta` 展開、CSV 匯出；行動版卡片
+- `/settings/audit` 查詢台：動作／資源類型下拉（選項來自 facets）、關鍵字 300ms debounce、日期起訖、分頁、`meta` 展開、CSV 匯出；手機版為單列清單
 
 ---
 
@@ -337,7 +375,9 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 - 未知帳號仍對固定 dummy Argon2 hash 驗一次密碼，降低 timing 帳號列舉
 - 節流查詢／寫入／重置失敗採 fail-soft（log warning＋rollback），不讓登入變成 500
 - **Proxy 信任邊界**：compose 的 uvicorn 以 `--proxy-headers --forwarded-allow-ips='*'` 取得 nginx 後方真實 IP；API 只 `expose` 對內。nginx 分兩個入口：主機發佈的 `:80` 不信任任何轉送標頭；容器內的 `:8080` 只給 cloudflared，採用 `CF-Connecting-IP` 與 `X-Forwarded-Proto`（Phase 53）。若直接暴露 API 或 `:8080`，來源 IP 可被偽造
-- Web 登入表單對 `429` 顯示「嘗試次數過多，請稍後再試」，其餘維持「帳號或密碼錯誤」
+- Web 登入表單對 `429` 依 `Retry-After` 顯示登入暫停幾秒或幾分鐘，並說明暫停期間即使密碼正確也無法登入；`401` 一律顯示「使用者名稱或密碼錯誤。」，不分辨帳號是否存在
+- **已知限制**：帳號層級的鎖定以使用者名稱為鍵、不分來源 IP，知道使用者名稱的人可以用錯誤密碼讓該帳號持續被鎖。緩解方式與待決定的做法見 [TODOS.md](TODOS.md)
+- `GET /api/auth/bootstrap-admin` 回報站台是否還沒有管理員（需登入）；設定頁只在這種情況顯示「成為管理員」
 - **忘記密碼**：`/forgot-password` 寄送短效單次連結，`/reset-password` 設新密碼並撤銷舊登入階段；需設定 SMTP。寄送有冷卻時間。
 - **個人存取權杖不能改電子郵件**：以 `ims_pat_` 權杖呼叫變更電子郵件會回 `403`，必須用登入階段操作（電子郵件是重設密碼的依據）
 - **不做**：CAPTCHA／MFA／WebAuthn、密碼註冊與 refresh 的 rate limit、管理員解鎖 UI、Redis 滑動視窗、稽核原始 IP／User-Agent
@@ -356,7 +396,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ## 🧾 財產清冊匯出（Phase 58）
 
-供保險理賠、搬家或報失時使用。入口在「設定 › 資料匯出入」的「匯出財產清冊」。
+供保險理賠、搬家或報失時使用。入口在「設定 › 匯入與匯出」的「匯出財產清冊」。
 
 - `GET /api/asset-inventory/summary` 先回傳符合條件的件數、估計價值合計、未登錄成本與未公開成本的件數；`GET /api/asset-inventory/export.pdf`／`export.csv` 下載
 - 篩選：`scope`（`mine` 只有自己的物品／`visible` 含家庭共享）、`location_id`（含子位置）、`category_id`、`min_value`、`with_asset_file`（只列已建立資產檔案者）、`lang`（`zh-TW`／`en`）
@@ -420,7 +460,9 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ### Service Worker
 - 每次建置用 `/sw-version.js` 區分 `ims-v5-<release>` 快取，安裝時預存 `/offline` 及其靜態資源。
-- 設定頁可手動檢查更新，前景連線時每小時自動檢查。確認更新前重新讀取該帳號在此裝置的物品佇列和離線盤點，保留延後選項。
+- 「設定 › 偏好」可手動檢查更新，前景連線時每小時自動檢查。確認更新前重新讀取該帳號在此裝置的物品佇列和離線盤點；更新提示可選「稍後再說」，關掉後這個分頁不再自動跳出。
+- service worker 只在安全來源註冊；註冊失敗後這個工作階段不再重試。
+- 離線備援頁（`/offline`）在恢復連線、分頁回到前景與每 10 秒時確認伺服器有回應後，自動重新載入原本要開的頁面（同一網址最多自動 3 次），另有「重新載入」。
 - `/_next/static/*` cache-first
 - Navigate 請求 network-first → fallback cache → `/offline`
 - `/scan` 排除在 navigate cache 外（相機頁離線無用）
@@ -455,7 +497,7 @@ v1 的「記錄物品放在哪裡」本質沒有變，但 v2 在此之上重建�
 
 ## 🧪 測試
 
-家庭版（Migration 0047 為止）在隔離環境的測試紀錄和驗收步驟見[驗收清單](docs/qa/acceptance.md)；Phase 53–58 各自的測試範圍與未驗證項目見 [CHANGELOG.md](CHANGELOG.md)。API 使用 pytest、HTTPX 與 SQLite，整站驗證使用 PostgreSQL 16。Web 元件使用 Vitest 和 Testing Library，瀏覽器流程使用 Playwright。AI 成功路徑採 stub。
+家庭版（Migration 0047 為止）在隔離環境的測試紀錄和驗收步驟見[驗收清單](docs/qa/acceptance.md)；Phase 53–59 各自的測試範圍與未驗證項目見 [CHANGELOG.md](CHANGELOG.md)。Phase 59 與實測修正合併後：API pytest 2121 passed、Web vitest 209 個檔 1593 個測試通過、`next build` 通過；端到端測試的結果以 CHANGELOG 為準。API 使用 pytest、HTTPX 與 SQLite，整站驗證使用 PostgreSQL 16。Web 元件使用 Vitest 和 Testing Library，瀏覽器流程使用 Playwright。AI 成功路徑採 stub。
 
 ---
 
