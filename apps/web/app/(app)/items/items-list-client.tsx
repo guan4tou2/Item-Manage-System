@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties } from "react"
 import { toast } from "sonner"
 
+import { showAiEntry } from "@/components/ai/ai-availability"
 import { useAiStatus } from "@/components/ai/use-ai-status"
 import { BlockEmpty, BlockError, BlockLoading } from "@/components/common/block-state"
 import { EditableOnly } from "@/components/common/editable-only"
@@ -48,6 +49,7 @@ export function ItemsListClient() {
   const queryClient = useQueryClient()
   const describe = useApiErrorMessage()
   const ai = useAiStatus()
+  const showAi = showAiEntry(ai)
   const currentUserId = useAuthStore((state) => state.user?.id)
   const router = useRouter()
   const pathname = usePathname()
@@ -207,7 +209,7 @@ export function ItemsListClient() {
 
   // 手機的搜尋列只放搜尋框與「篩選」，AI 搜尋切換移到下一列，搜尋框才不會被擠短
   const aiToggle = (className: string) =>
-    ai.enabled === false ? null : (
+    !showAi ? null : (
       <Button
         type="button"
         size="sm"
@@ -244,7 +246,7 @@ export function ItemsListClient() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {ai.enabled === false ? null : (
+              {!showAi ? null : (
                 <DropdownMenuItem className="min-h-11 lg:min-h-9" asChild>
                   <Link href="/items/drafts">{t("items.list.addFromPhotos")}</Link>
                 </DropdownMenuItem>
@@ -326,7 +328,7 @@ export function ItemsListClient() {
           }}
         />
 
-        {aiMode && ai.enabled !== false ? (
+        {aiMode && showAi ? (
           <AiSearchBar
             key={selectedScope}
             onResults={(result) => setAiResult(result ? { scope: selectedScope, result } : null)}

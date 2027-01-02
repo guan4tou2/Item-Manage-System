@@ -6,12 +6,13 @@ import { useTranslations } from "next-intl"
 import { activeDraftTotal } from "@/lib/api/ai-drafts"
 import { useDraftCounts } from "@/lib/hooks/use-ai-drafts"
 
+import { showAiEntry } from "./ai-availability"
 import { useAiStatus } from "./use-ai-status"
 
 /**
  * `/items/new` 標題旁通往「用照片或收據新增」的文字連結。
  *
- * - 伺服器沒有設定 AI 時整個不顯示（不在手動新增的路上推銷用不到的功能）
+ * - 伺服器沒有設定 AI、或還在查有沒有設定時整個不顯示（不在手動新增的路上推銷用不到的功能）
  * - 有待審核草稿時在連結後面帶出筆數；計數失敗不影響連結本身
  */
 export function BatchEntryCard() {
@@ -20,7 +21,7 @@ export function BatchEntryCard() {
   const counts = useDraftCounts()
   const total = counts.data ? activeDraftTotal(counts.data) : 0
 
-  if (ai.enabled === false) return null
+  if (!showAiEntry(ai)) return null
   return (
     <Link
       href="/items/drafts"

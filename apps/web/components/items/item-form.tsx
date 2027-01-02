@@ -13,6 +13,7 @@ import { createBody } from "@/lib/offline/steps"
 import { useOnline } from "@/lib/offline/runtime"
 import { LocationSelect } from "@/components/locations/location-select"
 
+import { showAiEntry } from "@/components/ai/ai-availability"
 import { useAiStatus } from "@/components/ai/use-ai-status"
 import { CategorySelect } from "@/components/categories/category-select"
 import { ErrorSummary, type SummaryError } from "@/components/common/error-summary"
@@ -949,7 +950,7 @@ export function ItemForm({
               }}
             />
             {!online && <p className="text-sm text-muted-foreground">{t("offline.requiresConnection")}</p>}
-            {imageId && ai.enabled !== false ? (
+            {imageId && showAiEntry(ai) ? (
               <Button
                 type="button"
                 variant="outline"
