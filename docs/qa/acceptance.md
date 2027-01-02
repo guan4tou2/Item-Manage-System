@@ -39,7 +39,7 @@ Playwright 可用 `E2E_BASE_URL` 指向不同測試站台。AI 成功情境另�
 - [ ] 新增表單填到一半後重新整理，內容還原；上傳一個不是圖片的檔案與一張超過 10 MB 的圖片，各自看到說明。
 - [ ] 開始盤點，準備至少 101 件物品，逐列按「相同」或改成實際數量（包含實盤為零），確認後面的物品也能記錄。帳面 10、實盤 8、結算前另進貨 5 時，結算後應為 13。記錄後若單據刷新失敗，須顯示重試且暫不能結算；核對盤點差異、單據完成狀態與物品數量。
 
-相關自動測試見[物品 CRUD](../../apps/web/tests/items-crud.spec.ts)、[清單查詢與分頁](../../apps/web/app/%28app%29/items/items-list-client.test.tsx)、[掃描](../../apps/web/tests/scan.spec.ts)、[批次](../../apps/web/tests/items-batches.spec.ts)、[盤點端到端](../../apps/web/tests/stocktakes.spec.ts)、[盤點介面](../../apps/web/components/stocktakes/stocktakes-client.test.tsx)與[盤點 API](../../apps/api/tests/test_stocktake.py)。
+相關自動測試見[物品 CRUD](../../apps/web/tests/items-crud.spec.ts)、[清單查詢與分頁](../../apps/web/app/%28app%29/items/items-list-client.test.tsx)、[掃描](../../apps/web/tests/scan.spec.ts)、[批次](../../apps/web/tests/items-batches.spec.ts)、[盤點端到端](../../apps/web/tests/stocktakes.spec.ts)、[盤點介面](../../apps/web/components/stocktakes/stocktake-run.test.tsx)與[盤點 API](../../apps/api/tests/test_stocktake.py)。
 
 ## 家庭版
 
