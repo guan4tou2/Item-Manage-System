@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { LocationTreeNode } from "@/lib/api/locations"
 import en from "@/messages/en.json"
 import { FloorPlan } from "./floor-plan"
+import { locationNodeFixture } from "@/lib/api/fixtures"
 
 const mocks = vi.hoisted(() => ({
   tree: vi.fn(),
@@ -30,16 +31,14 @@ vi.mock("@/components/common/auth-image", () => ({
   }) => (mocks.imageError ? fallback : <button onClick={onLoad}>{alt}</button>),
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
-const room = (id: number, name: string, region = true): LocationTreeNode => ({
-  id,
-  name,
-  parent_id: 1,
-  path: name,
-  sort_order: 0,
-  item_count: 1,
-  plan_region: region ? { x: 0.1, y: 0.2, w: 0.3, h: 0.4 } : null,
-  children: [],
-})
+const room = (id: number, name: string, region = true): LocationTreeNode =>
+  locationNodeFixture({
+    id,
+    name,
+    parent_id: 1,
+    item_count: 1,
+    plan_region: region ? { x: 0.1, y: 0.2, w: 0.3, h: 0.4 } : null,
+  })
 const makeFloor = (): LocationTreeNode => ({
   ...room(1, "1F", false),
   parent_id: null,

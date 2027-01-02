@@ -22,6 +22,7 @@ vi.mock("@/lib/api/batches", () => ({
 }))
 
 import * as batchApi from "@/lib/api/batches"
+import { itemFixture, locationFixture } from "@/lib/api/fixtures"
 
 const Provider = ({ children }: { children: React.ReactNode }) => (
   <NextIntlClientProvider locale="en" messages={enMessages}>
@@ -46,52 +47,19 @@ function iso(offsetDays: number): string {
 }
 
 const items: ItemRead[] = [
-  {
+  itemFixture({
     id: "item-1",
     name: "Router",
-    description: null,
-    quantity: 1,
-    min_quantity: null,
-    track_batches: false,
-    notes: null,
-    is_favorite: false,
-    image_id: null,
-    warehouse_id: null,
-    owner_id: "owner-1",
-    owner_username: "owner",
-    created_at: "2026-06-23T00:00:00Z",
-    updated_at: "2026-06-23T00:00:00Z",
-    category: null,
-    location: {
+    location: locationFixture({
       id: 2,
       parent_id: 1,
       name: "Kitchen",
       kind: "room",
-      sort_order: 0,
-      floor_plan_image_id: null,
       path: "1F / Kitchen",
-    },
+    }),
     tags: [{ id: 1, name: "network" }],
-  },
-  {
-    id: "item-2",
-    name: "Switch",
-    description: null,
-    quantity: 2,
-    min_quantity: null,
-    track_batches: false,
-    notes: null,
-    is_favorite: false,
-    image_id: null,
-    warehouse_id: null,
-    owner_id: "owner-1",
-    owner_username: "owner",
-    created_at: "2026-06-23T00:00:00Z",
-    updated_at: "2026-06-23T00:00:00Z",
-    category: null,
-    location: null,
-    tags: [],
-  },
+  }),
+  itemFixture({ id: "item-2", name: "Switch", quantity: 2 }),
 ]
 
 describe("ItemsTable", () => {

@@ -10,6 +10,7 @@ import type { CategoryTreeNode } from "@/lib/api/categories"
 import type { LocationRead } from "@/lib/api/locations"
 
 import { DraftCard } from "./draft-card"
+import { categoryNodeFixture, locationFixture } from "@/lib/api/fixtures"
 
 const mocks = vi.hoisted(() => ({ suggest: vi.fn() }))
 
@@ -21,26 +22,15 @@ vi.mock("@/lib/hooks/use-locations", () => ({ useLocations: () => ({ data: [] })
 vi.mock("@/lib/hooks/use-is-mobile", () => ({ useIsMobile: () => false }))
 
 const categories: CategoryTreeNode[] = [
-  {
+  categoryNodeFixture({
     id: 3,
     name: "Kitchen",
-    parent_id: null,
-    children: [{ id: 4, name: "Mugs", parent_id: 3, children: [] }],
-  },
-  { id: 9, name: "Storage", parent_id: null, children: [] },
+    children: [categoryNodeFixture({ id: 4, name: "Mugs", parent_id: 3 })],
+  }),
+  categoryNodeFixture({ id: 9, name: "Storage" }),
 ]
 
-const locations: LocationRead[] = [
-  {
-    id: 7,
-    parent_id: null,
-    name: "Kitchen shelf",
-    kind: null,
-    sort_order: 0,
-    floor_plan_image_id: null,
-    path: "Kitchen shelf",
-  },
-]
+const locations: LocationRead[] = [locationFixture({ id: 7, name: "Kitchen shelf" })]
 
 const noSuggestions = { category: null, location: null, tags: [] }
 
