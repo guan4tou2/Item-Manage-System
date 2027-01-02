@@ -2731,6 +2731,7 @@
         "emptySummary": "備份中沒有可匯入的資料。",
         "hardError": "無法讀取備份檔。",
         "importFailed": "匯入失敗，請再試一次。",
+        "sharedChanged": "預覽之後，家人更動了共用的資料，所以沒有匯入，也沒有清除任何東西。預覽已更新，請看過再匯入。",
         "errorsTitle": "無法匯入的資料",
         "errorRow": "{entity} #{index}：{message}",
         "moreErrors": "還有{count}筆沒有列出。",

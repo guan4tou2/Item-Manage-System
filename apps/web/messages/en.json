@@ -2731,6 +2731,7 @@
         "emptySummary": "Nothing to import from this backup.",
         "hardError": "Could not read the backup file.",
         "importFailed": "Import failed. Try again.",
+        "sharedChanged": "Someone in your family changed shared data after this preview, so nothing was imported or cleared. The preview is up to date now. Check it, then import again.",
         "errorsTitle": "Rows that cannot be imported",
         "errorRow": "{entity} #{index}: {message}",
         "moreErrors": "{count} more are not listed.",

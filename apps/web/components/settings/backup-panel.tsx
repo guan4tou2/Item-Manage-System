@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import type { BackupImportMode, BackupImportResult } from "@/lib/api/backup"
 import { downloadBackup, importBackup } from "@/lib/api/backup"
 import { getApiErrorDetail } from "@/lib/api/client"
+import { parseApiError } from "@/lib/api/errors"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { EditableOnly } from "@/components/common/editable-only"
@@ -27,6 +28,12 @@ import {
 } from "@/components/ui/table"
 
 const MAX_ERRORS_SHOWN = 5
+
+/**
+ * 取代模式的「沿用」＝家人還在用、所以沒有清掉的列。標籤與倉庫不列入：
+ * 它們的沿用數也包含同名的重複引用，加進去會多算。
+ */
+const KEPT_ON_REPLACE = new Set(["categories", "locations", "custom_fields", "groups_owned"])
 
 export function BackupPanel() {
   const t = useTranslations()
@@ -123,6 +130,13 @@ export function BackupPanel() {
         await queryClient.invalidateQueries()
       }
     } catch (err) {
+      if (parseApiError(err).code === "shared_data_changed") {
+        // 預覽之後家人動了共用的東西，伺服器什麼都沒改：更新預覽，讓使用者看過再決定
+        setConfirmText("")
+        await runDryRun(file, mode)
+        setImportError(t("settings.backup.import.sharedChanged"))
+        return
+      }
       setImportError(getApiErrorDetail(err) ?? t("settings.backup.import.importFailed"))
       toast.error(t("settings.backup.import.importFailed"))
     } finally {
@@ -137,10 +151,10 @@ export function BackupPanel() {
 
   const replaceReady = mode !== "replace" || confirmText === "REPLACE"
 
-  /** 摘要「匯入後」：create_only＝現有＋建立＋加後綴；replace＝建立＋加後綴。 */
+  /** 摘要「匯入後」：create_only＝現有＋建立＋加後綴；replace＝建立＋加後綴＋保留的共用列。 */
   function afterImport(row: BackupImportResult["entities"][number]) {
     return mode === "replace"
-      ? row.created + row.renamed
+      ? row.created + row.renamed + (KEPT_ON_REPLACE.has(row.entity) ? row.reused : 0)
       : row.existing + row.created + row.renamed
   }
 
@@ -163,7 +177,8 @@ export function BackupPanel() {
             <li key={`${row.entity}-${row.index}-${i}`} className="text-xs [overflow-wrap:anywhere]">
               {t("settings.backup.import.errorRow", {
                 entity: entityLabel(row.entity),
-                index: row.index,
+                // 伺服器從 0 起算；畫面用第幾筆
+                index: row.index + 1,
                 message: row.message,
               })}
             </li>
