@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db.base import _utcnow
 from app.models.category import Category
 from app.models.group import Group, GroupMember
@@ -53,6 +54,24 @@ async def is_group_admin(session: AsyncSession, user_id: UUID, group_id: UUID) -
     return await session.scalar(select(Group.id).where(
         Group.id == group_id, or_(Group.owner_id == user_id, Group.id.in_(membership)),
     )) is not None
+
+
+async def default_household_for_new_root(session: AsyncSession, user_id: UUID) -> UUID | None:
+    """新建的根位置／根分類沒有指定共用範圍時，預設要共用的家庭（沒有就是私人）。
+
+    開關：`Settings.share_new_roots_with_household`（`SHARE_NEW_ROOTS_WITH_HOUSEHOLD`）。
+    只有家庭的擁有者或管理員適用；他剛好管理一個家庭時才自動共用——管理好幾個家庭時
+    猜哪一個都可能把東西分享給錯的人，維持私人讓他自己選。
+    """
+    if not get_settings().share_new_roots_with_household:
+        return None
+    administers = select(GroupMember.group_id).where(
+        GroupMember.user_id == user_id, GroupMember.role == "admin", active_membership(),
+    )
+    candidates = list(await session.scalars(
+        select(Group.id).where(or_(Group.owner_id == user_id, Group.id.in_(administers))).limit(2)
+    ))
+    return candidates[0] if len(candidates) == 1 else None
 
 
 async def detach_lost_taxonomy(session: AsyncSession) -> int:

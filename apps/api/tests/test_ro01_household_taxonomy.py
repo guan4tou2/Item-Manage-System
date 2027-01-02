@@ -17,7 +17,8 @@ async def _family(client, prefix="tax"):
 
 
 async def _kitchen(client, owner, group=None):
-    body = {"name": "廚房"} | ({"household_id": group} if group else {})
+    # 私人的樹要明確送 null：家庭的擁有者省略這個欄位時預設共用（test_default_share_new_roots）。
+    body = {"name": "廚房", "household_id": group}
     kitchen = await client.post("/api/locations", headers=owner, json=body)
     assert kitchen.status_code == 201, kitchen.text
     fridge = await client.post(
@@ -193,7 +194,7 @@ async def test_shared_categories_follow_the_same_rules(client):
     food = (await client.post(
         "/api/categories", headers=owner, json={"name": "食品", "household_id": group},
     )).json()
-    private = (await client.post("/api/categories", headers=owner, json={"name": "私人收藏"})).json()
+    private = (await client.post("/api/categories", headers=owner, json={"name": "私人收藏", "household_id": None})).json()
     assert food["household_id"] == group and private["household_id"] is None
 
     for member in (editor, viewer):
@@ -494,7 +495,7 @@ async def test_renaming_a_shared_root_does_not_probe_the_owners_private_names(cl
     owner, editor, _viewer, _outsider, group, *_ = await _family(client, "probe")
     for kind in ("locations", "categories"):
         base = f"/api/{kind}"
-        secret = await client.post(base, headers=owner, json={"name": "保險箱"})
+        secret = await client.post(base, headers=owner, json={"name": "保險箱", "household_id": None})
         shared = await client.post(base, headers=owner, json={"name": "客廳", "household_id": group})
         other = await client.post(base, headers=owner, json={"name": "書房", "household_id": group})
         assert secret.status_code == shared.status_code == other.status_code == 201
@@ -510,11 +511,12 @@ async def test_renaming_a_shared_root_does_not_probe_the_owners_private_names(cl
         # 看得到的範圍內仍然不能重複：同一個家庭的根、自己的私人根。
         dup = await client.patch(f"{base}/{shared.json()['id']}", headers=editor, json={"name": "書房"})
         assert dup.status_code == 409 and dup.json()["detail"]["code"] == "duplicate_name"
-        again = await client.post(base, headers=owner, json={"name": "保險箱"})
+        again = await client.post(base, headers=owner, json={"name": "保險箱", "household_id": None})
         assert again.status_code == 409, (kind, again.text)
 
         # 擁有者把共用的「書房」收回私人範圍沒問題；收回與私人根同名的會被擋下（他自己看得到）。
-        assert (await client.post(base, headers=owner, json={"name": "閣樓"})).status_code == 201
+        private = await client.post(base, headers=owner, json={"name": "閣樓", "household_id": None})
+        assert private.status_code == 201
         moved = await client.patch(f"{base}/{shared.json()['id']}", headers=owner, json={"name": "閣樓"})
         assert moved.status_code == 200, (kind, moved.text)
         clash = await client.patch(f"{base}/{shared.json()['id']}", headers=owner, json={"household_id": None})
@@ -525,7 +527,9 @@ async def test_renaming_a_shared_root_does_not_probe_the_owners_private_names(cl
 
 async def test_dissolving_keeps_both_roots_when_names_collide(client):
     owner, _editor, _viewer, _outsider, group, *_ = await _family(client, "probe2")
-    private = (await client.post("/api/locations", headers=owner, json={"name": "倉庫"})).json()
+    private = (await client.post(
+        "/api/locations", headers=owner, json={"name": "倉庫", "household_id": None},
+    )).json()
     shared = (await client.post(
         "/api/locations", headers=owner, json={"name": "倉庫", "household_id": group},
     )).json()
