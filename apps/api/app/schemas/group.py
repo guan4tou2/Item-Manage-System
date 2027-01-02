@@ -75,5 +75,17 @@ class GroupInviteAccept(BaseModel):
     token: str = Field(min_length=32, max_length=128)
 
 
+class GroupInvitePreview(BaseModel):
+    """邀請連結的內容：接受前（含登入前）讓受邀者知道是誰邀請加入哪個家庭群組。"""
+
+    group_id: UUID
+    group_name: str
+    owner_username: str
+    member_count: int
+    role: Literal["editor", "viewer"]
+    viewer_hours: int | None = None
+    expires_at: datetime
+
+
 class GroupOwnershipTransfer(BaseModel):
     user_id: UUID

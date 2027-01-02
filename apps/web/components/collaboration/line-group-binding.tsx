@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
 import { BindingCodeDisplay } from '@/components/line/binding-code-display'
@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -27,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   createLineGroupBindingCode,
   getLineGroupStatus,
@@ -37,13 +36,16 @@ import {
   type LineGroupStatus,
   type LinePushMode,
 } from '@/lib/api/line-bot'
+import { useApiErrorMessage } from '@/lib/api/use-api-error'
 import { useAccessToken } from '@/lib/auth/use-auth'
+import { formatDate, formatDateTime } from '@/lib/format/date'
 
 const POLL_MS = 4000
 const PUSH_MODES: LinePushMode[] = ['daily', 'weekly', 'off']
 
 function PushSettings({ groupId, status }: { groupId: string; status: LineGroupStatus }) {
   const t = useTranslations('lineBot.group')
+  const describe = useApiErrorMessage()
   const token = useAccessToken()
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<LinePushMode>(status.push_mode ?? 'daily')
@@ -55,7 +57,7 @@ function PushSettings({ groupId, status }: { groupId: string; status: LineGroupS
       queryClient.setQueryData(['groups', 'line', groupId], data)
       toast.success(t('saved'))
     },
-    onError: () => toast.error(t('saveFailed')),
+    onError: (error) => toast.error(describe(error, t('saveFailed'))),
   })
   const dirty = mode !== status.push_mode || time !== status.digest_time
 
@@ -67,7 +69,7 @@ function PushSettings({ groupId, status }: { groupId: string; status: LineGroupS
         save.mutate()
       }}
     >
-      <div className="grid gap-2">
+      <div className="grid gap-1.5">
         <Label htmlFor="line-push-mode">{t('pushMode')}</Label>
         <Select value={mode} onValueChange={(value: LinePushMode) => setMode(value)}>
           <SelectTrigger id="line-push-mode" className="min-h-11">
@@ -82,7 +84,7 @@ function PushSettings({ groupId, status }: { groupId: string; status: LineGroupS
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-2">
+      <div className="grid gap-1.5">
         <Label htmlFor="line-digest-time">{t('digestTime')}</Label>
         <Input
           id="line-digest-time"
@@ -94,23 +96,28 @@ function PushSettings({ groupId, status }: { groupId: string; status: LineGroupS
           required
         />
       </div>
-      <Button type="submit" className="min-h-11" disabled={!dirty || save.isPending || !time}>
-        {save.isPending ? t('saving') : t('save')}
+      <Button type="submit" variant="outline" disabled={!dirty || save.isPending || !time}>
+        {t('save')}
       </Button>
     </form>
   )
 }
 
 /**
- * 家庭群組頁的 LINE 群組綁定：狀態人人可見；產生綁定碼、推播設定與解除綁定
- * 只開放擁有者與管理員（後端另行驗證）。
+ * 家庭群組頁的 LINE 群組區塊。LINE 是選用的：
+ * - 伺服器沒有設定 LINE（或讀不到狀態）時整個區塊不出現。
+ * - 尚未綁定時只有擁有者與管理員看得到，而且預設收合成一行；一般成員看不到任何邀請綁定的文字。
+ * - 已綁定時人人可見狀態，推播設定與解除綁定只開放擁有者與管理員（後端另行驗證）。
  */
 export function LineGroupBinding({ groupId }: { groupId: string }) {
   const t = useTranslations('lineBot.group')
-  const format = useFormatter()
+  const locale = useLocale()
+  const describe = useApiErrorMessage()
   const token = useAccessToken()
   const queryClient = useQueryClient()
+  const headingId = useId()
   const [issued, setIssued] = useState<LineBindingCode | null>(null)
+  const [setupOpen, setSetupOpen] = useState(false)
   const queryKey = ['groups', 'line', groupId]
 
   const status = useQuery({
@@ -124,17 +131,18 @@ export function LineGroupBinding({ groupId }: { groupId: string }) {
   const generate = useMutation({
     mutationFn: () => createLineGroupBindingCode(groupId, token),
     onSuccess: (data) => setIssued(data),
-    onError: () => toast.error(t('generateFailed')),
+    onError: (error) => toast.error(describe(error, t('generateFailed'))),
   })
 
   const unbind = useMutation({
     mutationFn: () => unbindLineGroup(groupId, token),
     onSuccess: () => {
       setIssued(null)
+      setSetupOpen(false)
       toast.success(t('unbound'))
       void queryClient.invalidateQueries({ queryKey })
     },
-    onError: () => toast.error(t('unbindFailed')),
+    onError: (error) => toast.error(describe(error, t('unbindFailed'))),
   })
 
   // 綁定碼過期後收起。
@@ -146,47 +154,26 @@ export function LineGroupBinding({ groupId }: { groupId: string }) {
   }, [issued])
 
   const data = status.data
-  const ready = Boolean(data?.configured && data.webhook_configured)
+  if (!data || !data.configured || !data.webhook_configured) return null
+  if (!data.bound && !data.can_manage) return null
 
   return (
-    <section className="space-y-3 rounded-md border p-4" aria-labelledby="line-group-heading">
-      <h2 id="line-group-heading" className="text-lg font-semibold">
+    <section className="space-y-3" aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-base font-semibold">
         {t('title')}
       </h2>
 
-      {status.isLoading ? (
-        <Skeleton className="h-16 w-full" />
-      ) : !data ? (
-        <div className="space-y-2">
-          <p role="alert" className="text-sm">
-            {t('loadFailed')}
-          </p>
-          <Button variant="outline" size="sm" onClick={() => void status.refetch()}>
-            {t('retry')}
-          </Button>
-        </div>
-      ) : !ready ? (
-        <p className="text-muted-foreground text-sm">{t('unavailable')}</p>
-      ) : data.bound ? (
+      {data.bound ? (
         <>
           <p className="text-sm">
-            {data.line_group_name
-              ? t('boundTo', { name: data.line_group_name })
-              : t('boundUnnamed')}
-            {data.bound_at
-              ? ` ${t('boundAt', { date: format.dateTime(new Date(data.bound_at), { dateStyle: 'medium' }) })}`
-              : ''}
+            {data.line_group_name ? t('boundTo', { name: data.line_group_name }) : t('boundUnnamed')}
+            {data.bound_at ? t('boundAt', { date: formatDate(data.bound_at, locale) }) : ''}
           </p>
-          <p className="text-muted-foreground text-sm">{t('privacy')}</p>
-          <p className="text-muted-foreground text-sm">
+          <p className="max-w-measure text-sm text-muted-foreground">{t('privacy')}</p>
+          <p className="text-sm text-muted-foreground">
             {data.last_push_status ? t(`lastStatus.${data.last_push_status}`) : t('lastStatus.none')}
             {data.last_pushed_at
-              ? ` ${t('lastPushedAt', {
-                  date: format.dateTime(new Date(data.last_pushed_at), {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }),
-                })}`
+              ? t('lastPushedAt', { date: formatDateTime(data.last_pushed_at, locale) })
               : ''}
           </p>
           {data.can_manage ? (
@@ -197,7 +184,7 @@ export function LineGroupBinding({ groupId }: { groupId: string }) {
                 groupId={groupId}
                 status={data}
               />
-              <p className="text-muted-foreground text-xs">{t('quotaHint')}</p>
+              <p className="max-w-measure text-xs text-muted-foreground">{t('quotaHint')}</p>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="outline" size="sm" disabled={unbind.isPending}>
@@ -206,15 +193,16 @@ export function LineGroupBinding({ groupId }: { groupId: string }) {
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{t('unbind')}</AlertDialogTitle>
+                    <AlertDialogTitle>
+                      {data.line_group_name
+                        ? t('unbindTitle', { name: data.line_group_name })
+                        : t('unbindTitleUnnamed')}
+                    </AlertDialogTitle>
                     <AlertDialogDescription>{t('unbindHint')}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-                    <AlertDialogAction
-                      className={buttonVariants({ variant: 'destructive' })}
-                      onClick={() => unbind.mutate()}
-                    >
+                    <AlertDialogAction variant="destructive" onClick={() => unbind.mutate()}>
                       {t('unbind')}
                     </AlertDialogAction>
                   </AlertDialogFooter>
@@ -232,18 +220,18 @@ export function LineGroupBinding({ groupId }: { groupId: string }) {
         </>
       ) : (
         <>
-          <p className="text-muted-foreground text-sm">{t('intro')}</p>
-          {data.can_manage ? (
-            <>
+          <p className="max-w-measure text-sm text-muted-foreground">{t('intro')}</p>
+          {setupOpen ? (
+            <div className="space-y-3">
               <ol className="list-decimal space-y-1 pl-5 text-sm">
                 <li>
                   {t('stepInvite')}
-                  {data.bot_basic_id ? ` (${data.bot_basic_id})` : ''}
+                  {data.bot_basic_id ? `（${data.bot_basic_id}）` : ''}
                 </li>
                 <li>{t('stepGenerate')}</li>
                 <li>{t('stepSend')}</li>
               </ol>
-              <p className="text-muted-foreground text-sm">{t('privacy')}</p>
+              <p className="max-w-measure text-sm text-muted-foreground">{t('privacy')}</p>
               {issued ? (
                 <>
                   <BindingCodeDisplay
@@ -252,21 +240,41 @@ export function LineGroupBinding({ groupId }: { groupId: string }) {
                     message={`/綁定 ${issued.code}`}
                     hint={t('send', { message: `/綁定 ${issued.code}` })}
                   />
-                  <p className="text-muted-foreground text-sm" role="status">
+                  <p className="text-sm text-muted-foreground" role="status">
                     {t('waiting')}
                   </p>
                 </>
               ) : null}
-              <Button
-                variant={issued ? 'outline' : 'default'}
-                onClick={() => generate.mutate()}
-                disabled={generate.isPending}
-              >
-                {generate.isPending ? t('generating') : issued ? t('regenerate') : t('generate')}
-              </Button>
-            </>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => generate.mutate()}
+                  disabled={generate.isPending}
+                >
+                  {issued ? t('regenerate') : t('generate')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSetupOpen(false)
+                    setIssued(null)
+                  }}
+                >
+                  {t('closeSetup')}
+                </Button>
+              </div>
+            </div>
           ) : (
-            <p className="text-sm">{t('askManager')}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={false}
+              onClick={() => setSetupOpen(true)}
+            >
+              {t('openSetup')}
+            </Button>
           )}
         </>
       )}

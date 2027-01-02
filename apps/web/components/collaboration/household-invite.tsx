@@ -1,28 +1,46 @@
 "use client"
 
 import { useMutation } from "@tanstack/react-query"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { AddMemberDialog } from "@/components/collaboration/add-member-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useAuthOptions } from "@/features/auth/use-auth-options"
 import { createGroupInvitation } from "@/lib/api/groups"
+import { useApiErrorMessage } from "@/lib/api/use-api-error"
+import { useAuthStore } from "@/lib/auth/auth-store"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
+type InviteRole = "editor" | "viewer"
+const VIEWER_HOURS = [0, 1, 24, 168] as const
+
+/**
+ * 邀請家人加入家庭群組（只給擁有者與管理員）：
+ * 產生一次性的邀請連結與 QR Code；對方已有帳號時可直接用使用者名稱加入；
+ * 網站採邀請制時另外說明「沒有帳號的人要先拿到註冊邀請」。
+ */
 export function HouseholdInvite({ groupId }: { groupId: string }) {
-  const t = useTranslations("household")
-  const tp = useTranslations("familyPlus")
+  const t = useTranslations("collab.invite")
+  const describe = useApiErrorMessage()
   const token = useAccessToken()
-  const [viewerHours, setViewerHours] = useState(0)
-  const [role, setRole] = useState<"editor" | "viewer">("viewer")
+  const options = useAuthOptions()
+  const isSiteAdmin = useAuthStore((state) => state.user?.is_admin ?? false)
+  const baseId = useId()
+  const [viewerHours, setViewerHours] = useState<number>(0)
+  const [role, setRole] = useState<InviteRole>("viewer")
   const [link, setLink] = useState("")
   const [qr, setQr] = useState("")
   const input = useRef<HTMLInputElement>(null)
+
   const invitation = useMutation({
-    mutationFn: () => createGroupInvitation(groupId, role, token, role === "viewer" && viewerHours ? viewerHours : undefined),
+    mutationFn: () =>
+      createGroupInvitation(groupId, role, token, role === "viewer" && viewerHours ? viewerHours : undefined),
     onSuccess: async (data) => {
       const url = new URL("/join", window.location.origin)
       url.hash = data.token
@@ -38,8 +56,14 @@ export function HouseholdInvite({ groupId }: { groupId: string }) {
         toast.error(t("qrFailed"))
       }
     },
-    onError: () => toast.error(t("inviteFailed")),
+    onError: (error) => toast.error(describe(error, t("failed"))),
   })
+
+  // 換了角色或期限，畫面上的連結就不再是「現在選的條件」，收起來避免送錯。
+  const reset = () => {
+    setLink("")
+    setQr("")
+  }
 
   const copy = async () => {
     try {
@@ -52,41 +76,92 @@ export function HouseholdInvite({ groupId }: { groupId: string }) {
   }
 
   return (
-    <section className="space-y-3 rounded-md border p-4">
-      <h2 className="text-lg font-semibold">{t("invite")}</h2>
-      <p className="text-sm text-muted-foreground">{t("inviteHint")}</p>
-      <div className="flex flex-wrap gap-2">
-        <Select value={role} onValueChange={(value: "editor" | "viewer") => setRole(value)}>
-          <SelectTrigger className="min-h-11 w-36" aria-label={t("inviteRole")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="viewer">{t("viewer")}</SelectItem>
-            <SelectItem value="editor">{t("editor")}</SelectItem>
-          </SelectContent>
-        </Select>
+    <section className="space-y-3" aria-labelledby={`${baseId}-heading`}>
+      <h2 id={`${baseId}-heading`} className="text-base font-semibold">{t("title")}</h2>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="grid min-w-32 flex-1 gap-1.5">
+          <Label htmlFor={`${baseId}-role`}>{t("role")}</Label>
+          <Select
+            value={role}
+            onValueChange={(value: InviteRole) => {
+              setRole(value)
+              reset()
+            }}
+          >
+            <SelectTrigger id={`${baseId}-role`} className="min-h-11"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="viewer">{t("viewer")}</SelectItem>
+              <SelectItem value="editor">{t("editor")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {role === "viewer" ? (
-          <select aria-label={tp("viewerDuration")} value={viewerHours}
-            className="min-h-11 rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) => setViewerHours(Number(event.target.value))}>
-            <option value={0}>{tp("viewerUnlimited")}</option>
-            {[1, 24, 168].map((hours) => <option key={hours} value={hours}>{tp("viewerHours", { hours })}</option>)}
-          </select>
+          <div className="grid min-w-32 flex-1 gap-1.5">
+            <Label htmlFor={`${baseId}-hours`}>{t("duration")}</Label>
+            <Select
+              value={String(viewerHours)}
+              onValueChange={(value) => {
+                setViewerHours(Number(value))
+                reset()
+              }}
+            >
+              <SelectTrigger id={`${baseId}-hours`} className="min-h-11"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {VIEWER_HOURS.map((hours) => (
+                  <SelectItem key={hours} value={String(hours)}>
+                    {hours === 0 ? t("unlimited") : t("hours", { hours: String(hours) })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         ) : null}
         <Button disabled={invitation.isPending} onClick={() => invitation.mutate()}>
-          {invitation.isPending ? t("loading") : t("createLink")}
+          {t("create")}
         </Button>
       </div>
+      <p className="max-w-measure text-sm text-muted-foreground">{t("rules")}</p>
+
       {link ? (
-        <>
-          <Label htmlFor="household-invite-link">{t("link")}</Label>
+        <div className="space-y-2">
+          <Label htmlFor={`${baseId}-link`}>{t("link")}</Label>
           <div className="flex flex-wrap gap-2">
-            <Input id="household-invite-link" className="min-w-0 flex-1 basis-48" readOnly value={link} ref={input} />
+            <Input
+              id={`${baseId}-link`}
+              className="min-w-0 flex-1 basis-48 font-mono text-sm"
+              readOnly
+              value={link}
+              ref={input}
+              onFocus={(event) => event.currentTarget.select()}
+            />
             <Button variant="outline" onClick={() => void copy()}>{t("copy")}</Button>
           </div>
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element -- generated locally as a data URL
-            <img src={qr} width={160} height={160} alt={t("qr")} />
+            <img src={qr} width={160} height={160} alt={t("qr")} className="rounded-sm border" />
           ) : null}
-        </>
+        </div>
+      ) : null}
+
+      <div className="space-y-2 border-t pt-3">
+        <p className="max-w-measure text-sm">{t("existingAccount")}</p>
+        <AddMemberDialog groupId={groupId} />
+      </div>
+
+      {options?.registration_mode === "invite" ? (
+        <p className="max-w-measure text-sm text-muted-foreground">
+          {t("signupInviteNeeded")}
+          {isSiteAdmin ? (
+            <>
+              {" "}
+              <Link href="/settings/invites" className="text-primary underline underline-offset-4">
+                {t("manageSignupInvites")}
+              </Link>
+            </>
+          ) : (
+            t("askSiteAdmin")
+          )}
+        </p>
       ) : null}
     </section>
   )

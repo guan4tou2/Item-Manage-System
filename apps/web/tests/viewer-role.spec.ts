@@ -134,8 +134,8 @@ test("viewer 旅程：一次性 banner、入口不渲染、後端 403、離開�
 
   // 離開群組 → 解除唯讀（零成員 → 可寫）
   await page.goto(`/collaboration/groups/${groupId}`)
-  await page.getByRole("button", { name: "離開群組" }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "離開群組" }).click()
+  await page.getByRole("button", { name: "離開家庭群組" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "離開家庭群組" }).click()
   await page.waitForURL("**/collaboration")
   await page.goto("/items")
   await expect(page.getByRole("link", { name: "新增物品" })).toBeVisible()
@@ -176,7 +176,7 @@ test("角色管理：owner 升 editor 為 admin、降回後入口消失、owner 
   const editorPage = await (await browser.newContext()).newPage()
   await loginUi(editorPage, editor)
   await editorPage.goto(`/collaboration/groups/${groupId}`)
-  await expect(editorPage.getByRole("button", { name: "加入成員" })).toBeVisible()
+  await expect(editorPage.getByRole("button", { name: "用使用者名稱加入" })).toBeVisible()
   await expect(editorPage.getByRole("combobox", { name: `${editor}的角色` })).toBeVisible()
 
   // 降回 editor → 管理入口消失、角色為唯讀徽章
@@ -187,9 +187,9 @@ test("角色管理：owner 升 editor 為 admin、降回後入口消失、owner 
     .toBe("editor")
 
   await editorPage.reload()
-  await expect(editorPage.getByRole("button", { name: "加入成員" })).toHaveCount(0)
+  await expect(editorPage.getByRole("button", { name: "用使用者名稱加入" })).toHaveCount(0)
   await expect(editorPage.getByRole("combobox")).toHaveCount(0)
-  await expect(editorPage.getByText("編輯者", { exact: true })).toBeVisible()
+  await expect(editorPage.getByText("你在這個家庭群組是編輯者。")).toBeVisible()
 
   // owner 自身 role 列亦不可改（409）
   const me = await request.get("/api/users/me", { headers: auth(ownerToken) })

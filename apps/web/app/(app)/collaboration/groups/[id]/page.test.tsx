@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -12,6 +12,10 @@ import GroupDetailPage from "./page"
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "g1" }),
   useRouter: () => ({ push: vi.fn() }),
+}))
+
+vi.mock("@/features/auth/use-auth-options", () => ({
+  useAuthOptions: () => ({ providers: [], registration_mode: "invite", invite_required: true }),
 }))
 
 vi.mock("@/lib/auth/use-auth", () => ({
@@ -29,6 +33,7 @@ const hooks = vi.hoisted(() => ({
   del: vi.fn(),
   add: vi.fn(),
   updateRole: vi.fn(),
+  rename: vi.fn(),
 }))
 
 vi.mock("@/lib/hooks/use-groups", () => ({
@@ -37,6 +42,7 @@ vi.mock("@/lib/hooks/use-groups", () => ({
   useDeleteGroup: () => hooks.del(),
   useAddGroupMember: () => hooks.add(),
   useUpdateMemberRole: () => hooks.updateRole(),
+  useUpdateGroup: () => hooks.rename(),
 }))
 
 const toastSuccess = vi.hoisted(() => vi.fn())
@@ -90,74 +96,155 @@ function renderPage() {
   )
 }
 
+const members = () => within(screen.getByRole("list"))
+
+function signIn(id: string, extra: Record<string, unknown> = {}) {
+  useAuthStore.setState({
+    accessToken: "jwt",
+    user: { id, is_read_only: false, is_admin: false, ...extra } as never,
+  })
+}
+
 describe("GroupDetailPage role management (Phase 30)", () => {
   beforeEach(() => {
     hooks.remove.mockReturnValue({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })
-    hooks.del.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    hooks.del.mockReturnValue({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })
     hooks.add.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     hooks.updateRole.mockReturnValue({ mutate: vi.fn(), isPending: false })
+    hooks.rename.mockReturnValue({ mutate: vi.fn(), isPending: false })
   })
 
   it("lets the owner change member roles but never the owner row", () => {
     hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
-    useAuthStore.setState({
-      accessToken: "jwt",
-      user: { id: "owner-1", is_read_only: false } as never,
-    })
+    signIn("owner-1")
     renderPage()
 
     expect(screen.getByRole("combobox", { name: "Role for alice" })).toBeInTheDocument()
     expect(screen.getByRole("combobox", { name: "Role for bob" })).toBeInTheDocument()
     expect(screen.getByRole("combobox", { name: "Role for carol" })).toBeInTheDocument()
     expect(screen.queryByRole("combobox", { name: "Role for olivia" })).not.toBeInTheDocument()
-    expect(screen.getByText("Owner")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Add member" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Delete group" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Leave group" })).not.toBeInTheDocument()
+    expect(members().getByText("Owner")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Add by username" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Rename" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Delete family group" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Leave family group" })).not.toBeInTheDocument()
   })
 
-  it("lets an admin manage roles without owner-only actions", () => {
+  it("lets an admin manage roles without owner-only actions", async () => {
     hooks.group.mockReturnValue({ data: group("admin", false), isLoading: false })
-    useAuthStore.setState({
-      accessToken: "jwt",
-      user: { id: "admin-1", is_read_only: false } as never,
-    })
+    signIn("admin-1")
+    const user = userEvent.setup()
     renderPage()
 
     expect(screen.getByRole("combobox", { name: "Role for bob" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Add member" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Leave group" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Add by username" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Delete family group" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Leave family group" })).toBeInTheDocument()
+    // 管理員不能移交擁有權，也不會在自己的列看到「移除」
+    expect(screen.queryByRole("button", { name: "More actions for alice" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "More actions for bob" }))
+    expect(await screen.findByRole("menuitem", { name: "Remove member" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Transfer ownership" })).not.toBeInTheDocument()
   })
 
   it.each([
     ["editor" as const],
     ["viewer" as const],
-  ])("renders member roles as read-only badges for %s", (myRole) => {
+  ])("shows %s an honest read-only page instead of controls that fail", (myRole) => {
     hooks.group.mockReturnValue({ data: group(myRole, false), isLoading: false })
-    useAuthStore.setState({
-      accessToken: "jwt",
-      user: { id: "editor-1", is_read_only: false } as never,
-    })
+    signIn("editor-1")
     renderPage()
 
     expect(screen.queryAllByRole("combobox")).toHaveLength(0)
-    expect(screen.getByText("Admin")).toBeInTheDocument()
-    expect(screen.getByText("Editor")).toBeInTheDocument()
-    expect(screen.getByText("Viewer")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument()
-    expect(screen.queryAllByRole("button", { name: "Remove" })).toHaveLength(0)
-    expect(screen.getByRole("button", { name: "Leave group" })).toBeInTheDocument()
+    expect(members().getByText("Admin")).toBeInTheDocument()
+    expect(members().getByText("Editor")).toBeInTheDocument()
+    expect(members().getByText("Viewer")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Add by username" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Create invitation link" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Rename" })).not.toBeInTheDocument()
+    expect(screen.queryAllByRole("button", { name: /More actions for/ })).toHaveLength(0)
+    expect(screen.getByText(/Only the owner and admins can invite or remove members. Ask olivia/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Leave family group" })).toBeInTheDocument()
+  })
+
+  it("states the viewer's own role and what every role can do", () => {
+    hooks.group.mockReturnValue({ data: group("viewer", false), isLoading: false })
+    signIn("viewer-1")
+    renderPage()
+
+    expect(screen.getByText(/You are Viewer in this family group/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "What each role can do" })).toBeInTheDocument()
+    expect(screen.getByText("carol")).toHaveTextContent("(you)")
+  })
+
+  it("links to site sign-up invites only for site administrators", () => {
+    hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
+    signIn("owner-1", { is_admin: true })
+    const view = renderPage()
+    expect(screen.getByRole("link", { name: "Manage sign-up invites" })).toHaveAttribute("href", "/settings/invites")
+    view.unmount()
+
+    signIn("owner-1", { is_admin: false })
+    renderPage()
+    expect(screen.queryByRole("link", { name: "Manage sign-up invites" })).not.toBeInTheDocument()
+    expect(screen.getByText(/Sign-up invites come from the site administrator/)).toBeInTheDocument()
+  })
+
+  it("confirms removing a member by name with a destructive action", async () => {
+    const mutate = vi.fn()
+    hooks.remove.mockReturnValue({ mutate, isPending: false })
+    hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
+    signIn("owner-1")
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole("button", { name: "More actions for bob" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Remove member" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByRole("heading", { name: "Remove bob from “Home”?" })).toBeInTheDocument()
+    expect(mutate).not.toHaveBeenCalled()
+    const confirm = within(dialog).getByRole("button", { name: "Remove member" })
+    expect(confirm.className).toContain("bg-destructive")
+    await user.click(confirm)
+    expect(mutate).toHaveBeenCalledWith("editor-1", expect.anything())
+  })
+
+  it("names the group in the delete confirmation and states what happens to shared items", async () => {
+    const mutate = vi.fn()
+    hooks.del.mockReturnValue({ mutate, isPending: false })
+    hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
+    signIn("owner-1")
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole("button", { name: "Delete family group" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByRole("heading", { name: "Delete “Home”?" })).toBeInTheDocument()
+    expect(within(dialog).getByText(/Shared items become private again and are not deleted/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole("button", { name: "Delete family group" }))
+    expect(mutate).toHaveBeenCalledWith("g1", expect.anything())
+  })
+
+  it("renames the group inline", async () => {
+    const mutate = vi.fn()
+    hooks.rename.mockReturnValue({ mutate, isPending: false })
+    hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
+    signIn("owner-1")
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole("button", { name: "Rename" }))
+    const field = screen.getByRole("textbox", { name: "Family group name" })
+    await user.clear(field)
+    await user.type(field, "Our home{Enter}")
+    expect(mutate).toHaveBeenCalledWith({ name: "Our home" }, expect.anything())
   })
 
   it("changes a member role through PATCH and reports the result", async () => {
     const mutate = vi.fn()
     hooks.updateRole.mockReturnValue({ mutate, isPending: false })
     hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
-    useAuthStore.setState({
-      accessToken: "jwt",
-      user: { id: "owner-1", is_read_only: false } as never,
-    })
+    signIn("owner-1")
     const user = userEvent.setup()
     renderPage()
 
@@ -167,7 +254,7 @@ describe("GroupDetailPage role management (Phase 30)", () => {
     expect(mutate).toHaveBeenCalledTimes(1)
     const [variables, options] = mutate.mock.calls[0] as [
       { userId: string; role: string },
-      { onSuccess: () => void; onError: () => void },
+      { onSuccess: () => void; onError: (error: unknown) => void },
     ]
     expect(variables).toEqual({ userId: "viewer-1", role: "admin" })
     options.onSuccess()
@@ -178,18 +265,15 @@ describe("GroupDetailPage role management (Phase 30)", () => {
     const mutate = vi.fn()
     hooks.updateRole.mockReturnValue({ mutate, isPending: false })
     hooks.group.mockReturnValue({ data: group("owner", true), isLoading: false })
-    useAuthStore.setState({
-      accessToken: "jwt",
-      user: { id: "owner-1", is_read_only: false } as never,
-    })
+    signIn("owner-1")
     const user = userEvent.setup()
     renderPage()
 
     await user.click(screen.getByRole("combobox", { name: "Role for bob" }))
     await user.click(await screen.findByRole("option", { name: "Viewer" }))
 
-    const options = mutate.mock.calls[0]?.[1] as { onError: () => void } | undefined
-    options?.onError()
-    expect(toastError).toHaveBeenCalled()
+    const options = mutate.mock.calls[0]?.[1] as { onError: (error: unknown) => void } | undefined
+    options?.onError(new Error("boom"))
+    expect(toastError).toHaveBeenCalledWith("Could not change the role. Try again.")
   })
 })

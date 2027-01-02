@@ -28,13 +28,17 @@ test("group + loan + transfer end-to-end", async ({ browser, request }) => {
   const itemId = (await itemA.json()).id
 
   await alicePage.goto("/collaboration")
-  await alicePage.getByRole("button", { name: "新增群組" }).click()
-  await alicePage.getByRole("textbox").first().fill("家人")
-  await alicePage.getByRole("button", { name: "建立" }).click()
+  await alicePage.getByRole("button", { name: "建立家庭群組" }).first().click()
+  const createDialog = alicePage.getByRole("dialog")
+  await createDialog.getByLabel("名稱").fill("家人")
+  await createDialog.getByRole("button", { name: "建立家庭群組" }).click()
   await alicePage.waitForURL(/\/collaboration\/groups\//)
-  await alicePage.getByRole("button", { name: "加入成員" }).click()
-  await alicePage.getByRole("textbox").fill(bob)
-  await alicePage.getByRole("button", { name: "建立" }).click()
+  await expect(alicePage.getByText("你在這個家庭群組是擁有者。")).toBeVisible()
+  await alicePage.getByRole("button", { name: "用使用者名稱加入" }).click()
+  const addDialog = alicePage.getByRole("dialog")
+  await addDialog.getByLabel("對方的使用者名稱").fill(bob)
+  await addDialog.getByRole("button", { name: "加入成員" }).click()
+  await expect(alicePage.getByRole("heading", { name: "成員（2人）" })).toBeVisible()
 
   const bobPage = await (await browser.newContext()).newPage()
   await loginUi(bobPage, bob)

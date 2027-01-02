@@ -1,30 +1,58 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useAuthStore } from "@/lib/auth/auth-store"
 import enMessages from "@/messages/en.json"
 
 import { CategoriesPanel } from "./categories-panel"
 
-const hooks = vi.hoisted(() => ({ create: vi.fn(), remove: vi.fn() }))
+const hooks = vi.hoisted(() => ({
+  list: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  groups: vi.fn(),
+  listItems: vi.fn(),
+}))
 
 vi.mock("@/lib/hooks/use-categories", () => ({
-  useCategories: () => ({
-    data: [
-      {
-        id: 1,
-        name: "Home",
-        parent_id: null,
-        children: [{ id: 2, name: "Kitchen", parent_id: 1, children: [] }],
-      },
-    ],
-    isLoading: false,
-  }),
+  useCategories: () => hooks.list(),
   useCreateCategory: () => hooks.create(),
+  useUpdateCategory: () => hooks.update(),
   useDeleteCategory: () => hooks.remove(),
 }))
+vi.mock("@/lib/hooks/use-groups", () => ({ useGroups: () => hooks.groups() }))
+vi.mock("@/lib/api/items", () => ({ listItems: (...args: unknown[]) => hooks.listItems(...args) }))
+vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "jwt" }))
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock("sonner", () => ({ toast }))
+
+const tree = [
+  {
+    id: 1,
+    name: "Food",
+    parent_id: null,
+    children: [
+      { id: 2, name: "Dry goods", parent_id: 1, children: [] },
+      { id: 3, name: "Drinks", parent_id: 1, children: [] },
+    ],
+  },
+  { id: 4, name: "Tools", parent_id: null, children: [] },
+]
+
+const query = (data: unknown, extra: Record<string, unknown> = {}) => ({
+  data,
+  isLoading: false,
+  isError: false,
+  isFetching: false,
+  error: null,
+  refetch: vi.fn(),
+  ...extra,
+})
 
 function renderPanel() {
   const queryClient = new QueryClient({
@@ -39,39 +67,153 @@ function renderPanel() {
   )
 }
 
-describe("CategoriesPanel read-only viewer (Phase 30)", () => {
-  beforeEach(() => {
-    hooks.create.mockReturnValue({ mutate: vi.fn(), isPending: false })
-    hooks.remove.mockReturnValue({ mutate: vi.fn(), isPending: false })
+async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string, item: string) {
+  await user.click(screen.getByRole("button", { name: `More actions for ${name}` }))
+  await user.click(await screen.findByRole("menuitem", { name: item }))
+}
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+  Element.prototype.hasPointerCapture = vi.fn()
+  Element.prototype.setPointerCapture = vi.fn()
+  Element.prototype.releasePointerCapture = vi.fn()
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useAuthStore.setState({ accessToken: "jwt", user: { id: "u1", username: "maya", is_read_only: false } as never })
+  hooks.list.mockReturnValue(query(tree))
+  hooks.create.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+  hooks.update.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+  hooks.remove.mockReturnValue({ mutate: vi.fn(), isPending: false })
+  hooks.groups.mockReturnValue({ data: [] })
+  hooks.listItems.mockResolvedValue({ items: [], total: 4 })
+})
+
+describe("CategoriesPanel", () => {
+  it("lists categories as a nested list with one add button", () => {
+    renderPanel()
+    const list = screen.getByRole("list", { name: "Categories" })
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Food",
+      "Dry goods",
+      "Drinks",
+      "Tools",
+    ])
+    expect(screen.getAllByRole("button", { name: "Add category" })).toHaveLength(1)
   })
 
-  afterEach(() => {
-    useAuthStore.setState({ accessToken: null, user: null })
+  it("adds several categories in a row and refuses a duplicate at the same level", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(screen.getByRole("button", { name: "Add category" }))
+    const field = screen.getByRole("textbox", { name: "Category name" })
+    await user.type(field, "Medicine{Enter}")
+    const create = hooks.create.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "Medicine", parent_id: null }))
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Category name" })).toHaveValue(""))
+
+    await user.type(screen.getByRole("textbox", { name: "Category name" }), "tools{Enter}")
+    expect(await screen.findByRole("alert")).toHaveTextContent("“tools” already exists at this level")
+    expect(create).toHaveBeenCalledTimes(1)
   })
 
-  it("keeps the tree visible but hides add and delete entries for viewers", () => {
-    useAuthStore.setState({
-      accessToken: "jwt",
-      user: { id: "viewer-1", is_read_only: true } as never,
+  it("adds a subcategory from the row menu", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await openMenu(user, "Tools", "Add subcategory")
+    await user.type(await screen.findByRole("textbox", { name: "Name of the subcategory of “Tools”" }), "Screws{Enter}")
+    await waitFor(() =>
+      expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith({ name: "Screws", parent_id: 4 }),
+    )
+  })
+
+  it("renames a category in place", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await openMenu(user, "Drinks", "Rename")
+    const field = await screen.findByRole("textbox", { name: "New name for “Drinks”" })
+    expect(field).toHaveValue("Drinks")
+    await user.clear(field)
+    await user.type(field, "Beverages{Enter}")
+    await waitFor(() =>
+      expect(hooks.update.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith({
+        id: 3,
+        body: { name: "Beverages" },
+      }),
+    )
+  })
+
+  it("moves a category under another, never under itself or its own subcategories", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await openMenu(user, "Food", "Move under another category…")
+    await user.click(await screen.findByRole("combobox", { name: "Parent category of “Food”" }))
+    const options = (await screen.findAllByRole("option")).map((option) => option.textContent)
+    expect(options).toEqual(["Top level (no parent)", "Tools"])
+    await user.click(screen.getByRole("option", { name: "Tools" }))
+    await user.click(screen.getByRole("button", { name: "Move" }))
+    await waitFor(() =>
+      expect(hooks.update.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith({
+        id: 1,
+        body: { parent_id: 4 },
+      }),
+    )
+    expect(toast.success).toHaveBeenCalledWith("Moved Food under Tools.")
+  })
+
+  it("says what happens to items and subcategories before deleting", async () => {
+    const mutate = vi.fn()
+    hooks.remove.mockReturnValue({ mutate, isPending: false })
+    const user = userEvent.setup()
+    renderPanel()
+    await openMenu(user, "Food", "Delete")
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByRole("heading", { name: "Delete category “Food”?" })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent("4 items use this category and will become uncategorised."),
+    )
+    expect(dialog).toHaveTextContent("Its 2 subcategories will move to the top level.")
+    expect(hooks.listItems).toHaveBeenCalledWith({ categoryId: 1, perPage: 1 }, "jwt")
+    const confirm = within(dialog).getByRole("button", { name: "Delete category" })
+    expect(confirm.className).toContain("bg-destructive")
+    await user.click(confirm)
+    expect(mutate).toHaveBeenCalledWith(1, expect.anything())
+  })
+
+  it("shows an empty account the add field straight away", () => {
+    hooks.list.mockReturnValue(query([]))
+    renderPanel()
+    expect(screen.getByText(/No categories yet. Add the first one/)).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Category name" })).toBeInTheDocument()
+  })
+
+  it("shows loading and a retryable error", async () => {
+    hooks.list.mockReturnValue(query(undefined, { isLoading: true }))
+    const view = renderPanel()
+    expect(screen.getByRole("status")).toBeInTheDocument()
+    view.unmount()
+    const refetch = vi.fn()
+    hooks.list.mockReturnValue(query(undefined, { isError: true, error: new Error("offline"), refetch }))
+    renderPanel()
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }))
+    expect(refetch).toHaveBeenCalled()
+  })
+
+  it("tells a family member these are their own categories", () => {
+    hooks.groups.mockReturnValue({
+      data: [{ id: "g1", name: "Chen home", is_owner: false, owner_username: "olivia", member_count: 3 }],
     })
     renderPanel()
+    expect(screen.getByText(/These are your own categories \(maya\)/)).toBeInTheDocument()
+  })
 
-    expect(screen.getByText("Home")).toBeInTheDocument()
-    expect(screen.getByText("— Kitchen")).toBeInTheDocument()
+  it("is read-only for a read-only account", () => {
+    useAuthStore.setState({ accessToken: "jwt", user: { id: "u1", username: "maya", is_read_only: true } as never })
+    renderPanel()
+    expect(screen.getByText("Dry goods")).toBeInTheDocument()
+    expect(screen.getByText("Your account is read-only, so you can only view this page.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Add category" })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument()
-    expect(screen.queryAllByRole("button", { name: "Delete" })).toHaveLength(0)
-  })
-
-  it("keeps add and delete entries for writers (zero regression)", () => {
-    useAuthStore.setState({
-      accessToken: "jwt",
-      user: { id: "writer-1", is_read_only: false } as never,
-    })
-    renderPanel()
-
-    expect(screen.getByRole("button", { name: "Add category" })).toBeInTheDocument()
-    expect(screen.getByLabelText("Name")).toBeInTheDocument()
-    expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(2)
+    expect(screen.queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument()
   })
 })
