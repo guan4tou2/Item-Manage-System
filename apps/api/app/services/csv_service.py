@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import csv
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
-from sqlalchemy import case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -56,7 +56,7 @@ EXPORT_COLUMNS = [
     "expiry_date",
 ]
 
-#: 匯出檔裡只供參考、匯入時不讀的欄位（匯入一律建立新物品）。
+#: 匯出檔裡不會寫入物品的欄位。`id` 與 `owner` 用來認出已經存在或別人的物品（`_skip_code`）。
 EXPORT_ONLY = {"id", "owner", "created_at", "updated_at"}
 
 #: 匯入範本＝匯出欄位去掉唯讀欄：匯出的檔案可以原樣匯回。
@@ -121,11 +121,27 @@ class _CellError(ValueError):
         self.field, self.code, self.reason, self.value = field, code, reason, value
 
 
+#: 回應最多列出幾個略過的列（`skipped_existing` 仍是總數）。
+MAX_SKIPPED_ROWS = 50
+
+
+@dataclass
+class SkippedRow:
+    """沒有匯入、但也不是錯誤的列。`name` 取自檔案本身，不取資料庫裡的名稱。"""
+
+    row: int
+    code: Literal["already_exists", "not_yours"]
+    name: str
+
+
 @dataclass
 class ImportSummary:
     created_count: int
     errors: list[RowError]
     total_rows: int
+    would_create: int = 0
+    skipped_existing: int = 0
+    skipped_rows: list[SkippedRow] = field(default_factory=list)
 
 
 def _safe_row(cells: list) -> list:
@@ -504,14 +520,64 @@ def _normalize_headers(fieldnames: list[str]) -> list[str]:
     return out
 
 
+def _export_id(row: dict[str, str]) -> UUID | None:
+    """匯出檔的編號；自己編的「1、2、3」不是物品編號，當作沒有。"""
+    try:
+        return UUID(_cell(row, "id"))
+    except ValueError:
+        return None
+
+
+async def _known_owners(
+    session: AsyncSession, owner_id: UUID, item_ids: set[UUID]
+) -> dict[UUID, UUID]:
+    """`item_ids` 裡呼叫者看得到的物品 → 擁有者。含自己回收站裡的，不含別人回收站裡的。"""
+    known: dict[UUID, UUID] = {}
+    ordered = sorted(item_ids)
+    for start in range(0, len(ordered), IMPORT_BATCH_ROWS):
+        rows = await session.execute(
+            select(Item.id, Item.owner_id).where(
+                Item.id.in_(ordered[start:start + IMPORT_BATCH_ROWS]),
+                or_(
+                    Item.owner_id == owner_id,
+                    and_(household_service.visible_item(owner_id), Item.is_deleted.is_(False)),
+                ),
+            )
+        )
+        known.update({item_id: item_owner for item_id, item_owner in rows})
+    return known
+
+
+def _skip_code(
+    row: dict[str, str], owner_id: UUID, username: str, known: dict[UUID, UUID]
+) -> Literal["already_exists", "not_yours"] | None:
+    """這一列是不是已經存在（或屬於別人）的物品；None 表示當作新物品處理。
+
+    呼叫者看不到的編號一律回答 None（檔案的擁有者欄寫著別人時除外，那是檔案自己說的），
+    不透露「這個編號存在，只是你看不到」。擁有者欄同樣只和自己的名稱比對，不查有沒有這個人。
+    """
+    item_id = _export_id(row)
+    if item_id is None:
+        return None
+    if item_id in known:
+        return "already_exists" if known[item_id] == owner_id else "not_yours"
+    exported_owner = _cell(row, "owner")
+    if exported_owner and exported_owner.casefold() != username.casefold():
+        return "not_yours"
+    return None
+
+
 async def import_csv(
-    session: AsyncSession, owner_id: UUID, raw_bytes: bytes
+    session: AsyncSession, owner_id: UUID, raw_bytes: bytes, *, dry_run: bool = False
 ) -> ImportSummary:
     """Parse CSV bytes and create items for each valid row.
 
     Partial-success model: every row is validated independently. Rows that
     fail validation are reported in `errors`. Valid rows are persisted in a
     single commit at the end for performance.
+
+    匯出檔裡已經存在的物品、家人的物品不重複建立，記在 `skipped_rows`。
+    `dry_run` 走完全相同的解析與驗證，但不建立任何東西（包括位置、分類、標籤、倉庫）。
     """
     text = _decode(raw_bytes)
     if text is None:
@@ -523,9 +589,15 @@ async def import_csv(
 
     # 先數列數（只數、不建立任何東西）：超過上限整個檔案拒收，不做到一半。
     counted = 0
-    for probe in csv.DictReader(io.StringIO(text)):
+    file_ids: set[UUID] = set()
+    probes = csv.DictReader(io.StringIO(text))
+    if probes.fieldnames is not None:
+        probes.fieldnames = _normalize_headers(list(probes.fieldnames))
+    for probe in probes:
         if _is_blank(probe):
             continue
+        if (file_id := _export_id(probe)) is not None:
+            file_ids.add(file_id)
         counted += 1
         if counted > MAX_IMPORT_ROWS:
             return ImportSummary(
@@ -550,7 +622,9 @@ async def import_csv(
         )
 
     errors: list[RowError] = []
-    created = 0
+    created = 0  # 預覽時是「將會建立」的列數
+    skipped = 0
+    skipped_rows: list[SkippedRow] = []
     cat_cache: dict[str, int] = {}
     wh_cache: dict[str, int] = {}
     loc_cache: dict[tuple[str, ...], Location] = {}
@@ -559,11 +633,20 @@ async def import_csv(
 
     raw_prefs = await preferences_repository.get_raw_preferences(session, owner_id)
     account_currency = currency_from_raw(raw_prefs)
+    known = await _known_owners(session, owner_id, file_ids)
+    username = await session.scalar(select(User.username).where(User.id == owner_id)) or ""
 
     for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is header
         if _is_blank(row):
             continue  # Excel 常在檔尾留下只有逗號的空白列
         total += 1
+        skip = _skip_code(row, owner_id, username, known)
+        if skip is not None:
+            # 先認出既有物品再驗證：舊資料（例如空白名稱）不該讓自己的匯出檔匯回時報錯。
+            skipped += 1
+            if len(skipped_rows) < MAX_SKIPPED_ROWS:
+                skipped_rows.append(SkippedRow(row=idx, code=skip, name=_cell(row, "name")[:MAX_NAME]))
+            continue
         try:
             name = _text(row, "name", MAX_NAME)
             if not name:
@@ -620,6 +703,10 @@ async def import_csv(
             ))
             continue
 
+        created += 1
+        if dry_run:
+            continue
+
         category_id: int | None = None
         if cat_name:
             category_id = await _ensure_category(session, owner_id, cat_name, cat_cache)
@@ -662,15 +749,17 @@ async def import_csv(
             session.add(ItemBatch(
                 item_id=item.id, quantity=qty, expiry_date=expiry, received_at=today_taipei(),
             ))
-        created += 1
         if created % IMPORT_BATCH_ROWS == 0:
             await session.flush()  # 分批送出，待寫入的物件數量有上限
 
-    if created:
+    if created and not dry_run:
         await session.commit()
 
     return ImportSummary(
-        created_count=created,
+        created_count=0 if dry_run else created,
         errors=errors,
         total_rows=total,
+        would_create=created,
+        skipped_existing=skipped,
+        skipped_rows=skipped_rows,
     )

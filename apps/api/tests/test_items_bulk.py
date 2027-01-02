@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests.csv_helpers import as_new
+
 
 @pytest.fixture
 async def auth(client):
@@ -127,7 +129,7 @@ async def test_import_barcode_canonicalizes_and_roundtrips(client, auth):
     assert listed["items"][0]["barcode"] == "4710085200016"
 
     # round-trip：匯出再匯入不丟 barcode
-    exported = (await client.get("/api/items/export.csv", headers=auth)).text
+    exported = as_new((await client.get("/api/items/export.csv", headers=auth)).content)
     files2 = {"file": ("items.csv", exported.encode("utf-8"), "text/csv")}
     r2 = await client.post("/api/items/bulk-import", headers=auth, files=files2)
     assert r2.json()["created_count"] == 1
@@ -378,7 +380,7 @@ async def test_import_roundtrip_preserves_tags(client, auth):
         "/api/items", headers=auth, json={"name": "wok", "tag_names": ["kitchen", "heavy"]}
     )
 
-    exported = (await client.get("/api/items/export.csv", headers=auth)).text
+    exported = as_new((await client.get("/api/items/export.csv", headers=auth)).content)
 
     await client.post(
         "/api/auth/register",
@@ -458,7 +460,7 @@ async def test_export_import_roundtrip_preserves_location_path(client, auth):
         json={"name": "電池", "location_id": room["id"]},
     )
 
-    exported = (await client.get("/api/items/export.csv", headers=auth)).text
+    exported = as_new((await client.get("/api/items/export.csv", headers=auth)).content)
     assert "3F / 儲藏室" in exported
 
     r = await client.post(

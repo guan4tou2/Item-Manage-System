@@ -6,6 +6,7 @@ from datetime import timedelta
 from app.clock import today_taipei
 from app.services import csv_service
 from tests.test_household_access import _user
+from tests.csv_helpers import as_new
 from tests.test_items_bulk import auth  # noqa: F401 — fixture
 
 EXPORT = "/api/items/export.csv"
@@ -21,6 +22,13 @@ async def _import(client, headers, payload, content_type="text/csv"):
     response = await client.post(IMPORT, headers=headers, files={"file": ("items.csv", data, content_type)})
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def _created(count):
+    return {
+        "created_count": count, "total_rows": count, "errors": [],
+        "would_create": count, "skipped_existing": 0, "skipped_rows": [],
+    }
 
 
 async def test_export_starts_with_bom_and_matches_the_template(client, auth):  # noqa: F811
@@ -49,8 +57,8 @@ async def test_chinese_headers_round_trip(client, auth):  # noqa: F811
     template = await client.get("/api/items/import-template.csv", headers=auth, params={"lang": "zh-TW"})
     assert template.content.decode("utf-8-sig").strip().split(",")[0] == "名稱"
 
-    summary = await _import(client, auth, exported.content)
-    assert summary == {"created_count": 1, "total_rows": 1, "errors": []}
+    summary = await _import(client, auth, as_new(exported.content))
+    assert summary == _created(1)
     listed = (await client.get("/api/items", headers=auth, params={"q": "衛生紙"})).json()["items"]
     # 數量 0 匯回來還是 0（不是預設的 1）。
     assert sorted((row["quantity"], row["min_quantity"]) for row in listed) == [(0, 2), (0, 2)]
@@ -80,8 +88,8 @@ async def test_full_export_reimports_with_every_field(client, auth):  # noqa: F8
     assert row["unit"] == "瓶" and row["owner"] == "bulk_user"
 
     other, _ = await _user(client, "csv_other")
-    summary = await _import(client, other, exported.content)
-    assert summary == {"created_count": 1, "total_rows": 1, "errors": []}
+    summary = await _import(client, other, as_new(exported.content))
+    assert summary == _created(1)
     (copy,) = (await client.get("/api/items", headers=other)).json()["items"]
     assert copy["id"] != created.json()["id"]
     assert (copy["name"], copy["description"], copy["notes"]) == ("=SUM(優格)", "原味", "-放上層")
@@ -153,7 +161,7 @@ async def test_excel_big5_resave_is_accepted(client, auth):  # noqa: F811
     """台灣版 Excel「另存 CSV」是 Big5：開啟匯出檔、修改、存檔後要能匯回。"""
     payload = "名稱,數量,位置,到期日\r\n醬油,2,廚房/調味料櫃,2027/1/31\r\n".encode("cp950")
     summary = await _import(client, auth, payload, content_type="application/vnd.ms-excel")
-    assert summary == {"created_count": 1, "total_rows": 1, "errors": []}
+    assert summary == _created(1)
     (item,) = (await client.get("/api/items", headers=auth)).json()["items"]
     assert (item["name"], item["quantity"]) == ("醬油", 2)
     assert item["location"]["path"] == "廚房 / 調味料櫃"
@@ -242,7 +250,7 @@ async def test_no_exported_text_cell_can_start_a_formula(client):
     assert (row["category_name"], row["location_path"], row["warehouse_name"]) == ("'=CAT()", "'+LOC", "'@WH")
     # 匯回時還原。
     other, _ = await _user(client, "csv_formula_other")
-    summary = await _import(client, other, (await client.get(EXPORT, headers=owner)).content)
+    summary = await _import(client, other, as_new((await client.get(EXPORT, headers=owner)).content))
     assert summary["errors"] == [] and summary["created_count"] == 1
     (copy,) = (await client.get("/api/items", headers=other)).json()["items"]
     assert (copy["name"], copy["barcode"]) == ("=NAME()", '=HYPERLINK("http://x","y")')
