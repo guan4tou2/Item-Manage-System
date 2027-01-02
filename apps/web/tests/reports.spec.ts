@@ -418,7 +418,7 @@ test("導覽：桌面統計下拉與行動二層群組皆可到達報表", async
   await expect(drawer.getByTestId("nav-group-header-system")).toContainText("系統")
   await drawer
     .getByTestId("nav-group-items-analysis")
-    .getByRole("button", { name: "報表", exact: true })
+    .getByRole("link", { name: "報表", exact: true })
     .click()
   await page.waitForURL("**/reports")
   await expect(page.getByRole("dialog")).toHaveCount(0)
