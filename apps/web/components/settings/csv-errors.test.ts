@@ -53,4 +53,32 @@ describe("classifyCsvError", () => {
       field: "barcode",
     })
   })
+
+  it("reads the value the user typed from the new value field", () => {
+    expect(classifyCsvError({ row: 3, field: "quantity", code: "invalid_integer", value: "abc", reason: "quantity must be a whole number" }))
+      .toMatchObject({ kind: "integer", field: "quantity", value: "abc", fileLevel: false })
+    expect(classifyCsvError({ row: 4, field: "name", code: "too_long", value: "A very long na", reason: "name must be at most 200 characters" }))
+      .toMatchObject({ kind: "tooLong", field: "name", value: "A very long na" })
+  })
+
+  it("maps every code the server sends today", () => {
+    const kind = (code: string, field: string | null = null) => classifyCsvError({ row: 2, code, field }).kind
+    expect(kind("required", "name")).toBe("nameRequired")
+    expect(kind("missing_column", "name")).toBe("missingNameColumn")
+    expect(kind("invalid_encoding")).toBe("encoding")
+    expect(kind("currency_mismatch", "currency")).toBe("currency")
+    expect(kind("invalid_integer", "min_quantity")).toBe("integer")
+    expect(kind("negative", "quantity")).toBe("negative")
+    expect(kind("invalid_cost", "cost")).toBe("cost")
+    expect(kind("too_large", "quantity")).toBe("tooLarge")
+    expect(kind("too_long", "barcode")).toBe("tooLong")
+    expect(kind("invalid_date", "expiry_date")).toBe("date")
+    expect(kind("expiry_needs_quantity", "expiry_date")).toBe("expiryNeedsQuantity")
+    expect(kind("invalid_boolean", "is_favorite")).toBe("boolean")
+  })
+
+  it("keeps the account currency from the reason for a currency mismatch", () => {
+    expect(classifyCsvError({ row: 2, field: "currency", code: "currency_mismatch", value: "USD", reason: "currency mismatch: row uses USD but account currency is TWD" }))
+      .toMatchObject({ kind: "currency", value: "USD", expected: "TWD" })
+  })
 })

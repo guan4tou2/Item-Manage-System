@@ -2525,7 +2525,7 @@
       "loadFailed": "Could not load the audit log."
     },
     "csv": {
-      "exportDescription": "Download a CSV of all your own items that are not deleted.",
+      "exportDescription": "Download a CSV of all your own items that are not deleted. Column names follow the interface language, and the file can be imported back as is.",
       "downloadCsv": "Export CSV",
       "selectCsvImport": "Choose a CSV file",
       "toast": {
@@ -2545,13 +2545,14 @@
       "exportTitle": "Export items",
       "importTitle": "Import items",
       "downloadSample": "Download sample file",
-      "sampleRow": "Toilet paper|12|2|199|TWD|3-ply pack of 12||Household|1F|Bathroom|Cabinet|",
+      "sampleRow": "Toilet paper|3-ply pack of 12||12|2|199|TWD|Household|1F/Bathroom/Cabinet||spare||no|pack|",
       "requirements": {
         "title": "The file must meet these conditions:",
-        "format": "A UTF-8 CSV whose first row holds the column names. Editing the sample file is the safest start.",
+        "format": "A UTF-8 or Big5 CSV whose first row holds the column names, in English or Chinese. Editing the sample file is the safest start, and an exported file can be imported back directly.",
         "name": "Every row needs an item name (name). Other columns may be empty.",
         "numbers": "Quantity (quantity) and minimum stock (min_quantity) are whole numbers from 0. Cost (cost) is a number.",
-        "currency": "Leave currency (currency) empty, or use your account currency, {currency}."
+        "currency": "Leave currency (currency) empty, or use your account currency, {currency}.",
+        "optional": "Location (location_path) uses “/” between levels, for example “1F/Bathroom/Cabinet”. Tags (tag_names) are separated by “|”. Expiry date (expiry_date) is YYYY-MM-DD and needs a quantity of 1 or more."
       },
       "columns": {
         "name": "Item name (name)",
@@ -2559,12 +2560,22 @@
         "min_quantity": "Minimum stock (min_quantity)",
         "cost": "Cost (cost)",
         "currency": "Currency (currency)",
-        "integerEither": "Quantity (quantity) or minimum stock (min_quantity)"
+        "integerEither": "Quantity (quantity) or minimum stock (min_quantity)",
+        "description": "Description (description)",
+        "barcode": "Barcode (barcode)",
+        "category_name": "Category (category_name)",
+        "location_path": "Location (location_path)",
+        "warehouse_name": "Warehouse (warehouse_name)",
+        "tag_names": "Tags (tag_names)",
+        "notes": "Notes (notes)",
+        "is_favorite": "Favourite (is_favorite)",
+        "unit": "Unit (unit)",
+        "expiry_date": "Expiry date (expiry_date)"
       },
       "errors": {
         "nameRequired": "The item name (name) is missing.",
         "missingNameColumn": "The first row has no “name” column, so nothing was imported. Compare the column names with the sample file.",
-        "encoding": "The file is not UTF-8, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
+        "encoding": "The file is neither UTF-8 nor Big5, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
         "currency": "Currency {value} differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
         "currencyUnknown": "The currency differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
         "integer": "{column} must be a whole number; this row has “{value}”.",
@@ -2572,8 +2583,14 @@
         "negative": "{column} cannot be below 0.",
         "cost": "Cost (cost) must be a number from 0 with at most two decimals.",
         "generic": "Something in this row has the wrong format. Compare it with the sample file.",
-        "genericField": "{column} has the wrong format. Compare it with the sample file."
-      }
+        "genericField": "{column} has the wrong format. Compare it with the sample file.",
+        "tooLarge": "The number in {column} is too large.",
+        "tooLong": "{column} is too long; it starts with “{value}”.",
+        "date": "{column} must be YYYY-MM-DD; this row has “{value}”.",
+        "expiryNeedsQuantity": "A row with an expiry date (expiry_date) needs a quantity (quantity) of 1 or more.",
+        "boolean": "{column} must be yes or no; this row has “{value}”."
+      },
+      "includeFamily": "Include items your family shares (cost and notes hidden from you are left empty)"
     },
     "backup": {
       "export": {

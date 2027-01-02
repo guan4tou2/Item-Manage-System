@@ -1,15 +1,17 @@
 /**
  * 把 CSV 匯入的逐列錯誤換成使用者看得懂的分類。
  *
- * 後端目前回 `{ row, reason }`（reason 是英文原文，甚至是 Python 例外文字）；
- * 之後會改回結構化的 `{ row, field, code }`。兩種都在這裡辨識，畫面只顯示分類後的文案，
- * 不把伺服器原文直接給使用者。
+ * 後端回 `{ row, field, code, value, reason }`：`code` 是穩定代碼，`value` 是使用者填的值，
+ * `reason` 是英文說明。舊版只有 `{ row, reason }`（reason 甚至是 Python 例外文字），兩種都在這裡辨識；
+ * 畫面只顯示分類後的文案，不把伺服器原文直接給使用者。
  */
 export type CsvRowError = {
   row: number
   reason?: string | null
   field?: string | null
   code?: string | null
+  /** 使用者在那一格填的值。 */
+  value?: string | null
 }
 
 export type CsvErrorKind =
@@ -20,6 +22,11 @@ export type CsvErrorKind =
   | "integer"
   | "negative"
   | "cost"
+  | "tooLarge"
+  | "tooLong"
+  | "date"
+  | "expiryNeedsQuantity"
+  | "boolean"
   | "generic"
 
 export type CsvErrorView = {
@@ -37,8 +44,27 @@ const INT_REASON = /invalid literal for int\(\) with base 10: '(.*)'/
 const CURRENCY_REASON = /currency mismatch: row uses (\S+) but account currency is (\S+)/
 const NEGATIVE_REASON = /^(quantity|min_quantity) must be >= 0$/
 
+/** 伺服器目前會回的代碼（`csv_service.py`）。 */
+const KNOWN_CODES: Record<string, CsvErrorKind> = {
+  required: "nameRequired",
+  missing_column: "missingNameColumn",
+  invalid_encoding: "encoding",
+  currency_mismatch: "currency",
+  invalid_integer: "integer",
+  negative: "negative",
+  invalid_cost: "cost",
+  too_large: "tooLarge",
+  too_long: "tooLong",
+  invalid_date: "date",
+  expiry_needs_quantity: "expiryNeedsQuantity",
+  invalid_boolean: "boolean",
+}
+
 function fromCode(code: string, field: string | null): CsvErrorKind {
   const c = code.toLowerCase()
+  const known = KNOWN_CODES[c]
+  if (known) return known === "nameRequired" && field !== null && field !== "name" ? "generic" : known
+  // 不認得的代碼：依字面猜最接近的分類，猜不到就用一般訊息
   if (c.includes("utf") || c.includes("encoding")) return "encoding"
   if (c.includes("column") || c.includes("header")) return "missingNameColumn"
   if (c.includes("currency")) return "currency"
@@ -54,15 +80,17 @@ function fromCode(code: string, field: string | null): CsvErrorKind {
 export function classifyCsvError(error: CsvRowError): CsvErrorView {
   const field = error.field?.trim() || null
   const reason = error.reason?.trim() ?? ""
+  const value = error.value ?? undefined
   let view: Omit<CsvErrorView, "fileLevel">
 
   const int = INT_REASON.exec(reason)
   const currency = CURRENCY_REASON.exec(reason)
   const negative = NEGATIVE_REASON.exec(reason)
   if (error.code) {
-    view = { kind: fromCode(error.code, field), field }
+    view = { kind: fromCode(error.code, field), field, ...(value !== undefined ? { value } : {}) }
+    // 幣別不符：帳號的幣別只在 reason 裡（格式固定）
     if (currency) view = { ...view, value: currency[1], expected: currency[2] }
-    else if (int) view = { ...view, value: int[1] }
+    else if (value === undefined && int) view = { ...view, value: int[1] }
   } else if (reason === "name is required") view = { kind: "nameRequired", field: "name" }
   else if (reason.startsWith("required column 'name'")) view = { kind: "missingNameColumn", field: "name" }
   else if (reason.startsWith("file not utf-8")) view = { kind: "encoding", field: null }

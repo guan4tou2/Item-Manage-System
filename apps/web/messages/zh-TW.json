@@ -2525,7 +2525,7 @@
       "loadFailed": "無法載入稽核記錄。"
     },
     "csv": {
-      "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。",
+      "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。欄名跟著介面語言，檔案可以原樣匯回。",
       "downloadCsv": "匯出CSV",
       "selectCsvImport": "選擇CSV檔案",
       "toast": {
@@ -2545,13 +2545,14 @@
       "exportTitle": "匯出物品",
       "importTitle": "匯入物品",
       "downloadSample": "下載範例檔",
-      "sampleRow": "衛生紙|12|2|199|TWD|三層，一串12包||日用品|1F|浴室|置物櫃|",
+      "sampleRow": "衛生紙|三層，一串12包||12|2|199|TWD|日用品|1F/浴室/置物櫃||備品||否|串|",
       "requirements": {
         "title": "檔案要符合這些條件：",
-        "format": "UTF-8編碼的CSV，第一列是欄名。用範例檔改最不會出錯。",
+        "format": "UTF-8或Big5編碼的CSV，第一列是欄名，中英文欄名都可以。用範例檔改最不會出錯，匯出的檔案也能直接匯回。",
         "name": "每一列都要有物品名稱（name），其他欄可以留空。",
         "numbers": "數量（quantity）和最低庫存（min_quantity）填0以上的整數，金額（cost）填數字。",
-        "currency": "幣別（currency）留空，或填帳號的幣別{currency}。"
+        "currency": "幣別（currency）留空，或填帳號的幣別{currency}。",
+        "optional": "位置（location_path）用「/」分層，例如「1F/浴室/置物櫃」；標籤（tag_names）用「|」分隔；到期日（expiry_date）填YYYY-MM-DD，而且數量要1以上。"
       },
       "columns": {
         "name": "物品名稱（name）",
@@ -2559,12 +2560,22 @@
         "min_quantity": "最低庫存（min_quantity）",
         "cost": "金額（cost）",
         "currency": "幣別（currency）",
-        "integerEither": "數量（quantity）或最低庫存（min_quantity）"
+        "integerEither": "數量（quantity）或最低庫存（min_quantity）",
+        "description": "說明（description）",
+        "barcode": "條碼（barcode）",
+        "category_name": "分類（category_name）",
+        "location_path": "位置（location_path）",
+        "warehouse_name": "倉庫（warehouse_name）",
+        "tag_names": "標籤（tag_names）",
+        "notes": "備註（notes）",
+        "is_favorite": "最愛（is_favorite）",
+        "unit": "單位（unit）",
+        "expiry_date": "到期日（expiry_date）"
       },
       "errors": {
         "nameRequired": "沒有填物品名稱（name）。",
         "missingNameColumn": "檔案第一列沒有name欄，所以沒有匯入任何物品。請對照範例檔的欄名。",
-        "encoding": "檔案不是UTF-8編碼，所以沒有匯入任何物品。在Excel另存新檔時選「CSV UTF-8（逗號分隔）」。",
+        "encoding": "檔案不是UTF-8或Big5編碼，所以沒有匯入任何物品。在Excel另存新檔時選「CSV UTF-8（逗號分隔）」。",
         "currency": "幣別{value}和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
         "currencyUnknown": "幣別和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
         "integer": "{column}要填整數，這一列填的是「{value}」。",
@@ -2572,8 +2583,14 @@
         "negative": "{column}不能小於0。",
         "cost": "金額（cost）要是0以上的數字，最多兩位小數。",
         "generic": "這一列有資料的格式不正確，請對照範例檔。",
-        "genericField": "{column}的格式不正確，請對照範例檔。"
-      }
+        "genericField": "{column}的格式不正確，請對照範例檔。",
+        "tooLarge": "{column}的數字太大。",
+        "tooLong": "{column}太長，開頭是「{value}」。",
+        "date": "{column}要填YYYY-MM-DD，這一列填的是「{value}」。",
+        "expiryNeedsQuantity": "填了到期日（expiry_date），數量（quantity）要1以上。",
+        "boolean": "{column}填「是」或「否」，這一列填的是「{value}」。"
+      },
+      "includeFamily": "包含家人共用的物品（對你隱藏的成本與備註會留空）"
     },
     "backup": {
       "export": {
