@@ -8,12 +8,16 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 
 以下 Phase 53–59、整合修正與實際操作驗收後的修正於 2027-01-01 至 2027-01-02 完成，尚未發佈版本。瀏覽器（手機與電腦）仍是主要的使用方式，桌面與手機版面同等重要；LINE 登入、Google 登入與 LINE 官方帳號是選用的附加功能，不設定不影響既有功能。Phase 53–58 各段的測試數字是該 Phase 在自己的分支上執行的指定範圍，不是整合後的完整結果。
 
-**整合後的測試結果（Phase 59 與實測修正合併後）**：API pytest 在後端分支上為 2121 passed（修正前為 2015）；Web vitest 209 個檔、1593 個測試全部通過；`next build` 通過；Migration `0050` 已在 PostgreSQL 16 上驗證（在還原的資料庫副本上執行 upgrade → downgrade → upgrade）。瀏覽器端到端測試（`apps/web/tests`）與第二輪實際操作檢查在撰寫本段時仍在執行，尚無結果。
+**整合後的測試結果（Phase 59 與實測修正合併後）**：API pytest 在後端分支上為 2150 passed（修正前為 2015）；Web vitest 209 個檔、1595 個測試全部通過；`next build` 通過；Migration `0050` 與 `0051` 已在 PostgreSQL 16 上以還原的實際測試資料副本驗證（`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變）。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。瀏覽器端到端測試（`apps/web/tests`）與第二輪實際操作檢查在撰寫本段時仍在執行，尚無結果。
 
 ### 升級注意（Phase 59 與實測修正）
 
-- **先備份**：升級會套用 Migration `0050_household_taxonomy`，在 `locations` 與 `categories` 新增可為空的 `household_id`。升級前請先做[完整備份](docs/operations/service-backup.md)。降回 `0049` 會移除這個欄位，已設為家庭共用的位置與分類樹會回到私人
+- **先備份**：升級會套用 Migration `0050_household_taxonomy`（在 `locations` 與 `categories` 新增可為空的 `household_id`）與 `0051_scoped_root_names`（最上層位置與分類的名稱唯一性分成私人與共用兩個範圍；只換索引，不動資料列）。升級前請先做[完整備份](docs/operations/service-backup.md)。降回 `0049` 會移除 `household_id`，已設為家庭共用的位置與分類樹會回到私人；降回 `0050` 時，同一擁有者同名的私人與共用根節點會被改名（名稱後加 ` #id`）
 - **既有的位置與分類不需要處理**：升級後全部維持私人，不會自動合併或自動共用。要讓家人看到，由樹的擁有者在最上層的位置或分類選「與家庭共用」
+- **新建的最上層位置與分類預設共用（限擁有者與管理員）**：建立者是剛好一個家庭群組的擁有者或管理員時，新增的最上層位置或分類預設與該家庭共用，表單上的「與家庭共用」已勾選，可以取消；其他人預設私人。要全站改回預設私人，在 `.env` 設 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD=false`。CSV 匯入自動建立的位置與分類仍是私人
+- **成員離開後物品的位置與分類可能變成空的**：成員被移除、自行離開、檢視期限到期或家庭群組解散後，物品若放在擁有者已經看不到的共用位置或分類，會解除那個位置或分類（物品本身不變）
+- **CSV 匯入一次最多 5000 列**：超過時整個檔案不匯入，請分成幾個檔案
+- **刪除共用的分類前要先清空**：共用的分類還有物品或子分類時不能刪除；共用的最上層分類只有樹的擁有者或家庭的擁有者、管理員能刪。私人分類的刪除行為不變
 - **家庭編輯者的權限放寬**：家庭群組的擁有者、管理員與編輯者現在可以修改家人共用物品的內容，並借出與歸還。照片、批次追蹤、自訂欄位、分享設定、加入最愛、轉移與刪除仍限物品擁有者
 - **受邀成員看得到家庭範圍的統計**：首頁與統計頁的低庫存、借出、最近活動與估值現在包含家人共用的物品（對檢視者隱藏成本的物品不計入金額）
 - **網址變更**：`/` 不再是介紹頁，未登入時轉到 `/login`，登入後的到達頁是 `/dashboard`。`/categories` 轉到 `/settings/taxonomy`；`/settings/taxonomy?tab=locations` 轉到 `/locations`。桌面的 `/settings` 直接進入 `/settings/profile`
@@ -124,10 +128,10 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 ### Phase 59：介面改版（桌面與手機）
 
 - **日期與範圍**：2027-01-02；依介面稽核與 42 項實際操作發現（RO-01 至 RO-42）重做外框、首頁、物品、掃描、採買、盤點、清單、位置、家人共用、設定、登入與統計。桌面（1024px 以上）、平板與手機各自設計，每個任務都能只靠瀏覽器完成
-- **無新增 migration**（`0050` 屬於下一段的後端修正）；隨改版新增的 API 只有 `GET /api/auth/bootstrap-admin`（站台是否還沒有管理員，需登入）與 `POST /api/groups/join/preview`（接受前預覽家庭邀請，不消耗邀請）
+- **無新增 migration**（`0050`、`0051` 屬於下一段的後端修正）；隨改版新增的 API 只有 `GET /api/auth/bootstrap-admin`（站台是否還沒有管理員，需登入）與 `POST /api/groups/join/preview`（接受前預覽家庭邀請，不消耗邀請）
 - **用語**：介面用語依[用語表](docs/design/glossary.md)統一，例如首頁（原「儀表板」）、掃描（原「掃碼」）、家人共用（原「協作」）、使用者名稱、取用、補貨、垃圾桶（原「回收站」）、API 權杖。各工作流的細節見 [`docs/design/redesign-notes/`](docs/design/redesign-notes)
 
-- **測試與實測**：Web vitest 209 個檔、1593 個測試通過，`next build` 通過。各工作流以 Playwright 在 375、768、1280 寬度實際操作，紀錄見各自的筆記
+- **測試與實測**：Web vitest 209 個檔、1595 個測試通過，`next build` 通過。各工作流以 Playwright 在 375、768、1280 寬度實際操作，紀錄見各自的筆記
 - **未驗證與已知限制**：各工作流改寫的 e2e 規格在各自的分支上沒有執行；整合後的端到端測試在撰寫時仍在執行。第三方登入帶 `?next=`、閒置登出帶 `?next=` 只有單元測試；真實手機的相機解碼、鍵盤位移與列印輸出未實機測試；service worker 的更新提示與離線備援頁未在正式建置上斷線測試；英文介面只有部分頁面實際看過
 
 #### 新增
@@ -183,7 +187,7 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 
 #### 安全性
 
-- **所有表單明確使用 POST**：頁面載入完成前送出表單時，瀏覽器不再以 GET 送出，使用者名稱與密碼不會出現在網址、瀏覽紀錄與伺服器記錄。58 個表單全部加上 `method="post"`，並有測試防止再發生
+- **所有表單明確使用 POST**：頁面載入完成前送出表單時，瀏覽器不再以 GET 送出，使用者名稱與密碼不會出現在網址、瀏覽紀錄與伺服器記錄。網頁的每一個表單都加上 `method="post"`，並有測試防止再發生
 - **`?next=` 只接受站內路徑**：拒絕絕對網址、`//`、反斜線、控制字元、`..` 與登入相關頁面
 - **邀請碼不留在網址**：`/join` 讀取邀請碼後立即從網址列移除；改登入另一個帳號不會沿用上一個人的邀請
 - 登入失敗一律顯示同一句訊息，不透露帳號是否存在
@@ -203,9 +207,10 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 ### 實際操作驗收後的修正（後端）
 
 - **日期與範圍**：2027-01-02；修正實際操作驗收發現的後端缺陷，並補上改版需要的 API。細節與契約變更總表見 [ws8-backend.md](docs/design/redesign-notes/ws8-backend.md)
-- **Migration `0050_household_taxonomy`**：`locations`、`categories` 新增可為空的 `household_id`（外鍵 `groups`，`ON DELETE SET NULL`）。既有資料維持私人。Alembic head 為 `0050`；重新產生 `packages/api-types`
+- **Migration `0050_household_taxonomy`**：`locations`、`categories` 新增可為空的 `household_id`（外鍵 `groups`，`ON DELETE SET NULL`）。既有資料維持私人；重新產生 `packages/api-types`
+- **Migration `0051_scoped_root_names`**：根位置與根分類的名稱唯一索引拆成私人（`parent_id IS NULL AND household_id IS NULL`）與共用（`owner_id, household_id, name`）兩條，都比原本寬鬆，不搬動也不改名任何資料列。Alembic head 為 `0051`
 
-- **測試與實測**：API pytest 2121 passed（修正前 2015），新增 11 個測試檔共 106 個案例。Migration `0050` 已在 PostgreSQL 16 上驗證升降版
+- **測試與實測**：API pytest 2150 passed（修正前 2015；第一輪修正後 2121，安全複查後再加 29 個案例）。Migration `0050`、`0051` 已在 PostgreSQL 16 上驗證升降版（見本節開頭的整合結果）
 - **未處理與待決定**：位置與分類沒有版本欄位，改名仍是後寫入者覆蓋；搜尋不容忍錯字；超過 nginx `client_max_body_size` 的上傳仍回 nginx 自己的 413 頁面；個人備份不含別人擁有的共用樹，也不記錄 `household_id`；沒有「清空垃圾桶」。登入鎖定以使用者名稱為鍵、語音搜尋的麥克風標頭等待決事項見 [TODOS.md](TODOS.md)
 
 #### 新增
@@ -216,6 +221,7 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 - **回應欄位**：`ItemRead` 新增 `can_edit`、`loans_active`、`loan_due`、`loan_overdue`；`LocationRead`、`CategoryRead` 新增 `owner_id`、`household_id`、`can_edit`；數量紀錄新增 `username`、`delta`、`reason_code`、`detail`；最近活動新增 `delta`、`reason`、`detail`
 - **CSV**：匯出支援 `?lang=zh-TW`（中文欄名）與 `?scope=visible`（含家人共用的物品，對你隱藏的成本與備註留空）；匯入接受中英文欄名、UTF-8 或 Big5，並讀取 `unit`、`is_favorite`、`expiry_date`
 - **清單版本檢查**：`PATCH /api/lists/{id}` 與 `PATCH /api/lists/{id}/entries/{entry_id}` 接受 `If-Match`，版本不同回 `412`
+- **新建的根節點預設與家庭共用**：`POST /api/locations`、`POST /api/categories` 建立根節點而且沒有帶 `household_id` 時，呼叫者若是剛好一個家庭的擁有者或管理員，新節點共用給那個家庭；其他人維持私人。明確帶 `household_id: null` 仍是私人。開關為 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`（預設 `true`）。既有資料不變
 - **`SMTP_SECURITY`**：`auto`（預設）、`starttls`、`ssl`。`auto` 在連接埠 465 使用隱含 TLS，其餘使用 STARTTLS；兩種都驗證伺服器憑證
 
 #### 變更
@@ -225,6 +231,9 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 - **通知跟著物品現況**（RO-11）：數量回到門檻以上或門檻調低時撤下庫存不足通知；物品移到垃圾桶、合併或永久刪除時移除指向它的通知；建立或修改到期日時立即檢查，不等每日排程
 - **上傳與檔案錯誤**（RO-06）：`413` 帶 `max_bytes`，`415` 帶 `received` 與 `allowed`，空檔為 `400 empty_file`
 - **CSV 匯出**（RO-12）：以 UTF-8 BOM 開頭、CRLF 換行，新增 `unit`、`owner` 欄；匯入錯誤每筆為 `{row, field, code, value, reason}`
+- **CSV 匯入上限 5000 列**：超過時整個檔案拒收，錯誤代碼 `too_many_rows`（`row: 0`，HTTP 仍為 `200`、`created_count: 0`）
+- **刪除共用的分類**：還有物品或子分類時回 `409`（`has_items`／`has_children`）；共用的根分類只有樹的擁有者或家庭的擁有者、管理員能刪，否則 `403 owner_or_admin_only`
+- **根節點名稱的重複檢查**只看節點所屬的範圍：私人的比對擁有者的私人根，共用的比對同一個家庭的根。成員離開或家庭解散時收回的根若與私人根同名，名稱後加「 (2)」，資料保留
 
 #### 修正
 
@@ -236,7 +245,15 @@ v2 為全面重寫版（Next.js + FastAPI monorepo，位於 `apps/`）。v1（Fl
 
 #### 安全性
 
-- **CSV 公式中和**：匯出時，以 `=`、`+`、`-`、`@` 開頭的文字前面加上單引號，避免試算表當成公式執行；匯入時還原
+- **CSV 公式中和**：匯出時，所有文字欄位（包含條碼）以 `=`、`+`、`-`、`@` 開頭的內容前面加上單引號，避免試算表當成公式執行；匯入時還原
+- **獨立安全複查後的修正**（沒有發現重大或高風險問題）：
+  - `scope=visible` 的 CSV 匯出不再帶出其他成員的倉庫名稱
+  - 標籤篩選不再透露其他家庭的標籤名稱
+  - 被移除、到期或離開的成員，其物品會從他已經看不到的共用位置與分類解除
+  - 刪除共用的分類需要先清空；刪除共用的根分類需要樹的擁有者或家庭的擁有者、管理員
+  - 修改共用根節點的名稱時，重複檢查不再比對擁有者的私人根節點
+  - CSV 匯入有列數上限
+  - 登入節流的鍵加上命名空間，登入的使用者名稱不會與邀請、OAuth 的節流鍵相同。部署當下進行中的邀請與 OAuth 失敗計數會歸零
 - 對編輯者隱藏的成本與備註，表單送回空值時不會蓋掉擁有者的資料；非擁有者修改擁有者專屬欄位回 `403 owner_only_fields`
 
 ### 家庭版（Migration `0047` 為止）
