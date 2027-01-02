@@ -1,4 +1,4 @@
-import { test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
 const unique = () => Date.now().toString()
 
@@ -21,9 +21,15 @@ test("logout clears auth cookie and redirects to /login", async ({ page, request
   await page.getByRole("button", { name: /使用者選單/ }).click()
   await page.getByRole("menuitem", { name: /登出/ }).click()
 
-  await page.waitForURL("**/login")
+  // 自己按登出：回到登入頁，不帶 next（下一位家人不會被帶到上一個人的頁面）
+  await page.waitForURL((url) => url.pathname === "/login")
+  expect(new URL(page.url()).search).toBe("")
+  const cookies = await page.context().cookies()
+  expect(cookies.find((cookie) => cookie.name === "ims_token")).toBeUndefined()
 
-  // 直接再進 /dashboard 應又被踢回 /login
+  // 直接再進 /dashboard 應又被踢回 /login（這次是被擋下，所以帶著原本要去的頁面）
   await page.goto("/dashboard")
-  await page.waitForURL("**/login")
+  await page.waitForURL((url) => url.pathname === "/login")
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/dashboard")
+  await expect(page.getByLabel("使用者名稱")).toBeVisible()
 })
