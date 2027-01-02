@@ -213,7 +213,7 @@ docker compose logs cloudflared   # 應出現 Registered tunnel connection
 
 不想在 Zero Trust 儀表板操作時，可以用 `cloudflared` 容器加上 Cloudflare API 完成同一件事。結果一樣是**遠端管理的通道**：ingress 存在 Cloudflare，主機上的 `cloudflared` 服務只需要 `TUNNEL_TOKEN`，與本專案的 `docker-compose.yml` 相容。
 
-以下步驟依 Cloudflare 的公開文件撰寫，網域一律以 `ims.example.com`、通道名稱以 `ims-home` 為例。過程中出現的通道 ID、帳號 ID、API 權杖與 token 都不要貼到聊天、issue 或截圖裡。
+以下步驟已在一台 Windows＋Docker Desktop 主機上實際走過一次（建立遠端管理的通道、設定 ingress、建立 DNS、以 `tunnel` profile 啟動）。網域一律以 `ims.example.com`、通道名稱以 `ims-home` 為例。過程中出現的通道 ID、帳號 ID、API 權杖與 token 都不要貼到聊天、issue 或截圖裡。
 
 **1. 登入，取得 `cert.pem`**
 
@@ -657,9 +657,9 @@ docker compose run --rm api alembic downgrade 0049   # 必須用新版映像執�
 
 下列項目在這一輪只以測試替身或模擬方式驗證。第一次上線時請當作需要自己確認的步驟，遇到與本文不符之處以實際行為為準。
 
-- **真實的 Cloudflare Tunnel**：沒有以真實 token 建立通道。`nginx:8080` 的信任鏈（`CF-Connecting-IP`、`X-Forwarded-Proto`、HSTS）是以自行送出的標頭模擬。[用指令與 API 建立通道](#不經儀表板用指令與-api-建立通道)的步驟依 Cloudflare 公開文件撰寫，沒有在本專案的測試中執行。
+- **Cloudflare Tunnel**：[用指令與 API 建立通道](#不經儀表板用指令與-api-建立通道)的流程已在一台 Windows＋Docker Desktop 主機上以真實通道走過：`cloudflared` 註冊四條連線，從外部確認登入頁回應 200、`http://` 轉到 `https://`、回應帶 `Strict-Transport-Security`、nginx 記錄到的是訪客的真實 IP、沒有邀請碼的註冊回 403、`/api/docs` 回 404、連續打錯密碼後回 429。步驟 2、3 的 API 呼叫當時使用的是 `cert.pem` 內含的權杖，沒有另外建立 API 權杖；以另建的 API 權杖執行、以及 Zero Trust 儀表板的操作路徑沒有實際走過。
 - **SMTP 連接埠 465（隱含 TLS）**：以單元測試確認連線方式的選擇，沒有對真實的寄信服務寄信。
-- **`ENVIRONMENT=production` 經通道的完整登入**（Secure cookie）。
+- **`ENVIRONMENT=production` 經通道的完整登入**（Secure cookie）：只在 `http://localhost` 上以正式模式完成登入與操作；經公開網址、用手機與行動網路登入還沒有人實際做過。
 - **LINE Login 與 Google 登入**：沒有真實憑證；授權、換發 token 與 ID token 驗證以模擬的授權伺服器測試。主控台步驟未實際操作。
 - **LINE 官方帳號**：webhook 簽章、回覆、推播、群組加入事件與額度查詢皆未對真實 LINE 平台測試。
 - **LINE 登入自動連結通知**：依賴兩個 channel 同屬一個 Provider 時 user ID 相同，未以真實帳號確認。
