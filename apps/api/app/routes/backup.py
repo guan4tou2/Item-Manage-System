@@ -65,5 +65,9 @@ async def import_data(
         # replace 全有全無：任何列錯誤即中止（零寫入、deleted_total 歸零）
         plan.deleted_total = 0
         return backup_import_service.to_result(plan, dry_run=False)
-    await backup_import_service.apply_plan(session, user.id, plan)
+    try:
+        await backup_import_service.apply_plan(session, user.id, plan)
+    except backup_import_service.BackupConflictError as exc:
+        # 家人在這段時間放了東西進共用的位置或加入家庭；沒有變更任何資料，重新預覽即可。
+        raise HTTPException(status_code=409, detail={"code": "shared_data_changed"}) from exc
     return backup_import_service.to_result(plan, dry_run=False)

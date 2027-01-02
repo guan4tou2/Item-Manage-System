@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -123,7 +123,13 @@ async def export_full(session: AsyncSession, owner_id: UUID) -> dict[str, Any]:
         .order_by(ItemType.name, ItemType.id)
     )).scalars().all()
     custom_fields = (await session.execute(
-        select(CustomField).where(CustomField.owner_id == owner_id)
+        select(CustomField).where(or_(
+            CustomField.owner_id == owner_id,
+            # 別人轉移來的物品帶著對方定義的欄位；沒有定義，還原時那些值就對不上。
+            CustomField.id.in_(
+                select(ItemCustomValue.custom_field_id).where(ItemCustomValue.item_id.in_(user_item_ids))
+            ),
+        ))
         .order_by(CustomField.name, CustomField.id)
     )).scalars().all()
     templates = (await session.execute(

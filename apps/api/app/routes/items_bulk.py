@@ -7,7 +7,7 @@ from app.auth.dependencies import get_current_user
 from app.auth.readonly import WriterGuardRoute
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.items_bulk import BulkImportRowError, BulkImportSummary
+from app.schemas.items_bulk import BulkImportRowError, BulkImportSkippedRow, BulkImportSummary
 from app.services import csv_service
 
 router = APIRouter(route_class=WriterGuardRoute, prefix="/api/items", tags=["items-bulk"])
@@ -53,9 +53,14 @@ async def import_template_csv(
 @router.post("/bulk-import", response_model=BulkImportSummary)
 async def bulk_import_items(
     file: UploadFile = File(...),
+    dry_run: bool = Query(default=False),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> BulkImportSummary:
+    """從 CSV 建立物品。`dry_run=true` 做同樣的解析與驗證，但不寫入任何資料。
+
+    已經存在的物品（編號相符）與家人的物品不會重複建立，列在 `skipped_rows`。
+    """
     if file.content_type not in {"text/csv", "application/vnd.ms-excel", "text/plain"}:
         # Many browsers send text/csv; some send octet-stream — tolerate common variants
         if file.content_type not in {"application/octet-stream"}:
@@ -70,12 +75,17 @@ async def bulk_import_items(
         raise HTTPException(status_code=400, detail={"code": "empty_file"})
     if len(raw) > MAX_CSV_BYTES:
         raise HTTPException(status_code=413, detail={"code": "file_too_large", "max_bytes": MAX_CSV_BYTES})
-    summary = await csv_service.import_csv(session, user.id, raw)
+    summary = await csv_service.import_csv(session, user.id, raw, dry_run=dry_run)
     return BulkImportSummary(
         created_count=summary.created_count,
         total_rows=summary.total_rows,
         errors=[
             BulkImportRowError(row=e.row, reason=e.reason, field=e.field, code=e.code, value=e.value)
             for e in summary.errors
+        ],
+        would_create=summary.would_create,
+        skipped_existing=summary.skipped_existing,
+        skipped_rows=[
+            BulkImportSkippedRow(row=s.row, code=s.code, name=s.name) for s in summary.skipped_rows
         ],
     )
