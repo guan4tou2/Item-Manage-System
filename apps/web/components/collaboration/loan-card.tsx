@@ -7,7 +7,12 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { NewLoanDialog } from '@/components/collaboration/new-loan-dialog'
 import { useDeleteLoan, useLoans, useReturnLoan } from '@/lib/hooks/use-loans'
 
-export function LoanCard({ itemId, quantity = 1 }: { itemId: string; quantity?: number }) {
+export function LoanCard({ itemId, quantity = 1, canDeleteRecords = true }: {
+  itemId: string
+  quantity?: number
+  /** 刪除借用紀錄只有物品擁有者可以；家庭的編輯者只能借出與歸還。 */
+  canDeleteRecords?: boolean
+}) {
   const t = useTranslations()
   const { data } = useLoans(itemId)
   const ret = useReturnLoan(itemId)
@@ -80,9 +85,11 @@ export function LoanCard({ itemId, quantity = 1 }: { itemId: string; quantity?: 
               {history.map((l) => (
                 <li key={l.id} className="flex items-center justify-between">
                   <span>{l.borrower_username ?? l.borrower_label}</span>
-                  <Button size="sm" variant="ghost" onClick={() => del.mutate(l.id)}>
-                    {t('collab.loan.actions.delete')}
-                  </Button>
+                  {canDeleteRecords ? (
+                    <Button size="sm" variant="ghost" onClick={() => del.mutate(l.id)}>
+                      {t('collab.loan.actions.delete')}
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>

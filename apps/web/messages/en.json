@@ -1545,8 +1545,10 @@
       "notFoundReason": "This item does not exist, was deleted, or its owner has not shared it with you. If you scanned a label, ask the owner to share it with the household.",
       "notFoundBack": "Back to items",
       "copy": "Copy to a new item",
-      "sharedLimited": "{username} shared this item. You can take and restock it; other changes such as name, location or lending are up to {username}.",
-      "loanOverdue": "Loan overdue"
+      "loanOverdue": "Loan overdue",
+      "sharedEditable": "{username} shared this item. You can edit its details, use it, restock it, and lend or return it. The photo, batches, sharing settings and deletion stay with {username}.",
+      "onLoan": "On loan",
+      "onLoanDue": "On loan, due back {date}"
     },
     "batches": {
       "title": "Batches",
@@ -1603,7 +1605,9 @@
         "noVisibleChange": "Their change is not in any field of this form.",
         "keepMine": "Saving again writes only the fields you changed. Their other changes are kept.",
         "useTheirs": "Discard my changes and use the current values"
-      }
+      },
+      "notEditable": "{username} shared this item and you can only view it. Ask {username} to change it, or ask the family group owner or an admin to make you an editor.",
+      "sharedEditor": "{username} shared this item. Your changes are visible to the whole family. The photo, batch tracking, custom fields and sharing settings are managed by {username}."
     }
   },
   "taxonomy": {

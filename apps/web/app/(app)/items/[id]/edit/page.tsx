@@ -159,6 +159,21 @@ export default function EditItemPage() {
     )
   }
 
+  // 能不能改由伺服器決定（can_edit）。分享給家庭的物品，編輯者可以改內容；
+  // 照片、批次追蹤、自訂欄位與分享設定仍只有擁有者能動（RO-07）
+  const isOwner = base.owner_id === owner
+  if (!base.can_edit) {
+    return (
+      <PageFrame width="form">
+        {heading}
+        <p role="status" data-testid="edit-not-allowed" className="max-w-measure text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {t("items.edit.notEditable", { username: base.owner_username })}
+        </p>
+      </PageFrame>
+    )
+  }
+  const ownCustomFields = isOwner ? (customFields.data ?? []) : []
+
   const customValueDefaults = (customValues.data ?? []).reduce<ItemFormValues["custom_values"]>(
     (acc, value) => {
       acc[String(value.custom_field_id)] = value.value as ItemFormValues["custom_values"][string]
@@ -188,7 +203,7 @@ export default function EditItemPage() {
           created_at: editing?.created_at ?? new Date().toISOString(),
           status: "pending", error_code: null, attempts: 0,
           values, trackBatches: editing?.trackBatches ?? pending?.trackBatches ?? base.track_batches,
-          customFields: customFields.data ?? editing?.customFields ?? [],
+          customFields: isOwner ? (customFields.data ?? editing?.customFields ?? []) : [],
         })
       } catch (error) {
         if (error instanceof OfflineStorageError) throw new ItemFormMessageError(t(`offline.${error.code}`))
@@ -231,8 +246,10 @@ export default function EditItemPage() {
         throw new ItemFormMessageError(describe(error, t("items.form.trackBatchesEnableFailed")))
       }
     }
-    await saveItemCustomValues(id, customFields.data ?? [], values.custom_values, token)
-    await queryClient.invalidateQueries({ queryKey: ["items", id, "custom-values"] })
+    if (isOwner) {
+      await saveItemCustomValues(id, ownCustomFields, values.custom_values, token)
+      await queryClient.invalidateQueries({ queryKey: ["items", id, "custom-values"] })
+    }
     toast.success(t("items.toast.updated", { name: values.name }))
     router.push(`/items/${id}`)
   }
@@ -303,6 +320,11 @@ export default function EditItemPage() {
           </Button>
         </section>
       ) : null}
+      {isOwner ? null : (
+        <p role="status" data-testid="shared-edit-notice" className="max-w-measure text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {t("items.edit.sharedEditor", { username: base.owner_username })}
+        </p>
+      )}
       <ItemForm
         key={formKey}
         defaultValues={defaults}
@@ -314,7 +336,12 @@ export default function EditItemPage() {
         categories={cats.data ?? []}
         locations={locs.data ?? []}
         tagSuggestions={(tags.data ?? []).map((tag) => tag.name)}
-        customFields={customFields.data ?? []}
+        customFields={ownCustomFields}
+        hidden={isOwner ? undefined : [
+          "image", "tracking",
+          ...(base.hide_cost ? ["cost" as const] : []),
+          ...(base.hide_notes ? ["notes" as const] : []),
+        ]}
         trackBatches={tracking}
         trackBatchesLocked={base.track_batches}
         disableEnableTracking={!online}

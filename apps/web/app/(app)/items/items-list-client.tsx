@@ -36,7 +36,6 @@ import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
-import { useGroups } from "@/lib/hooks/use-groups"
 import { invalidateItemWorkflowSurfaces, useItems } from "@/lib/hooks/use-items"
 import { filtersFromSearchParams, filtersToSearchParams, hasStructuredFilters } from "@/lib/items/filters"
 
@@ -50,7 +49,6 @@ export function ItemsListClient() {
   const describe = useApiErrorMessage()
   const ai = useAiStatus()
   const currentUserId = useAuthStore((state) => state.user?.id)
-  const groups = useGroups()
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -449,9 +447,7 @@ export function ItemsListClient() {
                 selecting={selecting}
                 expiryMode={expiryView}
                 onAdjust={readOnly ? undefined : (row, kind) => void quickAdjust(row, kind)}
-                canAdjust={(row) => row.owner_id === currentUserId || Boolean(groups.data?.some(
-                  (group) => group.id === row.household_id && group.my_role !== "viewer",
-                ))}
+                canAdjust={(row) => row.can_edit}
                 adjustingId={adjustingId}
                 sort={filters.sort}
                 onSortChange={(sort) => writeFilters({ ...filters, sort, page: 1 })}

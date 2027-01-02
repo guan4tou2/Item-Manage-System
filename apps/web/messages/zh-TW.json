@@ -1545,8 +1545,10 @@
       "notFoundReason": "這件物品不存在、已被刪除，或擁有者沒有與你分享。如果是掃描標籤進來的，請擁有者把它分享給家庭。",
       "notFoundBack": "回到物品清單",
       "copy": "複製成新物品",
-      "sharedLimited": "這件物品由{username}分享。你可以取用和補貨；名稱、位置、借出等其他修改要由{username}處理。",
-      "loanOverdue": "借出逾期未還"
+      "loanOverdue": "借出逾期未還",
+      "sharedEditable": "這件物品由{username}分享。你可以修改內容、取用、補貨、借出與歸還；照片、批次、分享設定與刪除由{username}處理。",
+      "onLoan": "借出中",
+      "onLoanDue": "借出中，預計{date}歸還"
     },
     "batches": {
       "title": "批次",
@@ -1603,7 +1605,9 @@
         "noVisibleChange": "對方的修改不在這張表單的欄位裡。",
         "keepMine": "再按一次「儲存變更」只會寫入你改過的欄位，對方改的其他欄位會保留。",
         "useTheirs": "放棄我的修改，改用目前的內容"
-      }
+      },
+      "notEditable": "這件物品由{username}分享，你只能檢視。要修改請找{username}，或請家庭群組的擁有者或管理員把你設為編輯者。",
+      "sharedEditor": "這件物品由{username}分享。你改的內容所有家人都會看到；照片、批次追蹤、自訂欄位與分享設定由{username}管理。"
     }
   },
   "taxonomy": {
