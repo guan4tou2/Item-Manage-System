@@ -170,7 +170,7 @@ test("settings 索引頁與子路由可達性抽查", async ({ page, request }) 
   await expect(page.getByRole("heading", { name: "通知管道" })).toBeVisible()
 
   // 子路由 3：taxonomy（既有頁面經分頁清單可達）
-  await settingsNav.getByRole("link", { name: "分類／位置／標籤" }).click()
+  await settingsNav.getByRole("link", { name: "分類與標籤" }).click()
   await page.waitForURL("**/settings/taxonomy")
   await expect(page.getByRole("heading", { name: "分類與標籤" })).toBeVisible()
 })

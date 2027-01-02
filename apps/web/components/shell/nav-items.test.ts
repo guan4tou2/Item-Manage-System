@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { NAV_GROUPS, NAV_ITEMS, STATS_MENU_ITEMS } from "./nav-items"
+import { isNavActive, NAV_GROUPS, NAV_ITEMS, STATS_MENU_ITEMS } from "./nav-items"
 
 describe("nav-items", () => {
   it("includes household and shopping destinations", () => {
@@ -26,5 +26,23 @@ describe("nav-items", () => {
     const expected = NAV_ITEMS.map((item) => item.key)
     expect([...grouped].sort()).toEqual([...expected, "reports"].sort())
     expect(new Set(grouped).size).toBe(grouped.length)
+  })
+
+  it("has one entry per destination and none for redirect-only routes", () => {
+    const hrefs = NAV_ITEMS.map((item) => item.href)
+    expect(new Set(hrefs).size).toBe(hrefs.length)
+    expect(hrefs).not.toContain("/categories")
+    expect(hrefs).not.toContain("/notifications")
+    expect(hrefs).toContain("/settings/taxonomy")
+  })
+
+  it("marks only the most specific entry as current", () => {
+    const find = (key: string) => NAV_ITEMS.find((item) => item.key === key)!
+    const active = (pathname: string) => NAV_ITEMS.filter((item) => isNavActive(item, pathname)).map((item) => item.key)
+    expect(active("/settings/taxonomy")).toEqual(["categories"])
+    expect(active("/settings/profile")).toEqual(["settings"])
+    expect(active("/items/abc/edit")).toEqual(["items"])
+    expect(active("/home")).toEqual(["home"])
+    expect(isNavActive(find("items"), "/items-archive")).toBe(false)
   })
 })

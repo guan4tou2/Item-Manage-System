@@ -8,7 +8,7 @@ import { useState } from "react"
 import { PendingBadge } from "@/components/offline/offline-status"
 import { cn } from "@/lib/utils"
 
-import type { NavGroup as NavGroupDef } from "./nav-items"
+import { isNavActive, type NavGroup as NavGroupDef } from "./nav-items"
 
 interface Props {
   group: NavGroupDef
@@ -46,7 +46,7 @@ export function NavGroup({ group, pathname, onSelect }: Props) {
           className="mt-1 flex flex-col gap-1"
         >
           {group.items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+            const active = isNavActive(item, pathname)
             return (
               <button
                 key={item.key}

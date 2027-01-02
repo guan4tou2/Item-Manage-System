@@ -628,7 +628,7 @@
     "settings": "Settings",
     "stocktakes": "Stocktake",
     "statistics": "Statistics",
-    "taxonomy": "Taxonomy"
+    "taxonomy": "Categories and tags"
   },
   "dashboard": {
     "title": "Home",
@@ -2077,7 +2077,7 @@
           "keywords": "monthly report, weekly summary"
         },
         "taxonomy": {
-          "title": "Categories, locations and tags",
+          "title": "Categories and tags",
           "keywords": "categories, locations, tags"
         },
         "tokens": {

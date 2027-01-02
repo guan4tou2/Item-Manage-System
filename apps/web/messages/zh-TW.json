@@ -628,7 +628,7 @@
     "settings": "設定",
     "stocktakes": "盤點",
     "statistics": "統計",
-    "taxonomy": "分類與位置"
+    "taxonomy": "分類與標籤"
   },
   "dashboard": {
     "title": "首頁",
@@ -2077,8 +2077,8 @@
           "keywords": "月報、週報、每月、每週"
         },
         "taxonomy": {
-          "title": "分類／位置／標籤",
-          "keywords": "分類、位置、標籤"
+          "title": "分類與標籤",
+          "keywords": "分類、標籤、位置"
         },
         "tokens": {
           "title": "API權杖",
