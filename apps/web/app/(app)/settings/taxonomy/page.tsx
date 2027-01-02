@@ -5,8 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect } from "react"
 
-import { BackLink } from "@/components/common/back-link"
-import { PageFrame, PageHeading } from "@/components/common/page-frame"
+import { SettingsPageShell } from "@/components/settings/settings-page-shell"
 import { CategoriesPanel } from "@/components/taxonomy/categories-panel"
 import { TagsPanel } from "@/components/taxonomy/tags-panel"
 import { Button } from "@/components/ui/button"
@@ -30,13 +29,15 @@ export default function TaxonomyPage() {
   }, [requested, router])
 
   return (
-    <PageFrame width="reading">
-      <BackLink href="/settings">{t("nav.settings")}</BackLink>
-      <PageHeading title={t("taxonomy.title")}>
+    <SettingsPageShell
+      title={t("taxonomy.title")}
+      width="wide"
+      actions={
         <Button asChild variant="outline">
           <Link href="/locations">{t("taxonomy.goLocations")}</Link>
         </Button>
-      </PageHeading>
+      }
+    >
       <Tabs
         value={tab}
         onValueChange={(next) => {
@@ -58,6 +59,6 @@ export default function TaxonomyPage() {
           <TagsPanel />
         </TabsContent>
       </Tabs>
-    </PageFrame>
+    </SettingsPageShell>
   )
 }

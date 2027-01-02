@@ -51,7 +51,8 @@
   同一層重複名稱由前端擋下並在欄位旁說明（API 不檢查）。刪除確認會說有幾件物品會變成未分類、幾個子分類會移到最上層。
 - 標籤：用量以文字顯示（「3 件物品」「沒有使用」），改名、合併到其他標籤、刪除、清除沒有使用的標籤。
   合併、刪除、清除都先確認並說明後果；刪除失敗時對話框留著。
-- 分頁在網址（`?tab=tags`）。返回連結回「設定」。
+- 分頁在網址（`?tab=tags`）。外框用 WS-6 的 `SettingsPageShell`：桌面左側是設定的分區清單，手機與平板標題上方有回「設定」的返回連結。
+- 位置、分類、標籤的長名稱換行顯示，不截斷（手機沒有右側內容欄，截斷後看不到完整名稱）。
 
 ### `/collaboration`（家人共用）
 
@@ -111,8 +112,9 @@
 
 - **WS-1（外框）**：`components/shell/nav-items.ts` 的 `categories` 仍指向 `/categories`（現在會轉址）。請改成
   `/settings/taxonomy` 並讓該頁的作用中狀態正確；`nav.taxonomy`（「分類與位置」）已經過時，建議改「分類與標籤」或移除。
-- **WS-6（設定）**：設定導覽的 `settings.index.pages.taxonomy.title` 還是「分類／位置／標籤」，請改「分類與標籤」，
-  關鍵字拿掉「位置」。`tests/navigation.spec.ts` 用這個名稱找連結，改名時要一起改。
+- **WS-6（設定）**：設定導覽的 `settings.index.pages.taxonomy.title` 還是「分類／位置／標籤」，而這一頁已經沒有位置，
+  頁面標題是「分類與標籤」。WS-6 的筆記要求兩者一致，請把導覽上的名稱改成「分類與標籤」、關鍵字拿掉「位置」
+  （或保留「位置」當搜尋關鍵字，讓人找得到「管理位置」這個連結）。`tests/navigation.spec.ts` 用這個名稱找連結，改名時要一起改。
 - **WS-1（錯誤訊息）**：位置 API 的錯誤是 `detail: {code}`（`duplicate_name`、`has_items`、`has_children`），
   `useApiErrorMessage` 只處理字串。現在由 `locations-panel.tsx` 的 `errorCode()` 自己對應；若要集中，請在 `describe()` 支援物件形式。
 - **WS-8（後端）**：`POST /api/groups/join/preview` 在這個分支（`07934ff`，公開端點，不消耗邀請）。QA 的 API 映像檔沒有它，
