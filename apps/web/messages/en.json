@@ -2931,7 +2931,8 @@
     "saved": "Sharing updated",
     "failed": "Could not update sharing",
     "retry": "Retry",
-    "manage": "Manage households"
+    "manage": "Manage households",
+    "fromLocation": "This location is shared with “{group}”, so the item is shared there by default."
   },
   "familyPlus": {
     "hideCost": "Hide cost from household members",

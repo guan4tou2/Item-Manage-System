@@ -2931,7 +2931,8 @@
     "saved": "已更新分享範圍",
     "failed": "無法儲存分享範圍",
     "retry": "重試",
-    "manage": "管理家庭"
+    "manage": "管理家庭",
+    "fromLocation": "這個位置和「{group}」共用，所以物品也預設分享給他們。"
   },
   "familyPlus": {
     "hideCost": "對家庭成員隱藏成本",

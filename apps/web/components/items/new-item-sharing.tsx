@@ -1,6 +1,5 @@
 "use client"
 
-import { useEffect } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
@@ -12,7 +11,10 @@ import { useGroups } from "@/lib/hooks/use-groups"
 import { usePreferences, useUpdatePreferences } from "@/lib/preferences/use-preferences"
 
 interface SharingProps {
-  householdId?: string | null
+  /** 目前的分享對象：使用者選的，或表單依位置與偏好算出的預設。 */
+  householdId: string | null
+  /** 對象來自位置的共用範圍，不是使用者選的：在控制項旁說明。 */
+  fromLocation?: boolean
   hideCost: boolean
   hideNotes: boolean
   onHousehold: (value: string | null) => void
@@ -20,7 +22,7 @@ interface SharingProps {
   onHideNotes: (value: boolean) => void
 }
 
-export function NewItemSharing({ householdId, hideCost, hideNotes, onHousehold, onHideCost, onHideNotes }: SharingProps) {
+export function NewItemSharing({ householdId: selected, fromLocation = false, hideCost, hideNotes, onHousehold, onHideCost, onHideNotes }: SharingProps) {
   const t = useTranslations()
   const describe = useApiErrorMessage()
   const groups = useGroups()
@@ -28,11 +30,7 @@ export function NewItemSharing({ householdId, hideCost, hideNotes, onHousehold, 
   const update = useUpdatePreferences()
   const writable = groups.data?.filter((group) => group.my_role !== "viewer") ?? []
   const preference = preferences.data?.default_household_id
-  const preferredHousehold = writable.find((group) => group.id === preference)?.id ?? null
-  const selected = householdId === undefined ? preferredHousehold : householdId
-  useEffect(() => {
-    if (householdId === undefined && preferredHousehold) onHousehold(preferredHousehold)
-  }, [householdId, onHousehold, preferredHousehold])
+  const sharedGroup = fromLocation ? writable.find((group) => group.id === selected)?.name : undefined
 
   return (
     <div className="space-y-2">
@@ -43,6 +41,7 @@ export function NewItemSharing({ householdId, hideCost, hideNotes, onHousehold, 
             id="create-item-household"
             className="block min-h-11 min-w-40 rounded-md border border-input bg-background px-3 text-base sm:text-sm"
             value={selected ?? "private"}
+            aria-describedby={sharedGroup ? "create-item-household-reason" : undefined}
             onChange={(event) => onHousehold(event.target.value === "private" ? null : event.target.value)}
           >
             <option value="private">{t("household.private")}</option>
@@ -52,7 +51,7 @@ export function NewItemSharing({ householdId, hideCost, hideNotes, onHousehold, 
             {writable.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select>
         </div>
-        {(selected ?? null) === (preference ?? null) ? null : (
+        {fromLocation || selected === (preference ?? null) ? null : (
           <Button
             type="button"
             variant="ghost"
@@ -66,6 +65,11 @@ export function NewItemSharing({ householdId, hideCost, hideNotes, onHousehold, 
           </Button>
         )}
       </div>
+      {sharedGroup ? (
+        <p id="create-item-household-reason" className="max-w-measure text-sm text-muted-foreground">
+          {t("household.fromLocation", { group: sharedGroup })}
+        </p>
+      ) : null}
       {selected ? (
         <div className="flex flex-wrap gap-x-6">
           <Label className="inline-flex min-h-11 items-center gap-2 font-normal">

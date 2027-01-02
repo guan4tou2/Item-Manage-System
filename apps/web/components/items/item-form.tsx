@@ -632,8 +632,19 @@ export function ItemForm({
   const expiryDate = form.watch("expiry_date")
   const tracking = trackBatches || Boolean(allowExpiryDate && expiryDate)
   const imageId = form.watch("image_id") ?? null
-  const canShare = showSharing && Boolean(groups.data?.some((group) => group.my_role !== "viewer"))
-  const sharing = showSharing && Boolean(form.watch("household_id"))
+  const writableGroups = groups.data?.filter((group) => group.my_role !== "viewer")
+  const canShare = showSharing && Boolean(writableGroups?.length)
+  // 分享範圍沒有動過（undefined）時才用預設：先看位置所在的樹共用給誰，再看偏好設定（N-04）。
+  // 放進家人共用的位置卻預設私人，家人在自己的冰箱裡會看不到它，還不能收回共用。
+  const chosenHousehold = form.watch("household_id")
+  const shareable = (id: string | null | undefined) =>
+    id && (!writableGroups || writableGroups.some((group) => group.id === id)) ? id : null
+  const locationId = form.watch("location_id")
+  const locationHousehold = shareable(locations.find((entry) => entry.id === locationId)?.household_id)
+  const household = chosenHousehold !== undefined
+    ? chosenHousehold
+    : locationHousehold ?? (writableGroups ? shareable(prefs.data?.default_household_id) : null)
+  const sharing = showSharing && Boolean(household)
   const nameField = form.register("name")
 
   return (
@@ -656,8 +667,8 @@ export function ItemForm({
           setShowSummary(true)
           return
         }
-        if (showSharing && values.household_id) {
-          setDraftToShare({ ...values, household_id: values.household_id })
+        if (showSharing && household) {
+          setDraftToShare({ ...values, household_id: household })
           return
         }
         return send(showSharing ? { ...values, household_id: null } : values, event)
@@ -1122,7 +1133,8 @@ export function ItemForm({
               onToggle={() => toggle("sharing")}
             >
               <NewItemSharing
-                householdId={form.watch("household_id")}
+                householdId={household}
+                fromLocation={chosenHousehold === undefined && locationHousehold !== null}
                 hideCost={form.watch("hide_cost") ?? false}
                 hideNotes={form.watch("hide_notes") ?? false}
                 onHousehold={(value) => form.setValue("household_id", value, { shouldDirty: true })}
