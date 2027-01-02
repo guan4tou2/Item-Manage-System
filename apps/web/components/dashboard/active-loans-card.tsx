@@ -13,8 +13,9 @@ import { DashboardSection, rowLink, sectionLink } from './section'
 const SHOWN = 5
 
 /**
- * 借出中的物品。名單取自物品清單（含家人共用的物品），借用人與預計歸還日只有
- * 物主讀得到，所以讀不到時只列名稱。沒有借出時整個區塊不出現。
+ * 借出中的物品。名單取自物品清單（含家人共用的物品）；預計歸還日在物品上（`loan_due`），
+ * 借用人來自借出明細——明細現在也是家庭可見範圍（RO-02），受邀成員看到的和擁有者一樣。
+ * 沒有借出時整個區塊不出現。
  */
 export function ActiveLoansCard() {
   const t = useTranslations('dashboard.activeLoans')
@@ -31,14 +32,13 @@ export function ActiveLoansCard() {
     ...(borrowed.data?.items ?? []).filter((item) => !late.has(item.id)),
   ].slice(0, SHOWN)
 
-  function detail(itemId: string) {
-    const loan = details.data?.find((row) => row.item_id === itemId)
-    if (!loan) return null
+  function detail(item: { id: string; loan_due?: string | null }) {
+    const loan = details.data?.find((row) => row.item_id === item.id)
+    // 同一件物品借給不只一人時，物品上的 loan_due 是最早的那一筆
+    const due = item.loan_due ?? loan?.expected_return
     const parts = [
-      loan.borrower_label ? t('lentTo', { borrower: loan.borrower_label }) : null,
-      loan.expected_return
-        ? t('due', { date: formatDate(loan.expected_return + 'T00:00:00', locale) })
-        : null,
+      loan?.borrower_label ? t('lentTo', { borrower: loan.borrower_label }) : null,
+      due ? t('due', { date: formatDate(due, locale) }) : null,
     ].filter(Boolean)
     return parts.length ? parts.join(' · ') : null
   }
@@ -57,7 +57,7 @@ export function ActiveLoansCard() {
       {borrowed.data ? (
         <ul className="divide-y border-y">
           {rows.map((item) => {
-            const info = detail(item.id)
+            const info = detail(item)
             return (
               <li key={item.id}>
                 <Link href={`/items/${item.id}`} className={rowLink}>
@@ -69,7 +69,7 @@ export function ActiveLoansCard() {
                       </span>
                     )}
                   </span>
-                  {late.has(item.id) && (
+                  {(item.loan_overdue || late.has(item.id)) && (
                     <span className="shrink-0 font-medium text-destructive">{t('overdue')}</span>
                   )}
                 </Link>
