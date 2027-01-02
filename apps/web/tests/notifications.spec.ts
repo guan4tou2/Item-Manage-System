@@ -24,7 +24,7 @@ test("new user sees welcome notification and unread badge", async ({ page, reque
 
   await page.getByRole("link", { name: "通知" }).first().click()
   await page.waitForURL("**/notifications")
-  await expect(page.getByText("歡迎使用 IMS")).toBeVisible()
+  await expect(page.getByText("帳號已建立")).toBeVisible()
 })
 
 test("clicking a notification marks it read and navigates", async ({ page, request }) => {
@@ -32,7 +32,7 @@ test("clicking a notification marks it read and navigates", async ({ page, reque
   await register(request, u)
   await loginUi(page, u)
   await page.goto("/notifications")
-  await page.getByRole("main").getByRole("link", { name: /歡迎使用/ }).click()
+  await page.getByRole("main").getByRole("link", { name: /帳號已建立/ }).click()
   await page.waitForURL("**/dashboard")
   await page.goto("/notifications")
   await expect(page.getByTestId("notification-badge")).toHaveCount(0)
@@ -44,7 +44,7 @@ test("mark all read empties unread tab", async ({ page, request }) => {
   await loginUi(page, u)
   await page.goto("/notifications")
   await page.getByRole("button", { name: "全部標為已讀" }).click()
-  await page.getByRole("main").getByRole("link", { name: "未讀" }).click()
+  await page.getByRole("navigation", { name: "篩選通知" }).getByRole("link", { name: /^未讀/ }).click()
   await expect(page).toHaveURL(/filter=unread/)
   await expect(page.getByText("沒有未讀通知。")).toBeVisible()
   await expect(page.getByRole("button", { name: "全部標為已讀" })).toHaveCount(0)

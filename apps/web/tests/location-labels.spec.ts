@@ -80,8 +80,8 @@ test("位置標籤列印頁：節點選單 → 列印頁顯示 QR 與名稱", as
   await seedItem(request, token, "感冒藥", shelf)
 
   await page.goto("/locations")
-  // 展開 1F 才能看到子節點
-  await page.getByTestId(`location-node-${floor}`).getByRole("button", { name: /^展開/ }).click()
+  // 最上面兩層預設展開，子節點直接看得到
+  await expect(page.getByTestId(`location-node-${floor}`)).toHaveAttribute("aria-expanded", "true")
   const node = page.getByTestId(`location-node-${shelf}`)
   await node.getByRole("button", { name: /更多操作/ }).click()
   await page.getByRole("menuitem", { name: "列印標籤" }).click()

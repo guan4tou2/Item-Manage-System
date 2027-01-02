@@ -124,7 +124,7 @@ make audit
 - Phase 59 與實測修正合併後（2027-01-02）：API pytest **2150 passed**（後端分支）；Web vitest **209 個檔、1595 個測試通過**；`next build` 通過；Alembic head 為 `0051`，`0050` 與 `0051` 已在 PostgreSQL 16 上以還原的測試資料副本驗證升降版。瀏覽器端到端測試的結果與各 Phase 的指定範圍結果見 [CHANGELOG](../CHANGELOG.md)。
 - Phase 52 當時，主代理以 Docker Compose 重建完整 stack（PostgreSQL），Playwright chromium 跑 `tests/offline-edit.spec.ts` 五個情境：離線修改後自動同步（1280px／375px）、API 修改造成衝突後選「用我的版本」、離線刪除後 API 為 `404`、關閉分頁後以 CDP 觸發 `sync` 事件由 service worker 送出。完整 e2e 結果：**104 passed／1 skipped**（Docker Compose 完整 stack，chromium）。
 - 背景同步排程尚未實測：測試 Chromium 的 `sync.register` 回報 disabled，僅驗證 `sync` 事件發生後的處理；未驗證恢復連線時瀏覽器自行觸發，也未在真實 Android Chrome 實測。
-- e2e 需要已啟動的完整服務與 Playwright 瀏覽器；預設網址為 `http://localhost`，可透過 `E2E_BASE_URL` 覆寫。測試會自行註冊帳號，服務需以 `REGISTRATION_MODE=open` 啟動，並建議設 `SCHEDULER_ENABLED=false`、`BACKUP_ENABLED=false`（CI 的 e2e job 即如此設定）。AI 成功情境另需 dev API 使用 `AI_MODE=stub`，再執行 `E2E_AI_STUB=1 pnpm --filter @ims/web test:e2e --project=ai-stub`。
+- e2e 需要已啟動的完整服務與 Playwright 瀏覽器；預設網址為 `http://localhost`，可透過 `E2E_BASE_URL` 覆寫。測試會自行註冊帳號，部分規格會以 SQL 預置前置狀態，必須用 `E2E_COMPOSE_PROJECT` 指定受測的 Compose 專案（`docker-compose.yml` 的名稱固定是 `ims-v2`，和正式部署同名；同一台機器上有正式服務時請用 `docker compose -p <名稱>` 另起一組），未設定時測試會停下來。服務需以 `REGISTRATION_MODE=open` 啟動，並建議設 `SCHEDULER_ENABLED=false`、`BACKUP_ENABLED=false`（CI 的 e2e job 即如此設定）。AI 成功情境另需 dev API 使用 `AI_MODE=stub`，再執行 `E2E_AI_STUB=1 pnpm --filter @ims/web test:e2e --project=ai-stub`。
 - `make audit` 會稽核 Python lockfile 與 Node 正式依賴，需要網路；`make lint` 同時執行 API ruff（F＋E9）與 Web ESLint。Web 為 ESLint 10 flat config（`apps/web/eslint.config.mjs`），指令是 `eslint . --max-warnings 0`；樣式為 Tailwind CSS 4（`@tailwindcss/postcss`，設定仍在 `apps/web/tailwind.config.ts`）。
 - pre-commit 僅保留空白、檔尾、YAML／JSON／TOML、merge conflict、大檔案與換行格式檢查。
 

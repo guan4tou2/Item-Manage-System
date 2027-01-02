@@ -17,9 +17,12 @@ async function setup(page: Page, request: APIRequestContext) {
   await page.waitForURL("**/dashboard")
   // Visit the list/detail before disconnecting; offline browsing of unopened pages is out of scope.
   await page.goto("/items")
-  await page.getByRole("link", { name: "原來的備用電池", exact: true }).click()
+  // 手機的清單列把數量也唸進連結名稱
+  await page.getByRole("link", { name: /^原來的備用電池/ }).click()
   await page.waitForURL(`**/items/${id}`)
   await expect(page.getByRole("heading", { name: "原來的備用電池", exact: true })).toBeVisible()
+  // 前置：登入後 service worker 會先存好清單頁；首次造訪時安裝要一點時間，存好才模擬斷線。
+  await page.waitForFunction(async () => Boolean(await caches.match("/items")))
   return { id, headers }
 }
 async function offlineEdit(page: Page) {
@@ -30,12 +33,14 @@ async function offlineEdit(page: Page) {
   await page.getByLabel("名稱", { exact: true }).fill("我改的備用電池")
   await page.getByRole("button", { name: "條碼與圖片" }).click()
   await expect(page.getByRole("button", { name: "上傳圖片" })).toBeDisabled()
+  await page.getByRole("button", { name: "庫存與成本" }).click()
   await expect(page.getByRole("switch", { name: "追蹤批次" })).toBeDisabled()
   await page.getByRole("button", { name: "儲存變更" }).click()
   // 離線時留在表單上（導頁需要連線），表單保留我改的值。
   await expect(page.getByText("有尚未同步的修改")).toBeVisible()
   await expect(page.getByLabel("名稱", { exact: true })).toHaveValue("我改的備用電池")
-  await page.getByRole("link", { name: "物品", exact: true }).first().click()
+  // 桌面導覽列的「物品」此時帶有待同步數量徽章。
+  await page.getByRole("navigation").getByRole("link", { name: /^物品/ }).click()
   const pending = page.getByRole("region", { name: "1筆待同步" })
   await expect(pending).toBeVisible()
   return pending

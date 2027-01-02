@@ -2,16 +2,42 @@ import { expect, test } from "@playwright/test"
 
 const unique = () => Date.now().toString()
 
+/** 未登入開受保護的頁面：導到登入頁，並把原本要去的站內路徑帶在 `next`（DESIGN §7.1）。 */
+async function expectLoginWithNext(page: import("@playwright/test").Page, path: string) {
+  await page.waitForURL((url) => url.pathname === "/login")
+  const url = new URL(page.url())
+  expect(url.searchParams.get("next")).toBe(path)
+  expect([...url.searchParams.keys()]).toEqual(["next"])
+  await expect(page.getByLabel("使用者名稱")).toBeVisible()
+}
+
 test("anon user accessing /dashboard redirects to /login", async ({ page }) => {
   await page.goto("/dashboard")
-  await page.waitForURL("**/login")
-  expect(page.url()).toContain("/login")
+  await expectLoginWithNext(page, "/dashboard")
 })
 
 test("anon user accessing /items redirects to /login", async ({ page }) => {
-  await page.goto("/items")
-  await page.waitForURL("**/login")
-  expect(page.url()).toContain("/login")
+  await page.goto("/items?q=%E7%87%88")
+  // 查詢字串原樣帶回（仍是編碼過的形式）
+  await expectLoginWithNext(page, "/items?q=%E7%87%88")
+})
+
+test("signing in after being sent to /login returns to the page that was asked for", async ({ page, request }) => {
+  const suffix = unique()
+  const username = `nav_next_${suffix}`
+  const password = "secret1234"
+  const registered = await request.post("/api/auth/register", {
+    data: { email: `${username}@example.com`, username, password },
+  })
+  expect(registered.status()).toBe(201)
+
+  await page.goto("/settings/notifications")
+  await expectLoginWithNext(page, "/settings/notifications")
+  await page.getByLabel("使用者名稱").fill(username)
+  await page.getByLabel("密碼").fill(password)
+  await page.getByRole("button", { name: /登入/ }).click()
+  await page.waitForURL("**/settings/notifications")
+  await expect(page.getByRole("heading", { name: "通知偏好" })).toBeVisible()
 })
 
 test("after login, landing / redirects to /dashboard", async ({ page, request }) => {
@@ -74,7 +100,7 @@ test("short mobile viewport: scrolls to Settings and restores focus when dismiss
 
   const trigger = page.getByRole("button", { name: "開啟選單" })
   const drawer = page.getByRole("dialog")
-  const settings = drawer.getByRole("button", { name: "設定", exact: true })
+  const settings = drawer.getByRole("link", { name: "設定", exact: true })
   await trigger.click()
   await expect(drawer.getByRole("button", { expanded: true })).toHaveCount(4)
   await expect(settings).toBeVisible()

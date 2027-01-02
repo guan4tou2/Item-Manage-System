@@ -29,6 +29,11 @@ describe("public/sw.js", () => {
     expect(swSource).toMatch(/addEventListener\(\s*["']message["']/)
   })
 
+  it("stores a page on request, but never a redirected one (ended session)", () => {
+    expect(swSource).toContain('"CACHE_PAGE"')
+    expect(swSource).toMatch(/if \(!res\.ok \|\| res\.redirected\) return/)
+  })
+
   it("excludes /scan from navigate caching", () => {
     expect(swSource).toContain('"/scan"')
   })

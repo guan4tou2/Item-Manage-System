@@ -44,7 +44,43 @@ async function seedItem(request: ApiCtx, username: string, name: string) {
   expect(res.status()).toBe(201)
 }
 
+/**
+ * 讓「這個部署有沒有設定 AI」查不到（503）。
+ *
+ * 預設部署沒有 AI 金鑰時，AI 入口整個不顯示（RO-20），無金鑰的退回路徑只剩
+ * 「查不到狀態 → 入口照常顯示 → 各功能自己回報錯誤」這個情況走得到。
+ * 後端仍是真的沒有金鑰，只有狀態查詢被擋下。
+ */
+async function aiStatusUnknown(page: UiPage) {
+  await page.route("**/api/ai/status", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "status unavailable" }),
+    }),
+  )
+}
+
+test("沒有設定 AI：清單不顯示 AI 搜尋，關鍵字搜尋照常可用", async ({ page, request }) => {
+  const username = await signIn(request, page)
+  await seedItem(request, username, "感冒藥")
+  await seedItem(request, username, "備用電池")
+
+  const status = page.waitForResponse((response) => response.url().endsWith("/api/ai/status"))
+  await page.goto("/items")
+  expect((await (await status).json()).enabled).toBe(false)
+  await expect(page.getByRole("link", { name: "備用電池" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "AI搜尋" })).toHaveCount(0)
+  await expect(page.getByLabel("用一句話描述你要找的東西")).toHaveCount(0)
+
+  await page.getByRole("searchbox", { name: "搜尋物品" }).fill("感冒")
+  await expect(page.getByRole("link", { name: "感冒藥" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "備用電池" })).toHaveCount(0)
+  await expect(page.getByTestId("ai-ask-panel")).toHaveCount(0)
+})
+
 test("未開啟資料分享：AI搜尋顯示設定引導", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   await signIn(request, page)
   await page.goto("/items")
 
@@ -62,6 +98,7 @@ test("未開啟資料分享：AI搜尋顯示設定引導", async ({ page, reques
 })
 
 test("已開啟資料分享但無 AI key：退回關鍵字搜尋且不報錯", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   const username = await signIn(request, page)
   await seedItem(request, username, "感冒藥")
 
@@ -81,6 +118,7 @@ test("已開啟資料分享但無 AI key：退回關鍵字搜尋且不報錯", a
 })
 
 test("AI搜尋可清除理解結果並切回一般搜尋", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   const username = await signIn(request, page)
   await seedItem(request, username, "感冒藥")
   await page.goto("/settings/preferences")
@@ -101,6 +139,7 @@ test("AI搜尋可清除理解結果並切回一般搜尋", async ({ page, reques
 })
 
 test("問答在無 AI key 時顯示不可用說明", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   const username = await signIn(request, page)
   await seedItem(request, username, "感冒藥")
   await page.goto("/settings/preferences")

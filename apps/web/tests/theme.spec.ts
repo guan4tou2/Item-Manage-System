@@ -7,15 +7,14 @@ test.describe("Theme persistence", () => {
     await page.goto("/__dev/components")
     await expect(page.getByRole("heading", { name: "UI 元件展示" })).toBeVisible()
 
-    const before = await page.locator("html").getAttribute("class")
-    await page.getByRole("button", { name: /切換/ }).click()
-    const after = await page.locator("html").getAttribute("class")
-    expect(after).not.toBe(before)
+    const html = page.locator("html")
+    await expect(html).toHaveClass(/(^|\s)light(\s|$)/)
+    await page.getByRole("button", { name: "切換到 深色模式" }).click()
+    // 主題在點擊之後的繪製才寫到 html，等它出現而不是立刻讀
+    await expect(html).toHaveClass(/(^|\s)dark(\s|$)/)
 
-    const expectedDark = after?.includes("dark") ?? false
     await page.reload()
-    const reloaded = await page.locator("html").getAttribute("class")
-    expect(reloaded?.includes("dark") ?? false).toBe(expectedDark)
+    await expect(html).toHaveClass(/(^|\s)dark(\s|$)/)
   })
 
   test("authenticated user: theme loads from preferences API", async ({
@@ -89,7 +88,7 @@ test.describe("Theme persistence", () => {
       (r) =>
         r.url().endsWith("/api/users/me/preferences") && r.request().method() === "PUT",
     )
-    await page.getByRole("button", { name: /切換/ }).click()
+    await page.getByRole("button", { name: /^切換到.+模式$/ }).click()
     await putResponse
 
     // Verify server-side state via fresh GET

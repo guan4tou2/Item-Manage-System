@@ -43,6 +43,8 @@ test('search shows alias, location and net availability and prevents using reser
   })
   await post('consolidate/items/' + id + '/aliases', { name: '野餐椅' })
   await page.setViewportSize({ width: 390, height: 844 })
+  // 登入時還沒有物品，首頁是首次使用的畫面；建立好資料後重新進入
+  await page.goto('/dashboard')
   await page.getByRole('searchbox').fill('野餐椅')
   await expect(page.getByRole('link', { name: /折疊椅.*露營櫃.*可用1/ })).toBeVisible()
   await page.getByRole('button', { name: '快速記錄' }).click()
@@ -116,7 +118,7 @@ test('account switch warns about unsent stocktake and can be cancelled', async (
   context,
 }) => {
   const { post } = await household(page, request)
-  const { id } = await post('items', { name: '備用毛巾', quantity: 4 })
+  await post('items', { name: '備用毛巾', quantity: 4 })
   await page.goto('/stocktakes')
   await page.getByLabel('盤點名稱').fill('換季')
   await page.getByRole('button', { name: '開始盤點', exact: true }).click()
@@ -124,9 +126,9 @@ test('account switch warns about unsent stocktake and can be cancelled', async (
   await expect(page.getByText('已準備1件物品供離線盤點。')).toBeVisible()
   await context.setOffline(true)
   await expect(page.getByText('離線中', { exact: false })).toBeVisible()
-  await page.getByLabel('物品', { exact: true }).selectOption(id)
-  await page.getByLabel('實際數量').fill('2')
-  await page.getByRole('button', { name: '記錄數量' }).click()
+  const row = page.getByTestId('stocktake-row').filter({ hasText: '備用毛巾' })
+  await row.getByLabel(/的實際數量$/).fill('2')
+  await row.getByRole('button', { name: /^記錄/ }).click()
   await expect(page.getByText('待同步', { exact: false })).toBeVisible()
   await context.setOffline(false)
   await page.goto('/home?tab=settings')
@@ -136,6 +138,8 @@ test('account switch warns about unsent stocktake and can be cancelled', async (
   await prompt.getByRole('button', { name: '取消' }).click()
   await expect(prompt).toHaveCount(0)
   await expect(page).toHaveURL(/home\?tab=settings/)
+  // 取消切換後，還沒送出的盤點記錄仍在那一場盤點裡
   await page.goto('/stocktakes')
+  await page.getByRole('link', { name: /^換季/ }).click()
   await expect(page.getByRole('button', { name: '同步待送記錄 (1)' })).toBeVisible()
 })

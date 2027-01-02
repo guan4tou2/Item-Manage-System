@@ -119,10 +119,16 @@ test('mobile keyboard navigation, filters and settings search', async ({ page, r
   await page.setViewportSize({ width: 320, height: 740 })
   const u = `mobile_${unique()}`
   await register(request, u)
+  const login = await request.post('/api/auth/login', {
+    data: { username: u, password: 'secret1234' },
+  })
+  const headers = { Authorization: `Bearer ${(await login.json()).access_token}` }
+  await expect(await request.post('/api/locations', { headers, data: { name: '儲藏室' } })).toBeOK()
+  await expect(await request.post('/api/items', { headers, data: { name: '延長線' } })).toBeOK()
   await loginUi(page, u)
 
   await page.goto('/items')
-  const toggle = page.getByRole('button', { name: '分類、位置與標籤' })
+  const toggle = page.getByRole('button', { name: '篩選', exact: true })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: '跳到主要內容' })).toBeFocused()
@@ -130,7 +136,8 @@ test('mobile keyboard navigation, filters and settings search', async ({ page, r
   await expect(page.getByRole('main')).toBeFocused()
 
   await toggle.click()
-  await expect(page.getByText('所有分類', { exact: true })).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('combobox', { name: '分類' })).toContainText('所有分類')
   await expect(page.getByTestId('filter-location-select')).toContainText('所有位置')
   await toggle.click()
   await expect(page.getByTestId('filter-location-select')).toBeHidden()

@@ -53,7 +53,7 @@ test('reviews unsent counts before a worker update, preserves other tabs and pen
 }) => {
   await prepareCount({ page, request, context })
   const settings = await context.newPage()
-  await settings.goto('/settings')
+  await settings.goto('/settings/preferences')
   await expect(settings.getByRole('button', { name: '檢查新版本' })).toBeVisible()
   await settings.evaluate(async () => {
     await navigator.serviceWorker.ready

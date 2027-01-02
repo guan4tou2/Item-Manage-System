@@ -8,6 +8,7 @@ import { DraftBulkBar } from "@/components/ai/draft-bulk-bar"
 import { DraftCard } from "@/components/ai/draft-card"
 import { DraftUploadZone } from "@/components/ai/draft-upload-zone"
 import { ReceiptGroupHeader } from "@/components/ai/receipt-group-header"
+import { showAiEntry } from "@/components/ai/ai-availability"
 import { useAiStatus } from "@/components/ai/use-ai-status"
 import { BlockEmpty, BlockError, BlockLoading } from "@/components/common/block-state"
 import { ViewerNotice } from "@/components/common/viewer-notice"
@@ -228,9 +229,9 @@ function DraftsQueue() {
         <p data-testid="ai-not-configured" className="text-sm text-muted-foreground">
           {t("ai.drafts.notConfigured")}
         </p>
-      ) : (
+      ) : showAiEntry(ai) ? (
         <DraftUploadZone />
-      )}
+      ) : null}
 
       {pausedId !== null ? (
         <div className="flex flex-wrap items-center gap-2">

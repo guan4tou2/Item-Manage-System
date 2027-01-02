@@ -66,7 +66,9 @@ test("group + loan + transfer end-to-end", async ({ browser, request }) => {
   await expect(alicePage.getByRole("dialog")).toBeHidden()
   await bobPage.goto("/collaboration?tab=transfers")
   await bobPage.getByRole("button", { name: "接受" }).click()
-  await expect(bobPage.getByText(/已接受/)).toBeVisible()
+  // 提示與該筆請求的狀態都要更新
+  await expect(bobPage.getByText("已接受「Alice 的傘」", { exact: true })).toBeVisible()
+  await expect(bobPage.getByRole("main").getByText("已接受", { exact: true })).toBeVisible()
 
   await bobPage.goto(`/items/${itemId}`)
   await expect(bobPage.getByText(/由.+分享/)).toHaveCount(0)

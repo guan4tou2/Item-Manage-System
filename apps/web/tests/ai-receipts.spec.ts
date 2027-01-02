@@ -35,7 +35,27 @@ async function signIn(request: ApiCtx, page: UiPage) {
 
 const cards = (page: UiPage) => page.locator('[data-testid^="draft-card-"]')
 
+/**
+ * 讓「這個部署有沒有設定 AI」查不到（503）。
+ *
+ * 預設部署沒有 AI 金鑰時，AI 入口整個不顯示（RO-20），無金鑰的退回路徑只剩
+ * 「查不到狀態 → 入口照常顯示 → 各功能自己回報錯誤」這個情況走得到。
+ * 後端仍是真的沒有金鑰，只有狀態查詢被擋下。
+ */
+async function aiStatusUnknown(page: UiPage) {
+  await page.route("**/api/ai/status", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "status unavailable" }),
+    }),
+  )
+}
+
+// 沒有設定 AI 時草稿頁沒有收據模式可切換：見 ai-drafts.spec.ts 的「沒有設定 AI」情境。
+
 test("收據模式：無 API key → 顯示錯誤且不產生草稿", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   await signIn(request, page)
   await page.goto("/items/drafts")
 
@@ -69,6 +89,7 @@ test("收據模式：無 API key → 顯示錯誤且不產生草稿", async ({ p
 })
 
 test("收據模式：抽取失敗後保留頁面並可重試", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   await signIn(request, page)
   await page.goto("/items/drafts")
   await page.getByRole("tab", { name: "收據" }).click()
@@ -92,6 +113,7 @@ test("收據模式：抽取失敗後保留頁面並可重試", async ({ page, re
 })
 
 test("收據模式：切回照片模式後行為不變", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   await signIn(request, page)
   await page.goto("/items/drafts")
 
@@ -114,6 +136,7 @@ test("收據模式：切回照片模式後行為不變", async ({ page, request 
 })
 
 test("收據模式：入口徽章在失敗後仍為 0", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   await signIn(request, page)
   await page.goto("/items/drafts")
   await page.getByRole("tab", { name: "收據" }).click()

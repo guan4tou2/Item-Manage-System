@@ -71,7 +71,86 @@ async function uploadPhotos(page: UiPage, names: string[]) {
 
 const cards = (page: UiPage) => page.locator('[data-testid^="draft-card-"]')
 
+/**
+ * 讓「這個部署有沒有設定 AI」查不到（503）。
+ *
+ * 預設部署沒有 AI 金鑰時，AI 入口整個不顯示（RO-20），無金鑰的退回路徑只剩
+ * 「查不到狀態 → 入口照常顯示 → 各功能自己回報錯誤」這個情況走得到。
+ * 後端仍是真的沒有金鑰，只有狀態查詢被擋下。
+ */
+async function aiStatusUnknown(page: UiPage) {
+  await page.route("**/api/ai/status", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "status unavailable" }),
+    }),
+  )
+}
+
+/** 以 API 建立草稿（另一個來源已經放進佇列的草稿，例如電子發票匯入）。 */
+async function seedDraft(request: ApiCtx, token: string, name: string) {
+  const image = await request.post("/api/images", {
+    headers: auth(token),
+    multipart: { file: { name, mimeType: "image/png", buffer: PNG } },
+  })
+  expect(image.status()).toBe(201)
+  const created = await request.post("/api/ai/drafts", {
+    headers: auth(token),
+    data: { image_ids: [(await image.json()).id] },
+  })
+  expect(created.status()).toBe(201)
+}
+
+test("沒有設定 AI：不顯示照片與收據的入口，草稿頁只留一行說明，既有草稿仍可審核入庫", async ({
+  page,
+  request,
+}) => {
+  const token = await signIn(request, page)
+
+  // 新增頁：查到「沒有設定」之後，標題旁沒有「用照片或收據新增」
+  const newPageStatus = page.waitForResponse((response) => response.url().endsWith("/api/ai/status"))
+  await page.goto("/items/new")
+  expect((await (await newPageStatus).json()).enabled).toBe(false)
+  await expect(page.getByRole("button", { name: "儲存物品" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "用照片或收據新增" })).toHaveCount(0)
+
+  // 物品清單的「其他物品工具」選單也沒有這一項
+  await page.goto("/items")
+  await page.getByRole("button", { name: "其他物品工具" }).click()
+  await expect(page.getByRole("menuitem", { name: "找出重複的物品" })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "用照片或收據新增" })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  // 草稿頁：一行說明，沒有上傳區、模式切換與檔案選擇
+  await page.goto("/items/drafts")
+  await expect(page.getByRole("heading", { name: "用照片或收據新增" })).toBeVisible()
+  await expect(page.getByText("這個部署沒有設定AI，無法辨識照片或收據。")).toBeVisible()
+  await expect(page.getByTestId("draft-upload-zone")).toHaveCount(0)
+  await expect(page.getByRole("tab", { name: "收據" })).toHaveCount(0)
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
+  await expect(cards(page)).toHaveCount(0)
+
+  // 佇列裡已經有草稿時仍可審核：辨識失敗 → 手動填寫 → 接受入庫
+  await seedDraft(request, token, "existing.png")
+  await page.reload()
+  await expect(cards(page)).toHaveCount(1)
+  const card = cards(page).first()
+  await expect(card.getByTestId("draft-status")).toContainText("辨識失敗", { timeout: 15_000 })
+  await expect(card.getByRole("alert")).toContainText("AI未設定")
+  await card.getByRole("button", { name: "手動填寫" }).click()
+  await card.getByLabel("名稱").fill("手動入庫的濾紙")
+  await card.getByRole("button", { name: "接受" }).click()
+  await expect(page.getByText("已接受「手動入庫的濾紙」")).toBeVisible()
+  await expect(cards(page)).toHaveCount(0)
+  await expect(page.getByText("這個部署沒有設定AI，無法辨識照片或收據。")).toBeVisible()
+
+  await page.goto("/items")
+  await expect(page.getByRole("link", { name: "手動入庫的濾紙" })).toBeVisible()
+})
+
 test("無 API key：上傳→失敗→依歷史建議→手動接受入庫", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   const token = await signIn(request, page)
   await seedHistory(request, token)
 
@@ -125,6 +204,7 @@ test("無 API key：上傳→失敗→依歷史建議→手動接受入庫", asy
 })
 
 test("批量丟棄：勾選後全部丟棄，回到空狀態引導", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   await signIn(request, page)
   await uploadPhotos(page, ["batch.png"])
 
@@ -143,6 +223,7 @@ test("批量丟棄：勾選後全部丟棄，回到空狀態引導", async ({ pa
 })
 
 test("入口卡徽章顯示待審核數量", async ({ page, request }) => {
+  await aiStatusUnknown(page)
   await signIn(request, page)
 
   // 尚無草稿：無徽章

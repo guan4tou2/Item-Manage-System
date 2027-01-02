@@ -1,7 +1,6 @@
-import { execSync } from "node:child_process"
-import path from "node:path"
-
 import { expect, test } from "@playwright/test"
+
+import { updateOneRow } from "./support/database"
 
 const unique = () => Date.now().toString()
 
@@ -79,13 +78,38 @@ async function ensureAdminToken(
   const boot = await request.post("/api/auth/bootstrap-admin", { headers })
   if (boot.status() === 200) return token
 
-  execSync(
-    `docker compose exec -T postgres psql -U ims -d ims -c ` +
-      `"UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'"`,
-    { cwd: path.resolve(process.cwd(), "../.."), stdio: "pipe" },
+  updateOneRow(
+    `UPDATE users SET is_admin = true WHERE username = '${ADMIN_USERNAME}'`,
   )
   return token
 }
+
+test("填入到期日當下就通知，之後的每日掃描不重複發", async ({ request }) => {
+  const suffix = unique()
+  const { username } = await register(request, `rem0_${suffix}`)
+  const auth = { Authorization: `Bearer ${await loginApi(request, username)}` }
+  const created = await request.post("/api/items", {
+    headers: auth,
+    data: { name: `今天買的優格 ${suffix}`, quantity: 1, track_batches: true, expiry_date: taipeiDatePlusDays(3) },
+  })
+  expect(created.status()).toBe(201)
+
+  const expiring = async () => {
+    const list = await request.get("/api/notifications", { headers: auth })
+    expect(list.status()).toBe(200)
+    const rows = ((await list.json()) as { items: Array<{ type: string; title: string }> }).items
+    return rows.filter((row) => row.type === "expiring_soon").map((row) => row.title)
+  }
+  // 不必等隔天的排程（RO-11）
+  await expect.poll(expiring).toEqual(["1 件物品即將到期"])
+
+  const admin = await ensureAdminToken(request)
+  const run = await request.post("/api/jobs/expiry-scan/run", {
+    headers: { Authorization: `Bearer ${admin}` },
+  })
+  expect(run.status()).toBe(200)
+  expect(await expiring()).toEqual(["1 件物品即將到期"])
+})
 
 test("到期掃描：級別補發 → 彙總通知 → deep link → 首頁註記 → 同日不重發", async ({
   page,
@@ -99,7 +123,7 @@ test("到期掃描：級別補發 → 彙總通知 → deep link → 首頁註�
   await loginUi(page, u, password)
   const auth = { Authorization: `Bearer ${await loginApi(request, u)}` }
 
-  // 進貨：1 件、3 天後到期（落 d30＋d7 補發窗）
+  // 進貨：1 件、40 天後到期（還沒進入任何提醒級別，儲存當下不通知）
   const created = await request.post("/api/items", {
     headers: auth,
     data: { name: itemName, quantity: 1 },
@@ -108,9 +132,13 @@ test("到期掃描：級別補發 → 彙總通知 → deep link → 首頁註�
   const item = (await created.json()) as { id: string }
   const batch = await request.post(`/api/items/${item.id}/batches`, {
     headers: auth,
-    data: { quantity: 1, expiry_date: taipeiDatePlusDays(3) },
+    data: { quantity: 1, expiry_date: taipeiDatePlusDays(40) },
   })
   expect(batch.status()).toBe(201)
+  // 時間過去、排程隔天才執行：以 SQL 把到期日移近（落 d30＋d7 補發窗）。走 API 修改會當下就通知。
+  updateOneRow(
+    `UPDATE item_batches SET expiry_date = '${taipeiDatePlusDays(3)}' WHERE item_id = '${item.id}' AND expiry_date IS NOT NULL`,
+  )
 
   // 管理員觸發掃描（cron 語義）
   const admin = await ensureAdminToken(request)
