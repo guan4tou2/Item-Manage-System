@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { categoryNodeFixture } from "@/lib/api/fixtures"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import enMessages from "@/messages/en.json"
 
@@ -25,24 +26,29 @@ vi.mock("@/lib/hooks/use-categories", () => ({
   useDeleteCategory: () => hooks.remove(),
 }))
 vi.mock("@/lib/hooks/use-groups", () => ({ useGroups: () => hooks.groups() }))
+vi.mock("@/lib/api/groups", () => ({
+  getGroup: async () => ({ members: [{ user_id: "u2", username: "olivia" }] }),
+}))
 vi.mock("@/lib/api/items", () => ({ listItems: (...args: unknown[]) => hooks.listItems(...args) }))
 vi.mock("@/lib/auth/use-auth", () => ({ useAccessToken: () => "jwt" }))
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
 
+const mine = { owner_id: "u1" }
 const tree = [
-  {
+  categoryNodeFixture({
+    ...mine,
     id: 1,
     name: "Food",
-    parent_id: null,
     children: [
-      { id: 2, name: "Dry goods", parent_id: 1, children: [] },
-      { id: 3, name: "Drinks", parent_id: 1, children: [] },
+      categoryNodeFixture({ ...mine, id: 2, name: "Dry goods", parent_id: 1 }),
+      categoryNodeFixture({ ...mine, id: 3, name: "Drinks", parent_id: 1 }),
     ],
-  },
-  { id: 4, name: "Tools", parent_id: null, children: [] },
+  }),
+  categoryNodeFixture({ ...mine, id: 4, name: "Tools" }),
 ]
+const family = { id: "g1", name: "Chen home", is_owner: false, my_role: "editor", owner_username: "olivia", member_count: 3 }
 
 const query = (data: unknown, extra: Record<string, unknown> = {}) => ({
   data,
@@ -200,12 +206,77 @@ describe("CategoriesPanel", () => {
     expect(refetch).toHaveBeenCalled()
   })
 
-  it("tells a family member these are their own categories", () => {
-    hooks.groups.mockReturnValue({
-      data: [{ id: "g1", name: "Chen home", is_owner: false, owner_username: "olivia", member_count: 3 }],
-    })
+  it("explains sharing to a family member: private by default, share a top-level category", () => {
+    hooks.groups.mockReturnValue({ data: [family] })
     renderPanel()
-    expect(screen.getByText(/These are your own categories \(maya\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Categories are private by default\. Share a top-level category/)).toBeInTheDocument()
+    expect(screen.getByText(/not merged automatically/)).toBeInTheDocument()
+  })
+
+  it("shares a top-level category with the family from its row menu, and takes it back", async () => {
+    hooks.groups.mockReturnValue({ data: [family] })
+    hooks.list.mockReturnValue(
+      query([tree[0], categoryNodeFixture({ ...mine, id: 4, name: "Tools", household_id: "g1" })]),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+    expect(screen.getByTestId("shared-mark")).toHaveTextContent("Shared with family")
+    await openMenu(user, "Food", "Share with family")
+    const update = hooks.update.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ id: 1, body: { household_id: "g1" } }))
+    await openMenu(user, "Tools", "Stop sharing")
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ id: 4, body: { household_id: null } }))
+    // 只有最上層能設定共用
+    await user.click(screen.getByRole("button", { name: "More actions for Dry goods" }))
+    expect(screen.queryByRole("menuitem", { name: "Share with family" })).not.toBeInTheDocument()
+  })
+
+  it("says who shared a tree and hides edit controls the server does not allow", async () => {
+    hooks.groups.mockReturnValue({ data: [{ ...family, my_role: "viewer" }] })
+    hooks.list.mockReturnValue(
+      query([
+        categoryNodeFixture({ id: 9, name: "Pantry", owner_id: "u2", household_id: "g1", can_edit: false }),
+        ...tree,
+      ]),
+    )
+    renderPanel()
+    expect(await screen.findByText("Shared by olivia")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "More actions for Pantry" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "More actions for Food" })).toBeInTheDocument()
+  })
+
+  it("explains why sharing cannot be taken back while family items are inside", async () => {
+    hooks.groups.mockReturnValue({ data: [family] })
+    hooks.list.mockReturnValue(query([categoryNodeFixture({ ...mine, id: 4, name: "Tools", household_id: "g1" })]))
+    hooks.update.mockReturnValue({
+      mutateAsync: vi.fn().mockRejectedValue({ status: 409, body: { detail: { code: "in_use_by_members", items: 3 } } }),
+      isPending: false,
+    })
+    const user = userEvent.setup()
+    renderPanel()
+    await openMenu(user, "Tools", "Stop sharing")
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Family members still keep 3 items here. Ask them to move those first, then stop sharing.",
+      ),
+    )
+  })
+
+  it("offers sharing when adding a top-level category", async () => {
+    hooks.groups.mockReturnValue({ data: [family] })
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(screen.getByRole("button", { name: "Add category" }))
+    await user.type(screen.getByRole("textbox", { name: "Category name" }), "Medicine")
+    await user.click(screen.getByRole("checkbox", { name: "Share with family" }))
+    await user.click(screen.getByRole("button", { name: "Add" }))
+    await waitFor(() =>
+      expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith({
+        name: "Medicine",
+        parent_id: null,
+        household_id: "g1",
+      }),
+    )
   })
 
   it("is read-only for a read-only account", () => {

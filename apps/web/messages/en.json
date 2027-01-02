@@ -950,7 +950,7 @@
       "movedToRoot": "Moved {name} to the top level.",
       "empty": "No locations yet. Add the first one, such as “Ground floor” or “Kitchen”.",
       "emptyReadOnly": "No locations yet.",
-      "emptyMember": "You are a member of “{group}”. Locations currently belong to each account, so the ones {owner} created do not appear here. If you need them, add your own below.",
+      "emptyMember": "Your family has not shared any locations yet. They appear here once someone shares a top-level location; you can also add your own below.",
       "readOnly": "Your account is read-only, so you can only view locations."
     },
     "select": {
@@ -991,8 +991,7 @@
     },
     "cancel": "Cancel",
     "scope": {
-      "member": "These are your own locations ({username}). The ones created by {owner}, owner of “{group}”, are a separate set and do not appear here.",
-      "owner": "These locations belong to your account ({username}). Other members of your family group currently each have their own set."
+      "family": "Locations are private by default. Share a top-level location with your family and everyone sees it and everything under it; editors can add, rename and move entries. Existing locations are not merged automatically."
     },
     "contents": {
       "pick": "Select a location to see what is in it.",
@@ -1321,7 +1320,15 @@
       "restored": "Restored {name}",
       "alreadyRestored": "This item is no longer in the trash.",
       "restoreFailed": "Could not restore the item. Try again.",
-      "pagination": "Trash pagination"
+      "pagination": "Trash pagination",
+      "purge": "Delete forever",
+      "purgeNamed": "Delete {name} forever",
+      "purgeTitle": "Delete “{name}” forever?",
+      "purgeBody": "The item is deleted together with its batches, quantity history and loan records, and cannot be restored. The photo file is kept.",
+      "purgeConfirm": "Delete forever",
+      "purgeCancel": "Keep in trash",
+      "purged": "“{name}” was deleted forever",
+      "purgeFailed": "Could not delete the item. Try again."
     },
     "new": {
       "batchEntry": {
@@ -1329,7 +1336,7 @@
       }
     },
     "list": {
-      "searchPlaceholder": "Search items by name or description…",
+      "searchPlaceholder": "Search by name, barcode, tag or notes…",
       "new": "New item",
       "empty": "No items yet.",
       "emptyCta": "Add your first item",
@@ -1379,7 +1386,9 @@
         "label": "Sort",
         "created_desc": "Newest first",
         "name_asc": "Name",
-        "expiry_asc": "Expiring first"
+        "expiry_asc": "Expiring first",
+        "quantity_asc": "Quantity, low to high",
+        "quantity_desc": "Quantity, high to low"
       },
       "select": "Select",
       "selectDone": "Done selecting",
@@ -1481,7 +1490,7 @@
         "packSizeInvalid": "Enter a whole number, 1 or more",
         "quantityMax": "Quantity is too large",
         "unitMax": "Unit must be 32 characters or fewer",
-        "trackQuantityMin": "Quantity must be at least 1 when the item has an expiry date or tracks batches"
+        "trackQuantityMin": "Quantity must be at least 1 when the item has an expiry date"
       },
       "formLabel": "Item details",
       "unit": "Unit",
@@ -1545,8 +1554,10 @@
       "notFoundReason": "This item does not exist, was deleted, or its owner has not shared it with you. If you scanned a label, ask the owner to share it with the household.",
       "notFoundBack": "Back to items",
       "copy": "Copy to a new item",
-      "sharedLimited": "{username} shared this item. You can take and restock it; other changes such as name, location or lending are up to {username}.",
-      "loanOverdue": "Loan overdue"
+      "loanOverdue": "Loan overdue",
+      "sharedEditable": "{username} shared this item. You can edit its details, use it, restock it, and lend or return it. The photo, batches, sharing settings and deletion stay with {username}.",
+      "onLoan": "On loan",
+      "onLoanDue": "On loan, due back {date}"
     },
     "batches": {
       "title": "Batches",
@@ -1603,6 +1614,35 @@
         "noVisibleChange": "Their change is not in any field of this form.",
         "keepMine": "Saving again writes only the fields you changed. Their other changes are kept.",
         "useTheirs": "Discard my changes and use the current values"
+      },
+      "notEditable": "{username} shared this item and you can only view it. Ask {username} to change it, or ask the family group owner or an admin to make you an editor.",
+      "sharedEditor": "{username} shared this item. Your changes are visible to the whole family. The photo, batch tracking, custom fields and sharing settings are managed by {username}."
+    },
+    "upload": {
+      "tooLarge": "This file is over the server's {limit} limit. Choose a smaller one.",
+      "tooLargeUnknown": "This file is too large for the server. Choose a smaller one.",
+      "type": "The server does not accept this file type. You can upload {types}.",
+      "typeUnknown": "The server does not accept this file type.",
+      "empty": "This file is empty. Choose another one."
+    },
+    "history": {
+      "title": "Quantity history",
+      "loading": "Loading quantity history",
+      "loadFailed": "Could not load the quantity history.",
+      "empty": "This item's quantity has not changed yet.",
+      "unknownActor": "A former member",
+      "after": "total {quantity} {unit}",
+      "reasons": {
+        "edited": "Quantity edited",
+        "adjusted": "Stock adjusted",
+        "waste": "Discarded",
+        "batchAdd": "Batch added",
+        "batchUpdate": "Batch changed",
+        "batchDelete": "Batch removed",
+        "batchConsume": "Used from a batch",
+        "batch": "Batch adjusted",
+        "stocktake": "Stocktake",
+        "stocktakeNamed": "Stocktake “{name}”"
       }
     }
   },
@@ -1682,10 +1722,27 @@
     "moreActions": "More actions for {name}",
     "readOnly": "Your account is read-only, so you can only view this page.",
     "scope": {
-      "member": "These are your own categories ({username}). The ones created by {owner}, owner of “{group}”, are a separate set and do not appear here.",
-      "owner": "These categories belong to your account ({username}). Other members of your family group currently each have their own set.",
-      "memberTags": "These tags belong to your account ({username}) and are separate from those of other family group members.",
-      "ownerTags": "These tags belong to your account ({username}). Other members of your family group currently each have their own set."
+      "family": "Categories are private by default. Share a top-level category with your family and everyone sees it and everything under it; editors can add, rename and move entries. Existing categories are not merged automatically.",
+      "tags": "Tags belong to each account; this page manages your own. Tags on items your family shares can also be used as filters, and tags with the same name are merged."
+    },
+    "sharing": {
+      "shared": "Shared with family",
+      "sharedBy": "Shared by {owner}",
+      "share": "Share with family",
+      "shareWith": "Share with “{group}”",
+      "unshare": "Stop sharing",
+      "scopeLabel": "Who can see it",
+      "onlyMe": "Only me",
+      "sharedToast": "“{name}” and everything under it is now visible to your family",
+      "unsharedToast": "“{name}” is private again; only you can see it",
+      "errors": {
+        "failed": "Could not change sharing. Try again.",
+        "inUse": "Family members still keep {count, plural, one {# item} other {# items}} here. Ask them to move those first, then stop sharing.",
+        "ownerOnly": "Only the person who created it can change who it is shared with.",
+        "readOnly": "You are a viewer in this family group and cannot change shared entries.",
+        "crossTree": "Entries created by different people cannot be moved into each other.",
+        "notRoot": "Only top-level entries can be shared; everything under them follows."
+      }
     }
   },
   "notifications": {
@@ -1799,7 +1856,7 @@
       "can": {
         "owner": "Manages members and invitations, and can transfer ownership or delete the family group. For items, the same as an editor.",
         "admin": "Invites and removes members and changes roles. For items, the same as an editor.",
-        "editor": "Can take and restock shared items, join shopping and stocktakes, and share their own items with the family. An item’s name, location and other details are edited by the person who created it.",
+        "editor": "Can edit, use, restock, lend and return items the family shares, take part in shopping and stocktakes, and share their own items. An item's photo, sharing settings and deletion stay with the person who created it.",
         "viewer": "Can only look at shared items; cannot take, restock or change them."
       },
       "heading": "What each role can do"
@@ -2498,7 +2555,7 @@
       "loadFailed": "Could not load the audit log."
     },
     "csv": {
-      "exportDescription": "Download a CSV of all your own items that are not deleted.",
+      "exportDescription": "Download a CSV of all your own items that are not deleted. Column names follow the interface language, and the file can be imported back as is.",
       "downloadCsv": "Export CSV",
       "selectCsvImport": "Choose a CSV file",
       "toast": {
@@ -2518,13 +2575,14 @@
       "exportTitle": "Export items",
       "importTitle": "Import items",
       "downloadSample": "Download sample file",
-      "sampleRow": "Toilet paper|12|2|199|TWD|3-ply pack of 12||Household|1F|Bathroom|Cabinet|",
+      "sampleRow": "Toilet paper|3-ply pack of 12||12|2|199|TWD|Household|1F/Bathroom/Cabinet||spare||no|pack|",
       "requirements": {
         "title": "The file must meet these conditions:",
-        "format": "A UTF-8 CSV whose first row holds the column names. Editing the sample file is the safest start.",
+        "format": "A UTF-8 or Big5 CSV whose first row holds the column names, in English or Chinese. Editing the sample file is the safest start, and an exported file can be imported back directly.",
         "name": "Every row needs an item name (name). Other columns may be empty.",
         "numbers": "Quantity (quantity) and minimum stock (min_quantity) are whole numbers from 0. Cost (cost) is a number.",
-        "currency": "Leave currency (currency) empty, or use your account currency, {currency}."
+        "currency": "Leave currency (currency) empty, or use your account currency, {currency}.",
+        "optional": "Location (location_path) uses “/” between levels, for example “1F/Bathroom/Cabinet”. Tags (tag_names) are separated by “|”. Expiry date (expiry_date) is YYYY-MM-DD and needs a quantity of 1 or more."
       },
       "columns": {
         "name": "Item name (name)",
@@ -2532,12 +2590,22 @@
         "min_quantity": "Minimum stock (min_quantity)",
         "cost": "Cost (cost)",
         "currency": "Currency (currency)",
-        "integerEither": "Quantity (quantity) or minimum stock (min_quantity)"
+        "integerEither": "Quantity (quantity) or minimum stock (min_quantity)",
+        "description": "Description (description)",
+        "barcode": "Barcode (barcode)",
+        "category_name": "Category (category_name)",
+        "location_path": "Location (location_path)",
+        "warehouse_name": "Warehouse (warehouse_name)",
+        "tag_names": "Tags (tag_names)",
+        "notes": "Notes (notes)",
+        "is_favorite": "Favourite (is_favorite)",
+        "unit": "Unit (unit)",
+        "expiry_date": "Expiry date (expiry_date)"
       },
       "errors": {
         "nameRequired": "The item name (name) is missing.",
         "missingNameColumn": "The first row has no “name” column, so nothing was imported. Compare the column names with the sample file.",
-        "encoding": "The file is not UTF-8, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
+        "encoding": "The file is neither UTF-8 nor Big5, so nothing was imported. In Excel, save it as “CSV UTF-8 (comma delimited)”.",
         "currency": "Currency {value} differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
         "currencyUnknown": "The currency differs from your account currency, {expected}. Leave it empty or change it to {expected}.",
         "integer": "{column} must be a whole number; this row has “{value}”.",
@@ -2545,8 +2613,14 @@
         "negative": "{column} cannot be below 0.",
         "cost": "Cost (cost) must be a number from 0 with at most two decimals.",
         "generic": "Something in this row has the wrong format. Compare it with the sample file.",
-        "genericField": "{column} has the wrong format. Compare it with the sample file."
-      }
+        "genericField": "{column} has the wrong format. Compare it with the sample file.",
+        "tooLarge": "The number in {column} is too large.",
+        "tooLong": "{column} is too long; it starts with “{value}”.",
+        "date": "{column} must be YYYY-MM-DD; this row has “{value}”.",
+        "expiryNeedsQuantity": "A row with an expiry date (expiry_date) needs a quantity (quantity) of 1 or more.",
+        "boolean": "{column} must be yes or no; this row has “{value}”."
+      },
+      "includeFamily": "Include items your family shares (cost and notes hidden from you are left empty)"
     },
     "backup": {
       "export": {

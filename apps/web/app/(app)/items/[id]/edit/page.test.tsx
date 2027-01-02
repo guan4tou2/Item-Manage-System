@@ -11,12 +11,12 @@ import type { ItemFormValues } from "@/components/items/item-form"
 import EditItemPage from "./page"
 import { offlineQueue, clearEditingPending, editPending, useOfflineState } from "@/lib/offline/runtime"
 import { ApiError, NetworkError } from "@/lib/api/client"
-import { listItemCustomValues } from "@/lib/api/customization"
+import { listItemCustomValues, saveItemCustomValues } from "@/lib/api/customization"
 import { OfflineStorageError, type PendingItem } from "@/lib/offline/storage"
 
 const push = vi.hoisted(() => vi.fn())
 const updateMock = vi.hoisted(() => vi.fn())
-const createBatchMock = vi.hoisted(() => vi.fn())
+const enableBatchesMock = vi.hoisted(() => vi.fn())
 
 const itemFixture = {
   id: "item-1",
@@ -31,6 +31,9 @@ const itemFixture = {
   warehouse_id: null,
   owner_id: "user_1",
   owner_username: "owner",
+  can_edit: true,
+  loans_active: 0,
+  loan_overdue: false,
   created_at: "2026-06-19T00:00:00Z",
   updated_at: "2026-06-19T00:00:00Z",
   category: null,
@@ -57,8 +60,12 @@ vi.mock("@/components/items/item-form", () => ({
     trackBatches?: boolean
     trackBatchesLocked?: boolean
     onTrackBatchesChange?: (value: boolean) => void
+    hidden?: string[]
+    customFields?: unknown[]
   }) => (
     <div>
+      <span data-testid="hidden-fields">{(props.hidden ?? []).join(",")}</span>
+      <span data-testid="custom-field-count">{props.customFields?.length ?? 0}</span>
       <span data-testid="item-name">{props.defaultValues.name}</span>
       <span data-testid="custom-value">{String(props.defaultValues.custom_values["1"] ?? "")}</span>
       <span data-testid="tracking">{String(props.trackBatches)}</span>
@@ -99,7 +106,7 @@ vi.mock("@/lib/hooks/use-items", async (importOriginal) => ({
 }))
 
 vi.mock("@/lib/hooks/use-batches", () => ({
-  useCreateBatch: () => ({ isPending: false, mutateAsync: createBatchMock }),
+  useEnableBatches: () => ({ isPending: false, mutateAsync: enableBatchesMock }),
 }))
 
 vi.mock("@/lib/hooks/use-categories", () => ({
@@ -137,7 +144,7 @@ describe("EditItemPage batch tracking", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     updateMock.mockResolvedValue({ updated_at: "2026-06-19T00:00:01Z" })
-    createBatchMock.mockResolvedValue({})
+    enableBatchesMock.mockResolvedValue({})
   })
 
   // RO-21：開關跟其他欄位一樣，按「儲存變更」才送出；按取消就什麼都沒變
@@ -148,17 +155,17 @@ describe("EditItemPage batch tracking", () => {
 
     await waitFor(() => expect(screen.getByTestId("tracking")).toHaveTextContent("true"))
     expect(screen.getByTestId("locked")).toHaveTextContent("false")
-    expect(createBatchMock).not.toHaveBeenCalled()
+    expect(enableBatchesMock).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
 
-    await waitFor(() => expect(createBatchMock).toHaveBeenCalledWith({}))
-    expect(updateMock.mock.invocationCallOrder[0] ?? 0).toBeLessThan(createBatchMock.mock.invocationCallOrder[0] ?? 0)
+    await waitFor(() => expect(enableBatchesMock).toHaveBeenCalledWith())
+    expect(updateMock.mock.invocationCallOrder[0] ?? 0).toBeLessThan(enableBatchesMock.mock.invocationCallOrder[0] ?? 0)
     await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
   })
 
   it("keeps the form and explains when enabling tracking fails after the save", async () => {
-    createBatchMock.mockRejectedValue(new Error("boom"))
+    enableBatchesMock.mockRejectedValue(new Error("boom"))
 
     renderPage()
 
@@ -229,6 +236,42 @@ describe("EditItemPage stale-write protection (RO-04)", () => {
 
     await waitFor(() => expect(screen.getByTestId("item-name")).toHaveTextContent("Renamed elsewhere"))
     expect(screen.queryByTestId("edit-conflict")).not.toBeInTheDocument()
+  })
+})
+
+// RO-07：家庭的編輯者可以改家人分享的物品；能不能改看 can_edit
+describe("EditItemPage shared item (RO-07)", () => {
+  const original = { ...itemFixture }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    updateMock.mockResolvedValue({ updated_at: "2026-06-19T00:00:01Z" })
+    useAuthStore.setState({ accessToken: "jwt", user: { id: "editor-1", is_read_only: false } as never })
+  })
+  afterEach(() => {
+    Object.assign(itemFixture, original)
+    useAuthStore.setState({ accessToken: null, user: null })
+  })
+
+  it("lets an editor save content but hides owner-only fields and skips custom values", async () => {
+    Object.assign(itemFixture, { hide_cost: true })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "submit-item" }))
+
+    expect(screen.getByTestId("shared-edit-notice")).toHaveTextContent("owner shared this item")
+    expect(screen.getByTestId("hidden-fields")).toHaveTextContent("image,tracking,cost")
+    expect(screen.getByTestId("custom-field-count")).toHaveTextContent("0")
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/items/item-1"))
+    expect(updateMock).toHaveBeenCalledWith({ body: { name: "Spare batteries" }, ifMatch: "2026-06-19T00:00:00Z" })
+    expect(saveItemCustomValues).not.toHaveBeenCalled()
+  })
+
+  it("shows no form when the server says the item cannot be edited", async () => {
+    Object.assign(itemFixture, { can_edit: false })
+    renderPage()
+
+    expect(await screen.findByTestId("edit-not-allowed")).toHaveTextContent("owner shared this item and you can only view it")
+    expect(screen.queryByRole("button", { name: "submit-item" })).not.toBeInTheDocument()
   })
 })
 
@@ -326,7 +369,7 @@ describe("Phase 52 offline edit", () => {
     const save = vi.spyOn(offlineQueue, "save").mockResolvedValue()
     renderPage()
     fireEvent.click(await screen.findByRole("button", { name: "enable-tracking" }))
-    expect(createBatchMock).not.toHaveBeenCalled()
+    expect(enableBatchesMock).not.toHaveBeenCalled()
     expect(screen.getByText(enMessages.offline.unsyncedChanges)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "submit-item" }))
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ client_id: "original-key", base_updated_at: "original-base", created_at: "original-date", status: "pending" })))

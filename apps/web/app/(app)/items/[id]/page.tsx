@@ -25,6 +25,7 @@ import { InventoryActions } from "@/components/inventory/inventory-actions"
 import { InventoryInsights } from "@/components/inventory/inventory-insights"
 import { BatchSection } from "@/components/items/batch-section"
 import { ConsolidatePanel } from "@/components/items/consolidate-panel"
+import { QuantityHistory } from "@/components/items/quantity-history"
 import { ExpiryBadge } from "@/components/items/expiry-badge"
 import { FavoriteButton } from "@/components/items/favorite-button"
 import { ItemCustomValuesDetail } from "@/components/items/item-custom-values-detail"
@@ -46,9 +47,8 @@ import { useAuthStore } from "@/lib/auth/auth-store"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { formatCurrency } from "@/lib/format/currency"
-import { useGroups } from "@/lib/hooks/use-groups"
+import { formatDate } from "@/lib/format/date"
 import { useBatches } from "@/lib/hooks/use-batches"
-import { useLoans } from "@/lib/hooks/use-loans"
 import { useDeleteItem, useItem } from "@/lib/hooks/use-items"
 import { truncatePath } from "@/lib/locations/tree"
 import { shouldQueue } from "@/lib/offline/queue"
@@ -106,22 +106,22 @@ function Disclosure({ title, anchor, children }: { title: string; anchor?: strin
   )
 }
 
-function localToday() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
-}
-
 /** 借出過了預計歸還日還沒還：在名稱旁標出來，用語跟首頁、通知一致（RO-13）。 */
-function LoanOverdueMark({ itemId }: { itemId: string }) {
+/** 借出狀態直接用物品上的欄位（RO-13）：家人也看得到，不必另外讀借用紀錄。 */
+function LoanMark({ item }: { item: ItemRead }) {
   const t = useTranslations()
-  const loans = useLoans(itemId)
-  const [today] = useState(localToday)
-  const overdue = (loans.data ?? []).some(
-    (loan) => loan.returned_at === null && Boolean(loan.expected_return) && String(loan.expected_return).slice(0, 10) < today,
+  const locale = useLocale()
+  if (item.loan_overdue) {
+    return <span data-testid="loan-overdue" className="font-medium text-destructive">{t("items.detail.loanOverdue")}</span>
+  }
+  if (item.loans_active < 1) return null
+  return (
+    <span data-testid="loan-active">
+      {item.loan_due
+        ? t("items.detail.onLoanDue", { date: formatDate(item.loan_due, locale) })
+        : t("items.detail.onLoan")}
+    </span>
   )
-  return overdue ? (
-    <span data-testid="loan-overdue" className="font-medium text-destructive">{t("items.detail.loanOverdue")}</span>
-  ) : null
 }
 
 export default function ItemDetailPage() {
@@ -140,7 +140,6 @@ export default function ItemDetailPage() {
   const currency = prefs.data?.currency ?? "TWD"
   const readOnly = useReadOnly()
   const currentUserId = useAuthStore((s) => s.user?.id ?? "")
-  const groups = useGroups()
   const isOwner = item.data?.owner_id === currentUserId
   // 與批次區塊共用同一份查詢：最早到期的那一批顯示在名稱旁
   const batches = useBatches(item.data?.track_batches ? id : undefined)
@@ -271,9 +270,9 @@ export default function ItemDetailPage() {
   }
 
   const i = item.data
-  const canAdjust = !readOnly && !pending && (isOwner || !!groups.data?.some(group =>
-    group.id === i.household_id && group.my_role !== "viewer"
-  ))
+  // 能不能改由伺服器決定（can_edit）：擁有者，或物品所屬家庭的擁有者／管理員／編輯者（RO-07）
+  const canEdit = i.can_edit && !readOnly && !pending
+  // 分享範圍、隱藏設定、倉庫、照片、批次與刪除只有擁有者能動
   const canManage = isOwner && !readOnly && !pending
   const lowStock = i.min_quantity != null && i.quantity < i.min_quantity
   const tags = i.tags.map((tag) => tag.name).join(t("items.form.listSeparator"))
@@ -290,7 +289,7 @@ export default function ItemDetailPage() {
             {/* 狀態放在名稱旁：過期或快到期不必捲到批次區才看得到 */}
             {soonestExpiry ? <ExpiryBadge date={soonestExpiry} fallback="none" /> : null}
             {lowStock ? <span className="font-medium text-warning">{t("items.list.lowStock")}</span> : null}
-            {isOwner ? <LoanOverdueMark itemId={i.id} /> : null}
+            <LoanMark item={i} />
             {i.location ? (
               <span title={i.location.path} data-testid="item-location-path">{truncatePath(i.location.path)}</span>
             ) : (
@@ -302,14 +301,14 @@ export default function ItemDetailPage() {
         </div>
         {pending?.kind !== "delete" && (
           <div className="flex flex-wrap items-center gap-2">
-            {isOwner ? (
+            {i.can_edit ? (
               <EditableOnly>
-                <FavoriteButton itemId={i.id} isFavorite={i.is_favorite} />
+                {isOwner ? <FavoriteButton itemId={i.id} isFavorite={i.is_favorite} /> : null}
                 <Button asChild variant="outline">
                   <Link href={`/items/${i.id}/edit`}>{t("items.detail.edit")}</Link>
                 </Button>
               </EditableOnly>
-            ) : canAdjust ? null : (
+            ) : (
               <ReadonlyBadge ownerUsername={i.owner_username} />
             )}
           </div>
@@ -321,10 +320,10 @@ export default function ItemDetailPage() {
         <p role="status" data-testid="viewer-item-notice" className="max-w-measure text-sm text-muted-foreground">
           {t("viewer.itemNotice")}
         </p>
-      ) : !isOwner && canAdjust ? (
+      ) : !isOwner && i.can_edit ? (
         // 別人分享的物品：直接說能做什麼、不能做什麼，不留會失敗的按鈕（RO-07）
         <p role="status" data-testid="shared-item-notice" className="max-w-measure text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {t("items.detail.sharedLimited", { username: i.owner_username })}
+          {t("items.detail.sharedEditable", { username: i.owner_username })}
         </p>
       ) : null}
 
@@ -336,8 +335,8 @@ export default function ItemDetailPage() {
               {i.unit ? <span className="ml-2 text-base font-normal text-muted-foreground">{i.unit}</span> : null}
               <span className="sr-only">{t("items.form.quantity")}</span>
             </p>
-            <InventoryActions key={i.id} item={i} disabled={!canAdjust} />
-            {canAdjust && <ItemShoppingAction itemId={i.id} />}
+            <InventoryActions key={i.id} item={i} disabled={!canEdit} />
+            {canEdit && <ItemShoppingAction itemId={i.id} />}
           </div>
 
           {i.track_batches ? (
@@ -403,7 +402,8 @@ export default function ItemDetailPage() {
             />
           ) : null}
 
-          {isOwner && !readOnly && pending?.kind !== "delete" ? <LoanCard itemId={i.id} quantity={i.quantity} /> : null}
+          {/* 借出與歸還：擁有者與家庭的編輯者都可以；刪除借用紀錄只有擁有者 */}
+          {i.can_edit && !readOnly && pending?.kind !== "delete" ? <LoanCard itemId={i.id} quantity={i.quantity} canDeleteRecords={isOwner} /> : null}
           {isOwner && !pending && <LastVerified id={i.id} />}
         </div>
 
@@ -415,14 +415,14 @@ export default function ItemDetailPage() {
               className="max-h-72 max-w-full rounded-sm border object-contain"
             />
           ) : null}
-          <Reminders key={i.id} itemId={i.id} editable={canAdjust} />
+          <Reminders key={i.id} itemId={i.id} editable={canEdit} />
           <ItemHousehold itemId={i.id} householdId={i.household_id ?? null} editable={canManage} />
         </div>
       </div>
 
       {/* 偶爾才用的功能：預設收合，展開才載入 */}
       <div className="border-b">
-        {canAdjust ? (
+        {canEdit ? (
           <Disclosure title={t("consolidate.manage")} anchor="item-consolidation">
             <ConsolidatePanel id={i.id} />
           </Disclosure>
@@ -437,6 +437,9 @@ export default function ItemDetailPage() {
         ) : null}
         <Disclosure title={t("inventory.insights.title")}>
           <InventoryInsights itemId={i.id} bare />
+        </Disclosure>
+        <Disclosure title={t("items.history.title")}>
+          <QuantityHistory itemId={i.id} unit={i.unit} />
         </Disclosure>
       </div>
       {canManage ? <AssetPanel id={i.id} /> : null}

@@ -16,6 +16,7 @@ import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
 import { useFamilyScope } from "@/lib/hooks/use-family-scope"
+import { useHouseholdSharing } from "@/lib/hooks/use-household-sharing"
 import { useIsMobile } from "@/lib/hooks/use-is-mobile"
 import { useBulkUpdateItems } from "@/lib/hooks/use-items"
 import {
@@ -39,20 +40,12 @@ import { LocationContents } from "./location-contents"
 import { LocationDeleteDialog } from "./location-delete-dialog"
 import { LocationMoveSheet } from "./location-move-sheet"
 import { TreeNodeRow, type DropPosition } from "./location-tree-node"
+import { errorDetail, shareActions, sharedLabel, ShareScopeField, sharingError } from "./sharing"
 
 const EXPANDED_KEY = "ims.locations.expanded"
 /** 一次輸入多層時的分隔符號：廚房/冰箱/冷凍層。 */
 const PATH_SEPARATOR = /[/／>›]/
 
-/** 位置 API 把原因放在 `detail.code`（`duplicate_name`、`has_items`、`has_children`）。 */
-function errorCode(error: unknown): string | undefined {
-  const detail = (error as { body?: { detail?: unknown } })?.body?.detail
-  if (typeof detail === "string") return detail
-  if (detail && typeof detail === "object" && "code" in detail) {
-    return String((detail as { code: unknown }).code)
-  }
-  return undefined
-}
 
 function readStoredExpanded(): number[] | null {
   try {
@@ -87,6 +80,7 @@ export function LocationsPanel() {
   const token = useAccessToken()
   const isMobile = useIsMobile()
   const scope = useFamilyScope()
+  const sharing = useHouseholdSharing()
   const tree = useLocationTree()
   const create = useCreateLocation()
   const update = useUpdateLocation()
@@ -105,6 +99,8 @@ export function LocationsPanel() {
   const [adding, setAdding] = useState<AddTarget>(null)
   const [newName, setNewName] = useState("")
   const [addError, setAddError] = useState<string | null>(null)
+  /** 新增最上層位置時要不要與家庭共用（預設只有自己）。 */
+  const [newHousehold, setNewHousehold] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [dragId, setDragId] = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: number; position: DropPosition } | null>(null)
@@ -211,7 +207,9 @@ export function LocationsPanel() {
   }
 
   const failure = (error: unknown, fallback: string, name?: string) => {
-    const code = errorCode(error)
+    const { code } = errorDetail(error)
+    const shared = sharingError(t, error)
+    if (shared) return shared
     if (code === "duplicate_name") return t("locations.errors.duplicateName", { name: name ?? "" })
     if (code === "has_items" || code === "has_children") return t("locations.errors.notEmpty")
     return describe(error, fallback)
@@ -240,6 +238,7 @@ export function LocationsPanel() {
     setAdding({ parentId })
     setNewName("")
     setAddError(null)
+    setNewHousehold(null)
     if (parentId !== null) setExpanded((current) => current.add(parentId))
   }
 
@@ -267,7 +266,10 @@ export function LocationsPanel() {
     try {
       for (const name of names) {
         const siblings = known.filter((node) => node.parent_id === parentId)
-        const existing = siblings.find((node) => node.name.toLowerCase() === name.toLowerCase())
+        // 家人共用、但自己不能改的同名位置不能沿用：另外建一個自己的
+        const existing = siblings.find(
+          (node) => node.name.toLowerCase() === name.toLowerCase() && node.can_edit !== false,
+        )
         if (existing) {
           opened.push(existing.id)
           parentId = existing.id
@@ -276,6 +278,8 @@ export function LocationsPanel() {
         const row = await create.mutateAsync({
           name,
           parent_id: parentId,
+          // 共用範圍只設在最上層，底下各層跟著它
+          ...(parentId === null && newHousehold ? { household_id: newHousehold } : {}),
           sort_order: siblings.length ? Math.max(...siblings.map((node) => node.sort_order)) + 1 : 0,
         })
         known.push({
@@ -286,6 +290,9 @@ export function LocationsPanel() {
           sort_order: row.sort_order,
           path: row.path,
           item_count: 0,
+          owner_id: row.owner_id ?? null,
+          household_id: row.household_id ?? null,
+          can_edit: row.can_edit,
         })
         if (parentId !== null) opened.push(parentId)
         parentId = row.id
@@ -341,6 +348,19 @@ export function LocationsPanel() {
     return true
   }
 
+  /** 與家庭共用／收回共用：設在最上層，整棵樹一起變。 */
+  const setHousehold = async (node: TreeFlatNode, householdId: string | null) => {
+    try {
+      await update.mutateAsync({ id: node.id, body: { household_id: householdId } })
+    } catch (error) {
+      toast.error(failure(error, t("taxonomy.sharing.errors.failed"), node.name))
+      return
+    }
+    const message = t(householdId ? "taxonomy.sharing.sharedToast" : "taxonomy.sharing.unsharedToast", { name: node.name })
+    setAnnouncement(message)
+    toast.success(message)
+  }
+
   const saveOrder = async (parentId: number | null, ids: number[], name: string) => {
     try {
       await reorder.mutateAsync({ parent_id: parentId, location_ids: ids })
@@ -366,6 +386,8 @@ export function LocationsPanel() {
     if (position === "inside") return canMove(flat, sourceId, target.id)
     const source = byId.get(sourceId)
     if (!source || isDescendant(flat, sourceId, target.id)) return false
+    // 不同人建立的樹各自排序，不能互相穿插
+    if ((source.owner_id ?? null) !== (target.owner_id ?? null)) return false
     return source.parent_id === target.parent_id || canMove(flat, sourceId, target.parent_id)
   }
 
@@ -443,7 +465,7 @@ export function LocationsPanel() {
       select(id)
     }
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
-      if (readOnly || !current) return
+      if (readOnly || !current || current.node.can_edit === false) return
       event.preventDefault()
       shift(current.node, event.key === "ArrowUp" ? -1 : 1)
       return
@@ -477,7 +499,7 @@ export function LocationsPanel() {
       if (hasChildren(node.id)) toggle(node.id)
       return
     }
-    if (readOnly) return
+    if (readOnly || node.can_edit === false) return
     if (event.key === "F2") {
       event.preventDefault()
       startRename(node)
@@ -487,15 +509,8 @@ export function LocationsPanel() {
     }
   }
 
-  const scopeNote = scope.memberOf
-    ? t("locations.scope.member", {
-        username: scope.username,
-        group: scope.memberOf.name,
-        owner: scope.memberOf.owner_username,
-      })
-    : scope.owned
-      ? t("locations.scope.owner", { username: scope.username })
-      : undefined
+  // 在家庭群組裡才需要說明：位置預設是自己的，最上層設為共用後家人才看得到（沒有自動合併）
+  const scopeNote = scope.memberOf || scope.owned ? t("locations.scope.family") : undefined
 
   const addForm = (depth: number, parent: TreeFlatNode | null) => (
     <form
@@ -536,6 +551,14 @@ export function LocationsPanel() {
           </Button>
         ) : null}
       </div>
+      {parent === null && !readOnly ? (
+        <ShareScopeField
+          id="location-add-share"
+          groups={sharing.writable}
+          value={newHousehold}
+          onChange={setNewHousehold}
+        />
+      ) : null}
       <p id="location-add-help" className="text-xs text-muted-foreground">
         {addError ? (
           <span role="alert" className="text-destructive">
@@ -597,10 +620,7 @@ export function LocationsPanel() {
             {readOnly
               ? t("locations.tree.emptyReadOnly")
               : scope.memberOf
-                ? t("locations.tree.emptyMember", {
-                    group: scope.memberOf.name,
-                    owner: scope.memberOf.owner_username,
-                  })
+                ? t("locations.tree.emptyMember")
                 : t("locations.tree.empty")}
           </p>
           {readOnly ? null : addForm(0, null)}
@@ -694,7 +714,11 @@ export function LocationsPanel() {
                         !canDropAt(dragId, node, "before")
                       }
                       isMobile={isMobile}
-                      readOnly={readOnly}
+                      readOnly={readOnly || node.can_edit === false}
+                      sharedLabel={sharedLabel(t, sharing, node)}
+                      shareActions={
+                        readOnly ? [] : shareActions(t, sharing, node, (next) => void setHousehold(node, next))
+                      }
                       editing={editingId === node.id}
                       draft={draft}
                       canMoveUp={!searching && index > 0}
@@ -733,7 +757,7 @@ export function LocationsPanel() {
                       }}
                     />
                   </div>
-                  {!readOnly && adding?.parentId === node.id ? addForm(depth + 1, node) : null}
+                  {!readOnly && node.can_edit !== false && adding?.parentId === node.id ? addForm(depth + 1, node) : null}
                 </div>
               ))}
               {!readOnly && adding?.parentId === null ? addForm(0, null) : null}

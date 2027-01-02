@@ -12,10 +12,8 @@ import { ReadAloud } from './read-aloud'
 import { useAvailability } from '@/lib/hooks/use-availability'
 import { adjustInventory, undoAdjustment } from '@/lib/api/inventory'
 import { updateItem } from '@/lib/api/items'
-import { useAuthStore } from '@/lib/auth/auth-store'
 import { useAccessToken } from '@/lib/auth/use-auth'
 import { useReadOnly } from '@/lib/auth/use-readonly'
-import { useGroups } from '@/lib/hooks/use-groups'
 import { useItem, invalidateItemWorkflowSurfaces } from '@/lib/hooks/use-items'
 import { usePendingItems } from '@/lib/offline/runtime'
 
@@ -33,19 +31,14 @@ export function QuickRecord({
   const item = query.data
   const stock = useAvailability(id)
   const available = stock.data?.available ?? item?.quantity ?? 0
-  const owner = useAuthStore((s) => s.user?.id)
-  const groups = useGroups()
   const token = useAccessToken()
   const readOnly = useReadOnly()
   const pending = usePendingItems().some((row) => row.item_id === id)
-  const mine = !!owner && item?.owner_id === owner
-  const editable =
-    !pending &&
-    !readOnly &&
-    (mine || groups.data?.some((g) => g.id === item?.household_id && g.my_role !== 'viewer'))
+  // 能不能記錄、能不能換位置都看伺服器給的 can_edit：擁有者，或物品所屬家庭的編輯者（RO-07）
+  const editable = !pending && !readOnly && Boolean(item?.can_edit)
   const qc = useQueryClient()
   const [action, setAction] = useState<'use' | 'restock' | 'move'>(initial?.reason ?? 'use')
-  const reason = action === 'move' && mine ? 'move' : action === 'restock' ? 'restock' : 'use'
+  const reason = action === 'move' && editable ? 'move' : action === 'restock' ? 'restock' : 'use'
   const [amount, setAmount] = useState(String(initial?.amount ?? 1))
   const [dest, setDest] = useState<number | null | undefined>()
   const [pack, setPack] = useState(false)
@@ -170,7 +163,7 @@ export function QuickRecord({
             <fieldset disabled={save.isPending} className="space-y-3 min-w-0">
               <div className="flex flex-wrap gap-2">
                 {(['use', 'restock', 'move'] as const)
-                  .filter((k) => k !== 'move' || mine)
+                  .filter((k) => k !== 'move' || editable)
                   .map((k) => (
                     <Button
                       key={k}

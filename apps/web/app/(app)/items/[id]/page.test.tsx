@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import * as customizationApi from "@/lib/api/customization"
 import * as itemsApi from "@/lib/api/items"
-import * as loansApi from "@/lib/api/loans"
 import enMessages from "@/messages/en.json"
 
 import ItemDetailPage from "./page"
@@ -14,6 +13,7 @@ import { ApiError, NetworkError } from "@/lib/api/client"
 import { toast } from "sonner"
 
 const push = vi.hoisted(() => vi.fn())
+const itemState = vi.hoisted(() => ({ overrides: {} as Record<string, unknown> }))
 const deleteMock = vi.hoisted(() => vi.fn())
 
 vi.mock("@/components/inventory/inventory-actions", () => ({ InventoryActions: () => null }))
@@ -28,7 +28,9 @@ vi.mock("next/navigation", () => ({
 }))
 
 vi.mock("@/components/collaboration/loan-card", () => ({
-  LoanCard: () => <div>Loan card</div>,
+  LoanCard: ({ canDeleteRecords }: { canDeleteRecords?: boolean }) => (
+    <div data-testid="loan-card" data-can-delete={String(canDeleteRecords)}>Loan card</div>
+  ),
 }))
 
 vi.mock("@/components/collaboration/new-transfer-dialog", () => ({
@@ -74,6 +76,9 @@ vi.mock("@/lib/hooks/use-items", () => ({
       warehouse_id: null,
       owner_id: "owner-1",
       owner_username: "owner",
+      can_edit: true,
+      loans_active: 0,
+      loan_overdue: false,
       created_at: "2026-06-19T00:00:00Z",
       updated_at: "2026-06-19T00:00:00Z",
       category: null,
@@ -90,6 +95,7 @@ vi.mock("@/lib/hooks/use-items", () => ({
         { id: 1, name: "network" },
         { id: 2, name: "rack" },
       ],
+      ...itemState.overrides,
     },
     isError: false,
     isLoading: false,
@@ -263,30 +269,62 @@ describe("ItemDetailPage read-only viewer (Phase 30)", () => {
 
 
 describe("ItemDetailPage loans (RO-13)", () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => { itemState.overrides = {} })
 
-  it("marks an overdue loan beside the item name", async () => {
-    vi.spyOn(loansApi, "listLoans").mockResolvedValue([
-      { id: "loan-1", item_id: "item-1", quantity: 1, returned_quantity: 0, returned_at: null, expected_return: "2020-01-01", borrower_label: "Neighbour" },
-    ] as never)
-
+  it("marks an overdue loan beside the item name from the item's own fields", async () => {
+    itemState.overrides = { loans_active: 1, loan_due: "2020-01-01", loan_overdue: true }
     renderPage()
 
     expect(await screen.findByTestId("loan-overdue")).toHaveTextContent("Loan overdue")
   })
 
-  it("does not mark loans that are returned or not yet due", async () => {
-    const list = vi.spyOn(loansApi, "listLoans").mockResolvedValue([
-      { id: "loan-1", item_id: "item-1", quantity: 1, returned_at: "2020-01-05T00:00:00Z", expected_return: "2020-01-01" },
-      { id: "loan-2", item_id: "item-1", quantity: 1, returned_at: null, expected_return: "2999-01-01" },
-      { id: "loan-3", item_id: "item-1", quantity: 1, returned_at: null, expected_return: null },
-    ] as never)
-
+  it("says when the item is on loan and when it is due back", async () => {
+    itemState.overrides = { loans_active: 1, loan_due: "2999-01-05", loan_overdue: false }
     renderPage()
 
-    await waitFor(() => expect(list).toHaveBeenCalled())
-    await act(async () => { await Promise.resolve() })
+    expect(await screen.findByTestId("loan-active")).toHaveTextContent(/On loan, due back .*2999/)
     expect(screen.queryByTestId("loan-overdue")).not.toBeInTheDocument()
+  })
+
+  it("shows no loan mark when nothing is lent out", async () => {
+    renderPage()
+
+    await screen.findByRole("link", { name: "Edit" })
+    expect(screen.queryByTestId("loan-overdue")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("loan-active")).not.toBeInTheDocument()
+  })
+})
+
+// RO-07：能不能改看伺服器給的 can_edit，不再比對擁有者
+describe("ItemDetailPage shared item (RO-07)", () => {
+  afterEach(() => {
+    itemState.overrides = {}
+    authState.user = { id: "owner-1", is_read_only: false }
+  })
+
+  it("lets a family editor edit, adjust and lend, but keeps owner-only actions hidden", async () => {
+    authState.user = { id: "editor-1", is_read_only: false }
+    itemState.overrides = { can_edit: true, household_id: "group-1" }
+    renderPage()
+
+    expect(await screen.findByRole("link", { name: "Edit" })).toBeInTheDocument()
+    expect(screen.getByTestId("shared-item-notice")).toHaveTextContent("owner shared this item")
+    expect(screen.getByTestId("loan-card")).toHaveAttribute("data-can-delete", "false")
+    expect(screen.queryByRole("button", { name: "Favorite" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Transfer" })).not.toBeInTheDocument()
+    expect(screen.getByTestId("batch-section")).toHaveAttribute("data-can-edit", "false")
+  })
+
+  it("is read-only for a member the server says cannot edit", async () => {
+    authState.user = { id: "viewer-1", is_read_only: false }
+    itemState.overrides = { can_edit: false, household_id: "group-1" }
+    renderPage()
+
+    await screen.findByTestId("batch-section")
+    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument()
+    expect(screen.queryByTestId("loan-card")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("shared-item-notice")).not.toBeInTheDocument()
   })
 })
 

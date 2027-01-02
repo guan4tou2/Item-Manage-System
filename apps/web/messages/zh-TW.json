@@ -950,7 +950,7 @@
       "movedToRoot": "已將{name}移到最上層。",
       "empty": "還沒有位置。先建立家裡的第一個位置，例如「一樓」或「廚房」。",
       "emptyReadOnly": "還沒有位置。",
-      "emptyMember": "你是「{group}」的成員。位置目前是每個帳號各自一份，{owner}建立的位置不會出現在這裡。需要的話，可以在下面建立自己的位置。",
+      "emptyMember": "家人還沒有共用的位置。他們把最上層的位置設為「與家庭共用」後會出現在這裡；你也可以在下面建立自己的位置。",
       "readOnly": "你的帳號是唯讀，只能查看位置。"
     },
     "select": {
@@ -991,8 +991,7 @@
     },
     "cancel": "取消",
     "scope": {
-      "member": "這是你（{username}）自己的位置。「{group}」擁有者{owner}建立的位置是另一份，不會出現在這裡。",
-      "owner": "這些位置屬於你的帳號（{username}），家庭群組的其他成員目前各有自己的一份。"
+      "family": "位置預設只有自己看得到。把最上層的位置設為「與家庭共用」後，它和底下每一層家人都看得到，編輯者也能新增、改名與搬移。各人原有的位置不會自動合併。"
     },
     "contents": {
       "pick": "選一個位置，查看裡面放了什麼。",
@@ -1321,7 +1320,15 @@
       "restored": "已還原「{name}」",
       "alreadyRestored": "垃圾桶已找不到這件物品。",
       "restoreFailed": "無法還原物品，請再試一次。",
-      "pagination": "垃圾桶分頁"
+      "pagination": "垃圾桶分頁",
+      "purge": "永久刪除",
+      "purgeNamed": "永久刪除{name}",
+      "purgeTitle": "永久刪除「{name}」？",
+      "purgeBody": "這件物品和它的批次、數量紀錄、借用紀錄會一起刪除，無法復原。照片檔案不會刪除。",
+      "purgeConfirm": "永久刪除",
+      "purgeCancel": "保留在垃圾桶",
+      "purged": "已永久刪除「{name}」",
+      "purgeFailed": "無法永久刪除，請再試一次。"
     },
     "new": {
       "batchEntry": {
@@ -1329,7 +1336,7 @@
       }
     },
     "list": {
-      "searchPlaceholder": "搜尋物品名稱或描述…",
+      "searchPlaceholder": "搜尋名稱、條碼、標籤或備註…",
       "new": "新增物品",
       "empty": "還沒有任何物品。",
       "emptyCta": "新增第一件物品",
@@ -1379,7 +1386,9 @@
         "label": "排序",
         "created_desc": "最新加入",
         "name_asc": "名稱",
-        "expiry_asc": "最快到期"
+        "expiry_asc": "最快到期",
+        "quantity_asc": "數量少到多",
+        "quantity_desc": "數量多到少"
       },
       "select": "選取",
       "selectDone": "完成選取",
@@ -1481,7 +1490,7 @@
         "packSizeInvalid": "請輸入1以上的整數",
         "quantityMax": "數量太大",
         "unitMax": "單位不得超過32字元",
-        "trackQuantityMin": "有到期日或追蹤批次時，數量至少為1"
+        "trackQuantityMin": "填了到期日，數量至少要1"
       },
       "formLabel": "物品資料",
       "unit": "單位",
@@ -1545,8 +1554,10 @@
       "notFoundReason": "這件物品不存在、已被刪除，或擁有者沒有與你分享。如果是掃描標籤進來的，請擁有者把它分享給家庭。",
       "notFoundBack": "回到物品清單",
       "copy": "複製成新物品",
-      "sharedLimited": "這件物品由{username}分享。你可以取用和補貨；名稱、位置、借出等其他修改要由{username}處理。",
-      "loanOverdue": "借出逾期未還"
+      "loanOverdue": "借出逾期未還",
+      "sharedEditable": "這件物品由{username}分享。你可以修改內容、取用、補貨、借出與歸還；照片、批次、分享設定與刪除由{username}處理。",
+      "onLoan": "借出中",
+      "onLoanDue": "借出中，預計{date}歸還"
     },
     "batches": {
       "title": "批次",
@@ -1603,6 +1614,35 @@
         "noVisibleChange": "對方的修改不在這張表單的欄位裡。",
         "keepMine": "再按一次「儲存變更」只會寫入你改過的欄位，對方改的其他欄位會保留。",
         "useTheirs": "放棄我的修改，改用目前的內容"
+      },
+      "notEditable": "這件物品由{username}分享，你只能檢視。要修改請找{username}，或請家庭群組的擁有者或管理員把你設為編輯者。",
+      "sharedEditor": "這件物品由{username}分享。你改的內容所有家人都會看到；照片、批次追蹤、自訂欄位與分享設定由{username}管理。"
+    },
+    "upload": {
+      "tooLarge": "這個檔案超過伺服器的上限{limit}，請換一個較小的。",
+      "tooLargeUnknown": "這個檔案太大，伺服器不接受。請換一個較小的。",
+      "type": "伺服器不接受這種檔案，可以上傳{types}。",
+      "typeUnknown": "伺服器不接受這種檔案。",
+      "empty": "這個檔案是空的，請重新選擇。"
+    },
+    "history": {
+      "title": "數量紀錄",
+      "loading": "正在載入數量紀錄",
+      "loadFailed": "無法載入數量紀錄。",
+      "empty": "這件物品的數量還沒有變動過。",
+      "unknownActor": "已離開的成員",
+      "after": "共{quantity}{unit}",
+      "reasons": {
+        "edited": "修改數量",
+        "adjusted": "調整庫存",
+        "waste": "丟棄",
+        "batchAdd": "新增批次",
+        "batchUpdate": "修改批次",
+        "batchDelete": "刪除批次",
+        "batchConsume": "取用批次",
+        "batch": "批次調整",
+        "stocktake": "盤點",
+        "stocktakeNamed": "盤點「{name}」"
       }
     }
   },
@@ -1682,10 +1722,27 @@
     "moreActions": "{name}的更多操作",
     "readOnly": "你的帳號是唯讀，只能查看。",
     "scope": {
-      "member": "這是你（{username}）自己的分類。「{group}」擁有者{owner}建立的分類是另一份，不會出現在這裡。",
-      "owner": "這些分類屬於你的帳號（{username}），家庭群組的其他成員目前各有自己的一份。",
-      "memberTags": "這些標籤屬於你的帳號（{username}），和家庭群組其他成員的標籤是分開的。",
-      "ownerTags": "這些標籤屬於你的帳號（{username}），家庭群組的其他成員目前各有自己的一份。"
+      "family": "分類預設只有自己看得到。把最上層的分類設為「與家庭共用」後，它和底下每一層家人都看得到，編輯者也能新增、改名與搬移。各人原有的分類不會自動合併。",
+      "tags": "標籤屬於各自的帳號，這裡管理的是你自己的。家人共用物品上的標籤也能用來篩選，同名的會合併顯示。"
+    },
+    "sharing": {
+      "shared": "家庭共用",
+      "sharedBy": "{owner}共用",
+      "share": "與家庭共用",
+      "shareWith": "與「{group}」共用",
+      "unshare": "收回共用",
+      "scopeLabel": "誰看得到",
+      "onlyMe": "只有自己",
+      "sharedToast": "「{name}」和底下每一層，家人現在都看得到",
+      "unsharedToast": "已收回「{name}」，現在只有你看得到",
+      "errors": {
+        "failed": "無法變更共用範圍，請再試一次。",
+        "inUse": "家人還有{count}件物品放在這裡，請他們先移走再收回共用。",
+        "ownerOnly": "只有建立它的人可以變更共用範圍。",
+        "readOnly": "你在這個家庭群組是檢視者，不能修改共用的內容。",
+        "crossTree": "不同人建立的不能互相搬移。",
+        "notRoot": "只有最上層可以設定共用，底下各層跟著最上層。"
+      }
     }
   },
   "notifications": {
@@ -1799,7 +1856,7 @@
       "can": {
         "owner": "管理成員與邀請，可以移交擁有權或刪除家庭群組。物品方面與編輯者相同。",
         "admin": "邀請與移除成員、調整角色。物品方面與編輯者相同。",
-        "editor": "可以取用、補貨家人共用的物品，參與採買與盤點，也能把自己的物品設為家人共用。物品的名稱、位置等內容由建立它的人修改。",
+        "editor": "可以修改、取用、補貨、借出與歸還家人共用的物品，參與採買與盤點，也能把自己的物品設為家人共用。物品的照片、分享設定與刪除由建立它的人處理。",
         "viewer": "只能查看家人共用的物品，不能取用、補貨或修改。"
       },
       "heading": "各角色可以做什麼"
@@ -2498,7 +2555,7 @@
       "loadFailed": "無法載入稽核記錄。"
     },
     "csv": {
-      "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。",
+      "exportDescription": "下載一份CSV，包含你名下所有未刪除的物品。欄名跟著介面語言，檔案可以原樣匯回。",
       "downloadCsv": "匯出CSV",
       "selectCsvImport": "選擇CSV檔案",
       "toast": {
@@ -2518,13 +2575,14 @@
       "exportTitle": "匯出物品",
       "importTitle": "匯入物品",
       "downloadSample": "下載範例檔",
-      "sampleRow": "衛生紙|12|2|199|TWD|三層，一串12包||日用品|1F|浴室|置物櫃|",
+      "sampleRow": "衛生紙|三層，一串12包||12|2|199|TWD|日用品|1F/浴室/置物櫃||備品||否|串|",
       "requirements": {
         "title": "檔案要符合這些條件：",
-        "format": "UTF-8編碼的CSV，第一列是欄名。用範例檔改最不會出錯。",
+        "format": "UTF-8或Big5編碼的CSV，第一列是欄名，中英文欄名都可以。用範例檔改最不會出錯，匯出的檔案也能直接匯回。",
         "name": "每一列都要有物品名稱（name），其他欄可以留空。",
         "numbers": "數量（quantity）和最低庫存（min_quantity）填0以上的整數，金額（cost）填數字。",
-        "currency": "幣別（currency）留空，或填帳號的幣別{currency}。"
+        "currency": "幣別（currency）留空，或填帳號的幣別{currency}。",
+        "optional": "位置（location_path）用「/」分層，例如「1F/浴室/置物櫃」；標籤（tag_names）用「|」分隔；到期日（expiry_date）填YYYY-MM-DD，而且數量要1以上。"
       },
       "columns": {
         "name": "物品名稱（name）",
@@ -2532,12 +2590,22 @@
         "min_quantity": "最低庫存（min_quantity）",
         "cost": "金額（cost）",
         "currency": "幣別（currency）",
-        "integerEither": "數量（quantity）或最低庫存（min_quantity）"
+        "integerEither": "數量（quantity）或最低庫存（min_quantity）",
+        "description": "說明（description）",
+        "barcode": "條碼（barcode）",
+        "category_name": "分類（category_name）",
+        "location_path": "位置（location_path）",
+        "warehouse_name": "倉庫（warehouse_name）",
+        "tag_names": "標籤（tag_names）",
+        "notes": "備註（notes）",
+        "is_favorite": "最愛（is_favorite）",
+        "unit": "單位（unit）",
+        "expiry_date": "到期日（expiry_date）"
       },
       "errors": {
         "nameRequired": "沒有填物品名稱（name）。",
         "missingNameColumn": "檔案第一列沒有name欄，所以沒有匯入任何物品。請對照範例檔的欄名。",
-        "encoding": "檔案不是UTF-8編碼，所以沒有匯入任何物品。在Excel另存新檔時選「CSV UTF-8（逗號分隔）」。",
+        "encoding": "檔案不是UTF-8或Big5編碼，所以沒有匯入任何物品。在Excel另存新檔時選「CSV UTF-8（逗號分隔）」。",
         "currency": "幣別{value}和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
         "currencyUnknown": "幣別和帳號幣別{expected}不同。把幣別留空，或改成{expected}。",
         "integer": "{column}要填整數，這一列填的是「{value}」。",
@@ -2545,8 +2613,14 @@
         "negative": "{column}不能小於0。",
         "cost": "金額（cost）要是0以上的數字，最多兩位小數。",
         "generic": "這一列有資料的格式不正確，請對照範例檔。",
-        "genericField": "{column}的格式不正確，請對照範例檔。"
-      }
+        "genericField": "{column}的格式不正確，請對照範例檔。",
+        "tooLarge": "{column}的數字太大。",
+        "tooLong": "{column}太長，開頭是「{value}」。",
+        "date": "{column}要填YYYY-MM-DD，這一列填的是「{value}」。",
+        "expiryNeedsQuantity": "填了到期日（expiry_date），數量（quantity）要1以上。",
+        "boolean": "{column}填「是」或「否」，這一列填的是「{value}」。"
+      },
+      "includeFamily": "包含家人共用的物品（對你隱藏的成本與備註會留空）"
     },
     "backup": {
       "export": {

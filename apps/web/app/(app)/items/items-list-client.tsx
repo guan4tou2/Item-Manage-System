@@ -36,11 +36,10 @@ import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAuthStore } from "@/lib/auth/auth-store"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useReadOnly } from "@/lib/auth/use-readonly"
-import { useGroups } from "@/lib/hooks/use-groups"
 import { invalidateItemWorkflowSurfaces, useItems } from "@/lib/hooks/use-items"
 import { filtersFromSearchParams, filtersToSearchParams, hasStructuredFilters } from "@/lib/items/filters"
 
-const SORTS = ["created_desc", "name_asc", "expiry_asc"] as const
+const SORTS = ["created_desc", "name_asc", "expiry_asc", "quantity_asc", "quantity_desc"] as const
 
 export function ItemsListClient() {
   const t = useTranslations()
@@ -50,7 +49,6 @@ export function ItemsListClient() {
   const describe = useApiErrorMessage()
   const ai = useAiStatus()
   const currentUserId = useAuthStore((state) => state.user?.id)
-  const groups = useGroups()
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -355,6 +353,17 @@ export function ItemsListClient() {
                 {t(value === "expired" ? "items.list.expiryExpired" : value === "expiring_soon" ? "items.list.expirySoon" : "items.list.expiryAll")}
               </Button>
             ))}
+            {/* 低庫存與到期是兩回事，可以同時開（RO-17） */}
+            <Button
+              type="button"
+              size="sm"
+              variant={filters.lowStock ? "secondary" : "outline"}
+              aria-pressed={filters.lowStock === true}
+              data-testid="low-stock-filter"
+              onClick={() => writeFilters({ ...filters, lowStock: filters.lowStock ? undefined : true, page: 1 })}
+            >
+              {t("items.list.lowStock")}
+            </Button>
             {aiToggle("sm:hidden")}
           </div>
           <div className="ml-auto flex items-center gap-2">
@@ -449,9 +458,7 @@ export function ItemsListClient() {
                 selecting={selecting}
                 expiryMode={expiryView}
                 onAdjust={readOnly ? undefined : (row, kind) => void quickAdjust(row, kind)}
-                canAdjust={(row) => row.owner_id === currentUserId || Boolean(groups.data?.some(
-                  (group) => group.id === row.household_id && group.my_role !== "viewer",
-                ))}
+                canAdjust={(row) => row.can_edit}
                 adjustingId={adjustingId}
                 sort={filters.sort}
                 onSortChange={(sort) => writeFilters({ ...filters, sort, page: 1 })}

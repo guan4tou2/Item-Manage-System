@@ -8,18 +8,18 @@ import zhMessages from "@/messages/zh-TW.json"
 import type { CategoryTreeNode } from "@/lib/api/categories"
 
 import { CategorySelect, flattenCategories } from "./category-select"
+import { categoryNodeFixture } from "@/lib/api/fixtures"
 
 const categories: CategoryTreeNode[] = [
-  {
+  categoryNodeFixture({
     id: 3,
     name: "Kitchen",
-    parent_id: null,
     children: [
-      { id: 4, name: "Mugs", parent_id: 3, children: [] },
-      { id: 5, name: "Tools", parent_id: 3, children: [] },
+      categoryNodeFixture({ id: 4, name: "Mugs", parent_id: 3 }),
+      categoryNodeFixture({ id: 5, name: "Tools", parent_id: 3 }),
     ],
-  },
-  { id: 9, name: "Storage", parent_id: null, children: [] },
+  }),
+  categoryNodeFixture({ id: 9, name: "Storage" }),
 ]
 
 const Provider = ({ children }: { children: React.ReactNode }) => (

@@ -97,17 +97,38 @@ export async function getList(id: string, accessToken: string | null): Promise<L
   return (await res.json()) as ListDetail
 }
 
+/**
+ * 過期分頁保護（RO-04）：帶上讀到的 `updated_at` 當 `If-Match`，伺服器上的版本不同時回
+ * `412 {detail: {code: "list_modified" | "list_entry_modified", current}}`，什麼都不寫入。
+ * 沒帶＝後寫入者覆蓋。用 `listConflict()` 辨識這個回應。
+ */
 export async function updateList(
   id: string,
   body: ListUpdateBody,
   accessToken: string | null,
+  ifMatch?: string,
 ): Promise<ListSummary> {
   const res = await apiFetch(`/lists/${id}`, {
     method: "PATCH",
     accessToken,
     body: JSON.stringify(body),
+    headers: ifMatch ? { "If-Match": ifMatch } : undefined,
   })
   return (await res.json()) as ListSummary
+}
+
+export type ListConflict =
+  | { code: "list_modified"; current: ListSummary | null }
+  | { code: "list_entry_modified"; current: ListEntry | null }
+
+/** 412：別人先存了。回傳伺服器目前的內容（有給的話），不是這種錯誤時回 null。 */
+export function listConflict(error: unknown): ListConflict | null {
+  const { status, body } = (error ?? {}) as { status?: unknown; body?: { detail?: unknown } | null }
+  const detail = body?.detail
+  if (status !== 412 || !detail || typeof detail !== "object") return null
+  const { code, current } = detail as { code?: unknown; current?: unknown }
+  if (code !== "list_modified" && code !== "list_entry_modified") return null
+  return { code, current: current && typeof current === "object" ? current : null } as ListConflict
 }
 
 export async function deleteList(id: string, accessToken: string | null): Promise<void> {
@@ -132,11 +153,13 @@ export async function updateEntry(
   entryId: string,
   body: EntryUpdateBody,
   accessToken: string | null,
+  ifMatch?: string,
 ): Promise<ListEntry> {
   const res = await apiFetch(`/lists/${listId}/entries/${entryId}`, {
     method: "PATCH",
     accessToken,
     body: JSON.stringify(body),
+    headers: ifMatch ? { "If-Match": ifMatch } : undefined,
   })
   return (await res.json()) as ListEntry
 }

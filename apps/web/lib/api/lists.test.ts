@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { createRestockListFromLowStockItems } from "./lists"
+import { ApiError } from "./client"
+import { createRestockListFromLowStockItems, listConflict, updateEntry, updateList } from "./lists"
 
 const originalFetch = global.fetch
 
@@ -92,5 +93,34 @@ describe("lists api client", () => {
         }),
       }),
     )
+  })
+
+  // RO-04：清單與條目的 PATCH 帶 If-Match，過期時是 412
+  it("sends If-Match with the version that was read when updating a list or an entry", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "x" }), { status: 200 }))
+    global.fetch = fetchMock as never
+
+    await updateList("list-1", { title: "Weekend" }, "jwt", "2027-01-01T00:00:00Z")
+    await updateEntry("list-1", "entry-1", { name: "Milk" }, "jwt", "2027-01-01T00:00:05Z")
+    await updateList("list-1", { title: "No version" }, "jwt")
+
+    const headers = (call: number) => new Headers((fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1].headers)
+    expect(headers(0).get("If-Match")).toBe("2027-01-01T00:00:00Z")
+    expect(headers(1).get("If-Match")).toBe("2027-01-01T00:00:05Z")
+    expect(headers(2).has("If-Match")).toBe(false)
+  })
+
+  it("recognises a stale write and hands back the server's current version", () => {
+    const current = { id: "list-1", title: "Renamed by someone else", updated_at: "2027-01-01T00:01:00Z" }
+    expect(listConflict(new ApiError(412, { detail: { code: "list_modified", current } }))).toEqual({
+      code: "list_modified",
+      current,
+    })
+    expect(listConflict(new ApiError(412, { detail: { code: "list_entry_modified" } }))).toEqual({
+      code: "list_entry_modified",
+      current: null,
+    })
+    expect(listConflict(new ApiError(412, { detail: { code: "item_modified" } }))).toBeNull()
+    expect(listConflict(new ApiError(409, { detail: "conflict" }))).toBeNull()
   })
 })

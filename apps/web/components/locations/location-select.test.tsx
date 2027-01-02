@@ -8,16 +8,17 @@ import enMessages from "@/messages/en.json"
 import type { LocationRead } from "@/lib/api/locations"
 
 import { LocationSelect } from "./location-select"
+import { locationFixture } from "@/lib/api/fixtures"
 
 const mobile = vi.hoisted(() => ({ value: false }))
 vi.mock("@/lib/hooks/use-is-mobile", () => ({ useIsMobile: () => mobile.value }))
 vi.mock("@/lib/hooks/use-locations", () => ({ useLocations: () => ({ data: [] }) }))
 
 const nodes: LocationRead[] = [
-  { id: 1, parent_id: null, name: "1F", kind: "floor", sort_order: 0, floor_plan_image_id: null, path: "1F" },
-  { id: 2, parent_id: 1, name: "Kitchen", kind: "room", sort_order: 0, floor_plan_image_id: null, path: "1F / Kitchen" },
-  { id: 3, parent_id: 2, name: "Top shelf", kind: null, sort_order: 0, floor_plan_image_id: null, path: "1F / Kitchen / Top shelf" },
-  { id: 4, parent_id: null, name: "2F", kind: "floor", sort_order: 1, floor_plan_image_id: null, path: "2F" },
+  locationFixture({ id: 1, name: "1F", kind: "floor" }),
+  locationFixture({ id: 2, parent_id: 1, name: "Kitchen", kind: "room", path: "1F / Kitchen" }),
+  locationFixture({ id: 3, parent_id: 2, name: "Top shelf", path: "1F / Kitchen / Top shelf" }),
+  locationFixture({ id: 4, name: "2F", kind: "floor", sort_order: 1 }),
 ]
 
 const Provider = ({ children }: { children: React.ReactNode }) => (

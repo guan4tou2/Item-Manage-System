@@ -42,6 +42,17 @@ describe('describeActivity', () => {
     })
   })
 
+  it('prefers the structured delta and borrower over parsing the summary', () => {
+    expect(describeActivity({ ...entry('quantity', 'Milk changed'), delta: -3, reason: 'inventory:use' })).toEqual({
+      key: 'quantityDown',
+      values: { count: 3 },
+    })
+    expect(describeActivity({ ...entry('loan_out', 'Drill'), detail: 'Neighbour' })).toEqual({
+      key: 'lentTo',
+      values: { borrower: 'Neighbour' },
+    })
+  })
+
   it('falls back to a plain sentence when the summary is in an older format', () => {
     expect(describeActivity(entry('loan_out', 'lent Milk to someone'))).toEqual({ key: 'lent' })
     expect(describeActivity(entry('loan_out', 'lent Milk to 隔壁王太太'))).toEqual({

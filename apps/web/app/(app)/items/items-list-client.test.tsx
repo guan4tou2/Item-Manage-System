@@ -12,6 +12,7 @@ import enMessages from "@/messages/en.json"
 import { toast } from "sonner"
 
 import { ItemsListClient } from "./items-list-client"
+import { itemFixture } from "@/lib/api/fixtures"
 
 const replace = vi.fn()
 const searchParamsRef = { current: new URLSearchParams() }
@@ -91,25 +92,7 @@ vi.mock("sonner", () => ({
 }))
 
 function item(id: string, name: string): ItemRead {
-  return {
-    id,
-    name,
-    description: null,
-    quantity: 1,
-    min_quantity: null,
-    track_batches: false,
-    notes: null,
-    is_favorite: false,
-    image_id: null,
-    warehouse_id: null,
-    owner_id: "owner-1",
-    owner_username: "owner",
-    created_at: "2026-06-23T00:00:00Z",
-    updated_at: "2026-06-23T00:00:00Z",
-    category: null,
-    location: null,
-    tags: [],
-  }
+  return itemFixture({ id, name })
 }
 
 function renderClient() {
@@ -250,6 +233,21 @@ describe("ItemsListClient bulk actions", () => {
       "href",
       "/items/labels?ids=item-1",
     )
+  })
+
+  // RO-17：低庫存篩選與數量排序寫進網址，重新整理或分享連結都還在
+  it("toggles the low-stock filter in the URL", async () => {
+    renderClient()
+
+    fireEvent.click(await screen.findByTestId("low-stock-filter"))
+
+    expect(replace).toHaveBeenCalledWith("/items?low_stock=true", { scroll: false })
+  })
+
+  it("searches tags and notes too, and says so in the search box", async () => {
+    renderClient()
+
+    expect(await screen.findByPlaceholderText("Search by name, barcode, tag or notes…")).toBeInTheDocument()
   })
 
   it("writes the expiry filter and sort when a chip is chosen", async () => {

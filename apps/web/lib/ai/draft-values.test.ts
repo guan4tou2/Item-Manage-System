@@ -9,14 +9,14 @@ import {
   seedDraftHistory,
   seedDraftValues,
 } from "./draft-values"
+import { categoryNodeFixture } from "@/lib/api/fixtures"
 
 const categories: CategoryTreeNode[] = [
-  {
+  categoryNodeFixture({
     id: 3,
     name: "Kitchen",
-    parent_id: null,
-    children: [{ id: 4, name: "Mugs", parent_id: 3, children: [] }],
-  },
+    children: [categoryNodeFixture({ id: 4, name: "Mugs", parent_id: 3 })],
+  }),
 ]
 
 function draft(payload: DraftRead["payload"]): DraftRead {

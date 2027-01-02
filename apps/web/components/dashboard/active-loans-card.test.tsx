@@ -60,6 +60,18 @@ describe('ActiveLoansCard', () => {
     expect(screen.getByRole('link', { name: 'Drill' })).toHaveAttribute('href', '/items/drill')
   })
 
+  // RO-02／RO-13：預計歸還日與逾期在物品上，受邀成員不必讀得到明細也看得到
+  it('shows the due date and the overdue mark from the item itself', () => {
+    lists.borrowed = {
+      data: { items: [{ id: 'drill', name: 'Drill', loans_active: 1, loan_due: '2020-03-05', loan_overdue: true }], total: 1 },
+    }
+    details = { data: [] }
+    show()
+    const row = screen.getByRole('link', { name: /Drill/ })
+    expect(row).toHaveTextContent(/2020/)
+    expect(row).toHaveTextContent('Overdue')
+  })
+
   it('shows an error, not an empty block, when the list cannot be read', () => {
     lists.borrowed = { isError: true, error: new Error('down') }
     show()

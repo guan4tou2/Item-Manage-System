@@ -50,6 +50,15 @@ export function useCreateBatch(itemId: string) {
   })
 }
 
+export function useEnableBatches(itemId: string) {
+  const token = useAccessToken()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.enableBatches(itemId, token),
+    onSuccess: () => invalidateBatchSurfaces(qc),
+  })
+}
+
 export function useUpdateBatch(itemId: string) {
   const token = useAccessToken()
   const qc = useQueryClient()

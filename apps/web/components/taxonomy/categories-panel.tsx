@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { MoreHorizontal } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
 import { BlockError, BlockLoading } from "@/components/common/block-state"
@@ -39,7 +39,10 @@ import {
   useUpdateCategory,
 } from "@/lib/hooks/use-categories"
 import { useFamilyScope } from "@/lib/hooks/use-family-scope"
+import { useHouseholdSharing } from "@/lib/hooks/use-household-sharing"
 import { rowMenuTrigger, useReturnFocus } from "@/lib/hooks/use-return-focus"
+
+import { errorDetail, shareActions, sharedLabel, ShareScopeField, sharingError } from "./sharing"
 
 interface Row {
   id: number
@@ -51,6 +54,11 @@ interface Row {
   childCount: number
   /** 自己與所有下層的 id：搬移時不能選。 */
   subtree: Set<number>
+  /** 這棵樹的擁有者與共用的家庭群組；下層跟著最上層。 */
+  owner_id: string | null
+  household_id: string | null
+  /** 伺服器判斷目前使用者能不能改。 */
+  canEdit: boolean
 }
 
 function flatten(nodes: CategoryTreeNode[], depth = 0, trail: string[] = []): Row[] {
@@ -65,6 +73,9 @@ function flatten(nodes: CategoryTreeNode[], depth = 0, trail: string[] = []): Ro
       trail: [...trail, node.name],
       childCount: (node.children ?? []).length,
       subtree: new Set([node.id, ...children.map((child) => child.id)]),
+      owner_id: node.owner_id ?? null,
+      household_id: node.household_id ?? null,
+      canEdit: node.can_edit,
     })
     rows.push(...children)
   }
@@ -85,6 +96,9 @@ export function CategoriesPanel() {
   const describe = useApiErrorMessage()
   const readOnly = useReadOnly()
   const scope = useFamilyScope()
+  const sharing = useHouseholdSharing()
+  /** 新增最上層分類時要不要與家庭共用（預設只有自己）。 */
+  const [newHousehold, setNewHousehold] = useState<string | null>(null)
   const token = useAccessToken()
   const categories = useCategories()
   const create = useCreateCategory()
@@ -106,13 +120,27 @@ export function CategoriesPanel() {
   const begin = (next: Mode) => {
     setMode(next)
     setError(null)
+    if (next.kind !== "add") setNewHousehold(null)
+  }
+  /** 家庭共用相關的拒絕原因優先；同名由伺服器擋下時用同一句話。 */
+  const failure = (err: unknown, fallback: string, name: string) => {
+    const shared = sharingError(t, err)
+    if (shared) return shared
+    if (errorDetail(err).code === "duplicate_name") return t("taxonomy.categories.duplicate", { name })
+    return describe(err, fallback)
   }
   const idle = () => begin({ kind: "idle" })
-  /** 伺服器不檢查重複名稱；同一層出現兩個同名分類只會讓人選錯，所以在這裡擋下。 */
+  /**
+   * 同一層出現兩個同名分類只會讓人選錯，送出前先擋下。
+   * 最上層只比對自己的：家人共用的同名分類是另一棵樹，不妨礙自己建一個。
+   */
   const taken = (name: string, parentId: number | null, exceptId?: number) =>
     rows.some(
       (row) =>
-        row.parentId === parentId && row.id !== exceptId && row.name.toLowerCase() === name.toLowerCase(),
+        row.parentId === parentId &&
+        row.id !== exceptId &&
+        row.name.toLowerCase() === name.toLowerCase() &&
+        (parentId !== null || row.owner_id === null || row.owner_id === sharing.me),
     )
 
   async function submitAdd() {
@@ -121,11 +149,16 @@ export function CategoriesPanel() {
     if (!name) return
     if (taken(name, mode.parentId)) return setError(t("taxonomy.categories.duplicate", { name }))
     try {
-      await create.mutateAsync({ name, parent_id: mode.parentId })
+      await create.mutateAsync({
+        name,
+        parent_id: mode.parentId,
+        // 共用範圍只設在最上層，底下各層跟著它
+        ...(mode.parentId === null && newHousehold ? { household_id: newHousehold } : {}),
+      })
       // 留在新增狀態，可以連續輸入同一層的下一個分類。
       begin({ kind: "add", parentId: mode.parentId, name: "" })
     } catch (err) {
-      setError(describe(err, t("taxonomy.categories.createFailed")))
+      setError(failure(err, t("taxonomy.categories.createFailed"), name))
     }
   }
 
@@ -139,7 +172,7 @@ export function CategoriesPanel() {
       await update.mutateAsync({ id: row.id, body: { name } })
       idle()
     } catch (err) {
-      setError(describe(err, t("taxonomy.categories.renameFailed")))
+      setError(failure(err, t("taxonomy.categories.renameFailed"), name))
     }
   }
 
@@ -162,7 +195,7 @@ export function CategoriesPanel() {
       )
       idle()
     } catch (err) {
-      setError(describe(err, t("taxonomy.categories.moveFailed")))
+      setError(failure(err, t("taxonomy.categories.moveFailed"), row.name))
     }
   }
 
@@ -174,19 +207,30 @@ export function CategoriesPanel() {
         toast.success(t("taxonomy.categories.deleted", { name: target.name }))
         setDeleting(null)
       },
-      onError: (err) => toast.error(describe(err, t("taxonomy.categories.deleteFailed"))),
+      onError: (err) => toast.error(failure(err, t("taxonomy.categories.deleteFailed"), target.name)),
     })
   }
 
-  const scopeNote = scope.memberOf
-    ? t("taxonomy.scope.member", {
-        username: scope.username,
-        group: scope.memberOf.name,
-        owner: scope.memberOf.owner_username,
-      })
-    : scope.owned
-      ? t("taxonomy.scope.owner", { username: scope.username })
-      : null
+  // 在家庭群組裡才需要說明：分類預設是自己的，最上層設為共用後家人才看得到（沒有自動合併）
+  const scopeNote = scope.memberOf || scope.owned ? t("taxonomy.scope.family") : null
+
+  /** 與家庭共用／收回共用：設在最上層，整棵樹一起變。 */
+  const setHousehold = async (row: Row, householdId: string | null) => {
+    try {
+      await update.mutateAsync({ id: row.id, body: { household_id: householdId } })
+      toast.success(t(householdId ? "taxonomy.sharing.sharedToast" : "taxonomy.sharing.unsharedToast", { name: row.name }))
+    } catch (err) {
+      toast.error(failure(err, t("taxonomy.sharing.errors.failed"), row.name))
+    }
+  }
+  const shareField = (
+    <ShareScopeField
+      id="category-add-share"
+      groups={sharing.writable}
+      value={newHousehold}
+      onChange={setNewHousehold}
+    />
+  )
 
   const inlineForm = (
     label: string,
@@ -196,6 +240,7 @@ export function CategoriesPanel() {
     submitLabel: string,
     pending: boolean,
     depth: number,
+    extra?: ReactNode,
   ) => (
     <form
       className="space-y-1 py-1.5"
@@ -228,6 +273,7 @@ export function CategoriesPanel() {
           {t("taxonomy.cancel")}
         </Button>
       </div>
+      {extra}
       {error ? (
         <p role="alert" className="text-xs text-destructive">
           {error}
@@ -278,6 +324,7 @@ export function CategoriesPanel() {
                 t("taxonomy.categories.addSubmit"),
                 create.isPending,
                 0,
+                shareField,
               )}
         </div>
       ) : (
@@ -292,6 +339,7 @@ export function CategoriesPanel() {
                 t("taxonomy.categories.addSubmit"),
                 create.isPending,
                 0,
+                shareField,
               )}
             </li>
           ) : null}
@@ -313,7 +361,12 @@ export function CategoriesPanel() {
                   style={{ paddingInlineStart: `min(40%, ${row.depth * 20}px)` }}
                 >
                   <span className="min-w-0 flex-1 py-1.5 text-sm [overflow-wrap:anywhere]">{row.name}</span>
-                  {readOnly ? null : (
+                  {sharedLabel(t, sharing, row) ? (
+                    <span data-testid="shared-mark" className="shrink-0 text-xs text-muted-foreground">
+                      {sharedLabel(t, sharing, row)}
+                    </span>
+                  ) : null}
+                  {readOnly || !row.canEdit ? null : (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -363,6 +416,11 @@ export function CategoriesPanel() {
                         >
                           {t("taxonomy.categories.moveTo")}
                         </DropdownMenuItem>
+                        {shareActions(t, sharing, row, (next) => void setHousehold(row, next)).map((action) => (
+                          <DropdownMenuItem key={action.label} onSelect={action.onSelect}>
+                            {action.label}
+                          </DropdownMenuItem>
+                        ))}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
@@ -405,7 +463,13 @@ export function CategoriesPanel() {
                       <SelectContent>
                         <SelectItem value={TOP}>{t("taxonomy.categories.noParent")}</SelectItem>
                         {rows
-                          .filter((candidate) => !row.subtree.has(candidate.id))
+                          // 不同人建立的樹不能互相搬移，也不能搬進自己不能改的分類
+                          .filter(
+                            (candidate) =>
+                              !row.subtree.has(candidate.id) &&
+                              candidate.canEdit &&
+                              candidate.owner_id === row.owner_id,
+                          )
                           .map((candidate) => (
                             <SelectItem key={candidate.id} value={String(candidate.id)}>
                               {candidate.trail.join(" › ")}

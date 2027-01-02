@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/format/date'
 import { Input } from '@/components/ui/input'
 import { ApiError, apiFetch } from '@/lib/api/client'
+import { useUploadErrorMessage } from '@/lib/api/use-upload-error'
 import { listItems } from '@/lib/api/items'
 import { useAccessToken } from '@/lib/auth/use-auth'
 
@@ -83,6 +84,7 @@ function AssetEditor({
   onSaved: () => void
 }) {
   const t = useTranslations('living')
+  const uploadRejected = useUploadErrorMessage()
   const locale = useLocale()
   const token = useAccessToken()
   const qc = useQueryClient()
@@ -130,8 +132,8 @@ function AssetEditor({
         await apiFetch('/living/attachments', { accessToken: token, method: 'POST', body: fd })
       ).json()
       patch({ files: [...files, { image_id, name: f.name, kind: category }] })
-    } catch {
-      toast.error(t('failed'))
+    } catch (error) {
+      toast.error(uploadRejected(error) ?? t('failed'))
     } finally {
       setAdding(false)
     }

@@ -85,6 +85,42 @@ describe("ImageUpload", () => {
     expect(onStateChange).toHaveBeenLastCalledWith("idle")
   })
 
+  // RO-06：伺服器回的是物件，訊息要帶上它說的上限與可接受的格式
+  it("shows the size limit the server reports", async () => {
+    vi.mocked(uploadImage).mockRejectedValue(
+      new ApiError(413, { detail: { code: "file_too_large", max_bytes: 10485760 } }),
+    )
+    renderUpload()
+
+    pick(fileOf(500_000, "photo.png", "image/png"))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This file is over the server's 10MB limit.")
+  })
+
+  it("lists the formats the server accepts", async () => {
+    vi.mocked(uploadImage).mockRejectedValue(
+      new ApiError(415, {
+        detail: { code: "unsupported_media_type", received: "image/png", allowed: ["image/jpeg", "image/webp"] },
+      }),
+    )
+    renderUpload()
+
+    pick(fileOf(500_000, "photo.png", "image/png"))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The server does not accept this file type. You can upload JPEG or WebP.",
+    )
+  })
+
+  it("still explains a 413 that carries no limit (proxy limit)", async () => {
+    vi.mocked(uploadImage).mockRejectedValue(new ApiError(413, null))
+    renderUpload()
+
+    pick(fileOf(500_000, "photo.png", "image/png"))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This file is too large for the server.")
+  })
+
   it("uploads an ordinary photo and reports busy then idle", async () => {
     const { onChange, onStateChange } = renderUpload()
 

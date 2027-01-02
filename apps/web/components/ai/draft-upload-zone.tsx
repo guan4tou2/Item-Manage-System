@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getApiErrorDetail } from "@/lib/api/client"
 import { uploadImage } from "@/lib/api/images"
+import { useUploadErrorMessage } from "@/lib/api/use-upload-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 import { useCreateDrafts } from "@/lib/hooks/use-ai-drafts"
 import { useCreateReceipt } from "@/lib/hooks/use-ai-receipts"
@@ -25,6 +26,8 @@ interface Entry {
   file: File
   status: EntryStatus
   imageId: string | null
+  /** 伺服器拒絕這個檔案的原因（太大、格式不收）；其他失敗沒有。 */
+  reason?: string | null
 }
 
 /** 收據抽取失敗的代碼（伺服器以 `detail` 回代碼字串）。 */
@@ -53,6 +56,7 @@ function receiptErrorCode(error: unknown): ReceiptErrorCode | null {
  */
 export function DraftUploadZone() {
   const t = useTranslations()
+  const uploadError = useUploadErrorMessage()
   const token = useAccessToken()
   const create = useCreateDrafts()
   const createReceipt = useCreateReceipt()
@@ -113,13 +117,13 @@ export function DraftUploadZone() {
     setReceiptError(null)
     const imageIds: string[] = []
     for (const target of targets) {
-      patch(target.key, { status: "uploading" })
+      patch(target.key, { status: "uploading", reason: null })
       try {
         const meta = await uploadImage(target.file, token)
         imageIds.push(meta.id)
         patch(target.key, { status: "uploaded", imageId: meta.id })
-      } catch {
-        patch(target.key, { status: "failed" })
+      } catch (error) {
+        patch(target.key, { status: "failed", reason: uploadError(error) })
       }
     }
     setUploading(false)
@@ -233,7 +237,7 @@ export function DraftUploadZone() {
               <li
                 key={entry.key}
                 data-testid={`upload-file-${index}`}
-                className="flex items-center justify-between gap-2 text-sm"
+                className="flex flex-wrap items-center justify-between gap-x-2 text-sm"
               >
                 <span className="min-w-0 truncate">{entry.file.name}</span>
                 <span className="flex shrink-0 items-center gap-2">
@@ -256,6 +260,11 @@ export function DraftUploadZone() {
                     </Button>
                   ) : null}
                 </span>
+                {entry.status === "failed" && entry.reason ? (
+                  <span data-testid={`upload-reason-${index}`} className="basis-full text-xs text-destructive">
+                    {entry.reason}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -152,6 +152,11 @@ interface Props {
   autoFocusName?: boolean
   /** 放在送出列上方的選項，例如「儲存後接著新增下一件」。 */
   footer?: ReactNode
+  /**
+   * 不顯示的欄位：編輯家人分享的物品時，照片與批次追蹤只有擁有者能改，
+   * 對自己隱藏的成本、備註則是看不到也改不到（RO-07）。
+   */
+  hidden?: ReadonlyArray<"image" | "tracking" | "cost" | "notes">
 }
 
 interface AppliedField {
@@ -209,7 +214,7 @@ export function ItemForm({
   categories, locations, tagSuggestions, customFields = [], itemTemplates = [],
   trackBatches = false, trackBatchesLocked = false, disableEnableTracking = false, onTrackBatchesChange,
   barcodePrefill = null, showSharing = false, submitLabel, draftKey, allowExpiryDate = false,
-  autoFocusName = false, footer,
+  autoFocusName = false, footer, hidden = [],
 }: Props) {
   const t = useTranslations()
   const online = useOnline()
@@ -643,8 +648,9 @@ export function ItemForm({
           setShowSummary(true)
           return
         }
-        // 批次至少要有 1 件：數量 0 時第一批建不起來，物品會停在半完成狀態
-        if (allowExpiryDate && tracking && values.quantity < 1) {
+        // 到期日屬於第一批：數量 0 就沒有批次可以掛（伺服器同樣會拒絕）。
+        // 只開批次追蹤、數量 0 是「還沒進貨」，可以存
+        if (allowExpiryDate && values.expiry_date && values.quantity < 1) {
           form.setError("quantity", { type: "server", message: t("items.form.validation.trackQuantityMin") })
           setFormErrors([])
           setShowSummary(true)
@@ -926,6 +932,7 @@ export function ItemForm({
             ) : null}
           </div>
 
+          {hidden.includes("image") ? null : (
           <div role="group" aria-labelledby={`${uid}-image`} className="space-y-2">
             <p id={`${uid}-image`}><span className="text-sm font-medium leading-none">{t("items.form.image")}</span></p>
             <ImageUpload
@@ -954,6 +961,7 @@ export function ItemForm({
             ) : null}
             {fieldError("image_id")}
           </div>
+          )}
         </FormSection>
 
         <FormSection
@@ -961,6 +969,7 @@ export function ItemForm({
           open={open.stock}
           onToggle={() => toggle("stock")}
         >
+          {hidden.includes("tracking") ? null : (
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <Label htmlFor="track-batches">{t("items.form.trackBatches")}</Label>
@@ -980,6 +989,7 @@ export function ItemForm({
               aria-describedby="track-batches-hint"
             />
           </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             {(["pack_size", "min_quantity", "target_quantity"] as const).map((field) => (
@@ -999,6 +1009,7 @@ export function ItemForm({
             ))}
           </div>
 
+          {hidden.includes("cost") ? null : (
           <div className="space-y-2 sm:max-w-56">
             <Label htmlFor="cost">{t("items.form.costWithCurrency", { symbol: currencySymbol })}</Label>
             <Input
@@ -1011,6 +1022,7 @@ export function ItemForm({
             />
             {fieldError("cost")}
           </div>
+          )}
         </FormSection>
 
         <FormSection
@@ -1033,11 +1045,13 @@ export function ItemForm({
             />
             {fieldError("tag_names")}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="notes">{t("items.form.notes")}</Label>
-            <Textarea id="notes" rows={2} {...invalidProps("notes")} {...form.register("notes")} />
-            {fieldError("notes")}
-          </div>
+          {hidden.includes("notes") ? null : (
+            <div className="space-y-2">
+              <Label htmlFor="notes">{t("items.form.notes")}</Label>
+              <Textarea id="notes" rows={2} {...invalidProps("notes")} {...form.register("notes")} />
+              {fieldError("notes")}
+            </div>
+          )}
         </FormSection>
 
         {customFields.length > 0 ? (

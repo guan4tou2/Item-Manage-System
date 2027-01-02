@@ -7,6 +7,7 @@ type ItemCreate = paths["/api/items"]["post"]["requestBody"]["content"]["applica
 type ItemUpdate = paths["/api/items/{item_id}"]["patch"]["requestBody"]["content"]["application/json"]
 type ItemBulkUpdate = paths["/api/items/bulk"]["patch"]["requestBody"]["content"]["application/json"]
 type ItemBulkDelete = paths["/api/items/bulk-delete"]["post"]["requestBody"]["content"]["application/json"]
+type QuantityLogRead = paths["/api/items/{item_id}/quantity-logs"]["get"]["responses"]["200"]["content"]["application/json"][number]
 type ItemBulkResult = paths["/api/items/bulk"]["patch"]["responses"]["200"]["content"]["application/json"]
 
 export type {
@@ -17,6 +18,7 @@ export type {
   ItemBulkUpdate,
   ItemBulkDelete,
   ItemBulkResult,
+  QuantityLogRead,
 }
 
 export interface ItemFilters {
@@ -34,7 +36,9 @@ export interface ItemFilters {
   /** Phase 34：數量區間（含邊界）。 */
   minQuantity?: number
   maxQuantity?: number
-  sort?: "expiry_asc" | "name_asc" | "created_desc"
+  /** 只看低庫存（與儀表板同定義）；`false` 是只看不低的。 */
+  lowStock?: boolean
+  sort?: "expiry_asc" | "name_asc" | "created_desc" | "quantity_asc" | "quantity_desc"
   ownerScope?: NonNullable<paths["/api/items"]["get"]["parameters"]["query"]>["owner_scope"]
   householdId?: string
   page?: number
@@ -58,6 +62,7 @@ function buildQuery(filters: ItemFilters): string {
   if (filters.loan) params.set("loan", filters.loan)
   if (filters.minQuantity != null) params.set("min_quantity", String(filters.minQuantity))
   if (filters.maxQuantity != null) params.set("max_quantity", String(filters.maxQuantity))
+  if (filters.lowStock != null) params.set("low_stock", String(filters.lowStock))
   if (filters.sort) params.set("sort", filters.sort)
   if (filters.householdId) params.set("household_id", filters.householdId)
   if (filters.ownerScope) params.set("owner_scope", filters.ownerScope)
@@ -79,6 +84,17 @@ export async function listDeletedItems(page: number, accessToken: string | null)
 
 export async function restoreItem(id: string, accessToken: string | null): Promise<void> {
   await apiFetch(`/items/${id}/restore`, { method: "POST", accessToken })
+}
+
+/** 永久刪除：只有擁有者，而且物品必須已經在垃圾桶裡；刪除後無法復原。 */
+export async function purgeItem(id: string, accessToken: string | null): Promise<void> {
+  await apiFetch(`/items/${id}/permanent`, { method: "DELETE", accessToken })
+}
+
+/** 單一物品的數量紀錄（新到舊）：誰、加減多少、原因代碼。家庭成員可讀。 */
+export async function listQuantityLogs(id: string, accessToken: string | null): Promise<QuantityLogRead[]> {
+  const res = await apiFetch(`/items/${id}/quantity-logs`, { accessToken })
+  return (await res.json()) as QuantityLogRead[]
 }
 
 export async function getItem(id: string, accessToken: string | null): Promise<ItemRead> {

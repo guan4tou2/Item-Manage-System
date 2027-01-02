@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl"
 import { AuthImage } from "@/components/common/auth-image"
 import { Button } from "@/components/ui/button"
 import { uploadImage } from "@/lib/api/images"
+import { useUploadErrorMessage } from "@/lib/api/use-upload-error"
 import { useApiErrorMessage } from "@/lib/api/use-api-error"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
@@ -54,6 +55,7 @@ export function ImageUpload({ imageId, onChange, disabled = false, label, onStat
   const t = useTranslations()
   const token = useAccessToken()
   const describe = useApiErrorMessage()
+  const uploadError = useUploadErrorMessage()
   const inputRef = useRef<HTMLInputElement>(null)
   const errorId = useId()
   const hintId = useId()
@@ -89,8 +91,9 @@ export function ImageUpload({ imageId, onChange, disabled = false, label, onStat
       const meta = await uploadImage(file, token)
       onChange(meta.id)
       onStateChange?.("idle")
-    } catch (uploadError) {
-      fail(describe(uploadError, t("items.form.imageUploadFailed")))
+    } catch (error) {
+      // 伺服器說的上限與可接受格式優先（RO-06）；其他原因用一般的錯誤說明
+      fail(uploadError(error) ?? describe(error, t("items.form.imageUploadFailed")))
     } finally {
       setBusy(false)
       if (inputRef.current) inputRef.current.value = ""
