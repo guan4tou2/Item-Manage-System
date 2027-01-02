@@ -101,8 +101,9 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
   // 非法值（3 位小數）：行內錯誤且留在表單
   await page.goto("/items/new")
   await page.getByLabel("名稱").fill("手沖壺")
+  await page.getByRole("button", { name: "庫存與成本" }).click()
   await page.getByLabel("成本").fill("1.234")
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await expect(
     page.getByText("成本需為數字，最多2位小數（例：12.30）", { exact: true }),
   ).toBeVisible()
@@ -110,7 +111,7 @@ test("物品表單成本欄：非法值行內錯誤、合法值詳情格式化�
 
   // 合法值：建立後詳情顯示格式化金額
   await page.getByLabel("成本").fill("99.50")
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await page.waitForURL(/\/items\/[0-9a-f-]+$/)
   await expect(page.getByTestId("item-cost")).toHaveText("NT$99.50")
 })

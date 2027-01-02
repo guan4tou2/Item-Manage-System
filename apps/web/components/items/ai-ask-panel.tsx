@@ -6,7 +6,6 @@ import { useState } from "react"
 
 import { AiMark } from "@/components/ai/ai-mark"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import type { AskResponse } from "@/lib/api/ai-search"
 import { getApiErrorDetail } from "@/lib/api/client"
@@ -53,12 +52,8 @@ export function AiAskPanel({ itemIds }: Props) {
   }
 
   return (
-    <Card data-testid="ai-ask-panel">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">{t("ai.ask.title")}</CardTitle>
-        <p className="text-xs text-muted-foreground">{t("ai.ask.description")}</p>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <section data-testid="ai-ask-panel" aria-labelledby="ai-ask-title" className="space-y-3 border-t pt-4">
+        <h2 id="ai-ask-title" className="text-base font-semibold">{t("ai.ask.title")}</h2>
         <div className="flex flex-wrap gap-2">
           <Input
             value={question}
@@ -74,8 +69,9 @@ export function AiAskPanel({ itemIds }: Props) {
             type="button"
             onClick={() => void submit()}
             disabled={ask.isPending}
+            aria-busy={ask.isPending || undefined}
           >
-            {ask.isPending ? t("ai.ask.thinking") : t("ai.ask.submit")}
+            {t("ai.ask.submit")}
           </Button>
         </div>
 
@@ -130,7 +126,6 @@ export function AiAskPanel({ itemIds }: Props) {
             <p className="text-xs text-muted-foreground">{t("ai.ask.disclaimer")}</p>
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+    </section>
   )
 }

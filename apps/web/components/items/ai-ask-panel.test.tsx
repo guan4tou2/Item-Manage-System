@@ -145,10 +145,12 @@ describe("AiAskPanel", () => {
     expect(ask.mutateAsync).not.toHaveBeenCalled()
   })
 
-  it("shows the thinking label while pending", () => {
+  it("keeps the label and marks the button busy while pending", () => {
     ask.isPending = true
     renderPanel()
 
-    expect(screen.getByRole("button", { name: "Thinking…" })).toBeDisabled()
+    const button = screen.getByRole("button", { name: "Ask" })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute("aria-busy", "true")
   })
 })

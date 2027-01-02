@@ -47,20 +47,30 @@ interface Props {
   /** 顯示用標籤（Select 觸發器的 aria-label）。 */
   label?: string
   testId?: string
+  /** 觸發器的 id；搭配 `<Label htmlFor>` 使用時不再另外設 aria-label。 */
+  id?: string
+  invalid?: boolean
+  describedBy?: string
 }
 
 /** 分類選擇器（攤平樹＋「未分類」選項）；物品表單與草稿卡共用。 */
-export function CategorySelect({ value, onChange, categories, label, testId }: Props) {
+export function CategorySelect({ value, onChange, categories, label, testId, id, invalid, describedBy }: Props) {
   const t = useTranslations()
   const flat = useMemo(() => flattenCategories(categories), [categories])
-  const ariaLabel = label ?? t("items.form.category")
+  const ariaLabel = id ? undefined : label ?? t("items.form.category")
 
   return (
     <Select
       value={value !== null ? String(value) : "none"}
       onValueChange={(next) => onChange(next === "none" ? null : Number(next))}
     >
-      <SelectTrigger aria-label={ariaLabel} data-testid={testId}>
+      <SelectTrigger
+        id={id}
+        aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        data-testid={testId}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

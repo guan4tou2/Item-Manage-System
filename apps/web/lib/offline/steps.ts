@@ -26,6 +26,11 @@ export function createBody(values: ItemFormValues): ItemCreate {
     image_id: values.image_id ?? undefined, tag_names: values.tag_names,
   }
 }
+/** 新增時填了到期日：第一批（沿用物品數量）帶上這個到期日。 */
+/** 第一批明確帶上表單上看得到的數量（RO-03）：不讓伺服器拿隱藏的預設值另外生一批。 */
+export function firstBatchBody(values: ItemFormValues) {
+  return { quantity: values.quantity, ...(values.expiry_date ? { expiry_date: values.expiry_date } : {}) }
+}
 export function updateBody(values: ItemFormValues, tracking: boolean): ItemUpdate {
   return {
     ...stockSettings(values),
@@ -43,7 +48,7 @@ export function buildSteps(row: PendingItem): OfflineStep[] {
   const steps: OfflineStep[] = kind === "create"
     ? [{ method: "POST", path: "/items", body: createBody(row.values), headers: { "Idempotency-Key": row.client_id } }]
     : [{ method: "PATCH", path, body: updateBody(row.values, row.trackBatches), headers }]
-  if (kind === "create" && row.trackBatches) steps.push({ method: "POST", path: `${path}/batches`, body: {} })
+  if (kind === "create" && row.trackBatches) steps.push({ method: "POST", path: `${path}/batches`, body: firstBatchBody(row.values) })
   for (const field of row.customFields) {
     const value = row.values.custom_values[String(field.id)]
     steps.push(value === null || value === undefined || value === ""

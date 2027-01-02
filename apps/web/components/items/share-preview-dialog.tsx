@@ -122,12 +122,17 @@ function SharePreviewDialogContent({
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => { if (!open) close() }}>
       {request ? (
-        <DialogContent overlayClassName="bg-background" className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent
+          overlayClassName="bg-background"
+          className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
+          // 還不知道是哪個家庭時不放說明文字（標題已經說明這是什麼）
+          {...(data?.household_name ? {} : { "aria-describedby": undefined })}
+        >
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
-            <DialogDescription>
-              {data?.household_name ? t("audience", { household: data.household_name }) : t("description")}
-            </DialogDescription>
+            {data?.household_name ? (
+              <DialogDescription>{t("audience", { household: data.household_name })}</DialogDescription>
+            ) : null}
           </DialogHeader>
           {useLocal ? <p role="status" className="text-sm text-muted-foreground">{t("offline")}</p> : null}
           {changed ? (

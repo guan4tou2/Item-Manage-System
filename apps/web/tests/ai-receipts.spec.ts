@@ -40,14 +40,14 @@ test("收據模式：無 API key → 顯示錯誤且不產生草稿", async ({ p
   await page.goto("/items/drafts")
 
   // 預設為照片模式
-  await expect(page.getByTestId("draft-upload-zone").getByText("上傳照片")).toBeVisible()
+  await expect(page.getByTestId("draft-upload-zone")).toHaveAttribute("aria-label", "上傳照片")
   await expect(page.getByRole("button", { name: "選擇照片" })).toBeVisible()
 
   // 切到收據模式
   await page.getByRole("tab", { name: "收據" }).click()
-  await expect(page.getByTestId("draft-upload-zone").getByText("收據辨識")).toBeVisible()
+  await expect(page.getByTestId("draft-upload-zone")).toHaveAttribute("aria-label", "收據辨識")
   await expect(
-    page.getByText("選擇同一次採購的所有頁面；一次最多10頁"),
+    page.getByText("同一次採購的所有頁面一起選，最多10頁"),
   ).toBeVisible()
 
   // 選 2 頁 → 上傳 → 抽取失敗（無 key）
@@ -65,7 +65,7 @@ test("收據模式：無 API key → 顯示錯誤且不產生草稿", async ({ p
   )
   // 失敗不產生任何草稿
   await expect(cards(page)).toHaveCount(0)
-  await expect(page.getByText("尚無草稿")).toBeVisible()
+  await expect(page.getByText("還沒有草稿。")).toBeVisible()
 })
 
 test("收據模式：抽取失敗後保留頁面並可重試", async ({ page, request }) => {
@@ -96,10 +96,10 @@ test("收據模式：切回照片模式後行為不變", async ({ page, request 
   await page.goto("/items/drafts")
 
   await page.getByRole("tab", { name: "收據" }).click()
-  await expect(page.getByTestId("draft-upload-zone").getByText("收據辨識")).toBeVisible()
+  await expect(page.getByTestId("draft-upload-zone")).toHaveAttribute("aria-label", "收據辨識")
 
   await page.getByRole("tab", { name: "照片" }).click()
-  await expect(page.getByTestId("draft-upload-zone").getByText("上傳照片")).toBeVisible()
+  await expect(page.getByTestId("draft-upload-zone")).toHaveAttribute("aria-label", "上傳照片")
   await expect(page.getByRole("button", { name: "選擇照片" })).toBeVisible()
 
   // 照片模式仍會建立草稿（無 key → 失敗態）

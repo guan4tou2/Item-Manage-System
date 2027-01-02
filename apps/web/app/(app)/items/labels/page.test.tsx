@@ -74,8 +74,8 @@ describe("BulkItemLabelsPage", () => {
     expect(await screen.findByText("Router")).toBeInTheDocument()
     expect(screen.getByText("4710085200016")).toBeInTheDocument()
     expect(screen.getByText("1 label skipped")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Back to items" })).toHaveAttribute("href", "/items")
+    expect(screen.getByRole("button", { name: "Print 1 label" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Items" })).toHaveAttribute("href", "/items")
 
     await waitFor(() => {
       expect(labelsApi.getBulkItemLabelBundles).toHaveBeenCalledWith(
@@ -122,7 +122,7 @@ describe("BulkItemLabelsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" }))
 
     expect(
-      await screen.findByText("Failed to download the PDF. Try again."),
+      await screen.findByRole("alert"),
     ).toBeInTheDocument()
   })
 })

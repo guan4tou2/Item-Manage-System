@@ -40,14 +40,14 @@ describe("整張收據", () => {
     state.query = { isPending: true }
     mount()
     expect(screen.getByLabelText("Entire receipt")).toHaveAttribute("aria-busy", "true")
-    expect(screen.getByRole("link", { name: "Back to draft queue" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Add from photos or a receipt" })).toBeInTheDocument()
   })
   it("404 顯示找不到，不提供無效重試", () => {
     state.query = { isError: true, error: new ApiError(404, {}) }
     mount()
     expect(screen.getByRole("alert")).toHaveTextContent("Receipt not found")
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Back to draft queue" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Add from photos or a receipt" })).toBeInTheDocument()
   })
   it("其他錯誤可重試", () => {
     state.query = { isError: true, error: new Error("離線"), refetch: state.refetch }

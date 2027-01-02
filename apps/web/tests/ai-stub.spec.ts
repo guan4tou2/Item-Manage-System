@@ -224,7 +224,7 @@ test("收據人工核對：標記 → 整張收據 → 入庫去向 → 取消�
   await expect(page.getByRole("table")).toContainText("測試品項甲")
   await expect(page.getByRole("table")).toContainText("測試品項乙")
   await expect(page.getByText("共1頁，僅保留第一頁")).toBeVisible()
-  await page.getByRole("link", { name: "回到草稿佇列" }).click()
+  await page.getByRole("link", { name: "用照片或收據新增" }).click()
   const first = cards(page).first()
   await first.getByRole("button", { name: "接受", exact: true }).click()
   await expect(page.getByText("已接受「測試品項甲」")).toBeVisible()

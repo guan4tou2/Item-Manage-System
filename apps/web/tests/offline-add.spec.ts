@@ -26,7 +26,7 @@ async function openForm(page: Page) {
   await page.getByRole("link", { name: "新增物品" }).first().click()
   await page.waitForURL("**/items/new")
   await expect(page.getByLabel("名稱")).toBeVisible()
-  await expect(page.getByRole("button", { name: /^儲存$/ })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "儲存物品" })).toBeEnabled()
 }
 
 for (const width of [1280, 375]) {
@@ -35,14 +35,15 @@ for (const width of [1280, 375]) {
     const headers = await setup(page, request)
     await openForm(page)
     await page.getByLabel("名稱").fill("離線記下的備用電池")
-    await page.getByLabel("數量").fill("3")
+    await page.getByLabel("數量", { exact: true }).fill("3")
     // 必須在線上把新增頁載入完成，再模擬斷線。
     await page.context().setOffline(true)
     await expect(page.getByText("目前離線。已開啟的表單可以照常儲存")).toBeVisible()
+    // 圖片收在「條碼與圖片」裡；AI 辨識要先有圖片才會出現
+    await page.getByRole("button", { name: "條碼與圖片" }).click()
     await expect(page.getByRole("button", { name: "上傳圖片" })).toBeDisabled()
-    await expect(page.getByRole("button", { name: "使用AI辨識填入" })).toBeDisabled()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.getByRole("button", { name: /^儲存$/ }).click()
+    await page.getByRole("button", { name: "儲存物品" }).click()
     await page.waitForURL("**/items")
     const pending = page.getByRole("region", { name: "1筆待同步" })
     await expect(pending).toBeVisible()
@@ -73,7 +74,7 @@ test("離線期間位置被刪除 → 顯示原因並確認捨棄", async ({ pag
   await page.getByLabel("位置 1").click()
   await page.getByRole("option", { name: "暫存櫃" }).click()
   await page.context().setOffline(true)
-  await page.getByRole("button", { name: /^儲存$/ }).click()
+  await page.getByRole("button", { name: "儲存物品" }).click()
   await page.waitForURL("**/items")
   const pending = page.getByRole("region", { name: "1筆待同步" })
   await expect(pending).toBeVisible()

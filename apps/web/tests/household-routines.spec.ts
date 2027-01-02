@@ -89,8 +89,8 @@ test('a series of items has separate identities, filters survive navigation, and
   await page.getByRole('checkbox', { name: /連續新增/ }).check()
   for (const name of ['登山杖', '睡袋']) {
     await page.getByLabel('名稱', { exact: true }).fill(name)
-    await page.getByRole('button', { name: '儲存', exact: true }).click()
-    await expect(page.getByRole('status').filter({ hasText: name })).toBeVisible()
+    await page.getByRole('button', { name: '儲存物品' }).click()
+    await expect(page.getByText(`已新增「${name}」`)).toBeVisible()
   }
   await page.goto('/items?q=' + encodeURIComponent('登山杖'))
   await page.getByRole('button', { name: '在此分頁記住篩選' }).click()

@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { listInventoryInsights } from "@/lib/api/inventory"
 import { useAccessToken } from "@/lib/auth/use-auth"
 
-export function InventoryInsights({ itemId }: { itemId?: string }) {
+/** `bare`：放在已經有標題的收合區塊裡（物品頁），不再畫自己的框與標題。 */
+export function InventoryInsights({ itemId, bare = false }: { itemId?: string; bare?: boolean }) {
   const t = useTranslations("inventory")
   const format = useFormatter()
   const token = useAccessToken()
@@ -18,13 +19,13 @@ export function InventoryInsights({ itemId }: { itemId?: string }) {
     enabled: token !== null,
   })
   return (
-    <section className="space-y-3 rounded-lg border p-4">
-      <h2 className="text-sm font-semibold">{t("insights.title")}</h2>
+    <section className={bare ? "space-y-3" : "space-y-3 rounded-lg border p-4"} aria-label={bare ? t("insights.title") : undefined}>
+      {bare ? null : <h2 className="text-sm font-semibold">{t("insights.title")}</h2>}
       {!insights.data && insights.isPending && <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>}
       {insights.isError && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-destructive">{t("insights.failed")}</p>
-          <Button type="button" variant="ghost" onClick={() => void insights.refetch()} className="min-h-11">{t("retry")}</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void insights.refetch()}>{t("retry")}</Button>
         </div>
       )}
       {insights.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("insights.empty")}</p>}
