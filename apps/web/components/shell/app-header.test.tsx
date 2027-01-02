@@ -53,6 +53,7 @@ describe("AppHeader", () => {
       messages.nav.scan,
       messages.home.shopping,
       messages.home.title,
+      messages.nav.vouchers,
       messages.nav.stocktakes,
       messages.nav.locations,
       messages.nav.lists,

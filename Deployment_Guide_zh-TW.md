@@ -604,7 +604,7 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 1. **先備份並驗證**：`make backup` 再 `make backup-verify`（Windows：`./scripts/ims.ps1 backup`、`backup-verify`），並把備份複製到另一台裝置。這次升級會改資料庫結構，建議另做一次[停機完整備份](docs/operations/service-backup.md)。
 2. 取得新版程式碼。
 3. 對照新的 [`.env.example`](.env.example)。新增的變數只有 `SMTP_SECURITY`（預設 `auto`）與 `SHARE_NEW_ROOTS_WITH_HOUSEHOLD`（預設 `true`），沒有加也能啟動。
-4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy`、`0051_scoped_root_names`、`0052_item_daily_uses`、`0053_reminder_marks` 與 `0054_daily_use_people`。
+4. `make up`（Windows：`./scripts/ims.ps1 up`）。API 啟動時自動套用 Migration `0050_household_taxonomy`、`0051_scoped_root_names`、`0052_item_daily_uses`、`0053_reminder_marks`、`0054_daily_use_people` 與 `0055_vouchers`。
 5. `docker compose logs api` 確認 migration 完成且服務 healthy，再做[上線後檢查](#上線後檢查)。
 6. 請家人重新整理頁面；已安裝到主畫面的裝置出現「有新版本可用」時按「查看更新」。
 
@@ -615,6 +615,7 @@ Windows 的 PowerShell 請用 `curl.exe`。HSTS 沒有出現，通常是通道�
 - `0052`：新增每日用量的資料表 `item_daily_uses`，既有資料不變。降回 `0051` 會刪除已填的每日用量。
 - `0053`：在 `item_loans` 與 `item_daily_uses` 各加一個可為空的提醒日期，既有資料不變。升級後第一次掃描會對所有已逾期的借出各提醒一次。
 - `0054`：新增一人一罐的資料表 `item_daily_use_people`，並在 `quantity_logs` 加一個可為空的欄位，既有資料不變。降回 `0053` 會刪除每個人的用量，只留下合計。
+- `0055`：新增票券的資料表 `vouchers`，既有資料不變。降回 `0054` 會刪除所有票券。
 
 `0050` 與 `0051` 已在 PostgreSQL 16 上以還原的實際測試資料副本驗證：`0049` 升到 `0051`、降回 `0050` 與 `0049`、再升級，資料列數不變。沒有測試的情況：同一個擁有者有同名的共用根節點與私人根節點時降版。
 

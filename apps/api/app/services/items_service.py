@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import today_taipei
 from app.db.base import _utcnow
 from app.models.idempotency_key import IdempotencyKey
-from app.models.image import Image
 from app.models.item import Item
 from app.models.item_batch import ItemBatch
 from app.models.loan import ItemLoan
@@ -399,24 +398,6 @@ async def _validate_warehouse(session: AsyncSession, owner_id: UUID, warehouse_i
             raise HTTPException(404, "warehouse not found")
 
 
-async def _validate_image(
-    session: AsyncSession, owner_id: UUID, image_id: UUID | None, *, actor_id: UUID | None = None,
-) -> None:
-    """照片必須是物品擁有者的。家人（`actor_id`）替他換照片時，把剛上傳的那張交給物品擁有者：
-    備份、財產清冊與權限都以「照片屬於物品擁有者」為準。已經用在別處的照片不能這樣轉手，
-    也不能指定物品擁有者的其他照片——那可能是他沒有共用的。"""
-    if image_id is None:
-        return
-    image = await session.get(Image, image_id)
-    if image is None or image.owner_id != (actor_id or owner_id):
-        raise HTTPException(404, "image not found")
-    if image.owner_id == owner_id:
-        return
-    if await images_service.is_used(session, image_id):
-        raise HTTPException(404, "image not found")
-    image.owner_id = owner_id
-
-
 async def create_item(
     session: AsyncSession, owner_id: UUID, body: ItemCreate, *, idempotency_key: str | None = None
 ) -> ItemRead:
@@ -426,7 +407,7 @@ async def create_item(
         await _validate_household(session, owner_id, household_id)
     else:
         household_id = await household_service.default_household_for_item(session, owner_id, body.location_id)
-    await _validate_image(session, owner_id, body.image_id)
+    await images_service.claim(session, owner_id, body.image_id)
     await _validate_warehouse(session, owner_id, body.warehouse_id)
     tags = await tags_repository.get_or_create_many(session, owner_id, body.tag_names)
     # 批次追蹤的物品只有在用戶端明確送出數量時才有第一批；表單的隱藏預設值 1
@@ -536,7 +517,7 @@ async def update_item(
     if "household_id" in fields:
         await _validate_household(session, owner_id, fields["household_id"])
     if "image_id" in fields and fields["image_id"] != item.image_id:
-        await _validate_image(session, owner_id, fields["image_id"], actor_id=actor_id)
+        await images_service.claim(session, owner_id, fields["image_id"], actor_id=actor_id)
     if "warehouse_id" in fields:
         await _validate_warehouse(session, owner_id, fields["warehouse_id"])
     if "barcode" in fields:

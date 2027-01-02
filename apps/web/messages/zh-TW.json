@@ -628,7 +628,8 @@
     "settings": "設定",
     "stocktakes": "盤點",
     "statistics": "統計",
-    "taxonomy": "分類與標籤"
+    "taxonomy": "分類與標籤",
+    "vouchers": "票券"
   },
   "dashboard": {
     "title": "首頁",
@@ -2685,6 +2686,11 @@
           "user_linked": "綁定LINE帳號",
           "group_bound": "綁定LINE群組",
           "group_unbound": "解除綁定LINE群組"
+        },
+        "voucher": {
+          "used": "標示票券已使用",
+          "unused": "把票券改回未使用",
+          "deleted": "刪除票券"
         }
       },
       "resources": {
@@ -2696,7 +2702,8 @@
         "list_share": "清單分享連結",
         "backup": "備份",
         "asset_inventory": "財產清冊",
-        "notification": "通知"
+        "notification": "通知",
+        "voucher": "票券"
       }
     },
     "csv": {
@@ -2867,7 +2874,8 @@
         "shopping_budgets": "個人採買預算",
         "shopping_entries": "個人採買紀錄",
         "groups_owned": "群組",
-        "preferences": "偏好設定"
+        "preferences": "偏好設定",
+        "vouchers": "票券"
       }
     },
     "bootstrap": {
@@ -3980,5 +3988,95 @@
     "useLabel": "用{amount}：{name}",
     "recorded": "已記錄「{name}」用了{amount}",
     "undone": "已復原「{name}」的數量"
+  },
+  "vouchers": {
+    "title": "票券",
+    "add": "新增票券",
+    "editTitle": "編輯票券",
+    "edit": "編輯",
+    "empty": "還沒有票券。折價券、超商禮券和會員卡都可以放進來，家人結帳時打開就能用。",
+    "noneActive": "目前沒有可以用的票券。",
+    "past": "用過或過期（{count}）",
+    "separator": "・",
+    "from": "{username}的票券",
+    "onlyMe": "只有自己看得到",
+    "sharedWith": "「{group}」的家人",
+    "usesLeft": "還可以用{count}次",
+    "used": "已使用",
+    "usedBy": "{username}已使用",
+    "expiredOn": "{date}已過期",
+    "expiresToday": "今天到期",
+    "expiresIn": "{date}到期，還有{days}天",
+    "soonTitle": "快到期的票券",
+    "viewAll": "全部票券",
+    "imageHeading": "截圖或照片",
+    "imageHint": "上傳票券的截圖，或直接拍下紙本。上面的條碼會自動讀出來，原圖也會保存。",
+    "reading": "正在讀取條碼…",
+    "readFound": "讀到{count}個條碼，請確認下面的號碼。",
+    "readNone": "沒有讀到條碼。原圖還是會保存，也可以自己輸入號碼。",
+    "readFailed": "暫時無法讀取條碼。原圖已經上傳，可以直接儲存或自己輸入號碼。",
+    "codesHeading": "條碼與號碼",
+    "codeLabel": "號碼{number}",
+    "codeFormat": "號碼{number}的顯示方式",
+    "removeCode": "移除號碼{number}",
+    "addCode": "加一個號碼",
+    "format": {
+      "code128": "一維條碼",
+      "qrcode": "QR Code",
+      "text": "只顯示號碼",
+      "original": "和原圖相同"
+    },
+    "codeImage": "條碼，號碼{value}",
+    "codeFailed": "這個號碼畫不出條碼，請出示原圖，或請店員輸入號碼。",
+    "detailsHeading": "票券資料",
+    "name": "名稱",
+    "namePlaceholder": "例如：咖啡買一送一",
+    "nameRequired": "請輸入名稱。",
+    "store": "店家",
+    "expiresOn": "到期日",
+    "pastDate": "這個日期已經過了。",
+    "remind": "到期提醒",
+    "remindLastDay": "到期當天",
+    "remindAhead": "{days}天前，當天再提醒一次",
+    "remindOff": "不提醒",
+    "uses": "使用次數",
+    "usesKind": {
+      "once": "用一次",
+      "many": "可以用多次",
+      "unlimited": "不限次數（會員卡）"
+    },
+    "usesTotal": "總共可以用幾次",
+    "usesTotalInvalid": "請輸入2到999的整數。",
+    "audience": "誰看得到",
+    "note": "備註",
+    "notePlaceholder": "例如：限平日使用、滿百才能折",
+    "cancel": "取消",
+    "save": "儲存",
+    "saving": "儲存中…",
+    "saveFailed": "無法儲存票券，請再試一次。",
+    "viewOnly": "這張票券是{username}的，你只能查看。",
+    "markUsed": "標示為已使用",
+    "useOne": "用掉一次",
+    "markUnused": "改回未使用",
+    "undoOne": "少算一次",
+    "undo": "復原",
+    "markedUsed": "已把「{name}」標示為使用過",
+    "markedUnused": "已改回",
+    "alreadyUsed": "{username}在{time}用過了。",
+    "changedElsewhere": "家人剛剛改過這張票券，已更新成最新狀態。",
+    "useFailed": "無法更新，請再試一次。",
+    "copy": "複製號碼",
+    "copied": "已複製號碼",
+    "copyFailed": "無法複製，請長按號碼選取。",
+    "original": "原圖",
+    "originalAlt": "「{name}」的原圖",
+    "originalLoading": "正在載入原圖…",
+    "originalFailed": "無法載入原圖。",
+    "delete": "刪除",
+    "deleteTitle": "要刪除「{name}」嗎？",
+    "deleteBody": "票券和原圖會一起刪除，無法復原。",
+    "deleteFailed": "無法刪除，請再試一次。",
+    "deleted": "已刪除「{name}」",
+    "notFound": "找不到這張票券，可能已經刪除，或不再分享給你。"
   }
 }

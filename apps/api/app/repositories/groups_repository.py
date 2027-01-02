@@ -9,8 +9,10 @@ from app.models.category import Category
 from app.models.group import Group, GroupMember
 from app.models.item import Item
 from app.models.location import Location
+from app.models.voucher import Voucher
 from app.services.household_service import active_membership, detach_lost_taxonomy
 from app.services.low_stock_service import prune_notices
+from app.services.vouchers_service import release as release_vouchers
 
 
 async def create(session: AsyncSession, *, owner_id: UUID, name: str) -> Group:
@@ -88,6 +90,7 @@ async def _release_trees(session: AsyncSession, model, *conditions) -> None:
 
 async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
     shared = list(await session.scalars(select(Item.id).where(Item.household_id == group_id)))
+    vouchers = list(await session.scalars(select(Voucher.id).where(Voucher.household_id == group_id)))
     stmt = sa_delete(Group).where(Group.id == group_id, Group.owner_id == owner_id)
     result = await session.execute(stmt)
     if result.rowcount:
@@ -95,6 +98,7 @@ async def delete(session: AsyncSession, owner_id: UUID, group_id: UUID) -> bool:
         # 家庭解散：共用的位置與分類回到各自擁有者的私人範圍。
         for model in (Location, Category):
             await _release_trees(session, model, model.household_id == group_id)
+        await release_vouchers(session, vouchers)
         # 樹回到私人後，其他人掛在上面的物品已經看不到它：解除連結。
         await detach_lost_taxonomy(session)
         await prune_notices(session, shared)
@@ -158,6 +162,7 @@ async def remove_member(
     session: AsyncSession, group_id: UUID, user_id: UUID
 ) -> bool:
     shared = list(await session.scalars(select(Item.id).where(Item.household_id == group_id)))
+    vouchers = list(await session.scalars(select(Voucher.id).where(Voucher.household_id == group_id)))
     stmt = sa_delete(GroupMember).where(
         GroupMember.group_id == group_id, GroupMember.user_id == user_id
     )
@@ -169,6 +174,7 @@ async def remove_member(
         # 退出者自己分享的位置與分類樹跟物品一樣回到私人範圍。
         for model in (Location, Category):
             await _release_trees(session, model, model.household_id == group_id, model.owner_id == user_id)
+        await release_vouchers(session, vouchers, user_id)
         # 離開的人看不到家庭的樹、留下的人看不到他收回的樹：兩邊的物品都解除連結。
         await detach_lost_taxonomy(session)
         await prune_notices(session, shared)

@@ -17,6 +17,7 @@ vi.mock('@/components/home/reminders', () => ({ Reminders: () => null }))
 vi.mock('@/components/dashboard/frequent-use-card', () => ({ FrequentUseCard: () => null }))
 vi.mock('@/components/dashboard/unplaced-row', () => ({ UnplacedRow: () => null }))
 vi.mock('@/components/dashboard/running-out-card', () => ({ RunningOutCard: () => null }))
+vi.mock('@/components/dashboard/vouchers-card', () => ({ VouchersCard: () => null }))
 vi.mock('@/components/dashboard/active-loans-card', () => ({ ActiveLoansCard: () => null }))
 vi.mock('@/components/dashboard/activity-feed', () => ({ ActivityFeed: () => null }))
 

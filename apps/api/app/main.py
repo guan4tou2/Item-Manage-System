@@ -50,6 +50,7 @@ from app.routes import (
     tags,
     transfers,
     users,
+    vouchers,
     warehouses,
     webhooks,
 )
@@ -128,6 +129,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs.router)
     app.include_router(labels.location_router)
     app.include_router(barcodes.router)
+    app.include_router(vouchers.router)
     app.include_router(asset_inventory.router)
     return app
 

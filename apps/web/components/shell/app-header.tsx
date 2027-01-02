@@ -56,7 +56,7 @@ function StatsMenu() {
 /** 只放在「更多」的入口：不是每天會用的管理功能。 */
 const secondary = new Set(["categories", "settings"])
 /** 空間夠就直接列在頁首、不夠才收進「更多」的入口，依此順序由後往前收。 */
-const optional = ["stocktakes", "locations", "lists", "collab"] as const
+const optional = ["vouchers", "stocktakes", "locations", "lists", "collab"] as const
 const optionalKeys = new Set<string>(optional)
 
 const navLinkClass =

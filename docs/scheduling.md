@@ -37,7 +37,7 @@ webhook 重送不是註冊的 job：排程器呼叫的是 `POST /api/webhooks/pr
 - 最新記錄是失敗 → 至少隔 15 分鐘重試，同一時段最多執行 3 次。
 - 最新記錄是 `running` 且開始不到 30 分鐘 → 視為仍在執行，不插隊；超過則視為前一個行程中斷，重新執行。
 
-補跑的結果是正確的：`expiry-scan` 以執行當天的台北日期判斷到期狀態，同一物品同一門檻同一天只提醒一次；`report.weekly`／`report.monthly` 產生的是「執行當天所屬週／月的上一個完整週／月」，週四才補跑的週報內容與週一執行相同；`notification-digest` 以每位使用者的 `last_digest_on` 去重。
+補跑的結果是正確的：`expiry-scan` 以執行當天的台北日期判斷到期狀態，同一物品同一門檻同一天只提醒一次，票券在到期前設定的天數提醒一次、當天再一次；`report.weekly`／`report.monthly` 產生的是「執行當天所屬週／月的上一個完整週／月」，週四才補跑的週報內容與週一執行相同；`notification-digest` 以每位使用者的 `last_digest_on` 去重。
 
 只執行一個 `scheduler` 容器。同時跑兩個不會造成重複通知（job 冪等），但會多出重複的 `job_runs`。
 

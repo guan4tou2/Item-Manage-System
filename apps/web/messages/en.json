@@ -628,7 +628,8 @@
     "settings": "Settings",
     "stocktakes": "Stocktake",
     "statistics": "Statistics",
-    "taxonomy": "Categories and tags"
+    "taxonomy": "Categories and tags",
+    "vouchers": "Vouchers"
   },
   "dashboard": {
     "title": "Home",
@@ -2685,6 +2686,11 @@
           "user_linked": "Linked a LINE account",
           "group_bound": "Linked a LINE group",
           "group_unbound": "Unlinked a LINE group"
+        },
+        "voucher": {
+          "used": "Mark voucher used",
+          "unused": "Mark voucher unused",
+          "deleted": "Delete voucher"
         }
       },
       "resources": {
@@ -2696,7 +2702,8 @@
         "list_share": "List share link",
         "backup": "Backup",
         "asset_inventory": "Asset inventory",
-        "notification": "Notification"
+        "notification": "Notification",
+        "voucher": "Voucher"
       }
     },
     "csv": {
@@ -2867,7 +2874,8 @@
         "shopping_budgets": "Personal shopping budgets",
         "shopping_entries": "Personal shopping history",
         "groups_owned": "Groups",
-        "preferences": "Preferences"
+        "preferences": "Preferences",
+        "vouchers": "Vouchers"
       }
     },
     "bootstrap": {
@@ -3980,5 +3988,95 @@
     "useLabel": "Use {amount}: {name}",
     "recorded": "Used {amount} of {name}",
     "undone": "Restored the quantity of {name}"
+  },
+  "vouchers": {
+    "title": "Vouchers",
+    "add": "Add voucher",
+    "editTitle": "Edit voucher",
+    "edit": "Edit",
+    "empty": "No vouchers yet. Add coupons, gift vouchers and member cards so anyone in the family can show them at checkout.",
+    "noneActive": "No vouchers are available to use.",
+    "past": "Used or expired ({count})",
+    "separator": " · ",
+    "from": "Added by {username}",
+    "onlyMe": "Only you can see it",
+    "sharedWith": "Family in {group}",
+    "usesLeft": "{count, plural, one {# use left} other {# uses left}}",
+    "used": "Used",
+    "usedBy": "Used by {username}",
+    "expiredOn": "Expired {date}",
+    "expiresToday": "Expires today",
+    "expiresIn": "Expires {date}, {days, plural, one {# day left} other {# days left}}",
+    "soonTitle": "Vouchers expiring soon",
+    "viewAll": "All vouchers",
+    "imageHeading": "Screenshot or photo",
+    "imageHint": "Upload a screenshot, or take a photo of a paper voucher. Barcodes on it are read automatically and the original is kept.",
+    "reading": "Reading barcodes…",
+    "readFound": "{count, plural, one {Found # barcode. Check the number below.} other {Found # barcodes. Check the numbers below.}}",
+    "readNone": "No barcode found. The original is still kept, and you can type the number yourself.",
+    "readFailed": "Barcodes can’t be read right now. The original is uploaded, so you can save it or type the number yourself.",
+    "codesHeading": "Barcodes and numbers",
+    "codeLabel": "Number {number}",
+    "codeFormat": "How to show number {number}",
+    "removeCode": "Remove number {number}",
+    "addCode": "Add a number",
+    "format": {
+      "code128": "Barcode",
+      "qrcode": "QR code",
+      "text": "Number only",
+      "original": "Same as the original"
+    },
+    "codeImage": "Barcode for {value}",
+    "codeFailed": "This number can’t be drawn as a barcode. Show the original, or ask staff to type the number.",
+    "detailsHeading": "Details",
+    "name": "Name",
+    "namePlaceholder": "For example: buy one coffee, get one free",
+    "nameRequired": "Enter a name.",
+    "store": "Store",
+    "expiresOn": "Expires on",
+    "pastDate": "This date has passed.",
+    "remind": "Expiry reminder",
+    "remindLastDay": "On the last day",
+    "remindAhead": "{days, plural, one {# day before} other {# days before}}, and on the last day",
+    "remindOff": "No reminder",
+    "uses": "Uses",
+    "usesKind": {
+      "once": "One use",
+      "many": "Several uses",
+      "unlimited": "Unlimited (member card)"
+    },
+    "usesTotal": "Total uses",
+    "usesTotalInvalid": "Enter a whole number from 2 to 999.",
+    "audience": "Who can see it",
+    "note": "Notes",
+    "notePlaceholder": "For example: weekdays only, minimum spend 100",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "The voucher couldn’t be saved. Try again.",
+    "viewOnly": "This voucher belongs to {username}. You can only view it.",
+    "markUsed": "Mark as used",
+    "useOne": "Use once",
+    "markUnused": "Mark as unused",
+    "undoOne": "Take back one use",
+    "undo": "Undo",
+    "markedUsed": "Marked “{name}” as used",
+    "markedUnused": "Changed back",
+    "alreadyUsed": "{username} used it on {time}.",
+    "changedElsewhere": "Someone in the family just changed this voucher. It now shows the latest state.",
+    "useFailed": "The voucher couldn’t be updated. Try again.",
+    "copy": "Copy number",
+    "copied": "Number copied",
+    "copyFailed": "The number couldn’t be copied. Press and hold it to select.",
+    "original": "Original",
+    "originalAlt": "Original of “{name}”",
+    "originalLoading": "Loading the original…",
+    "originalFailed": "The original couldn’t be loaded.",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteBody": "The voucher and its original picture are deleted. This can’t be undone.",
+    "deleteFailed": "The voucher couldn’t be deleted. Try again.",
+    "deleted": "Deleted “{name}”",
+    "notFound": "This voucher wasn’t found. It may have been deleted, or is no longer shared with you."
   }
 }

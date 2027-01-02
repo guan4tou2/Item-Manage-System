@@ -24,6 +24,8 @@ dependencies = [
     "reportlab==5.2.0",
     # Phase 41：Code128 條碼圖（MIT）
     "python-barcode==0.16.1",
+    # 讀票券截圖上的條碼；測試也用它驗證產生的 QR（wheel，無系統相依）
+    "zxing-cpp==3.2.2",
     # Windows 沒有系統時區資料庫；zoneinfo 需要 tzdata 才能解析 Asia/Taipei（Linux 容器不安裝）
     "tzdata>=2026.1; sys_platform == 'win32'",
 ]
@@ -34,8 +36,6 @@ test = [
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "aiosqlite==0.22.1",
-    # Phase 37：QR 內容真值解碼（wheel，無系統相依）
-    "zxing-cpp==3.2.2",
     # Phase 41：PDF raster 後做條碼真值解碼（wheel，無系統 poppler）
     "pypdfium2==5.16.0",
     # Phase 46：lint（CI 只開 F＋E9，見 [tool.ruff]）

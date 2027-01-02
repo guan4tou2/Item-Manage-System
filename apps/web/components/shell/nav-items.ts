@@ -3,6 +3,7 @@ import type { Route } from "next"
 export type NavKey =
   | "home"
   | "shopping"
+  | "vouchers"
   | "dashboard"
   | "items"
   | "stocktakes"
@@ -32,6 +33,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "scan", href: "/scan" as Route, labelKey: "nav.scan" },
   { key: "shopping", href: "/shopping", labelKey: "home.shopping" },
   { key: "home", href: "/home", labelKey: "home.title" },
+  { key: "vouchers", href: "/vouchers" as Route, labelKey: "nav.vouchers" },
   { key: "stocktakes", href: "/stocktakes" as Route, labelKey: "nav.stocktakes" },
   { key: "categories", href: "/settings/taxonomy" as Route, labelKey: "nav.taxonomy" },
   { key: "locations", href: "/locations" as Route, labelKey: "nav.locations" },
@@ -98,7 +100,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: "collab",
     labelKey: "nav.groups.collab",
-    items: pick("home", "shopping", "lists", "collab"),
+    items: pick("home", "shopping", "vouchers", "lists", "collab"),
   },
   {
     id: "system",
