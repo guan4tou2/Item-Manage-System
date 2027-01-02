@@ -2,7 +2,7 @@
 
 > v2 runs on Next.js 16, FastAPI, and PostgreSQL 16. The `v1-final` tag preserves the retired Flask and Jinja2 version.
 
-Inventory for homes and small teams: track where things are, who borrowed what, what's expiring, what's running low. It is used mainly in the browser: phones and desktops share one URL and the same features, and it installs as a PWA. Includes camera QR scanning, Taiwan e-invoice import, AI image recognition, webhooks, and in-app / Web Push / email notifications. Self-hosted with Docker Compose, with an optional Cloudflare Tunnel for access from outside the home; sign-up is invite-only. LINE and Google sign-in, LINE / Telegram notifications and the LINE group bot are optional add-ons; everything works without them.
+Inventory for homes and small teams: track where things are, who borrowed what, what's expiring, what's running low. It is used mainly in the browser: phones and desktops share one URL and the same features, each with its own layout (header navigation and tables on desktop, a five-item bottom bar and single-row lists on phones), and it installs as a PWA. Includes camera QR scanning, Taiwan e-invoice import, AI image recognition, webhooks, and in-app / Web Push / email notifications. Self-hosted with Docker Compose, with an optional Cloudflare Tunnel for access from outside the home; sign-up is invite-only. LINE and Google sign-in, LINE / Telegram notifications and the LINE group bot are optional add-ons; everything works without them.
 
 <div align="center">
 
@@ -31,20 +31,29 @@ Inventory for homes and small teams: track where things are, who borrowed what, 
 
 For tasks, feature entry points, permissions, and limits, see the [requirements and features map](docs/product/requirements-features.md) (Traditional Chinese).
 
-Start with room and category templates on the dashboard. Review stale counts and missing details under Home, and preview what your family will see before sharing. Administrators can check backups, jobs, notifications and storage under Settings → System health.
+On a new install, "Set up household spaces" on Home previews location and category templates before applying them. Review stale counts and missing details under My home, and preview what your family will see before sharing. Administrators can check backups, jobs, notifications and storage under Settings → System health.
+
+### Interface and navigation
+- **Home** — the first page after sign-in lists only what needs attention: expiring items, low stock, items on loan, reminders and recent activity. Totals and valuation are under Statistics
+- **Desktop** — the header lists Home, Items, Scan, Shop, My home, Statistics, Stocktake, Locations, Lists and Family sharing; entries that do not fit move into More
+- **Phone** — a bottom bar with Home, Items, Scan, Shop and My home; everything else is in the menu at the top left
+- **Undo instead of confirm** — reversible actions (use, restock, move to trash) run at once and offer Undo; only irreversible actions ask for confirmation
+- **Settings** — six groups: Account, Notifications, Family members, Data, Optional connections, Advanced
 
 ### Items & organization
-- 📦 **Item CRUD** — name, description, quantity, image, notes, tags, favorite
-- 🏷 **Categories / tags / custom fields** — item types + custom fields + templates
-- 📍 **Location hierarchy** — floor / room / zone with manual sort order and floor-plan images
+- 📦 **Items** — name, description, quantity, image, notes, tags, favorite; each list row has Use 1 and Add 1; unsaved form input is kept on the device
+- 🗑 **Trash** — deleted items can be restored, or deleted forever after confirmation
+- 🏷 **Categories / tags / custom fields** — the category tree and tags are managed under Settings → Categories and tags; plus item types, custom fields and templates
+- 📍 **Location hierarchy** — any depth; typing `廚房/冰箱/冷凍層` creates all three levels at once; reorder, move, and floor-plan images
+- 👪 **Shared locations and categories** — share a top-level entry and the whole family uses one tree; private by default, and existing trees are not merged automatically
 - 🏢 **Warehouses** — isolation across physical sites (garage, office, storage unit)
 - ⭐ **Favorites** — quick access to items you use often
 
 ### QR & scanning
 - 🏷 **Label generation** — per-item QR label PNG
 - 🖨 **Printable** — A4 multi-cell print preview page
-- 📷 **Camera scan** — `/scan` opens the camera; scanning a system-issued QR jumps directly to the item
-- 🆔 **Bare UUID fallback** — works with UUIDs or full URLs
+- 📷 **Camera scan** — `/scan` opens the camera; a household item shows its quantity on the same page, where you can use or restock it
+- ⌨️ **Works without a camera** — type a barcode, item ID or keyword; a USB barcode scanner works on desktop
 - 🧾 **E-invoice QR import** — scan the two QR codes on a Taiwan e-invoice receipt (電子發票證明聯) to import the purchased lines as drafts for review; paper receipts only, and long invoices carry only part of their lines in the QR codes
 - 🔎 **Barcode product lookup** — an unknown barcode is first matched against your household's own history; external lookup (Open Food Facts / Open Library) is off by default, and coverage of Taiwan products is incomplete
 
@@ -54,7 +63,7 @@ Start with room and category templates on the dashboard. Review stale counts and
 
 ### Loans & movement
 - 🤝 **Loan records** — who, what, when do you expect it back
-- ⏰ **Overdue flagging** — dashboard auto-marks `is_overdue`
+- ⏰ **Overdue flagging** — overdue loans are marked on Home, in the item list and on the item page
 - 🔄 **Transfer history** — location / warehouse changes are logged
 
 ### Notifications
@@ -65,8 +74,9 @@ Start with room and category templates on the dashboard. Review stale counts and
 - ♻️ **Fail-soft** — a failing channel never blocks the notification itself
 
 ### Stocktake & inventory
-- 📋 **Batch stocktake** — session scan → apply deltas → quantity log written automatically
-- 🚨 **Low stock alerts** — `quantity < min_quantity` surfaces on the dashboard, sorted by deficit
+- 📋 **Stocktake** — one row per item, grouped by location; confirm matching counts in one tap and type only the differences; completing applies the deltas and writes the quantity log
+- 🧺 **Batches and expiry** — entering an expiry date when adding an item turns on batch tracking; reminders 30 days before, 7 days before and on the day
+- 🚨 **Low stock alerts** — `quantity < min_quantity` is listed on Home, sorted by deficit; the notification is withdrawn once the item is restocked
 - 📊 **Quantity history** — every change records old → new + reason + user
 - 📸 **Version snapshots** — full-state snapshot before material edits
 
@@ -76,15 +86,15 @@ Start with room and category templates on the dashboard. Review stale counts and
 - 🔑 **Personal Access Tokens** — `ims_pat_` prefix, stored as SHA-256
 - 🧾 **Audit log** — sensitive ops all recorded
 
-### Dashboard & stats
-- 📊 **Overview** — items / quantity / categories / locations / warehouses / low stock / active loans
-- 📈 **30-day item trend** — dense daily area chart
-- 🥧 **Distribution charts** — category / location / warehouse / tag
-- 📝 **Activity feed** — merged quantity log, loans, returns, version snapshots
+### Home & statistics
+- 🏠 **Home** — expiring items, low stock, items on loan, reminders and recent activity
+- 📊 **Statistics** — inventory value, items added in the last 30 days, and counts by category / location / tag / warehouse; includes items shared by family
+- 🗓 **Reports** — generated weekly and monthly
+- 📝 **Recent activity** — merged use, restock, loan, return and edit events, shown as plain sentences
 
 ### Data in/out
-- 📥 **Bulk CSV import** — dry-run preview, per-row validation, failure reasons with row numbers
-- 📤 **CSV export** — streamed output that respects query filters
+- 📥 **Bulk CSV import** — Chinese or English headers, UTF-8 or Big5; per-row validation with the row, field and reason for each failure; downloadable sample file
+- 📤 **CSV export** — includes a UTF-8 BOM so Excel opens it correctly; can include items shared by family
 - 💾 **Account data backup** — `GET /api/backup/export` versioned JSON; back up image files separately
 - 🧾 **Asset inventory export** — items, photos, model and serial numbers, purchase details and estimated value as a PDF (up to 1000 items) or CSV (up to 5000 rows), for insurance claims or moving
 
@@ -100,16 +110,17 @@ Start with room and category templates on the dashboard. Review stale counts and
 - ⏱ **Built-in scheduler** — expiry reminders, weekly/monthly reports, daily digests, LINE group digests and webhook retries, with no host cron
 - 💽 **Daily automatic backup** — database, images and `.env` to a host directory, kept for 14 days; copying them off the host is up to you
 
-### Collaboration
-- 👥 **Groups** — share item visibility across users
-- 🔒 **Group roles** — admin / editor / viewer; viewers have read-only access
+### Family sharing
+- 👥 **Family groups** — share items, locations and categories with family; items are private by default
+- 🔒 **Roles** — Owner, Admin, Editor, Viewer. Editors can edit, use, restock, lend and return shared items; photos, sharing settings and deletion stay with the item's owner; viewers are read-only
+- ✍️ **Two people editing one item** — the later save never overwrites the other person's change; the form lists which fields they changed
 - 📜 **Audit** — who did what
 
 ### Mobile / PWA
 - 📱 **Install to home screen** — full PWA manifest (Android + iOS)
-- ⚡ **Home-screen shortcuts** — long-press the icon to jump to Scan / New Item / Dashboard
+- ⚡ **Home-screen shortcuts** — long-press the icon to jump to Scan / New Item / Home
 - 🌐 **Offline page** — service worker cache + fallback
-- 🌐 **Offline changes** — add items while the app is open, or edit and delete items already open; changes stay on this device until synced, and you choose which version to keep if someone else changed the item
+- 🌐 **Offline changes** — add items while the app is open, or edit and delete items already open; changes stay on this device until synced, and you choose which version to keep if someone else changed the item. Using, restocking, shopping and opening new pages need a connection
 - 🔄 **Background sync** — Chromium browsers support syncing after the tab closes; Safari and Firefox (including iOS) sync when you next open the app. Offline edits/deletions keep you on the current page; check conflicts and failures next time you open the app. Automatic sync scheduling after reconnection and real Android Chrome remain untested
 - 🎨 **Dark mode** — follow system or manual toggle
 - 🌍 **i18n** — Traditional Chinese + English; dates and times are always shown in Taipei time
@@ -143,7 +154,7 @@ Copy-Item .env.example .env
 
 `make help` / `./scripts/ims.ps1 help` lists every command (`up-tunnel`, `down`, `ps`, `logs`, `backup`, `backup-verify`, and more).
 
-**Open `/signup` and create your own account as soon as the stack is up.** Sign-up is invite-only by default; the first account in an empty database needs no invite and becomes the administrator. Everyone after that joins through a link the administrator creates under Settings → Invites. Do this before exposing the site to the internet.
+**Create your own account as soon as the stack is up.** `http://localhost/` opens the sign-in page; while the site has no accounts it shows a "Create the first account" link, or open `/signup` directly. Sign-up is invite-only by default; the first account in an empty database needs no invite and becomes the administrator. Everyone after that joins through a link the administrator creates under Settings → Invites. Do this before exposing the site to the internet. After sign-in you land on Home (`/dashboard`).
 
 At this point the site is fully usable from a phone or desktop browser, with no LINE or Google setup. To let family members connect from outside, follow the order in the [deployment guide](Deployment_Guide_zh-TW.md#第一次對外上線的順序); LINE sign-in, Google sign-in and the LINE Official Account are listed in the same section under [optional add-ons](Deployment_Guide_zh-TW.md#選用的附加功能). Outside access and these add-ons have not yet been exercised with a real tunnel or real credentials; the guide lists [what is unverified](Deployment_Guide_zh-TW.md#尚未實機驗證的部分).
 
@@ -208,7 +219,9 @@ Main route families:
 | Prefix | Purpose |
 |--------|---------|
 | `/api/auth` | register / login / refresh / logout, invite check, LINE / Google OAuth |
-| `/api/items` | CRUD + search + favorites + bulk CSV + labels |
+| `/api/items` | CRUD + search + favorites + bulk CSV + labels + trash and permanent delete + quantity log |
+| `/api/inventory` · `/api/shopping` · `/api/stocktakes` · `/api/lists` | use and restock, shopping, stocktakes, lists |
+| `/api/groups` | family groups, members, invites and joining |
 | `/api/categories` · `/api/locations` · `/api/warehouses` · `/api/tags` | taxonomy |
 | `/api/items/{item_id}/loans` | loan lifecycle |
 | `/api/stats/*` | overview / by-category / by-location / by-warehouse / by-tag / low-stock / active-loans / trend / activity / recent |
@@ -250,8 +263,6 @@ make test-web    # Web (Vitest)
 On Windows use `./scripts/ims.ps1 test-api` and `./scripts/ims.ps1 test-web`. Test results reported for each phase are recorded in the [changelog](CHANGELOG.md); this README no longer repeats numbers that go stale.
 
 ---
-
-Phase 52 e2e：主代理以 Docker Compose 重建的完整 stack（PostgreSQL）跑 Playwright chromium，涵蓋離線修改（1280px／375px）、衝突後選「用我的版本」、離線刪除與關閉分頁後 CDP 觸發 `sync` 五個情境；完整結果：**104 passed／1 skipped**（Docker Compose 完整 stack，chromium）。
 
 ## 🛠 Contributing
 
