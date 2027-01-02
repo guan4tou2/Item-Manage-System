@@ -215,7 +215,7 @@ describe("LocationsPanel", () => {
     const create = hooks.create.mock.results[0]!.value.mutateAsync
     await waitFor(() => expect(create).toHaveBeenCalledTimes(3))
     expect(create.mock.calls.map((call: unknown[]) => call[0])).toEqual([
-      { name: "Garage", parent_id: null, sort_order: 1 },
+      { name: "Garage", parent_id: null, household_id: null, sort_order: 1 },
       { name: "Shelf", parent_id: 101, sort_order: 0 },
       { name: "Box", parent_id: 102, sort_order: 0 },
     ])
@@ -465,6 +465,7 @@ describe("LocationsPanel", () => {
       expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith({
         name: "Kitchen",
         parent_id: null,
+        household_id: null,
         sort_order: 0,
       }),
     )
@@ -527,6 +528,22 @@ describe("LocationsPanel", () => {
     for (const name of ["Rename", "Delete", "Move to…", "Add a location inside", "Share with family", "Stop sharing"]) {
       expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument()
     }
+  })
+
+  it("shares a new top-level location by default for the family's admin, and sends an explicit null when unticked", async () => {
+    hooks.groups.mockReturnValue({ data: [{ ...family, my_role: "admin" }] })
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(screen.getByRole("button", { name: "Add location" }))
+    expect(screen.getByRole("checkbox", { name: "Share with family" })).toBeChecked()
+    await user.click(screen.getByRole("checkbox", { name: "Share with family" }))
+    await user.type(screen.getByRole("textbox", { name: "Name of the new location" }), "Garage")
+    await user.click(screen.getByRole("button", { name: "Add" }))
+    await waitFor(() =>
+      expect(hooks.create.mock.results[0]!.value.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Garage", parent_id: null, household_id: null }),
+      ),
+    )
   })
 
   it("offers sharing when adding a top-level location", async () => {

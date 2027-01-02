@@ -116,7 +116,7 @@ describe("CategoriesPanel", () => {
     const field = screen.getByRole("textbox", { name: "Category name" })
     await user.type(field, "Medicine{Enter}")
     const create = hooks.create.mock.results[0]!.value.mutateAsync
-    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "Medicine", parent_id: null }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "Medicine", parent_id: null, household_id: null }))
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Category name" })).toHaveValue(""))
 
     await user.type(screen.getByRole("textbox", { name: "Category name" }), "tools{Enter}")
@@ -277,6 +277,23 @@ describe("CategoriesPanel", () => {
         household_id: "g1",
       }),
     )
+  })
+
+  it("shares a new top-level category by default for the family's owner, and sends an explicit null when unticked", async () => {
+    hooks.groups.mockReturnValue({ data: [{ ...family, is_owner: true, my_role: "owner" }] })
+    const user = userEvent.setup()
+    renderPanel()
+    await user.click(screen.getByRole("button", { name: "Add category" }))
+    expect(screen.getByRole("checkbox", { name: "Share with family" })).toBeChecked()
+    await user.type(screen.getByRole("textbox", { name: "Category name" }), "Medicine")
+    await user.click(screen.getByRole("button", { name: "Add" }))
+    const create = hooks.create.mock.results[0]!.value.mutateAsync
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "Medicine", parent_id: null, household_id: "g1" }))
+
+    await user.click(screen.getByRole("checkbox", { name: "Share with family" }))
+    await user.type(screen.getByRole("textbox", { name: "Category name" }), "Private")
+    await user.click(screen.getByRole("button", { name: "Add" }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "Private", parent_id: null, household_id: null }))
   })
 
   it("is read-only for a read-only account", () => {
